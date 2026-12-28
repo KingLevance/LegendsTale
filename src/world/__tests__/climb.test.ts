@@ -1,11 +1,11 @@
 /* The King's Stair: who's on it, what it gives you, and going up it. */
 import { describe, expect, it } from '@jest/globals';
-import { BOONS, type BoonId, dealt, offerOf, owedAt, payFor, PICKS, ROUNDS, startFrom, STAIR, stepAt, STEPS, SUMMIT, TOP_GOLD } from '../../engine/climb';
+import { BOONS, type BoonId, dealt, offerOf, owedAt, payFor, PICKS, ROUNDS, startFrom, STAIR, stepAt, STEPS, SUMMIT, TOP_GOLD, upAgain } from '../../engine/climb';
 import { STAIRS } from '../../engine/content';
 import { openContracts } from '../../engine/board';
 import { battleStats, contractLock, newGame, reduce } from '../../engine/game';
 import type { GameState, Hero } from '../../engine/types';
-import { boosted, hardAt, makeClimb, STAIR_R } from '../climb';
+import { boosted, hardAt, makeClimb, STAIR_R, wonSteps } from '../climb';
 import { wayOf } from '../guide';
 import { type Hunt, strikeHunt } from '../hunt';
 import { makeInput } from '../input';
@@ -38,6 +38,48 @@ describe('the King’s Stair', () => {
     expect(openContracts(hero())[0]).toBe(STAIRS);
   });
 
+  it('goes on from where you left off, if the game was shut half way', () => {
+    const run = { from: 1, to: 7, boons: ['heart', 'might'] as BoonId[], lives: 2, hp: 0.5, swaps: 1, kills: 9, loot: 0 };
+    const stats = battleStats(hero());
+    const sim = makeBattleSim(STAIR, 5, stats, null, null, 1, false, run);
+    sim.player.travel = null;
+    const go = (sec: number) => {
+      for (let t = 0; t < sec; t += 1 / 30) step(sim, makeInput(), stats, hero().loadout, 1 / 30);
+    };
+    const c = sim.battle!.climb!;
+    go(0.2);
+    expect([c.stage, c.at, c.from, c.offer.length, sim.player.lives, sim.battle!.kills]).toEqual(['choose', 7, 1, 3, 2, 9]);
+    expect(sim.player.hp / sim.worn!.maxHp).toBeCloseTo(0.5, 1);
+    c.picked = 'heart';
+    go(6);
+    expect([c.at, c.stage, sim.battle!.hunt!.who!.def.name]).toEqual([8, 'fight', stepAt(8).name]);
+    expect(c.boons).toEqual(['heart', 'might', 'heart']);
+    // (Up again from one that kept: nothing's been won yet, this time.)
+    const more = makeBattleSim(STAIR, 5, stats, null, null, 1, false, upAgain({ ...run, lives: 0 })).battle!.climb!;
+    expect([more.from, more.at, wonSteps(more)]).toEqual([8, 7, 7]);
+  });
+
+  it('writes the run down as each step is won, keeps every fifth, and pays for it once', () => {
+    const win = (s: GameState, from: number, to: number) => {
+      for (let n = from; n <= to; n++) s = reduce(s, { type: 'stepWon', step: n, run: { from, to: n, boons: dealt(n - 1), lives: 3, hp: 1, swaps: 0, kills: 0, loot: 0 } });
+      return s;
+    };
+    const s0: GameState = { ...newGame(1, 'Bot', 'fire'), hero: hero() };
+    const seven = win(s0, 1, 7);
+    expect([seven.hero.run!.to, seven.hero.rest!.to]).toEqual([7, 5]);
+    expect(seven.hero.gold).toBe(win({ ...s0, hero: { ...s0.hero, run: undefined } }, 1, 7).hero.gold);
+    const fell = reduce(seven, { type: 'contractFinished', result: { contract: STAIR, victory: false, kills: 0, loot: 0, climb: { from: 1, to: 7 } } });
+    expect([fell.hero.run, fell.hero.rest!.to]).toEqual([undefined, 5]);
+    expect(fell.lastPayout!.gold).toBe(payFor(1, 7).gold);
+    // (Left unfinished for another: paid for when that one's under way, and not again.)
+    const other = win(seven, 1, 1);
+    expect([other.hero.run!.to, other.hero.rest!.to]).toEqual([1, 5]);
+    expect(other.hero.gold - seven.hero.gold).toBe(payFor(1, 7).gold);
+    // (And beaten before winning any of another, it's still there.)
+    const lost = reduce(seven, { type: 'contractFinished', result: { contract: STAIR, victory: false, kills: 0, loot: 0, climb: { from: 6, to: 5 } } });
+    expect(lost.hero.run!.to).toBe(7);
+  });
+
   it('holds still while you pick, gives you what you picked, and takes you up', () => {
     const { sim, stats, go, c } = up();
     go(2);
@@ -55,7 +97,7 @@ describe('the King’s Stair', () => {
     // (Said once, as it's won: that's what whatever's on the step is given by.)
     const said: SimEvent[] = [];
     for (let t = 0; t < 12; t += 1 / 30) said.push(...step(sim, makeInput(), stats, hero().loadout, 1 / 30));
-    expect(said.filter((e) => e.type === 'stepWon')).toEqual([{ type: 'stepWon', step: 1 }]);
+    expect(said.filter((e) => e.type === 'stepWon')).toEqual([{ type: 'stepWon', step: 1, run: { from: 1, to: 1, boons: [], lives: sim.player.lives, hp: 1, swaps: 0, kills: expect.any(Number), loot: 0 } }]);
     expect(c.stage).toBe('choose');
     expect(new Set(c.offer).size).toBe(3);
     const t = sim.time;

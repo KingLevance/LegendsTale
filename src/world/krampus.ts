@@ -5,7 +5,7 @@
 import {
   act, card, chip, crater, crush, type CutVictim, dark, each, easeIn, easeOut, flash, impact, key, lerp, light, lines, on, pose, prop, propTo, punch, rnd, seize, shake, showAll, sm, sound, sparks, st, streak, vanish,
 } from './cutaway';
-import { BAG, bossAt, EYE, F, KRAMPUS as K, krampusAt, STOMPS, N, SACK, SET_YAW } from './krampusway';
+import { BAG, bossAt, EYE, F, homeAt, KRAMPUS as K, krampusAt, MOUTH, N, OUT_TO, posedAt, SACK, SET_YAW, STOMPS, TAKE, takenAt, TAKES } from './krampusway';
 import { TALL } from './snowway';
 import { type Beat, flow, type Stance } from './stance';
 import type { Here } from './whiteout';
@@ -60,6 +60,9 @@ const BOSS: Beat[] = [
   [K.held, BOUND], [K.wind + 0.35, { ...BOUND, twist: 0.35, lean: 0.25 }], [K.wind + 0.65, { ...BOUND, twist: -0.35, lean: 0.2 }], [K.blow - 0.25, { ...BOUND, twist: 0, lean: -0.12, nod: -0.3 }],
   [K.blow, { ...BOUND, lean: -0.1 }], [K.blow + 0.07, { ...HURLED, twist: 0, lean: 0.75, hang: 0, drop: 0.3, rf: [-0.4, 0, 0.35], lf: [0.4, 0, 0.35] }], [K.blow + 0.5, { ...SKIDS, lean: 0.8 }], [K.blow + 1, KNEELS], [K.end, KNEELS],
 ];
+/** Or that was that: over on his back, and hauled off by the feet with his arms after him. */
+const HAULED: Partial<Stance> = { lean: -0.06, r: [-0.4, 0.9, -0.15], l: [0.35, 0.93, -0.15], rf: [-0.14, -0.98, 0.1], lf: [0.14, -0.98, 0.1], hang: 1, nod: -0.35 };
+const DONE_FOR: Beat[] = [...BOSS.filter(([t]) => t < K.blow + 0.3), [K.blow + 0.3, { ...SKIDS, drop: 0.3, lean: 0.3, nod: 0.5 }], [K.blow + 0.6, { ...LIMP, twist: 0 }], [K.blow + 0.85, FLAT], [K.blow + 1.05, { ...FLAT, twist: 0 }], [K.lift + TAKE.grip, FLAT], [K.lift + TAKE.pull + 0.16, HAULED], [K.end + TAKES, HAULED]];
 /** Each time he's gone and there again: from when, and when it lands. */
 const BLITZ = [[K.back, K.one], [K.there, K.two], [K.over, K.three], [K.again, K.drop]] as const;
 const FROZEN: Partial<Stance>[] = [LOOKS, { ...LOOKS, twist: 0.4, r: [-0.5, 0.35, 0.6] }, { drop: 0.12, lean: 0.22, r: [0.02, -0.38, 0.5], l: [-0.02, -0.34, 0.5], nod: 0.15 }];
@@ -72,10 +75,15 @@ export function krampus(h: Here, s: number, last: (x: number, z: number, wide: n
   const { c, dt } = st;
   const { X, Z, G, at, puff, fx, fz, gF } = h;
   const boss = c.victims[0];
+  /** That was the end of the boss; so he's not going home with an empty sack. (`home`: how far on he is with going.) */
+  const taken = !!c.mem[4];
+  const home = homeAt(s, taken);
+  const r = s - K.lift;
   const tall = hisHeight(heightOf(boss));
   const q = tall / 5;
-  const B = bossAt(s);
-  const M = krampusAt(s);
+  const T = taken ? takenAt(s) : null;
+  const B = T ?? bossAt(s);
+  const M = krampusAt(s, taken);
   /** The top of the boss, in the same measure. */
   const bh = heightOf(boss) / q;
   const g = (x: number, z: number) => G(x * q, z * q);
@@ -94,7 +102,7 @@ export function krampus(h: Here, s: number, last: (x: number, z: number, wide: n
     // or down one, it's still him that he hits.)
     const [his, its] = [g(M.x, M.z), g(B.x, B.z)];
     const high = s < K.rise ? sm(seg(M.y, 0, 0.8)) : 0;
-    const w = h.kin(M.x * q, lerp(his, its, high) - 0.02 * tall * (M.y > 0 ? 0 : 1) + M.y * q, M.z * q, M.yaw, s, (M.gone * q) / TALL.krampus / q, 0);
+    const w = h.kin(M.x * q, lerp(his, its, high) - 0.02 * tall * (M.y > 0 ? 0 : 1) + M.y * q, M.z * q, M.yaw, posedAt(s, taken), (M.gone * q) / TALL.krampus / q, 0);
     w.r = tall;
     const thrown = Math.max(...[K.clash, K.blow].map((t) => seg(s, t - 0.15, t - 0.02) * (1 - seg(s, t + 0.3, t + 0.6))));
     w.tz = (thrown * Math.max(-0.2, Math.min(0.2, (its - his) / tall))) || 0;
@@ -103,29 +111,45 @@ export function krampus(h: Here, s: number, last: (x: number, z: number, wide: n
   }
 
   // His sack: on his shoulder, down in the snow, and back up.
-  const bag = SACK;
+  const [slid, tipped] = taken ? [sm(seg(r, 0, 0.22)), sm(seg(r, 0.04, 0.26)) * (1 - sm(seg(r, TAKE.in + 0.02, TAKE.shut + 0.1)))] : [0, 0];
+  const bag = [lerp(SACK[0], MOUTH[0], slid), lerp(SACK[1], MOUTH[1], slid)] as const;
   const off = seg(s, K.stop + 0.1, K.set);
-  const back = seg(s, K.lift, K.glance - 0.08);
-  if (s < K.away) {
-    const w = prop(1, 'sack', X(bag[0] * q, bag[1] * q), g(bag[0], bag[1]) - 0.05 * tall, Z(bag[0] * q, bag[1] * q), 0.45 * tall * (1 - seg(s, K.away - 0.09, K.away)), 1, SNOW);
+  const back = seg(home, K.lift, K.glance - 0.08);
+  if (home < K.away) {
+    const w = prop(1, 'sack', X(bag[0] * q, bag[1] * q), g(bag[0], bag[1]) - 0.05 * tall, Z(bag[0] * q, bag[1] * q), (0.45 + 0.08 * (taken ? seg(r, TAKE.in - 0.1, TAKE.shut) : 0)) * tall * (1 - seg(home, K.away - 0.09, K.away)), 1, SNOW);
+    w.tx = 0;
     w.k = s < K.set ? 1 - off : back;
     // (It comes down hard, and settles.)
     w.h = s > K.set && s < K.lift ? 0.24 * Math.exp(-(s - K.set) * 6) * Math.cos((s - K.set) * 22) + 0.015 * Math.sin(s * 3) : 0;
     w.m = s > K.set && s < K.lift ? 0.5 + 1.1 * Math.exp(-6 * (s - K.set - 0.3) ** 2) + (s > K.gone && s < K.left + 0.4 ? 0.6 : 0) : 0.2;
+    if (taken && r > 0) {
+      // Over on its side, open; and with him in it. It kicks, twice; and then it's shaken, and doesn't.
+      [w.nx, w.nz] = [(Math.sin(c.yaw) * OUT_TO[1] + Math.cos(c.yaw) * OUT_TO[0]) * tipped, (Math.cos(c.yaw) * OUT_TO[1] - Math.sin(c.yaw) * OUT_TO[0]) * tipped];
+      w.tx = sm(seg(r, 0.1, TAKE.reach)) * (1 - sm(seg(r, TAKE.in, TAKE.shut + 0.02)));
+      const kick = (at: number) => (r > at ? Math.exp(-(r - at) * 9) * Math.sin(Math.min(1, (r - at) / 0.06) * (Math.PI / 2)) : 0);
+      const [in1, k1, k2, shut] = [kick(TAKE.in - 0.04), kick(TAKE.kick), kick(TAKE.kick2), kick(TAKE.still - 0.04)];
+      w.m = home > K.lift ? 0.15 : r > TAKE.still ? 1.5 * shut : 0.5 + 2.4 * in1 + (r > TAKE.shut ? 0.9 + 3 * k1 + 3 * k2 : 0);
+      w.h = 0.3 * in1 + 0.16 * (k1 + k2) * Math.cos(r * 40) + 0.34 * shut - 0.22 * seg(r, TAKE.shake - 0.2, TAKE.shake - 0.04) * (1 - seg(r, TAKE.shake, TAKE.still));
+      w.y += 0.28 * tall * sm(seg(r, TAKE.kick2 + 0.12, TAKE.shake - 0.04)) * (1 - easeIn(seg(r, TAKE.shake - 0.02, TAKE.still - 0.04)));
+      w.x += 0.09 * tall * (k1 - k2) * N[0];
+      w.z += 0.09 * tall * (k1 - k2) * N[1];
+    }
   }
 
   // The boss.
   if (boss) {
-    seize(boss, X(B.x * q, B.z * q), g(B.x, B.z) + B.y * q, Z(B.x * q, B.z * q));
+    seize(boss, X(B.x * q, B.z * q), g(B.x, B.z) + B.y * q, Z(B.x * q, B.z * q), T?.size ?? 1);
+    boss.keeps = taken;
+    if (taken && r > TAKE.in - 0.02) boss.u.sacked = true;
     boss.spin = B.spin;
     // (He's turned about his middle, and that's a good way up: laid out flat, he's to be let down on to what he's lying on.)
-    boss.y -= 0.36 * bh * q * Math.abs(Math.sin(B.spin)) * (1 - sm(seg(B.y, 0, 1.8)));
+    boss.y -= 0.36 * bh * q * (T?.size ?? 1) * Math.abs(Math.sin(B.spin)) * (1 - sm(seg(B.y, 0, 1.8)));
     // (He's chilled to the bone, and he'll have it back when it's over; till then he's to be seen for who he is.)
     c.mem[3] = Math.max(c.mem[3] ?? 0, boss.u.slow);
     boss.u.slow = s > K.end - 0.12 ? c.mem[3] : 0;
     boss.u.yaw = c.yaw + B.yaw;
     const strain = s > K.held && s < K.blow ? 0.05 * Math.sin(s * 34) : 0;
-    const stance = flow(s, BOSS);
+    const stance = flow(s, taken ? DONE_FOR : BOSS);
     boss.stance = { ...stance, twist: stance.twist + strain };
     boss.look = s > K.gone + 0.2 && s < K.back ? 0.6 * Math.sin((s - K.gone) * 3.1) : 0;
     // (What's worked out by the fight's clock all but stands still in here, and he'd be white from one blow to the next.)
@@ -189,6 +213,15 @@ export function krampus(h: Here, s: number, last: (x: number, z: number, wide: n
       const [x, z] = by(1.7 * n, -0.5);
       const [tx, tz] = by(0.355 * bh * n, 0.09 * bh);
       arm(n > 0 ? 3 : 4, K.root + 0.06, K.held - 0.05, K.blow, K.blow + 0.28, x, z, tx, 0.52 * bh, tz, 0.24, [N[0] * n * 0.5, 1.1, N[1] * n * 0.5]);
+    }
+  }
+  // And what's in the sack: out for his ankles, and back in with him.
+  if (taken && r > TAKE.reach - 0.02 && r < TAKE.in + 0.14) {
+    const lead = Math.max(0.2, Math.hypot(B.x - MOUTH[0], B.z - MOUTH[1]) - 0.42 * bh * (T?.size ?? 1));
+    for (const n of [1, -1]) {
+      const [ox, oz] = [-OUT_TO[1] * n, OUT_TO[0] * n];
+      const from = Math.min(0.9, lead - 0.15);
+      arm(n > 0 ? 2 : 3, K.lift + TAKE.reach + (n > 0 ? 0 : 0.07), K.lift + TAKE.grip, K.lift + TAKE.in - 0.05, K.lift + TAKE.in + 0.12, MOUTH[0] + OUT_TO[0] * from + ox * 0.18, MOUTH[1] + OUT_TO[1] * from + oz * 0.18, MOUTH[0] + OUT_TO[0] * lead + ox * 0.3, 0.55, MOUTH[1] + OUT_TO[1] * lead + oz * 0.3, 0.3, [ox * 0.5, 0.9 * seg(lead, 0.6, 3) * (1 - 0.6 * seg(r, TAKE.pull, TAKE.pull + 0.1)), oz * 0.5]);
     }
   }
   // And up out of the ground to his fist, for as long as he's drawing it back.
@@ -264,7 +297,8 @@ export function krampus(h: Here, s: number, last: (x: number, z: number, wide: n
       hear('charge', 0.7);
       hear('shimmer', 0.8);
     }
-    dark(0.24 + 0.2 * seg(s, K.look, K.gone) * (1 - seg(s, K.gone, K.gone + 0.2)) + 0.3 * hung + 0.34 * sm(seg(s, K.wind, K.blow - 0.1)) * (1 - seg(s, K.blow, K.blow + 0.05)) - 0.24 * seg(s, K.end - 1.3, K.end), s > K.wind && s < K.blow ? '#16233f' : '#7f97b8');
+    const late = taken ? TAKES : 0;
+    dark(0.24 + 0.2 * seg(s, K.look, K.gone) * (1 - seg(s, K.gone, K.gone + 0.2)) + 0.3 * hung + 0.34 * sm(seg(s, K.wind, K.blow - 0.1)) * (1 - seg(s, K.blow, K.blow + 0.05)) - 0.24 * seg(home, K.end - 1.3, K.end), s > K.wind && s < K.blow ? '#16233f' : '#7f97b8');
 
     flashed(K.gone, BAG[0], 0, BAG[1]);
     up(13, K.gone, BAG[0], BAG[1], 2.6, 0.5);
@@ -444,6 +478,12 @@ export function krampus(h: Here, s: number, last: (x: number, z: number, wide: n
       landed(K.blow, bx, bh * 0.52, bz, 2.2);
       hear('blast_frost', 1);
       hear('bell', 1);
+      if (boss?.u.state === 'dead') {
+        c.mem[4] = 1;
+        boss.keeps = true;
+        c.dur += TAKES - 0.35;
+        c.lasts = (c.lasts ?? 0) + (TAKES - 0.35) / 1.2;
+      }
       for (let i = 0; i < 12; i++) {
         // (Out through the back of him.)
         const a = (rnd(i, 1) - 0.5) * 1.1;
@@ -484,15 +524,91 @@ export function krampus(h: Here, s: number, last: (x: number, z: number, wide: n
     if (s > K.dash && s < K.bag && dt > 0) spray(M.x, M.y + 0.4, M.z, 3, 2, 0.18);
     up(27, K.bag, BAG[0], BAG[1], 3.4, 0.25);
     if (now(K.bag)) hear('bell', 0.8);
-    if (now(K.lift + 0.1)) {
+    if (now(K.lift + 0.1 + late)) {
       hear('swing_2', 0.7);
       hear('bell', 0.7);
     }
-    if (now(K.glance + 0.1)) hear('shimmer', 0.6);
-    flashed(K.away, BAG[0], 0, BAG[1]);
-    up(28, K.away, BAG[0], BAG[1], 3.4, 0.55);
-    if (now(K.away)) hear('bell', 0.9);
-    if (now(K.away + 0.35)) hear('bell', 0.3);
+    if (now(K.glance + 0.1 + late)) hear('shimmer', 0.6);
+    flashed(K.away + late, BAG[0], 0, BAG[1]);
+    up(28, K.away + late, BAG[0], BAG[1], 3.4, 0.55);
+    if (now(K.away + late)) hear('bell', 0.9);
+    if (now(K.away + late + 0.35)) hear('bell', 0.3);
+    if (taken) taking();
+    else if (boss) left();
+  }
+  /** Into the sack. */
+  function taking() {
+    const at = (t: number) => now(K.lift + t);
+    const mouth = [MOUTH[0] + OUT_TO[0] * 1.2, MOUTH[1] + OUT_TO[1] * 1.2] as const;
+    if (s > K.blow + 0.8 && s < K.blow + 0.8 + dt * 1.5) hear('slam', 0.8);
+    if (at(0.06)) hear('swing_2', 0.6);
+    if (at(TAKE.reach)) {
+      hear('cast_ice', 0.8);
+      hear('rumble', 0.6);
+    }
+    if (at(TAKE.grip)) {
+      hear('hit_3', 0.6);
+      shake(0.4);
+      spray(B.x - OUT_TO[0] * 1.6, 0.3, B.z - OUT_TO[1] * 1.6, 12, 3, 0.18);
+    }
+    if (at(TAKE.pull)) hear('swing_heavy', 1);
+    if (r > TAKE.pull && r < TAKE.in && dt > 0) {
+      shake(0.18);
+      spray(B.x, 0.15, B.z, 5, 4, 0.2);
+      lines(0.3);
+    }
+    if (at(TAKE.in)) {
+      hear('hit_heavy', 0.9);
+      hear('bell', 0.8);
+      shake(0.8);
+      punch(0.3);
+      spray(mouth[0], 0.8, mouth[1], 26, 5, 0.2);
+    }
+    for (const t of [TAKE.kick, TAKE.kick2])
+      if (at(t)) {
+        hear('hit_2', 0.6);
+        hear('slam', 0.4);
+        hear('bell', 0.35);
+        shake(0.35);
+        spray(MOUTH[0], 0.2, MOUTH[1], 9, 2.4, 0.16);
+      }
+    if (at(TAKE.still - 0.04)) {
+      hear('slam', 1);
+      hear('boom', 0.6);
+      hear('bell', 0.7);
+      shake(1.1);
+      punch(0.3);
+      spray(MOUTH[0], 0.2, MOUTH[1], 24, 5, 0.2);
+      card({ x: X(MOUTH[0] * q, MOUTH[1] * q), y: g(MOUTH[0], MOUTH[1]) + 0.2 * q, z: Z(MOUTH[0] * q, MOUTH[1] * q), tile: 'shock', size: 1.4 * q, grow: 4.5, life: 0.35, color: ICE, face: 'ground' });
+    }
+  }
+  /** He's still standing: then there's something for him. A lump of coal, over his shoulder as he goes. */
+  function left() {
+    const [off, down] = [K.away - 0.16, K.away + 0.36];
+    if (s < off) return;
+    const e = bossAt(K.end);
+    const [x0, z0] = [BAG[0] - 1.0, BAG[1] - 0.6];
+    const d = Math.hypot(x0 - e.x, z0 - e.z);
+    const [x1, z1] = [e.x + ((x0 - e.x) / d) * 1.75, e.z + ((z0 - e.z) / d) * 1.75];
+    const k = seg(s, off, down);
+    // (Two little hops, once it's down, and it lies there.)
+    const hop = s > down ? 0.32 * Math.abs(Math.sin(Math.min(2, (s - down) / 0.16) * Math.PI)) * Math.exp(-(s - down) * 6) : 0;
+    const roll = 0.35 * easeOut(seg(s, down, down + 0.32));
+    const [x, z] = [lerp(x0, x1, k) + ((e.x - x0) / d) * roll, lerp(z0, z1, k) + ((e.z - z0) / d) * roll];
+    const y = lerp(3.6, 0.3, k) + 4 * 2.1 * k * (1 - k) + hop;
+    const R = 0.36;
+    const w = prop(7, 'coal', X(x * q, z * q), lerp(g(x0, z0), g(x, z), k) + y * q, Z(x * q, z * q), R * q, 1, '#ff6a24');
+    [w.k, w.m] = [1.25, 9 * k + 5 * roll];
+    if (dt > 0) {
+      sparks(w.x, w.y, w.z, 1, 1.2, { life: 0.5, size: 0.09 * q, color: '#ffd08a', fadeTo: '#ff4a1a', gravity: -1.5, drag: 1 });
+      light(w.x, w.y + 0.3 * q, w.z, 3, 5 * q, 0.06, '#ff8a3a');
+    }
+    if (now(down)) {
+      hear('hit_2', 0.7);
+      hear('slam', 0.4);
+      spray(x1, 0.15, z1, 12, 2.4, 0.14);
+    }
+    if (now(down + 0.16)) hear('hit_2', 0.35);
   }
   /** About where his right fist is as he draws it back. */
   function fist(): [number, number, number] {
@@ -511,6 +627,18 @@ export function krampus(h: Here, s: number, last: (x: number, z: number, wide: n
       const u = bossAt(K.clash);
       const r = rise(u.x + F[0] * f, u.z + F[1] * f);
       see(u.x + N[0] * n + F[0] * from, y + r, u.z + N[1] * n + F[1] * from, u.x + F[0] * f, ty + r, u.z + F[1] * f, fov, 0);
+    };
+    /** The same, but by the ground at what's looked at; and up over whatever there is of it in between. */
+    const over = (x: number, y: number, z: number, tx: number, ty: number, tz: number, fov = 0, roll = 0) => {
+      const r = rise(tx, tz);
+      let least = y + r;
+      for (let i = 0; i < 6; i++) {
+        const k = i / 6;
+        const high = rise(lerp(x, tx, k), lerp(z, tz, k)) + 0.9;
+        // (High enough that the line down to the foot of it clears this.)
+        least = Math.max(least, r + 0.5 + (high - r - 0.5) / (1 - k));
+      }
+      see(x, Math.min(least, y + r + 5), z, tx, ty + r, tz, fov, roll);
     };
     if (s < 1.2) {
       // Over the boss's shoulder: something's coming.
@@ -610,7 +738,16 @@ export function krampus(h: Here, s: number, last: (x: number, z: number, wide: n
       const r = rise(p.x, p.z);
       const n = 6.6 + 1.9 * k;
       see(p.x + N[0] * n + F[0] * (1.4 - 0.6 * k), 3.2 + 1.1 * k + r, p.z + N[1] * n + F[1] * (1.4 - 0.6 * k), p.x + F[0] * (0.9 - 1.7 * k), 2.6 - 0.7 * k + r, p.z + F[1] * (0.9 - 1.7 * k), 6, -0.05 * (1 - k));
-    } else if (s < K.lift + 0.12) {
+    } else if (taken && r > 0.06 && r < TAKE.in + 0.12) {
+      // The three of them: him, what he came for, and what he came with.
+      const k = sm(seg(r, 0.06, TAKE.in));
+      over(0.3 - 1.2 * k, 2.5 - 0.5 * k, -7.6 + 0.6 * k, -5.3 - 0.5 * k, 1.9 - 0.2 * k, -0.2, 6, 0.02);
+    } else if (taken && r > 0.06 && r < TAKES + 0.1) {
+      // In, on that.
+      const k = sm(seg(r, TAKE.in + 0.12, TAKE.still));
+      over(-3.5 - 0.3 * k, 1.9, -6.6 + 0.5 * k, -7.1, 2.3 + 0.2 * k, -1.2, 2, -0.02);
+      key(1.4, '#dcecff', 10 * q);
+    } else if (home < K.lift + 0.12) {
       // From out to the side of them all: over the top of the boss he goes, to where he left it.
       const k = sm(seg(s, K.dash, K.bag));
       const u = bossAt(K.clash);
@@ -618,9 +755,16 @@ export function krampus(h: Here, s: number, last: (x: number, z: number, wide: n
       see(u.x - F[0] * 4.6 + N[0] * 12.6, 2.2 + r, u.z - F[1] * 4.6 + N[1] * 12.6, u.x - F[0] * (3.9 + 1.4 * k), 2.6 + 0.55 * M.y + r, u.z - F[1] * (3.9 + 1.4 * k), 8, 0.02);
     } else {
       // A look back; and just the snow.
-      const k = sm(seg(s, K.lift + 0.12, K.glance + 0.2));
-      const o = sm(seg(s, K.away + 0.05, K.end));
-      see(-10.4 + 0.6 * k, 2.1 + 0.4 * k, -9.4 + 1.1 * k, lerp(-6.7, -6.0, o), lerp(3.1, 2.3, o), -1.6 + 0.8 * o, 4, 0);
+      const k = sm(seg(home, K.lift + 0.12, K.glance + 0.2));
+      const o = sm(seg(home, K.away + 0.05, K.away + 0.5));
+      if (!taken && s > K.away - 0.1) {
+        // (Just the snow, and the boss, and what he's been left.)
+        const e = bossAt(K.end);
+        over(lerp(-9.8, -8.6, o), 2.5 - 0.7 * o, lerp(-8.3, -6.4, o), lerp(-6.7, e.x - 0.6, o), lerp(3.1, 1.6, o), lerp(-1.6, e.z - 0.4, o), 4 - 4 * o, 0);
+        key(2, '#dcecff', 12 * q);
+        return;
+      }
+      over(-10.4 + 0.6 * k, 2.1 + 0.4 * k, -9.4 + 1.1 * k, lerp(-6.7, -6.0, o), lerp(3.1, 2.3, o), -1.6 + 0.8 * o, 4, 0);
       key(2, '#dcecff', 12 * q);
     }
   }

@@ -19,7 +19,7 @@ import { calmCause, makeCause, stepCause, type Cause, type CauseKit } from './ca
 import { calmSunder, floorOfRook, LIVES, makeSunder, stepSunder, type Sunder, type SunderKit } from './sunder';
 import { rng } from '../engine/rng';
 import { against, borne, CONCORD, fit, type Fit, foeElement, inForm, WHEEL } from '../engine/affinity';
-import type { BattleReport, ContractDef, ContractResult, Element, HuntDef, Loadout, SpellDef, SpellId, StaffDef, StaffId, UnitDef, UnitKind, WeaponKind } from '../engine/types';
+import type { BattleReport, ContractDef, ContractResult, Element, HuntDef, Loadout, SpellDef, SpellId, StaffDef, StaffId, UnitDef, UnitKind, WeaponKind, StairRun } from '../engine/types';
 import { BED, Arena, crater, keepInHub, keptGround, makeBattlefield, makeHub, makeLodge, makeRoom, makeSchool, makeStudy, makeTower, Obstacle, Station, TOPPLES } from './arena';
 import { castFrom, type Fish, press, stepFish } from './fishing';
 import { atHour, GROW, HALLS, PLAZA } from './places';
@@ -28,7 +28,7 @@ import { command, Order, station } from './command';
 import { EXAM_RING, EXAM_START, Exam, ExamKit, fell as examFell, makeExam, ROOK_START, SPEAKER, stageOf, stepExam, warn } from './exam';
 import { makeArb, stepArb, strikeArb } from './arbiter';
 import { calmKing, dashless, floorOfKing, type King, KING_LIVES, kingFights, type KingKit, makeKing, stepKing, strikeKing } from './king';
-import { boosted, type Climb, type ClimbKit, hardAt, makeClimb, STAIR_R, stepClimb, wonSteps } from './climb';
+import { boosted, type Climb, type ClimbKit, hardAt, makeClimb, resumed, STAIR_R, stepClimb, wonSteps } from './climb';
 import { pullFrom } from '../engine/feather';
 import { type FeatherPost, makePost, stepPost } from './featherpost';
 import { LAIR_NEAR, makeHunt, say, shielders, stepHunt, strikeHunt, talkHunt, type Hunt } from './hunt';
@@ -484,6 +484,8 @@ export interface Unit {
   /** Felled by Winterkeep: seconds left of standing there in ice, though it's dead (less than nothing: broken, and there's
       nothing left of it to see). */
   kept?: number;
+  /** Gone, and nothing of it left to lie there: it's in Krampus's sack. */
+  sacked?: boolean;
   /** Seconds left soaked (it has waded, or the ice on it was melted): lightning goes through it to the next. */
   wet?: number;
   /** When (sim time) one element last met another on it. */
@@ -596,6 +598,13 @@ export interface Unit {
   swing: number;
   blows: number;
   chain: number;
+  /** A stone in the way that's about to be struck (see `hew`); and how long they've been trying to get somewhere and not. */
+  hew?: Obstacle;
+  stuck?: number;
+  /** How much of the way their legs would take them they're really getting (1: all of it), and where they were last. */
+  gets?: number;
+  wasX?: number;
+  wasZ?: number;
   /** What the foe it's striking at will do about it, settled as the blow starts so both can play their part: 0 take
       it (or not be there), 1 catch it on shield or blade, 2 hop back out of its way (3 once he has, and it cuts air). */
   fate: number;
@@ -771,7 +780,7 @@ export interface Battle {
 }
 
 
-export type SimEvent = { type: 'interact'; station: Station } | { type: 'hooked' } | { type: 'finished'; result: ContractResult } | { type: 'departed' } | { type: 'scroll'; id: SpellId } | { type: 'stepWon'; step: number } | { type: 'watch'; x: number; z: number; now?: boolean } | { type: 'recalled' };
+export type SimEvent = { type: 'interact'; station: Station } | { type: 'hooked' } | { type: 'finished'; result: ContractResult } | { type: 'departed' } | { type: 'scroll'; id: SpellId } | { type: 'stepWon'; step: number; run: StairRun } | { type: 'watch'; x: number; z: number; now?: boolean } | { type: 'recalled' };
 
 export interface Sim {
   /** The pet that's with you, if one is; and one that's waiting in the city to be made friends with (see pet.ts). */
@@ -781,6 +790,9 @@ export interface Sim {
   meet?: Mate | null;
   /** Snow lying on the field (snowfield.ts); and water (floodwater.ts). */
   snow?: Snow;
+  /** Seconds till his bells are heard again, a long way off; and the notes of them still to come (see distantBells). */
+  bells?: number;
+  pealing?: { at: number; x: number; z: number; vol: number }[];
   flood?: Flood;
   /** What there is to fish with, off the end of the Sky Dock; and the cast that's out, if one is (see fishing.ts). */
   tackle?: { rod: RodId; lure: number } | null;
@@ -1400,7 +1412,10 @@ function climbKit(sim: Sim, b: Battle, own: BattleStats, stats: BattleStats, eve
     },
     life: () => void p.lives++,
     feed: (line) => feed(b, line),
-    won: (step) => void events.push({ type: 'stepWon', step }),
+    won(step) {
+      const c = b.climb!;
+      events.push({ type: 'stepWon', step, run: { from: c.from, to: step, boons: [...c.boons], lives: p.lives, hp: Math.max(0, p.hp / stats.maxHp), swaps: c.swaps, kills: b.kills, loot: b.loot } });
+    },
   };
 }
 /** Everything that's been knocked down stands up again, and the ground fills in. */
@@ -1450,7 +1465,7 @@ function huntOver(sim: Sim, h: Hunt, u: Unit) {
 /** The least hard any of the wars picked late in the story is. (The first contracts are easier than this for whoever's just starting.) */
 const LATE_JOB = 2.8;
 /** A battlefield with both sides mustered for the given contract. */
-export function makeBattleSim(contractId: string, seed: number, stats: BattleStats, call: RivalCall | null = null, scroll: SpellId | null = null, from = 1, feather = false): Sim {
+export function makeBattleSim(contractId: string, seed: number, stats: BattleStats, call: RivalCall | null = null, scroll: SpellId | null = null, from = 1, feather = false, run?: StairRun): Sim {
   const posted = CONTRACT_BY_ID[contractId];
   // (Back on one near the end of the story, it isn't as gentle as it was for somebody new.)
   const contract = call?.job ? { ...posted, difficulty: Math.max(posted.difficulty, LATE_JOB) } : posted;
@@ -1522,8 +1537,14 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
     if (contractId === 'elderhay') arena.obstacles.push((battle.stump = { kind: 'part', x: 0, z: -60 * GROW, r: 5, h: 4.5, rot: 0, s: 1 }));
   }
   if (contractId === STAIR) {
-    battle.climb = makeClimb(from, stats.climber);
+    battle.climb = run ? resumed(run, stats.climber) : makeClimb(from, stats.climber);
     sim.player.lives += stats.climber?.life ?? 0;
+    if (run) {
+      // (With no fewer lives than anybody starts with, if it's going up again from one that kept.)
+      sim.player.lives = run.from > run.to ? Math.max(run.lives, sim.player.lives) : run.lives;
+      sim.player.hp = Math.max(1, boosted(battle.climb, stats).maxHp * run.hp);
+      Object.assign(battle, { kills: run.kills, loot: run.loot });
+    }
     battle.feed = [];
     sim.units = [];
     arena.ring = STAIR_R;
@@ -3579,6 +3600,9 @@ export function startAct(sim: Sim, id: string, element: Element, o: { x: number;
 /** The scripts whose blows are heavy enough to break ice: any weapon's heavy blow or one out of the air, and whatever the
     hammer and the gauntlets do. */
 const HEAVY_ACT = /^(heavy|air)\.|\.(hammer|gauntlets|axe|flail)$|^(hammer|gauntlets)/;
+
+/** Everything a weapon throws out ahead of it as it's swung: each lasts no longer than the swing. */
+const SWUNG = /^(arm|heavy|air|dash|blade\d|shade|charge|echo)(\.|$)/;
 
 /** What stands on the field has changed: work out afresh what's near where. */
 function regrid(arena: Arena) {
@@ -5706,6 +5730,67 @@ function startAttack(u: Unit, tx: number, tz: number, windup: number, swing = 0)
   u.yaw = Math.atan2(tx - u.x, tz - u.z);
 }
 
+/** The stones a spell's put up that are within arm's length of them (`more`), the nearest first. */
+const raisedBy = (sim: Sim, u: Unit, more: number) => {
+  const off = (o: Obstacle) => Math.hypot(o.x - u.x, o.z - u.z) - o.r - 0.45 * u.def.scale;
+  return coverNear(sim.arena, u.x, u.z).filter((o) => o.raised && !o.broken && off(o) < more).sort((a, b) => off(a) - off(b));
+};
+/** Striking one: a soldier takes a few blows at it, and anything the size of a boss puts its way through in one. */
+function hew(sim: Sim, u: Unit, dt: number) {
+  const o = u.hew!;
+  u.yaw = Math.atan2(o.x - u.x, o.z - u.z);
+  if ((u.timer -= dt) > 0) return;
+  const huge = u.def.kind === 'boss' || sim.battle?.hunt?.who === u;
+  if (!o.broken) {
+    for (const q of huge ? raisedBy(sim, u, 1.6) : [o]) damageObstacle(sim, q, huge ? Infinity : Math.max(u.damage, (q.maxHp ?? 0) * 0.25), u.x, u.z, false);
+    sim.cues.push({ type: 'sound', id: huge ? 'slam' : 'hit_heavy', x: o.x, z: o.z, reach: 40, vol: huge ? 0.8 : 0.4 });
+  }
+  u.hew = undefined;
+  u.stuck = 0;
+  u.state = 'recover';
+  u.timer = u.def.rate * 0.6;
+}
+/** Whoever's walking and getting nowhere (drawn back by a spell as fast as they come on, or up against something) stops
+    running on the spot: their feet are planted till they're getting somewhere again. */
+function plant(sim: Sim, dt: number) {
+  if (dt <= 0) return;
+  for (const u of sim.units) {
+    const { wasX = u.x, wasZ = u.z } = u;
+    [u.wasX, u.wasZ] = [u.x, u.z];
+    if (u.state === 'dead' || u.home || (u.every ?? 1) > 1 || u.air > 0 || u.down > 0 || !u.moving) {
+      u.gets = 1;
+      u.stuck = Math.max(0, (u.stuck ?? 0) - dt);
+      continue;
+    }
+    // (Counted along the way they're going: dragged off backwards isn't getting there. And with nowhere at all to put a
+    // foot, it's no better.)
+    const own = Math.hypot(u.vx, u.vz);
+    const got = own > 0.15 * u.def.speed ? ((u.x - wasX) * u.vx + (u.z - wasZ) * u.vz) / (own * own * dt) : 0;
+    const was = u.gets ?? 1;
+    u.gets = was + (Math.max(-1, Math.min(1, got)) - was) * Math.min(1, dt * 7);
+    if (u.gets < (u.stuck ? 0.5 : 0.3)) {
+      u.stuck = Math.min(1, (u.stuck ?? 0) + dt);
+      u.moving = false;
+      u.vx = u.vz = 0;
+    } else u.stuck = 0;
+  }
+}
+/** Hung up his bells: with Whiteout to hand and somebody worth bringing him out for close by, you can hear him. */
+const NEAR_HIM = 45;
+function distantBells(sim: Sim, stats: BattleStats, loadout: Loadout, dt: number) {
+  const p = sim.player;
+  const i = loadout.spells.indexOf('whiteout');
+  const at = i < 0 || p.spellCd[i] > 0 || p.mana < SPELLS.whiteout.mana * (1 - stats.thrift) || !present(p) ? undefined : sim.units.find((u) => u.team === 1 && u.state !== 'dead' && lord(u) && !beyond(sim, u) && Math.hypot(u.x - p.x, u.z - p.z) < NEAR_HIM);
+  if (!at) sim.bells = undefined;
+  else if ((sim.bells = (sim.bells ?? 1.2) - dt) <= 0) {
+    // (Somewhere behind whoever it's for, and never quite in the same place.)
+    const a = Math.atan2(at.x - p.x, at.z - p.z) + (sim.random() - 0.5) * 1.6;
+    for (let k = 0; k < 3; k++) sim.pealing = [...(sim.pealing ?? []), { at: sim.time + k * 0.42, x: p.x + Math.sin(a) * 30, z: p.z + Math.cos(a) * 30, vol: 0.34 - k * 0.09 }];
+    sim.bells = 15 + sim.random() * 5;
+  }
+  if (sim.pealing?.length) sim.pealing = sim.pealing.filter((b) => sim.time < b.at || (sim.cues.push({ type: 'sound', id: 'bell', x: b.x, z: b.z, reach: 90, vol: b.vol }), false));
+}
+
 /** A soldier's blow at another: which it is (and what's to follow), and what the other will do about it. */
 function openAttack(sim: Sim, u: Unit, t: Unit | 'player', tx: number, tz: number) {
   const more = COMBO[u.def.kind] ?? 0;
@@ -6044,7 +6129,7 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
       u.perch = undefined;
       u.wayAt = undefined;
       const s = freeSpot(arena, m.x + (sim.random() - 0.5) * 8, m.z + (sim.random() - 0.5) * 6, 0.5 * u.def.scale);
-      Object.assign(u, { x: s.x, z: s.z, hp: u.maxHp, state: 'move', timer: 0, slow: 0, burn: 0, target: null, dodge: 0, retreat: 0, fled: false, charge: 0, rally: RALLY_TIME });
+      Object.assign(u, { x: s.x, z: s.z, hp: u.maxHp, state: 'move', timer: 0, slow: 0, burn: 0, target: null, dodge: 0, retreat: 0, fled: false, charge: 0, rally: RALLY_TIME, sacked: false });
       u.y = arena.heightAt(u.x, u.z);
     }
     return;
@@ -6207,7 +6292,24 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
         return g;
       },
     });
-    if (busy) return done();
+    if (busy) {
+      u.hew = undefined;
+      return done();
+    }
+  }
+
+  // --- A wall raised against them, and no way round it so far: they go through it.
+  if (u.hew && u.state === 'windup') {
+    hew(sim, u, dt);
+    return done();
+  }
+  if ((u.stuck ?? 0) > 0.3 && u.state === 'move' && !u.def.ranged) {
+    const stone = raisedBy(sim, u, 0.9)[0];
+    if (stone) {
+      startAttack(u, stone.x, stone.z, WINDUP_TIME);
+      u.hew = stone;
+      return done();
+    }
   }
 
   // --- The Warlord, half beaten on a raid, calls up the dead.
@@ -7161,6 +7263,10 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
   }
   stepProjectiles(sim, stats, dt);
   stepField(sim, stats, dt);
+  if (b && !over) {
+    plant(sim, dt);
+    distantBells(sim, stats, loadout, dt);
+  }
   for (const e of sim.effects) e.age += dt;
   sim.effects = sim.effects.filter((e) => e.age < e.life);
 
@@ -7279,6 +7385,8 @@ function beginCut(sim: Sim, id: string, def: CutDef, element: Element, color: st
     .filter((u) => u === target || (!def.duel && Math.hypot(u.x - cx, u.z - cz) <= def.area + 0.45 * u.def.scale))
     .sort((a, b) => (a === target ? -1 : b === target ? 1 : Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz)))
     .slice(0, MAX_CAUGHT);
+  // (Whatever your weapon was in the middle of is over with: held still for all of this, it'd be left hanging in the air.)
+  sim.acts = sim.acts?.filter((a) => !SWUNG.test(a.id));
   sim.cut = {
     id,
     name: def.name,

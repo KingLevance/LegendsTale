@@ -5,9 +5,9 @@ import React, { memo, useEffect, useMemo, useState } from 'react';
 import { Animated, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { loadSoundSettings, playSfx, preloadSfx, readyVoices, setMusic } from '../audio/sound';
 import { voicesOf } from '../audio/voices';
-import { BattleHud, ExamHud, HubHud, MyDraw, Weighed } from '../components/Hud';
+import { BattleHud, ExamHud, HubHud, MyDraw } from '../components/Hud';
 import { MoveBanner } from '../components/MoveBanner';
-import { AfterPanel, KingPanel, LicensePanel, NotebookPanel, PetsPanel, PapersPanel, PayoutPanel, RookPanel, SkipPanel, StairPanel, StationPanel, StudyPanel, TowerPanel } from '../components/Panels';
+import { AfterPanel, KingPanel, LicensePanel, NotebookPanel, PetsPanel, PapersPanel, PayoutPanel, RookPanel, RunPanel, SkipPanel, StairPanel, StationPanel, StudyPanel, TowerPanel } from '../components/Panels';
 import { LodgePanel } from '../components/LodgePanel';
 import { GuestPanel, TuckPanel } from '../components/PetRoom';
 import { ReedPanel } from '../components/Dock';
@@ -23,7 +23,7 @@ import { BELL, EMBERS, NIGHT_IDS, RECORDS } from '../engine/records';
 import { CAUSE, LANTERN_ID, letterFor, storyOf, SUNDERING, towerOpen, vennWaiting } from '../engine/story';
 import { MAGIC } from '../engine/schools';
 import { resonanceOf, robeColorOf, seenAs } from '../engine/game';
-import type { Action, ContractDef, GameState } from '../engine/types';
+import type { Action, ContractDef, GameState, StairRun } from '../engine/types';
 import { useGame } from '../store/GameProvider';
 import { SPELL_ICON, weaponIcon } from '../ui/icons';
 import { LoadingScreen } from '../ui/LoadingScreen';
@@ -102,6 +102,8 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   const [telling, setTelling] = useState(false);
   // The exam: leaving it early, being asked about.
   const [leaving, setLeaving] = useState(false);
+  // The game was shut half way up the King's Stair: whether to go on with that, being asked about (once, on the way in).
+  const [back, setBack] = useState(() => !!state.hero.run);
   // (`first`: no license yet when it began.)
   const enter = (mode: Mode) => ({ id: Date.now() + Math.random(), first: state.hero.licensed === false, runtime: new WorldRuntime(mode, state, dispatch, visitDoor) });
   // One world at a time. If the last contract's pay slip is still waiting (the app was closed on it), it shows in Magacia.
@@ -196,9 +198,10 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
     setTimeout(() => setHeld((h) => (h === id ? null : h)), wait);
     Animated.timing(veil, { toValue: 0, duration: 450, delay: wait, useNativeDriver: NATIVE }).start(({ finished }) => finished && setCover(null));
   };
-  const accept = (c: ContractDef, other = false, from?: number) => {
+  const accept = (c: ContractDef, other = false, from?: number, run?: StairRun) => {
     // (A battle of its own every time, even one you walked out of and took again.)
-    const next: Mode = { kind: 'battle', contract: c.id, seed: (state.seed + state.outings * 7919 + c.tier * 101 + Math.floor(Math.random() * 1e6)) % 2147483647, other, from };
+    const next: Mode = { kind: 'battle', contract: c.id, seed: (state.seed + state.outings * 7919 + c.tier * 101 + Math.floor(Math.random() * 1e6)) % 2147483647, other, from, run };
+    setBack(false);
     setPanel(null);
     // Into the guild's portal (it pulls you in), then out of one over the fight.
     const pulled = runtime.depart(() => {
@@ -271,7 +274,8 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
     if (panel || wardrobe || notes || reading) playSfx('open');
   }, [panel, wardrobe, notes, reading]);
   useEffect(() => runtime.setState(dressed), [runtime, dressed]);
-  const paused = !!panel || wardrobe || notes || leaving || reading || held !== null || (mode.kind === 'hub' && !!payout);
+  const asking = back && !!state.hero.run && mode.kind === 'hub' && held === null && !hud.travel && !payout;
+  const paused = !!panel || asking || wardrobe || notes || leaving || reading || held !== null || (mode.kind === 'hub' && !!payout);
   useEffect(() => runtime.pose(wardrobe), [runtime, wardrobe]);
   // (For the stall log: what the interface has just done.)
   const cutting = !!hud.cut;
@@ -360,7 +364,6 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       {!talking && !telling && !heeding && <TouchControls key={`t${world.id}`} input={runtime.input} hud={hud.fishing ? { ...hud, wheel: 0, special: '' } : hud} spellIcons={hud.fishing ? NO_SPELLS : spellIcons} tags={hud.fishing ? undefined : tags} peekIcons={peekIcons} castIcon={hud.fishing ? 'rod_earth' : weaponIcon(STAFFS[staff])} calls={hud.fishing?.does === 'pull'} onTap={(x, y) => runtime.tap(x, y)} onLock={() => runtime.toggleLock()} onFlick={(side) => runtime.switchLock(side)} lookOnly={wardrobe} noFight={hud.unarmed || contract?.id === LANTERN_ID} noDash={hud.noDash} />}
       {hud.cut?.name ? <MoveBanner key={hud.cut.key} icon={hud.cut.icon} name={hud.cut.name} note={hud.cut.note} spell={hud.cut.spell} color={hud.cut.color} seconds={hud.cut.dur} hits={hud.cut.hits} dealt={hud.cut.dealt} total={hud.cut.total} /> : null}
       {hud.clash !== null && !hud.over ? <PushBack k={hud.clash} them={hud.rival?.name === SPEAKER.king.name ? 'EMERIC' : 'PERRIN'} icon={weaponIcon(STAFFS[staff])} onPush={() => runtime.pushBack()} /> : null}
-      {hud.scales && !hud.cut ? <Weighed scales={hud.scales} /> : null}
       {hud.cut && hud.drawn ? <MyDraw lot={hud.drawn} /> : null}
       {/* (Under the corner buttons, so the exam can still be left.) */}
       {heeding && !paused && !padHelp && !passed && !hud.cut && !hud.over && spoken?.who && (
@@ -415,6 +418,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       {panel?.id === 'venn' && <StudyPanel hero={state.hero} onView={(c) => runtime.attend(c)} dispatch={dispatch} onDone={() => setPanel(null)} />}
       {panel && LODGE_PANEL.has(panel.id) && <LodgePanel key={panel.id} at={panel.id as 'tansy'} hero={state.hero} onView={(c) => runtime.attend(c)} dispatch={dispatch} onDone={() => setPanel(null)} />}
       {panel && panel.id !== 'pet' && panel.id !== 'rook' && panel.id !== 'arbiter' && panel.id !== 'venn' && panel.id !== 'tuck' && panel.id !== 'reed' && !LODGE_PANEL.has(panel.id) && <StationPanel station={panel} state={state} dispatch={dispatch} onClose={() => setPanel(null)} onAccept={accept} onExam={() => go(examMode())} onTry={(id) => (setTrial({ staff: id }), setPanel(null))} />}
+      {asking && !panel && <RunPanel run={state.hero.run!} onGo={() => accept(CONTRACT_BY_ID[STAIR], false, state.hero.run!.from, state.hero.run)} onLater={() => setBack(false)} />}
       {leaving && !passed && <SkipPanel first={world.first} onStay={() => setLeaving(false)} onLeave={leaveExam} />}
       {passed && <LicensePanel hero={state.hero} first={world.first} onDone={() => go({ kind: 'hub' })} />}
       {hud.siege?.reading && !hud.over && <PapersPanel key={hud.siege.reading} which={hud.siege.reading} hero={state.hero} onDone={() => runtime.putAway()} />}

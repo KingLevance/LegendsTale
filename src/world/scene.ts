@@ -4158,7 +4158,8 @@ export class WorldScene {
       return;
     }
     if (!alive) {
-      v.deadFor += dt;
+      // (Not while something still has hold of him that isn't done with him.)
+      v.deadFor = u.sacked ? 9 : caught?.keeps ? Math.min(v.deadFor + dt, 1) : v.deadFor + dt;
       // The fallen lie a while, then sink away.
       const gone = !ch || v.deadFor > 3.2;
       body.root.visible = !gone;
@@ -4171,7 +4172,7 @@ export class WorldScene {
             v.fall = { way: u.uid % 3 === 0 ? 'crumple' : u.uid % 3 === 1 && toYou < dist * 0.5 ? 'spun' : toYou < -dist * 0.4 ? 'crumple' : 'back', t: 0 };
             ch.whole('Idle', 1, true);
           } else if (v.floored === 2 && v.fall) v.fall = { way: 'crumple', t: LANDS.crumple * 0.4 }; // (half-way up: down again)
-          else if (!v.fall) {
+          else if (!v.fall && !caught?.keeps) { // (what has hold of him sees to how he falls)
             ch.whole(u.uid % 2 ? 'Death_B' : 'Death_A', 0.8, true);
             ch.jolt(-1.6, u.uid % 2 ? 0.5 : -0.5);
           }

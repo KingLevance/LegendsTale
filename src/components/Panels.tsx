@@ -6,7 +6,7 @@ import { Press as Pressable, Scroll as ScrollView, Shown } from '../ui/Press';
 import { CONTRACT_BY_ID, EXAM, FREE_GEAR, NATIONS, OUTFITS, RANKS, SPELLS, spellWords, STAFFS, STIPEND } from '../engine/content';
 import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, PICKING, STAMP, SUMMONS, WHOLE } from '../engine/after';
 import { clueOn, boardTab, type BoardTab, nextUp, oldHunts, openContracts, storyContracts } from '../engine/board';
-import { type BoonId, BOONS, payFor, REST, STAIR, startFrom, SUMMIT, TOP_GOLD } from '../engine/climb';
+import { type BoonId, BOONS, payFor, STAIR, startFrom, SUMMIT, TOP_GOLD, upAgain } from '../engine/climb';
 import { inFormOf, rarityOf } from '../engine/rarity';
 import { isForged, perksOf, powerOf } from '../engine/stairgifts';
 import { trackedGoal } from '../engine/goal';
@@ -23,7 +23,7 @@ import { HOSTED, hostSays } from '../engine/lodge';
 import { FOUND, HAND, MATCHED, NIGHT_IDS, nightKind, pagesFor, RECORDS, STONES } from '../engine/records';
 import { playSfx } from '../audio/sound';
 import { CAUSED, CHOICE, choosing, LANTERN_ID, CLUES, climbing, type Clue, comparing, GATE, gateReady, NOTES, type Path, picking, plazaTalk, REVEAL, RISING, type Said, type Voice, SALLOW, sallowScroll, sallowWaiting, SETTLED_GOLD, storyGoal, storyOf, SUNDERING, heirWaiting, vennHas, vennSays, vennWaiting } from '../engine/story';
-import type { Action, ContractDef, Element, GameState, Hero, OutfitId, Payout, SpellDef, StaffId } from '../engine/types';
+import type { Action, ContractDef, Element, GameState, Hero, OutfitId, Payout, SpellDef, StaffId, StairRun } from '../engine/types';
 import { Icon, Signed } from '../ui/Icon';
 import { OUTFIT_ICON, SPELL_ICON, stationIcon, weaponIcon } from '../ui/icons';
 import { Amount, Art, Book, Button, type ButtonKind, CountUp, Enter, page as leaf, Plate, Rays, Ribbon, Rule, Scrim, Sheet, Speech, Tabs } from '../ui/kit';
@@ -341,7 +341,7 @@ function LadderWindow({ hero, onClose }: { hero: Hero; onClose: () => void }) {
 }
 
 /** One contract on the board. */
-function ContractRow({ hero, c, next = false, peace, onAccept }: { hero: Hero; c: ContractDef; next?: boolean; peace: boolean; onAccept: (c: ContractDef, other?: boolean, from?: number) => void }) {
+function ContractRow({ hero, c, next = false, peace, onAccept }: { hero: Hero; c: ContractDef; next?: boolean; peace: boolean; onAccept: (c: ContractDef, other?: boolean, from?: number, run?: StairRun) => void }) {
   const story = storyOf(hero);
   const picked = !story.helped && jobOf(story.choice, story.pick);
   const lock = contractLock(hero, c);
@@ -350,8 +350,11 @@ function ContractRow({ hero, c, next = false, peace, onAccept }: { hero: Hero; c
   const best = hero.grades?.[c.id];
   const night = NIGHT_IDS.includes(c.id);
   const stair = c.id === STAIR;
-  const top = hero.stair ?? 0;
-  const from = perksOf(hero).key ? top + 1 : startFrom(top);
+  const { run, rest } = stair ? hero : {};
+  const top = Math.max(hero.stair ?? 0, rest?.to ?? 0, run?.to ?? 0);
+  // (From the highest that's kept, with what they had there. Before any were kept, it's with things dealt out for it.)
+  const from = Math.max(perksOf(hero).key ? (hero.stair ?? 0) + 1 : startFrom(hero.stair ?? 0), (rest?.to ?? 0) + 1);
+  const kept = rest && rest.to + 1 >= from ? upAgain(rest) : undefined;
   const who = c.from ?? (c.enemy ? `${NATIONS[c.employer].name} vs ${NATIONS[c.enemy].name}` : `For the ${NATIONS[c.employer].name}`);
   return (
     <Row
@@ -368,8 +371,9 @@ function ContractRow({ hero, c, next = false, peace, onAccept }: { hero: Hero; c
       description={picked && c.id === picked.id ? picked.means : c.id !== SUNDERING || !story.revealed ? c.description : story.settled ? CHOICE[story.choice!].settled.text : story.caused ? CHOICE[story.choice!].posted : 'This went up this morning, for a war nobody’s started yet. You’ve seen the other copy.'}
     >
       {c.id === SUNDERING && story.settled && <Btn label="The other road" onPress={() => onAccept(c, true)} />}
-      {lock ? <Signed name="lock" style={styles.locked}>{lock}</Signed> : <Btn label={stair ? (top >= REST ? 'From step 1' : 'Go up') : wins && c.hunt ? 'Go again' : 'Accept'} kind="primary" onPress={() => onAccept(c)} />}
-      {stair && !lock && top >= REST && <Btn label={`From step ${from}`} kind="primary" onPress={() => onAccept(c, false, from)} />}
+      {lock ? <Signed name="lock" style={styles.locked}>{lock}</Signed> : <Btn label={stair ? (from > 1 || run ? 'From step 1' : 'Go up') : wins && c.hunt ? 'Go again' : 'Accept'} kind="primary" onPress={() => onAccept(c)} />}
+      {stair && !lock && from > 1 && <Btn label={`From step ${from}`} kind={run ? undefined : 'primary'} onPress={() => onAccept(c, false, from, kept)} />}
+      {run && !lock && <Btn label={`Pick up at step ${run.to + 1}`} kind="primary" onPress={() => onAccept(c, false, run.from, run)} />}
     </Row>
   );
 }
@@ -448,6 +452,19 @@ export function SkipPanel({ first, onStay, onLeave }: { first: boolean; onStay: 
       <View style={styles.pair}>
         <Btn label="Keep going" kind="primary" size={40} onPress={onStay} />
         <Btn label="Leave" size={40} onPress={onLeave} />
+      </View>
+    </Ask>
+  );
+}
+
+/** Back after the game was shut with a run up the King's Stair unfinished. */
+export function RunPanel({ run, onGo, onLater }: { run: StairRun; onGo: () => void; onLater: () => void }) {
+  return (
+    <Ask title="You were on the King’s Stair">
+      <Text style={styles.askText}>{`You’d won step ${run.to}. You can go on from there with everything you had. If you leave it for now, it’ll be waiting at the Contract Board.`}</Text>
+      <View style={styles.pair}>
+        <Btn label={`Pick up at step ${run.to + 1}`} kind="primary" size={40} onPress={onGo} />
+        <Btn label="Not now" size={40} onPress={onLater} />
       </View>
     </Ask>
   );

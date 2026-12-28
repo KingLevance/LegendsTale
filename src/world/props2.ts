@@ -114,7 +114,7 @@ export function lookFor(kind: PropKind, lent: Lent): Look | null {
   if (kind === 'snowkin' || kind === 'drift' || kind === 'snowball' || kind === 'snowstar' || kind === 'snowburst') return lookFor24(kind);
   if (kind === 'northlight' || kind === 'northtrail') return lookFor29(kind);
   if (kind === 'quicksand') return lookFor30(kind);
-  if (kind === 'sack' || kind === 'snowarm') return lookFor31(kind);
+  if (kind === 'sack' || kind === 'coal' || kind === 'snowarm') return lookFor31(kind);
   if (kind === 'phoenix' || kind === 'firebird' || kind === 'emberdusk' || kind === 'cloudsea' || kind === 'quills' || kind === 'stoop' || kind === 'firewall') return lookFor25(kind);
   if (kind === 'kingtower' || kind === 'kingsteps' || kind === 'kingtop' || kind === 'stairsky' || kind === 'echostone') return lookForStair(kind);
   if (kind === 'stairecho') return lookForEcho(kind);

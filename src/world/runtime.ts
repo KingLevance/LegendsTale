@@ -26,7 +26,7 @@ import type { Fit } from '../engine/affinity';
 import { PET_KINDS, type PetKind, petWith } from '../engine/pets';
 import { petsIn } from '../engine/petroom';
 import { SPELL_ICON, weaponIcon } from '../ui/icons';
-import type { Action, ContractDef, Element, GameState, Hero, Loadout, SpellId } from '../engine/types';
+import type { Action, ContractDef, Element, GameState, Hero, Loadout, SpellId, StairRun } from '../engine/types';
 import { DESK_Z, doorOf, HALL_R, NEIGHBOR, type Station, VENN_AT } from './arena';
 import { CHARGE_FULL } from './arms2';
 import { BLOODS, LOT, type Blood } from './blood';
@@ -50,7 +50,7 @@ import { bringPet, closeTo, fedPet, fuss, setWaiting, aimTarget, dashesLeft, dep
 /** What's marked, on the way to your desk, or Perrin's door, or Mrs. Tansy: Lantern House itself, and then whatever's in it. */
 const indoorsAt = (who?: string): Record<string, 'step'> => (who === 'tansy' ? { lodge: 'step', tansy: 'step' } : who === 'desk' ? { lodge: 'step', mine: 'step', desk: 'step' } : who === 'door' ? { lodge: 'step', door: 'step' } : who === 'study' ? { lodge: 'step', study: 'step', host: 'step' } : who === 'tuck' ? { lodge: 'step', petroom: 'step', tuck: 'step' } : {});
 
-export type Mode = { kind: 'hub'; from?: Element | 'tower' | 'lodge' } | { kind: 'lodge'; from?: 'room' | 'study' | 'pets' } | { kind: 'pets' } | { kind: 'room' } | { kind: 'study' } | { kind: 'school'; school: Element } | { kind: 'tower' } | { kind: 'exam'; seed: number } | { kind: 'battle'; contract: string; seed: number; other?: boolean; from?: number };
+export type Mode = { kind: 'hub'; from?: Element | 'tower' | 'lodge' } | { kind: 'lodge'; from?: 'room' | 'study' | 'pets' } | { kind: 'pets' } | { kind: 'room' } | { kind: 'study' } | { kind: 'school'; school: Element } | { kind: 'tower' } | { kind: 'exam'; seed: number } | { kind: 'battle'; contract: string; seed: number; other?: boolean; from?: number; run?: StairRun };
 
 /** What the HUD shows, read a few times a second. */
 /** Whether the frame-rate readout is showing: tap the health panel in battle to bring it up or put it away. */
@@ -305,7 +305,7 @@ export class WorldRuntime {
     this.stats = battleStats(state.hero);
     this.loadout = state.hero.loadout;
     this.view = { ...this.loadout, spells: [null, null, null] };
-    this.sim = mode.kind === 'hub' ? makeHubSim(this.stats, rookInTown(state.hero), mode.from, anew(), hobAbout(state.hero, rankOf(state.hero.renown))) : mode.kind === 'school' ? makeSchoolSim(this.stats, mode.school, anew()) : mode.kind === 'tower' ? makeTowerSim(this.stats, seated(state.hero), anew()) : mode.kind === 'lodge' ? makeLodgeSim(this.stats, !state.hero.housed && rookInTown(state.hero), mode.from, anew()) : mode.kind === 'room' ? makeRoomSim(this.stats, anew()) : mode.kind === 'study' ? makeStudySim(this.stats, anew()) : mode.kind === 'pets' ? makePetroomSim(this.stats, anew()) : mode.kind === 'exam' ? makeExamSim(mode.seed, this.stats) : makeBattleSim(mode.contract, mode.seed, this.stats, rivalFor(state.hero, mode.contract, mode.seed, mode.other), scrollFor(state.hero, mode.contract, mode.seed), mode.from, !mode.other && hangsAt(state.hero, mode.contract));
+    this.sim = mode.kind === 'hub' ? makeHubSim(this.stats, rookInTown(state.hero), mode.from, anew(), hobAbout(state.hero, rankOf(state.hero.renown))) : mode.kind === 'school' ? makeSchoolSim(this.stats, mode.school, anew()) : mode.kind === 'tower' ? makeTowerSim(this.stats, seated(state.hero), anew()) : mode.kind === 'lodge' ? makeLodgeSim(this.stats, !state.hero.housed && rookInTown(state.hero), mode.from, anew()) : mode.kind === 'room' ? makeRoomSim(this.stats, anew()) : mode.kind === 'study' ? makeStudySim(this.stats, anew()) : mode.kind === 'pets' ? makePetroomSim(this.stats, anew()) : mode.kind === 'exam' ? makeExamSim(mode.seed, this.stats) : makeBattleSim(mode.contract, mode.seed, this.stats, rivalFor(state.hero, mode.contract, mode.seed, mode.other), scrollFor(state.hero, mode.contract, mode.seed), mode.from, !mode.other && hangsAt(state.hero, mode.contract), mode.run);
     if (testing(state.hero)) this.sim.lots = 0;
     this.pets(state.hero);
     this.kit(state.hero);
@@ -721,7 +721,7 @@ export class WorldRuntime {
         if (this.sim.fish) this.sim.fish.got = what;
         this.dispatch({ type: 'caught', what });
       } else if (e.type === 'scroll') this.dispatch({ type: 'foundScroll', id: e.id });
-      else if (e.type === 'stepWon') this.dispatch({ type: 'stepWon', step: e.step });
+      else if (e.type === 'stepWon') this.dispatch({ type: 'stepWon', step: e.step, run: e.run });
       else if (e.type === 'recalled') this.dispatch({ type: 'recalled' });
       else if (e.type === 'watch') {
         this.watch = { x: e.x, z: e.z, time: 1.5 };

@@ -8,6 +8,7 @@ import { makeInput } from '../input';
 import { propsOf } from '../ready';
 import { makeBattleSim, step } from '../sim';
 import { GRUDGE, freshSnow, LIES, melt, MELTS, SNOW_REACH, SNOW_TIERS, snowComes, snowCount, snowTier } from '../snowfield';
+import { KRAMPUS, posedAt, TAKES } from '../krampusway';
 import { LINES, LONG, Score, shineAt, YETI } from '../snowway';
 
 const { readFileSync } = jest.requireActual<{ readFileSync(path: string, as: string): string }>('fs');
@@ -116,7 +117,7 @@ describe('Whiteout', () => {
   it('has them move from place to place without a jump', () => {
     for (const [kind, line] of Object.entries(LINES)) {
       const score = new Score(line);
-      expect(line[line.length - 1][0]).toBeLessThanOrEqual(LONG[kind as keyof typeof LONG] + 0.01);
+      expect(line[line.length - 1][0]).toBeLessThanOrEqual((kind === 'krampus' ? posedAt(KRAMPUS.end + TAKES, true) : LONG[kind as keyof typeof LONG]) + 0.01); // (he has another ending kept after his own)
       const names = new Set(line.flatMap(([, p]) => Object.entries(p).flatMap(([k, v]) => (Array.isArray(v) ? v.map((_, i) => [k, i] as const) : [[k, -1] as const]))));
       for (const [k, i] of names)
         // (Its head is on or it's off.)

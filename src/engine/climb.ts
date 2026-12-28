@@ -4,7 +4,7 @@
 
    This is who's on each step, what they say, what you can be given, and what it pays. How it's fought is in
    world/climb.ts (and what each of them does besides, in world/hunt.ts). How people talk is in STORY.md. */
-import type { HuntDef, HuntMove } from './types';
+import type { HuntDef, HuntMove, StairRun } from './types';
 
 export const STAIR = 'stair';
 
@@ -150,6 +150,11 @@ export function offerOf(have: BoonId[], lives: number, random: () => number, n =
 /** Once you've won five steps you needn't start from the bottom again. */
 export const REST = 5;
 export const startFrom = (best: number) => Math.floor(best / REST) * REST + 1;
+/** Going up again from one that kept: from the step after it, with whatever they had there, on their feet and with no fewer
+    lives than anybody starts with. (What they won on the way to it has been paid for.) */
+export const upAgain = (r: StairRun): StairRun => ({ ...r, from: r.to + 1, hp: 1, kills: 0, loot: 0 });
+/** Whether a step keeps (they all do, for whoever's got the key: see stairgifts.ts). */
+export const keeps = (step: number, key = false) => key || step % REST === 0;
 /** Whoever starts part-way up is given this many things to begin with. */
 export const owedAt = (from: number) => Math.floor(((from - 1) * 3) / REST);
 /** ...and picks this many of them, at the most: nobody wants to choose sixty times before they've begun. The rest are dealt

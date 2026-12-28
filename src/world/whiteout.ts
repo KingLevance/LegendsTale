@@ -8,7 +8,7 @@ import {
 import { defineMove, setBoss } from './moves';
 import { HUNG } from './moves8';
 import { audience, krampus, roomFor } from './krampus';
-import { KRAMPUS_LASTS, krampusPace } from './krampusway';
+import { KRAMPUS, KRAMPUS_LASTS, krampusPace } from './krampusway';
 import { freshSnow, GRUDGE, lord, SNOW_REACH, SNOW_TIERS, snowComes, snowCount, snowTier, snowWorth, track } from './snowfield';
 import { LONG, MAN, OLD, shineAt, TALL, TUSKS, WOLF, YETI } from './snowway';
 import { type Beat, flow, REST as EASE, type Stance } from './stance';
@@ -120,7 +120,7 @@ function whiteout() {
   const back = f0 ? D - far : 0;
   const [fx, fz] = [c.px + sx * D, c.pz + cz * D];
   const s = t - OP.stir;
-  if (boss) c.pace = krampusPace(s);
+  if (boss) c.pace = c.mem[4] && s > KRAMPUS.lift ? 1.2 : krampusPace(s);
 
   const X = (x: number, z: number) => fx + cz * x + sx * z;
   const Z = (x: number, z: number) => fz - sx * x + cz * z;

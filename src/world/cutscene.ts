@@ -10,6 +10,7 @@ import { emptyFeel, emptyProps } from './cutaway';
 import { CardSprite, FxCards } from './fxkit';
 import { groundIs } from './lie';
 import type { Glow, Lighting } from './lighting';
+import { fireTail, STONE, stoneMat } from './meteor';
 import { lookFor } from './props2';
 import { terrain } from './props3';
 import { styleOf } from './sigil';
@@ -194,7 +195,6 @@ function setFlow(m: THREE.ShaderMaterial, color: THREE.ColorRepresentation, alph
   m.uniforms.uAlpha.value = alpha;
   m.uniforms.uLen.value = len;
 }
-const TAIL = new THREE.ConeGeometry(1, 1, 20, 1, true).rotateX(Math.PI).translate(0, 0.5, 0); // wide at its base, to a point
 const ICE = new THREE.IcosahedronGeometry(1, 1);
 /** A blade: a long diamond, widest near its hilt, flat across. */
 const BLADE = (() => {
@@ -212,22 +212,6 @@ const GUARD = (() => {
   const g = new THREE.OctahedronGeometry(1, 0);
   const pos = g.attributes.position;
   for (let i = 0; i < pos.count; i++) pos.setXYZ(i, pos.getX(i) * 1.5, 0.08 + pos.getY(i) * 0.035, pos.getZ(i) * 0.16);
-  g.computeVertexNormals();
-  return g;
-})();
-/** A rock: a lump, no two faces alike. */
-const ROCK = (() => {
-  const g = new THREE.IcosahedronGeometry(1, 1);
-  const pos = g.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const z = pos.getZ(i);
-    // (The same push for the same corner, whichever face it's on.)
-    const n = Math.sin(Math.round(x * 7) * 12.9898 + Math.round(y * 7) * 78.233 + Math.round(z * 7) * 37.719) * 43758.5453;
-    const k = 0.78 + 0.4 * (n - Math.floor(n));
-    pos.setXYZ(i, x * k, y * k, z * k);
-  }
   g.computeVertexNormals();
   return g;
 })();
@@ -472,7 +456,7 @@ export class CutStage {
       if ((pr.kind === 'comet' || pr.kind === 'rock') && dt > 0) {
         const n2 = Math.min(6, Math.ceil(pr.r * 3));
         for (let k = 0; k < n2; k++)
-          P.emit({ x: pr.x, y: pr.y, z: pr.z, spread: pr.r * 1.4, life: 0.7, size: pr.r * 0.5, grow: 1.8, color: k % 2 ? '#ffffff' : pr.color, fadeTo: '#4a1a10', alpha: 0.9, drag: 2 });
+          P.emit({ x: pr.x, y: pr.y, z: pr.z, spread: pr.r * 1.4, life: 0.7, size: pr.r * 0.5, grow: 1.8, color: k % 2 ? (pr.kind === 'rock' ? '#ffcf8a' : '#ffffff') : pr.color, fadeTo: '#4a1a10', alpha: 0.9, drag: 2 });
       }
     };
     if (c) for (const pr of c.props) place(pr, c);
@@ -809,45 +793,31 @@ function beam(): Look {
   };
 }
 
+const back3 = new THREE.Vector3();
+const back4 = new THREE.Vector3();
 function comet(): Look {
   const g = new THREE.Group();
   const head = orb();
-  const tailMat = softMat(0, 1);
-  const coreTailMat = softMat(0, 2.2);
-  const tail = new THREE.Mesh(TAIL, tailMat);
-  const coreTail = new THREE.Mesh(TAIL, coreTailMat);
-  tail.renderOrder = coreTail.renderOrder = 4;
-  g.add(head.obj, tail, coreTail);
-  const d = new THREE.Vector3();
+  const tail = fireTail(0);
+  g.add(head.obj, tail.mesh);
   return {
     obj: g,
     pose(pr, t, camera, cut) {
       head.pose(pr, t, camera, cut);
       // The tail streams back, away from where it's going.
-      d.set(pr.x - pr.tx, pr.y - pr.ty, pr.z - pr.tz).normalize();
-      const L = pr.r * 9;
-      span(tail, pr.x, pr.y, pr.z, pr.x + d.x * L, pr.y + d.y * L, pr.z + d.z * L, pr.r * 1.05);
-      span(coreTail, pr.x, pr.y, pr.z, pr.x + d.x * L * 0.7, pr.y + d.y * L * 0.7, pr.z + d.z * L * 0.7, pr.r * 0.5);
-      setSoft(tailMat, pr.color, pr.a * 0.9);
-      setSoft(coreTailMat, '#fff4d8', pr.a);
+      tail.pose(pr.x, pr.y, pr.z, back3.set(pr.x - pr.tx, pr.y - pr.ty, pr.z - pr.tz), pr.r * 0.95, pr.r * 9, pr.color, pr.a * 0.95, t);
     },
   };
 }
 
-const back3 = new THREE.Vector3();
+/** (`k`: how long its tail is, if it's not to be the usual; `m`: how far the end of that's off the line of it, up or down.) */
 function rock(): Look {
   const g = new THREE.Group();
-  const mat = new THREE.MeshPhongMaterial({ color: '#2a1a14', emissive: '#ff5a1c', emissiveIntensity: 0.2, flatShading: true, shininess: 6 });
-  const stone = new THREE.Mesh(ROCK, mat);
-  const tailMat = softMat(0, 1);
-  const coreTailMat = softMat(0, 2.2);
-  const tail = new THREE.Mesh(TAIL, tailMat);
-  const coreTail = new THREE.Mesh(TAIL, coreTailMat);
-  tail.renderOrder = coreTail.renderOrder = 4;
+  const mat = stoneMat();
+  const stone = new THREE.Mesh(STONE, mat);
+  const tail = fireTail(1);
   const glowS = new CardSprite();
-  const flame = new CardSprite();
-  const blaze = new CardSprite();
-  g.add(stone, tail, coreTail, glowS.mesh, flame.mesh, blaze.mesh);
+  g.add(stone, tail.mesh, glowS.mesh);
   return {
     obj: g,
     pose(pr, t, camera) {
@@ -855,16 +825,9 @@ function rock(): Look {
       stone.scale.setScalar(pr.r);
       stone.rotation.set(t * 3.1, t * 2.3, t * 1.7);
       mat.emissive.set(pr.color);
-      // Its fire streams back, away from where it's going.
-      const d = back3.set(pr.x - pr.tx, pr.y - pr.ty, pr.z - pr.tz).normalize();
-      const L = pr.r * 11;
-      span(tail, pr.x, pr.y, pr.z, pr.x + d.x * L, pr.y + d.y * L, pr.z + d.z * L, pr.r * 1.3);
-      span(coreTail, pr.x, pr.y, pr.z, pr.x + d.x * L * 0.6, pr.y + d.y * L * 0.6, pr.z + d.z * L * 0.6, pr.r * 0.62);
-      setSoft(tailMat, pr.color, pr.a * 0.85);
-      setSoft(coreTailMat, '#fff0c0', pr.a);
-      glowS.show('light', pr.x, pr.y, pr.z, pr.r * 5.5, pr.color, pr.a * 0.9, camera, { hot: 0.6 });
-      flame.show('flame', pr.x + d.x * pr.r * 0.6, pr.y + d.y * pr.r * 0.6, pr.z + d.z * pr.r * 0.6, pr.r * 3.6, pr.color, pr.a * 0.9, camera, { rot: t * 5, hot: 0.8 });
-      blaze.show('light', pr.x + d.x * pr.r * 1.8, pr.y + d.y * pr.r * 1.8, pr.z + d.z * pr.r * 1.8, pr.r * 4.4, pr.color, pr.a * 0.9, camera, { book: 'blast', frame: (t * 22) % 9, rot: t * 2, hot: 0.9 });
+      const L = pr.k > 0 ? pr.k : pr.r * 11;
+      tail.pose(pr.x, pr.y, pr.z, back3.set(pr.x - pr.tx, pr.y - pr.ty, pr.z - pr.tz), pr.r * 1.05, L, pr.color, pr.a, t, 0, pr.m, 0);
+      glowS.show('light', pr.x, pr.y, pr.z, pr.r * 5, pr.color, pr.a * 0.22, camera, { hot: 0.2 });
     },
   };
 }
@@ -874,12 +837,10 @@ function shard(): Look {
   const mat = FLAT_ICE.clone();
   mat.emissiveIntensity = 0.8;
   const ice = new THREE.Mesh(CRYSTAL, mat);
-  const tailMat = softMat(0, 1.2);
-  const tail = new THREE.Mesh(TAIL, tailMat);
-  tail.renderOrder = 4;
+  const tail = fireTail(0);
   const glowS = new CardSprite();
   const glint = new CardSprite();
-  g.add(ice, tail, glowS.mesh, glint.mesh);
+  g.add(ice, tail.mesh, glowS.mesh, glint.mesh);
   return {
     obj: g,
     pose(pr, t, camera) {
@@ -896,9 +857,8 @@ function shard(): Look {
       mat.emissive.set(pr.color);
       mat.opacity = 0.92 * pr.a;
       const back = Math.min(L * 2.2, 8);
-      span(tail, bx, by, bz, bx - d.x * back, by - d.y * back, bz - d.z * back, pr.r * 0.9);
       // (`k`: hanging still, so with no tail to it.)
-      setSoft(tailMat, pr.color, pr.a * 0.55 * (1 - pr.k));
+      tail.pose(bx, by, bz, back4.copy(d).negate(), pr.r * 0.9, back, pr.color, pr.a * 0.6 * (1 - pr.k), t);
       glowS.show('light', pr.x, pr.y, pr.z, pr.r * 5 + L * 0.6, pr.color, pr.a * 0.55, camera, { hot: 0.5 });
       glint.show('glint', px, py, pz, pr.r * 3.2, '#ffffff', pr.a * (0.6 + 0.4 * Math.sin(t * 31)), camera, { rot: t * 3, hot: 1 });
     },

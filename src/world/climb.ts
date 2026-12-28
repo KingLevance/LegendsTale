@@ -10,6 +10,7 @@
    gets further up. The sim owns the world; this decides, and asks it through a `ClimbKit`. */
 import { type BoonId, dealt, lapOf, offerOf, owedAt, PICKS, ROUNDS, stepAt, STEPS, SUMMIT } from '../engine/climb';
 import type { Perks } from '../engine/stairgifts';
+import type { StairRun } from '../engine/types';
 import { battleStats, type BattleStats } from '../engine/game';
 import { RANKS } from '../engine/content';
 import { beats, card, defineAct, light, on, prop, seg, shake, sound, sparks, st } from './cutaway';
@@ -51,6 +52,10 @@ export function makeClimb(from: number, perks?: Perks): Climb {
   const owed = owedAt(from) + (perks?.head ?? 0);
   const pick = Math.min(owed, PICKS + (perks?.head ?? 0));
   return { at: from, from, stage: 'come', t: 0, boons: dealt(owed - pick), offer: [], picked: null, wide: perks?.wide ? 4 : 3, swaps: perks?.again ?? 0, rest: 0.4 + 0.1 * (perks?.rest ?? 0), owed: pick };
+}
+/** ...or going on with one from where it stood: that step's just been won, and there's something to pick for it. */
+export function resumed(run: StairRun, perks?: Perks): Climb {
+  return { ...makeClimb(run.from, perks), at: run.to, boons: [...run.boons], stage: 'won', t: TOPPED, swaps: run.swaps, owed: 0 };
 }
 /** Steps won, this time up. */
 export const wonSteps = (c: Climb) => c.at - (c.stage === 'choose' || c.stage === 'rise' || c.stage === 'won' ? 0 : 1);

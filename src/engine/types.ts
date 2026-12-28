@@ -1,6 +1,7 @@
 /* Every type the game rules use. The engine is plain TypeScript with no React Native imports, so it runs under Jest
    as-is and the real-time world (src/world) can report what happens to it as Actions. */
 import type { Ending } from './after';
+import type { BoonId } from './climb';
 import type { BaitId, Catch, RodId, Tackle } from './fishing';
 import type { PetAge, PetKind, SnackId } from './pets';
 import type { Found } from './records';
@@ -318,6 +319,10 @@ export interface Hero {
   snacks?: Partial<Record<SnackId, number>>;
   /** The most steps of the King's Stair they've ever won (see climb.ts). */
   stair?: number;
+  /** A run up it that was never finished (the game was shut), as it stood when its last step was won: there to go on with.
+      And the highest one they've got to that keeps, the same way: they can always go up again from there. */
+  run?: StairRun;
+  rest?: StairRun;
   /** What they've had for it, by step: what it was, or 'gold' in place of it (see stairgifts.ts); and which of those
       they've not been shown on a pay slip yet. */
   gifts?: Record<number, string>;
@@ -401,6 +406,19 @@ export interface ContractResult {
   climb?: { from: number; to: number };
 }
 
+/** Going up the King's Stair, as it stands once step `to` is won (and nothing's been picked for it yet): what they've been
+    given, the lives they've left and how much of their health, and what they've done since `from`. */
+export interface StairRun {
+  from: number;
+  to: number;
+  boons: BoonId[];
+  lives: number;
+  hp: number;
+  swaps: number;
+  kills: number;
+  loot: number;
+}
+
 /** How a contract was fought: the harm you did (and the most in one blow), the harm you took, how often you fell, and
     the seconds you fought (from landing to the end, special moves aside). */
 export interface BattleReport {
@@ -482,7 +500,7 @@ export type Action =
   | { type: 'buySpell'; id: SpellId }
   | { type: 'foundScroll'; id: SpellId }
   /** A step of the King's Stair won, while you're still up there; and whatever's owed you for steps won long since. */
-  | { type: 'stepWon'; step: number }
+  | { type: 'stepWon'; step: number; run?: StairRun }
   | { type: 'claimStair' }
   /** Who's to come along (nobody: null); and something to eat, for one of them. */
   | { type: 'pet'; id: PetKind | null }

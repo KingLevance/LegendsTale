@@ -1,6 +1,7 @@
 /* Holds every mage kept on the device, and which of them is being played, in React state; runs actions through the engine's
    reducer, and autosaves whoever's being played. */
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import { newGame, reduce } from '../engine/game';
 import { clearSave, loadAll, playSlot, saveGame, SLOTS } from '../engine/save';
 import type { Action, GameState, School } from '../engine/types';
@@ -63,6 +64,11 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     due.current = { slot, state, timer: setTimeout(flush, 1500) };
   }, [state, slot, flush]);
   useEffect(() => flush, [flush]);
+  // (Put away in the middle of something, it may never be let finish.)
+  useEffect(() => {
+    const on = AppState.addEventListener('change', (s) => void (s !== 'active' && flush()));
+    return () => on.remove();
+  }, [flush]);
 
   const dispatch = useCallback((action: Action) => {
     setKept((k) => (k.saves[k.slot] ? put(k, reduce(k.saves[k.slot]!, action)) : k));

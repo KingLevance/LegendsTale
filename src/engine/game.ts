@@ -10,13 +10,13 @@ import { BELL, EMBERS, FOUND, NIGHT_IDS, RECORDS } from './records';
 import { ENOUGH, hangsAt, PELL_GOLD, pellScroll, pellWaiting, PLACES } from './feather';
 import { CAUSE, CHOICE, choosing, climbing, comparing, following, GATE, LANTERN_ID, heirWaiting, letterFor, isCause, nightNow, picking, RISING, sallowScroll, sallowWaiting, SETTLED_GOLD, storyGoal, storyOf, SUNDERING, vennWaiting } from './story';
 import { setTesting, testing, whileTesting } from './testing';
-import { payFor, STAIR, STEPS, TOP_GOLD } from './climb';
+import { keeps, payFor, STAIR, STEPS, TOP_GOLD } from './climb';
 import { forgedBy, gainsOf, giftAt, giftGold, giftWords, MARK_POWER, marksOf, owedGifts, type Perks, perksOf, powerOf, purseOf, TOP } from './stairgifts';
 import { noticed, shown } from './bag';
 import { CONTRACT_BY_ID, CONTRACTS, DASH_BACK, DASH_EASE, DASHES, FREE_GEAR, MAX_LEVEL, OUTFITS, PERKS, RANKS, SCHOOLS, SPELL_LEVEL, SPELLS, STAFFS, STIPEND, TITHE } from './content';
 import { betterGrade, gradeOf } from './grade';
 import { rng } from './rng';
-import type { Loadout, TitleId, TrailId, OutfitDef, SpellId, StaffDef, Action, Appearance, BattleReport, ContractDef, ContractResult, Element, GameState, Hero, Payout, School } from './types';
+import type { StairRun, Loadout, TitleId, TrailId, OutfitDef, SpellId, StaffDef, Action, Appearance, BattleReport, ContractDef, ContractResult, Element, GameState, Hero, Payout, School } from './types';
 
 const LOG_LIMIT = 30;
 
@@ -253,6 +253,16 @@ function claim(hero: Hero, to: number): Hero {
   return hero;
 }
 /** ...and what the log says about those. */
+/** The run they're on, written down as a step's won; and up as high as this, it keeps. (One that was never finished, and
+    has been left for this, is paid for first.) */
+function noteRun(state: GameState, run: StairRun): GameState {
+  const old = state.hero.run;
+  if (old && (old.from !== run.from || old.to >= run.to)) state = { ...state, hero: settle(state, CONTRACT_BY_ID[STAIR], false, old.kills, old.loot, undefined, old).hero };
+  const { hero } = state;
+  const { rest } = hero;
+  const higher = !rest || run.to > rest.to || (run.to === rest.to && run.boons.length >= rest.boons.length);
+  return { ...state, hero: { ...hero, run, ...(higher && keeps(run.to, !!perksOf(hero).key) && { rest: run }) } };
+}
 const claimed = (hero: Hero, steps: number[]) => (steps.length > 4 ? [`Took ${steps.length} things won on the King’s Stair, up to step ${steps[steps.length - 1]}.`] : steps.map((n) => `Step ${n} of the King’s Stair: ${hero.gifts![n] === 'gold' ? `${giftGold(n)} gold` : giftWords(giftAt(hero, n)!).name}.`));
 
 /** The scroll someone on the other side is carrying on this contract, if anyone is: a spell you don't know, and it may
@@ -427,6 +437,7 @@ function act(state: GameState, action: Action): GameState {
       return withLog({ ...state, hero: learn(hero, action.id) }, `Learned ${SPELLS[action.id].name} from a scroll.`);
     case 'stepWon':
     case 'claimStair': {
+      if (action.type === 'stepWon' && action.run) return reduce(noteRun(state, action.run), { type: 'stepWon', step: action.step });
       // (What's owed for steps won before there was anything on them comes with the first of either.)
       let next = claim(hero, Math.max(hero.stair ?? 0, action.type === 'stepWon' ? action.step : 0));
       const fresh = (next.newGifts ?? []).slice(hero.newGifts?.length ?? 0);
@@ -586,6 +597,9 @@ function act(state: GameState, action: Action): GameState {
       const last = action.result.scroll;
       if (last && !hero.spells.includes(last)) state = reduce(state, { type: 'foundScroll', id: last });
       const { hero: paid, payout } = settle(state, c, action.result.victory, Math.max(0, action.result.kills), Math.max(0, action.result.loot), action.result.report, action.result.climb);
+      // (That's the end of that run. One left unfinished before it is still there.)
+      const { climb } = action.result;
+      if (climb && paid.run?.from === climb.from && paid.run.to <= climb.to) delete paid.run;
       const told = tell(paid, c.id, action.result.victory, action.result);
       // (It's been hung up, however the fight went.)
       if (action.result.feather && hangsAt(told.hero, c.id)) {

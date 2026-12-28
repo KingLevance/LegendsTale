@@ -5,7 +5,8 @@ import { battleStats } from '../../engine/game';
 import type { Loadout } from '../../engine/types';
 import { hisHeight } from '../krampus';
 import { GRUDGE } from '../snowfield';
-import { bossAt, F, KRAMPUS as K, krampusAt, STOMPS, treadAt } from '../krampusway';
+import { bossAt, F, KRAMPUS as K, krampusAt, posedAt, STOMPS, takenAt, TAKE, TAKES, treadAt } from '../krampusway';
+import { LINES, type Pose, Score, SPRUNG } from '../snowway';
 import { makeInput } from '../input';
 import { makeBattleSim, step } from '../sim';
 
@@ -135,6 +136,30 @@ describe('Krampus', () => {
       if (off < nearest) [nearest, y] = [off, him.y];
     }
     expect(y).toBeGreaterThan(3);
+  });
+
+  it('takes home a boss that was finished by it: into the sack, and nothing left lying there', () => {
+    const { foes, seen } = thrown(3, 12, 2.4, 1);
+    expect([foes[0].state, foes[0].sacked]).toEqual(['dead', true]);
+    // (And it goes on for as long as that takes; with one that isn't, it doesn't.)
+    const other = thrown(3);
+    expect(other.foes[0].sacked).toBeFalsy();
+    expect(seen[seen.length - 1].s - other.seen[other.seen.length - 1].s).toBeGreaterThan(TAKES - 0.6);
+    // (In at the neck of it, and small enough to go.)
+    expect(takenAt(K.lift + TAKE.in).size).toBeLessThan(0.15);
+  });
+
+  it('there’s somewhere for every joint of him to be, the whole way through, either way it goes', () => {
+    const score = new Score(LINES.krampus, SPRUNG.krampus);
+    const lost: string[] = [];
+    for (const taken of [false, true])
+      for (let t = 0; t < K.end + (taken ? TAKES : 0); t += 1 / 60) {
+        const at = posedAt(t, taken);
+        for (const n of ['tip', 'hips', 'spine', 'chest', 'head', 'r', 'l', 'hr', 'hl', 'fl', 'fr', 'go'] as (keyof Pose)[]) for (const i of [0, 1, 2]) if (!Number.isFinite(score.of(n, i, at))) lost.push(`${n}${i} ${t.toFixed(2)}`);
+        for (const n of ['y', 'run', 'tall', 'jaw', 'hold', 'flare'] as (keyof Pose)[]) if (!Number.isFinite(score.get(n, at))) lost.push(`${n} ${t.toFixed(2)}`);
+        if (!Object.values(krampusAt(t, taken)).every(Number.isFinite)) lost.push(`where ${t.toFixed(2)}`);
+      }
+    expect(lost).toEqual([]);
   });
 
   it('is the bigger of the two, but not by much', () => {

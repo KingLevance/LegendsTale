@@ -46,7 +46,7 @@ export const KRAMPUS = {
   lift: 17.7,
   glance: 18.2,
   away: 18.65,
-  end: 19.35,
+  end: 19.95,
 };
 const K = KRAMPUS;
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -205,7 +205,8 @@ export function bossAt(s: number): Spot & { spin: number } {
   return { x, z, y, yaw: e, spin };
 }
 /** Him; `gone`: how far he's gone on his feet; `step`: how much of him isn't there (1: he's between one place and the next). */
-export function krampusAt(s: number): Spot & { gone: number; step: number } {
+export function krampusAt(at: number, taken = false): Spot & { gone: number; step: number } {
+  const s = homeAt(at, taken);
   const away = Math.atan2(-F[0], -F[1]);
   const out = (at: number) => seg(s, at - 0.09, at + 0.03);
   const come = (at: number) => 1 - seg(s, at, at + 0.12);
@@ -245,8 +246,80 @@ export function krampusAt(s: number): Spot & { gone: number; step: number } {
   const from = on(UP, F, STOOD);
   const k = seg(s, K.dash, K.bag);
   const [x, z] = between(from, BAG, k);
-  return { x, z, y: 4 * 4.3 * k * (1 - k), yaw: veer(veer(away, facing(from, BAG), seg(s, K.rise, K.dash)), SET_YAW, seg(s, K.dash + 0.25, K.bag)), gone: 0, step: out(K.away) };
+  // (Round to the boss, to see to him; and back.)
+  const sees = taken ? soft(seg(at, K.lift, K.lift + 0.22)) * (1 - soft(seg(at, K.lift + TAKE.still + 0.1, K.lift + TAKES + 0.15))) : 0;
+  const yaw = veer(veer(away, facing(from, BAG), seg(s, K.rise, K.dash)), SET_YAW, seg(s, K.dash + 0.25, K.bag));
+  return { x, z, y: 4 * 4.3 * k * (1 - k), yaw: yaw + (TO_HIM - SET_YAW) * sees, gone: 0, step: out(K.away) };
 }
+
+/* What becomes of the boss, if that last blow was the end of him: he goes in the sack. Krampus has it down on its side with the
+   neck of it open, what's in there reaches out for him, and in he goes, feet first; it's pulled to, it kicks, it's shaken, and it
+   doesn't kick any more. All of that comes in between his getting back to it (K.lift) and his picking it up. */
+export const TAKE = { reach: 0.28, grip: 0.62, pull: 0.78, in: 1.42, shut: 1.52, kick: 1.72, kick2: 2.02, shake: 2.3, still: 2.46 };
+export const TAKES = 2.85;
+/** (His own poses for it come after the rest, on the one line.) */
+const TOOK = K.end + 3;
+/** Where he is in his poses, and how far on in the rest of it: `s` is by the clock. */
+export const posedAt = (s: number, taken: boolean) => (taken && s > K.lift ? TOOK + s - K.lift : s);
+export const homeAt = (s: number, taken: boolean) => (taken && s > K.lift ? Math.max(K.lift, s - TAKES) : s);
+/** The way he turns to do it, and where that puts the sack. */
+const TO_HIM = 1.35;
+export const MOUTH: At = [BAG[0] + 0.95 * Math.sin(TO_HIM) - 1.0 * Math.cos(TO_HIM), BAG[1] + 0.95 * Math.cos(TO_HIM) + 1.0 * Math.sin(TO_HIM)];
+/** Where the boss lies, and the way from the sack to him. */
+const FELL = on(UP, F, -5.8);
+export const OUT_TO: At = (() => {
+  const [x, z] = [FELL[0] - MOUTH[0], FELL[1] - MOUTH[1]];
+  const d = Math.hypot(x, z);
+  return [x / d, z / d];
+})();
+/** The boss, done for: over on his back; jerked round by the ankles; and in. (`size`: how much of him there's room for.) */
+export function takenAt(s: number): Spot & { spin: number; size: number } {
+  const b = bossAt(s);
+  const over = soft(seg(s, K.blow + 0.4, K.blow + 0.85));
+  const r = s - K.lift;
+  const round = veer(b.yaw, Math.atan2(-OUT_TO[0], -OUT_TO[1]), seg(r, TAKE.grip, TAKE.pull + 0.16));
+  const k = seg(r, TAKE.pull, TAKE.in) ** 2.1;
+  const from = Math.hypot(FELL[0] - MOUTH[0], FELL[1] - MOUTH[1]);
+  const d = mix(from, 0.3, k);
+  const y = 0.25 * Math.sin(Math.PI * seg(s, K.blow + 0.85, K.blow + 1.08));
+  if (r < 0) return { ...b, y, yaw: b.yaw, spin: -1.5 * over, size: 1 };
+  return { x: MOUTH[0] + OUT_TO[0] * d, z: MOUTH[1] + OUT_TO[1] * d, y, yaw: round, spin: -1.5, size: mix(0.12, 1, soft(seg(d, 0.6, 3.1))) };
+}
+
+/** Picking it up, and going. */
+const HOME: Line = [
+  [K.lift, { r: [0.4, -0.74, 0.52], chest: [0.5, -0.12, -0.1], spine: [0.2, 0, 0], head: [0, 0, 0], fl: [0.02, 0, 0.08], fr: [0.03, 0, -0.06], y: -0.14, hold: 1, flare: 0 }],
+  [K.lift + 0.18, { r: [0.35, 0.1, 0.95], chest: [0.1, -0.15, 0], spine: [0.05, 0, 0], y: -0.03 }],
+  [K.lift + 0.32, { r: [0.1, 0.62, 0.3], chest: [-0.05, 0, 0] }],
+  [K.glance - 0.08, { r: [0.0, 0.34, 0.2], l: [0.42, -0.84, 0.1], chest: [0.14, 0, -0.07], spine: [0.06, 0, 0], y: -0.02 }],
+  // Over his shoulder, at whoever's watching.
+  [K.glance + 0.12, { head: [0.02, 0.62, 0], chest: [0.1, 0.22, -0.07] }],
+  // (And something for him, off the back of his hand.)
+  [K.away - 0.32, { l: [0.42, -0.7, 0.3] }],
+  [K.away - 0.16, { l: [0.55, 0.45, 0.55], head: [0.06, 0.66, 0.05] }],
+  [K.end, { head: [0.06, 0.66, 0.05] }],
+];
+/** Seeing to the boss. (Down over the sack; a hand out to what's coming out of it; hauled in; the neck of it pulled to, and it kicks.) */
+const CROUCHED: Line[number][1] = { tall: 0, tip: [0, 0, 0], hips: [0, 0, 0], go: [0, 0], run: 0, r: [0.4, -0.74, 0.52], l: [0.6, -0.7, -0.1], chest: [0.5, -0.12, -0.1], spine: [0.2, 0, 0], head: [0, 0, 0], fl: [0.02, 0, 0.08], fr: [0.03, 0, -0.06], y: -0.14, hold: 1, flare: 0, jaw: 0, hl: [0, 0, 0], hr: [0, 0, 0] };
+const TAKING: Line = ([
+  [-1, CROUCHED],
+  [0, CROUCHED],
+  [0.2, { r: [0.5, -0.78, 0.42], l: [0.5, -0.45, 0.4], chest: [0.45, 0.1, 0], head: [-0.25, 0, 0], y: -0.18, fl: [0.03, 0, 0.14], fr: [0.05, 0, -0.14] }],
+  [TAKE.reach + 0.06, { l: [0.45, 0.2, 0.92], hl: [-0.5, 0, 0], chest: [0.32, -0.35, 0], spine: [0.15, -0.1, 0], head: [-0.25, 0.35, 0], jaw: 0.12 }],
+  [TAKE.grip, { l: [0.4, 0.16, 0.95], chest: [0.36, -0.42, 0] }],
+  [TAKE.pull + 0.08, { l: [0.85, 0.05, -0.45], hl: [0.3, 0, 0], chest: [0.12, 0.6, 0], spine: [0.02, 0.16, 0], head: [-0.1, -0.5, 0], y: -0.2, go: [0, -0.04], jaw: 0.3, flare: 0.6 }],
+  [TAKE.in - 0.1, { l: [0.8, -0.05, -0.4], chest: [0.16, 0.55, 0], jaw: 0.2 }],
+  [TAKE.in + 0.02, { l: [0.35, -0.6, 0.65], r: [0.35, -0.62, 0.65], hl: [0, 0, 0], chest: [0.5, 0, 0], spine: [0.2, 0, 0], head: [0.1, 0, 0], go: [0, 0], y: -0.16, jaw: 0.05, flare: 0 }],
+  [TAKE.shut + 0.05, { l: [0.22, -0.1, 0.8], r: [0.22, -0.1, 0.8], chest: [0.12, 0, 0], spine: [0.05, 0, 0], y: -0.05, head: [0.25, 0, 0] }],
+  [TAKE.kick - 0.02, { l: [0.24, -0.3, 0.75], r: [0.24, -0.3, 0.75], chest: [0.2, 0, 0], y: -0.07 }],
+  [TAKE.kick + 0.08, { l: [0.42, -0.2, 0.75], r: [0.05, -0.36, 0.78], chest: [0.24, 0.24, 0.1], head: [0.22, 0.1, 0.16] }],
+  [TAKE.kick2 - 0.02, { l: [0.24, -0.3, 0.75], r: [0.24, -0.3, 0.75], chest: [0.2, 0, 0], head: [0.28, 0, 0.06] }],
+  [TAKE.kick2 + 0.08, { l: [0.05, -0.36, 0.78], r: [0.42, -0.2, 0.75], chest: [0.24, -0.24, -0.1], head: [0.22, -0.1, -0.16] }],
+  [TAKE.shake - 0.04, { l: [0.24, 0.35, 0.72], r: [0.24, 0.35, 0.72], chest: [-0.12, 0, 0], spine: [-0.05, 0, 0], y: 0, head: [0.35, 0, 0], jaw: 0.2 }],
+  [TAKE.still, { l: [0.3, -0.8, 0.5], r: [0.35, -0.78, 0.52], chest: [0.52, 0, 0], spine: [0.24, 0, 0], y: -0.17, head: [0.05, 0, 0], jaw: 0.3 }],
+  [TAKE.still + 0.16, { head: [0.2, 0, 0.12], jaw: 0 }],
+  [TAKES - 0.1, CROUCHED], // (a moment before he goes for it: no two of these at the one time)
+] as Line).map(([t, how]) => [t + TOOK, how]);
 
 export const KRAMPUS_LINE: Line = [
   // Out of the white, bent under it.
@@ -331,12 +404,7 @@ export const KRAMPUS_LINE: Line = [
   [K.dash + 0.32, { tall: 0, tip: [0.22, 0, 0], chest: [0.35, 0, 0], spine: [0.2, 0, 0], head: [0.1, 0, 0], l: [0.85, 0.15, -0.1], r: [0.8, 0.1, 0.2], fl: [0.02, 0.34, 0.16], fr: [0.03, 0.3, -0.06] }],
   [K.bag, { y: 0, tip: [0.05, 0, 0], chest: [0.3, 0, 0], spine: [0.2, 0, 0], fl: [0.03, 0, 0.12], fr: [0.04, 0, -0.1], l: [0.8, -0.1, 0.1] }],
   [K.bag + 0.12, { tip: [0, 0, 0], r: [0.4, -0.72, 0.55], l: [0.6, -0.7, -0.1], chest: [0.6, -0.12, -0.1], spine: [0.28, 0, 0], head: [-0.3, 0, 0], y: -0.22, hold: 0, flare: 0.2 }],
-  [K.lift, { r: [0.4, -0.74, 0.52], chest: [0.5, -0.12, -0.1], spine: [0.2, 0, 0], head: [0, 0, 0], fl: [0.02, 0, 0.08], fr: [0.03, 0, -0.06], y: -0.14, hold: 1, flare: 0 }],
-  [K.lift + 0.18, { r: [0.35, 0.1, 0.95], chest: [0.1, -0.15, 0], spine: [0.05, 0, 0], y: -0.03 }],
-  [K.lift + 0.32, { r: [0.1, 0.62, 0.3], chest: [-0.05, 0, 0] }],
-  [K.glance - 0.08, { r: [0.0, 0.34, 0.2], l: [0.42, -0.84, 0.1], chest: [0.14, 0, -0.07], spine: [0.06, 0, 0], y: -0.02 }],
-  // Over his shoulder, at whoever's watching.
-  [K.glance + 0.12, { head: [0.02, 0.62, 0], chest: [0.1, 0.22, -0.07] }],
-  [K.away - 0.1, { head: [0.06, 0.66, 0.05] }],
-  [K.end, { head: [0.06, 0.66, 0.05] }],
+  ...HOME,
+  ...TAKING,
+  ...HOME.map(([t, how]): Line[number] => [t - K.lift + TOOK + TAKES, how]),
 ];

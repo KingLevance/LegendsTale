@@ -52,13 +52,13 @@ describe('Shadow Travel', () => {
     expect(f.p.shade).toBeTruthy();
     f.run(1);
     let after = 0;
-    f.run(4, {}, () => (after += f.foes.filter((u) => u.target === 'player').length));
+    f.run(2, {}, () => (after += f.foes.filter((u) => u.target === 'player').length));
     expect([after, f.p.hp]).toEqual([0, f.stats.maxHp]);
     f.run(1, { moveY: 1 });
     expect(Math.hypot(f.p.vx, f.p.vz)).toBeGreaterThan(f.stats.speed * SHADE_PACE * 0.95);
-    f.run(SHADE_MOST - 7.2, { moveY: 0 });
+    f.run(SHADE_MOST - 4.4, { moveY: 0 });
     expect(f.p.shade).toBeTruthy();
-    f.run(1.6);
+    f.run(0.8);
     expect(f.p.shade).toBeNull();
     expect(f.p.steeped!.more).toBeCloseTo(1);
     expect(f.p.spellCd[0]).toBeGreaterThan(20);
@@ -66,8 +66,8 @@ describe('Shadow Travel', () => {
     expect(f.p.steeped).toBeNull();
   });
 
-  it('makes a spell of shadow a tenth stronger for each whole second of it, once, and nothing else', () => {
-    expect([0.9, 1, 7.5, 20, 40].map(steepedBy).map((x) => Math.round(x * 100))).toEqual([0, 10, 70, 100, 100]);
+  it('makes a spell of shadow a fifth stronger for each whole second of it, once, and nothing else', () => {
+    expect([0.9, 1, 3.5, 20, 40].map(steepedBy).map((x) => Math.round(x * 100))).toEqual([0, 20, 60, 100, 100]);
     const worth = (slot: number, wait: number) => {
       const f = set(1);
       f.foes[0].stun = 99;
@@ -79,12 +79,12 @@ describe('Shadow Travel', () => {
       const pow = f.sim.acts!.find((a) => a.id === f.sim.used || a.id === (slot === 1 ? 'nightpiercer' : 'firebolt'))?.c.pow ?? 0;
       return { times: pow / (f.stats.power * SPELLS[slot === 1 ? 'nightpiercer' : 'firebolt'].potency), left: f.p.steeped?.more ?? 0 };
     };
-    const dark = worth(1, 5.3);
-    expect(dark.times).toBeCloseTo(1.5);
+    const dark = worth(1, 2.3);
+    expect(dark.times).toBeCloseTo(1.4);
     expect(dark.left).toBe(0);
     // (Something else brings you up as it is, and leaves it for the next.)
-    const fire = worth(2, 5.3);
-    expect(fire.left).toBeCloseTo(0.5);
+    const fire = worth(2, 2.3);
+    expect(fire.left).toBeCloseTo(0.4);
     if (fire.times) expect(fire.times).toBeCloseTo(1);
   });
 

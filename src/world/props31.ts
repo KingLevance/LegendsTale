@@ -3,11 +3,12 @@
 
 import * as THREE from 'three';
 import type { CutProp, PropKind } from './cutaway';
+import { STONE, stoneMat } from './meteor';
 import { NOISE } from './noise';
 import type { Look } from './props2';
 import { chance } from './props7';
 
-export const lookFor31 = (kind: PropKind): Look | null => (kind === 'sack' ? sack() : kind === 'snowarm' ? snowarm() : null);
+export const lookFor31 = (kind: PropKind): Look | null => (kind === 'sack' ? sack() : kind === 'coal' ? coal() : kind === 'snowarm' ? snowarm() : null);
 
 /** Where his hands are now, and which way he faces: he's bent before anything he's holding is drawn. */
 export const HIS = { l: new THREE.Vector3(), r: new THREE.Vector3(), yaw: 0 };
@@ -64,7 +65,26 @@ const ss = (a: number, b: number, x: number) => {
   return k * k * (3 - 2 * k);
 };
 
-/** A sack of rough cloth, patched, tied at the neck; and it isn't still. (Its neck at 0, hanging down from there, one tall.) */
+/** A lump of it, still alight. (`k`: how hot.) */
+function coal(): Look {
+  const mat = stoneMat();
+  mat.color.set('#1c1a20');
+  const m = new THREE.Mesh(STONE, mat);
+  m.castShadow = true;
+  return {
+    obj: m,
+    pose(pr, t) {
+      m.position.set(pr.x, pr.y, pr.z);
+      m.scale.set(pr.r, pr.r * 0.86, pr.r * 1.1);
+      m.rotation.set(pr.m * 1.3, pr.m * 0.7, pr.m);
+      mat.emissive.set(pr.color);
+      mat.emissiveIntensity = pr.k * (1.1 + 0.2 * Math.sin(t * 7) + 0.1 * Math.sin(t * 17));
+    },
+  };
+}
+
+/** A sack of rough cloth, patched, tied at the neck; and it isn't still. (Its neck at 0, hanging down from there, one tall. Set
+    down, it can be laid over: `nx`, `nz`: the way its neck's to go, as much as it's to be over. `tx`: how far it's been opened.) */
 function sack(): Look {
   const [round, rows] = [40, 26];
   const pos: number[] = [];
@@ -107,7 +127,9 @@ function sack(): Look {
   float round1 = atan(vCloth.z, vCloth.x);
   float weave = sin(round1 * 90.0) * sin(vCloth.y * 210.0);
   float worn = noise(vec2(round1 * 3.0 + 20.0, vCloth.y * 9.0 + 40.0), 4096.0);
-  diffuseColor.rgb *= (0.92 + 0.13 * weave) * (0.72 + 0.5 * worn);`);
+  diffuseColor.rgb *= (0.92 + 0.13 * weave) * (0.72 + 0.5 * worn);
+  // (There's nothing to be seen in there.)
+  if (vCloth.y < -0.03 && !gl_FrontFacing) diffuseColor.rgb *= 0.04;`);
   };
   mat.customProgramCacheKey = () => 'legendstale-sack';
   const m = new THREE.Mesh(geo, mat);
@@ -128,6 +150,12 @@ function sack(): Look {
       way.lerp(DOWN, 1 - over).addScaledVector(v1.set(Math.sin(HIS.yaw), 0, Math.cos(HIS.yaw)), swing * (1 - over));
       // (And round the outside of him, from the one to the other: not through him.)
       way.addScaledVector(v1.set(-Math.cos(HIS.yaw), 0, Math.sin(HIS.yaw)), 1.35 * Math.sin(Math.PI * ss(0.04, 0.98, pr.k))).normalize();
+      const laid = Math.min(1, Math.hypot(pr.nx, pr.nz)) * (1 - held);
+      if (laid > 0) {
+        way.multiplyScalar(1 - laid).add(v1.set(-pr.nx, -0.06 * laid, -pr.nz)).normalize();
+        m.position.add(v1.set(pr.nx * 0.5, -0.65 * laid, pr.nz * 0.5).multiplyScalar(pr.r));
+      }
+      const open = pr.tx;
       m.quaternion.copy(q1.setFromUnitVectors(DOWN, way));
       const squash = pr.h || 0;
       m.scale.set(pr.r * (1 + 0.5 * squash), pr.r * (1 - squash), pr.r * (1 + 0.5 * squash));
@@ -145,7 +173,9 @@ function sack(): Look {
           push += Math.exp(-(dx * dx + dy * dy + dz * dz) * 45) * (0.5 + 0.5 * Math.sin(t * (4.1 + n) + n * 1.7));
         }
         const f = 1 + 0.42 * push * pr.m * ss(0.2, 0.35, k);
-        p.setXYZ(i, x * f, y, z * f);
+        // (Its neck, pulled wide.)
+        const wider = open > 0 ? 1 + open * (1 - ss(0.14, 0.55, k)) * (0.3 / Math.max(0.04, Math.hypot(x, z)) - 1) : 1;
+        p.setXYZ(i, x * f * wider, y, z * f * wider);
       }
       p.needsUpdate = true;
       geo.computeVertexNormals();

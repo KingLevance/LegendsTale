@@ -387,6 +387,7 @@ export type PropKind =
   // (props31.ts.) Krampus's sack, its foot at (x,y,z), `r` tall; over his shoulder by `k` (0: stood on the ground); `m`: how much
   // there is moving about in it.
   | 'sack'
+  | 'coal'
   // Snow that's alive, an arm of it, from (x,y,z) to (tx,ty,tz), `r` thick, bowed by (nx,ny,nz): `h` of it there yet. `k`, over 0:
   // wound that many times round (x,z) instead, `nx` out at the foot of it and `nz` at the top, `ny` high. `m`: which one it is.
   | 'snowarm'
@@ -558,6 +559,8 @@ export interface CutVictim {
   owed?: number;
   /** What they were holding is gone from their hands. */
   bare?: boolean;
+  /** Dead, but not to sink away yet: the move's not finished with them. */
+  keeps?: boolean;
 }
 
 /** Things for the scene to show, queued by scripts and taken by the scene each frame. */

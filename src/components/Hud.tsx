@@ -151,6 +151,7 @@ export function HubHud({ state, dispatch, hud, onTalk, onMenu, onWardrobe, onNot
           <Outlined style={styles.placeName}>{lodge ? (lodge === 'room' ? 'YOUR ROOM' : lodge === 'study' ? 'VENN’S ROOM' : lodge === 'pets' ? 'THE PET ROOM' : 'LANTERN HOUSE') : tower ? 'THE TOWER' : school ? MAGIC[school].hall.toUpperCase() : 'MAGACIA'}</Outlined>
           <Text style={styles.placeSub}>{lodge ? (lodge !== 'lodge' ? 'Lantern House' : 'Where the mages for hire live') : tower ? 'Where the Concord meets' : school ? `School of ${school} magic` : 'City of mages for hire'}</Text>
           {/* (Here, and not under the quest: that corner's full, with the jump button right below it.) */}
+          {hud.scales ? <Weighed scales={hud.scales} /> : null}
           {hud.used ? <Text style={styles.used}>Last used: {hud.used}</Text> : null}
         </View>
         <View style={styles.corners}>
@@ -277,27 +278,21 @@ export function MyDraw({ lot }: { lot: NonNullable<HudSnapshot['drawn']> }) {
   );
 }
 
-/** Scales of Truth: which way they lean, and how long there is to change it. */
-export function Weighed({ scales }: { scales: NonNullable<HudSnapshot['scales']> }) {
+/** Scales of Truth: which way they lean, and how long there is to change it. (One small line with the rest of what's yours,
+    under your own bars: the middle of the screen's for the fight.) */
+function Weighed({ scales }: { scales: NonNullable<HudSnapshot['scales']> }) {
   const { lean, left } = scales;
-  const says = Math.abs(lean) < 0.05 ? 'In the balance' : lean > 0 ? 'In your favour' : 'Against you';
-  const color = Math.abs(lean) < 0.05 ? '#ffffff' : lean > 0 ? '#ffd860' : '#ff7a6a';
+  const even = Math.abs(lean) < 0.05;
   return (
-    <View pointerEvents="none" style={styles.weighed} accessibilityLabel={`Scales of Truth: ${says.toLowerCase()}, ${left} seconds left`}>
-      <Plate inner={styles.weighedPlate}>
-        <View style={styles.weighedTop}>
-          <Text style={[styles.weighedSays, { color }]}>{says}</Text>
-          <Text style={[styles.weighedLeft, left <= 3 && { color: '#ffd860' }]}>{left}</Text>
+    <View pointerEvents="none" accessible accessibilityLabel={`Scales of Truth: ${even ? 'in the balance' : lean > 0 ? 'in your favour' : 'against you'}, ${left} seconds left`}>
+      <Pill style={styles.note}>
+        <Icon name="scalesoftruth" size={15} />
+        <View style={styles.weighedBar}>
+          <View style={[styles.weighedFill, lean < 0 ? { right: '50%', backgroundColor: '#ff5a4a' } : { left: '50%', backgroundColor: '#ffc93c' }, { width: `${Math.abs(lean) * 50}%` }]} />
+          <View style={styles.weighedMid} />
         </View>
-        <View style={styles.weighedRow}>
-          <Text style={[styles.weighedEnd, { color: '#ffb0a4', textAlign: 'right' }]}>Taken</Text>
-          <View style={styles.weighedBar}>
-            <View style={[styles.weighedFill, lean < 0 ? { right: '50%', backgroundColor: '#ff5a4a' } : { left: '50%', backgroundColor: '#ffc93c' }, { width: `${Math.abs(lean) * 50}%` }]} />
-            <View style={styles.weighedMid} />
-          </View>
-          <Text style={[styles.weighedEnd, { color: '#ffe08a' }]}>Dealt</Text>
-        </View>
-      </Plate>
+        <Text style={[styles.noteText, styles.weighedLeft, { color: even ? '#ffffff' : lean > 0 ? '#ffd860' : '#ff9a8c' }]}>{left}</Text>
+      </Pill>
     </View>
   );
 }
@@ -373,6 +368,7 @@ export function BattleHud({ hud, hero, contract, guided, onGuide, onRetreat, onH
         <Plain style={hud.sneaking && { opacity: 0 }} onPress={togglePerf} accessibilityLabel="Health and mana">
           <Vitals hud={hud} hero={hero} special={!!hud.special} />
           <View style={styles.notes}>
+            {hud.scales ? <Weighed scales={hud.scales} /> : null}
             {hud.resonance > 0 ? <Note color="#ffe27a">✦ {RESONANCE_NAME[hud.resonance]} · power +{Math.round((RESONANCE_POWER[hud.resonance] - 1) * 100)}%</Note> : null}
             {hud.slices > 0 ? <Note color="#ff9aa2" icon="sword">Souls to hurl · {hud.slices} {hud.slices === 1 ? 'slice' : 'slices'}</Note> : null}
             {hud.stored > 0 ? <Note color="#fff0b8">In the mirror · {hud.stored} damage</Note> : null}
@@ -415,7 +411,7 @@ export function BattleHud({ hud, hero, contract, guided, onGuide, onRetreat, onH
             </Plate>
           )}
           {hud.scroll && <ScrollCard id={hud.scroll} />}
-          {hud.rival ? <RivalTalk rival={hud.rival} lot={hud.lot} up={hud.clash !== null} onHurry={onHurry} /> : hud.feed.slice(0, hud.scales ? 1 : undefined).map((line, i) => ( // (The scales' own bar is where the second would be.)
+          {hud.rival ? <RivalTalk rival={hud.rival} lot={hud.lot} up={hud.clash !== null} onHurry={onHurry} /> : hud.feed.map((line, i) => (
             <Text key={`${i}${line}`} style={[styles.feed, { opacity: 1 - i * 0.3 }]} numberOfLines={1}>
               {line}
             </Text>
@@ -517,16 +513,10 @@ const styles = StyleSheet.create({
   way: { position: 'absolute', left: 0, right: 0, bottom: 4, alignItems: 'center' },
   wayText: { color: '#ffe81a', fontSize: 15, lineHeight: 19 },
   drawn: { position: 'absolute', left: 0, right: 0, bottom: 10, alignItems: 'center' },
-  weighed: { position: 'absolute', left: 0, right: 0, top: 74, alignItems: 'center' },
-  weighedPlate: { paddingHorizontal: 12, paddingTop: 4, paddingBottom: 7, gap: 3 },
-  weighedTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
-  weighedSays: { fontFamily: fonts.title, fontSize: 16, lineHeight: 21 },
-  weighedLeft: { minWidth: 26, fontFamily: fonts.title, fontSize: 21, lineHeight: 25, color: '#ffffff', textAlign: 'center', fontVariant: ['tabular-nums'] },
-  weighedRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  weighedEnd: { width: 40, fontFamily: fonts.heavy, fontSize: 12.5, lineHeight: 16 },
-  weighedBar: { width: 150, height: 14, borderRadius: 8, borderWidth: 2, borderColor: INK, backgroundColor: '#43305c', overflow: 'hidden' },
+  weighedBar: { width: 78, height: 8, borderRadius: 4, borderWidth: 1, borderColor: INK, backgroundColor: '#43305c', overflow: 'hidden' },
+  weighedLeft: { minWidth: 15, textAlign: 'right', fontVariant: ['tabular-nums'] },
   weighedFill: { position: 'absolute', top: 0, bottom: 0 },
-  weighedMid: { position: 'absolute', top: 0, bottom: 0, left: '50%', width: 3, marginLeft: -1.5, backgroundColor: '#ffffff' },
+  weighedMid: { position: 'absolute', top: 0, bottom: 0, left: '50%', width: 2, marginLeft: -1, backgroundColor: '#ffffff' },
   lot: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 50, marginTop: 4 },
   // (A square with one sharp corner, stood on its end.)
   drop: { width: 38, height: 38, borderRadius: 19, borderTopLeftRadius: 2, borderWidth: 2.5, borderColor: '#ffffff', backgroundColor: '#fff4f4', overflow: 'hidden', alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '45deg' }] },

@@ -438,7 +438,12 @@ function gravemoon() {
     const x = lerp(fx, lx, k);
     const z = lerp(fz, lz, k);
     const y = y0 + vy * tau - 15 * tau * tau;
-    propTo(i, 'rock', x, y, z, lx, gl, lz, 2.2 + (i % 3) * 0.9, 1, '#ff7a3a');
+    // (Its fire's left along the very way it came: a curve, and no longer than it's been going.)
+    const [ux, uy, uz] = [(lx - fx) / T, vy - 30 * tau, (lz - fz) / T];
+    const long = Math.min(0.55, tau);
+    const w = propTo(i, 'rock', x, y, z, x + ux, y + uy, z + uz, 2.2 + (i % 3) * 0.9, 1, '#ff7a3a');
+    w.k = Math.max(0.5, Math.hypot(ux, uy, uz) * long);
+    w.m = -15 * long * long;
   }
   for (let i = 0; i < NC; i++) {
     const tl = G19 + 0.15 + i * 0.13;
