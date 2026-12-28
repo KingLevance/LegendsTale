@@ -1,7 +1,7 @@
 /* Stormcage: Judgment Bolt coming in on Twin Thunderfangs (see duets.ts). The lines of lightning left hanging in the air are shut round
    everybody like a cage; and then the one bolt comes down into it, and can't get out. (fangs.ts has what comes before;
    current.ts what the lines are made of.) */
-import { act, apart, bareHands, beats, bolt, camAt, card, chip, crater, crush, dark, each, easeIn, easeOut, fell, finish, flash, fling, frame, grip, ground, impact, key, lerp, light, lines, midY, on, pose, prop, propTo, punch, rnd, seg, seize, shake, showAll, slow, sm, sound, sparks, st, stand, tap, tumble, up, vx, vz } from './cutaway';
+import { act, apart, bareHands, beats, bolt, camAt, card, chip, crater, crush, dark, each, easeIn, easeOut, fell, finish, flash, fling, frame, grip, ground, impact, key, lerp, light, lines, midY, on, pose, prop, propTo, punch, rnd, seg, seize, shake, showAll, slow, sm, sound, sparks, st, stand, tap, tumble, up, vein, vx, vz } from './cutaway';
 import { defineMove, hitFx, setBlast, shock } from './moves';
 import { FLAT, HUNG, stage, THROWN } from './moves8';
 import { floor } from './spells';
@@ -49,14 +49,24 @@ const CORNERS: [number, number, number][] = (() => {
   const off = (i: number, k: number) => ((Math.abs(Math.sin(i * 12.9 + k * 78.2)) * 437.5) % 1) - 0.5;
   return all.map((p, i) => p.map((q, k) => q / w + 0.24 * off(i, k)) as [number, number, number]);
 })();
-const LINES: [number, number][] = (() => {
-  const out: [number, number][] = [];
-  for (let i = 0; i < 12; i++) for (let j = i + 1; j < 12; j++) {
-    const d = Math.hypot(...CORNERS[i].map((q, k) => q - CORNERS[j][k]));
-    if (d < 1.42) out.push([i, j]);
-  }
-  return out.slice(0, 30);
-})();
+/** What it's made of: rings of lightning, each right round it, and no two the same way up. Each by way of so many places on that ball. */
+const RINGS: [number, number, number][][] = Array.from({ length: 6 }, (_, i) => {
+  const off = (k: number) => ((Math.abs(Math.sin(i * 12.9 + k * 78.2)) * 437.5) % 1) - 0.5;
+  // (Its axis: spread evenly over the half of a ball.)
+  const y = 0.05 + (0.9 * i) / 5;
+  const a = i * 2.4;
+  const r = Math.sqrt(1 - y * y);
+  const [nx, ny, nz] = [r * Math.cos(a), y, r * Math.sin(a)];
+  const h = Math.hypot(nz, nx) || 1;
+  const u = [nz / h, 0, -nx / h];
+  const v = [ny * u[2], nz * u[0] - nx * u[2], -ny * u[0]];
+  return Array.from({ length: 9 }, (_q, j) => {
+    const b = (j / 9) * TAU;
+    const out = 0.96 + 0.16 * off(j + 3);
+    const up1 = 0.3 * off(j + 20);
+    return [0, 1, 2].map((k) => (u[k] * Math.cos(b) + v[k] * Math.sin(b)) * out + [nx, ny, nz][k] * up1) as [number, number, number];
+  });
+});
 /** The bolt's way round it: corner to corner, each time across the middle of it if it can; and when it gets to each. */
 const TOP = CORNERS.reduce((b, p, i) => (p[1] > CORNERS[b][1] ? i : b), 0);
 const ROUND: { at: number; to: number }[] = (() => {
@@ -111,8 +121,8 @@ function stormcage() {
   const my = nowhere ? g0 + 60 : g0 + lerp(HIGH + 0.35 * Math.sin(t * 1.4), 1.5, fall);
   const turn = 0.35 * t + 1.6 * fury * fury;
   const tight = 1 - 0.1 * sm(seg(SC.full - 0.2, SC.full + 0.2)) - 0.5 * fall;
-  const corner = (i: number) => {
-    const p = CORNERS[i];
+  const corner = (i: number) => there(CORNERS[i], i);
+  const there = (p: [number, number, number], i: number) => {
     // (Shut from however far out it was.)
     const late = 0.12 * rnd(i, 41);
     const k = nowhere ? easeOut(seg(SC.shut + late, SC.shut + 0.22 + late)) : 1;
@@ -178,29 +188,35 @@ function stormcage() {
 
   // ---- The cage.
   const show = t < SC.blow;
-  if (show) LINES.forEach(([a, b], i) => {
-    const [p1, p2] = [corner(a), corner(b)];
-    // (Lit where it's just been struck; and all of them more and more.)
-    let hit = 0;
-    for (let j = Math.max(0, leg - 3); going && j <= leg; j++) if (ROUND[j].to === a || ROUND[j].to === b) hit = Math.max(hit, 1 - seg(ROUND[j].at, ROUND[j].at + 0.3));
-    const white = sm(seg(SC.full - 0.5, SC.full));
-    const w = propTo(8 + i, 'wire', p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, 0.3 + 0.35 * hit + 0.45 * fury * fury + 0.3 * white, Math.min(1, 0.8 + hit), white > 0.5 ? STORM_PALE : fury > 0.35 || hit > 0.4 ? STORM : VOLT);
-    Object.assign(w, { h: 0, k: Math.min(1, 0.12 + 0.5 * hit + 0.7 * fury * fury + white), m: 0.3 + 0.12 * Math.sin(i * 3) + 0.2 * white, nx: i, nz: 0 });
-    w.ny = 0;
+  const struck = going ? 1 - seg(ROUND[leg].at, ROUND[leg].at + 0.3) : 0;
+  const white = sm(seg(SC.full - 0.5, SC.full));
+  // (Finer from in among it, or there's nothing to be seen for it.)
+  const near = t > SC.round + 0.9 && t < SC.round + 2.05 ? 0.42 : 1;
+  if (show) RINGS.forEach((ring, i) => {
+    const pts = ring.flatMap((q) => {
+      const at = there(q, i);
+      return [at.x, at.y, at.z];
+    });
+    // (Lit when it's struck, one after another; and all of them more and more.)
+    const hit = leg >= 0 && (leg + i) % 3 === 0 ? struck : 0;
+    const col = white > 0.5 ? STORM_PALE : fury > 0.35 || hit > 0.4 ? STORM : VOLT;
+    vein(pts, near * (0.26 + 0.3 * hit + 0.32 * fury * fury + 0.25 * white), col, { closed: true, seed: i + 10 * Math.floor(t * (5 + 8 * fury)), rough: 0.07, forks: 0.14 + 0.2 * fury, fade: 0.7 + 0.3 * Math.max(hit, fury) });
+    vein(pts, near * (0.1 + 0.08 * fury), white > 0.5 ? '#ffffff' : i % 2 ? VOLT_PALE : STORM_PALE, { closed: true, seed: 100 + i + 10 * Math.floor(t * 20), rough: 0.15, forks: 0.05, fade: 0.7 });
   });
   if (going) {
-    // It, and the way it's just come.
-    for (let j = 0; j < 4; j++) {
-      const q = leg - j;
-      if (q < 0) break;
-      const [a, b] = [corner(ROUND[q].to), corner(ROUND[q + 1].to)];
-      const k = j ? 1 : easeOut(seg(ROUND[q].at, ROUND[q].at + Math.min(0.14, (ROUND[q + 1].at - ROUND[q].at) * 0.8)));
-      const old = j ? 1 - seg(ROUND[q + 1].at, ROUND[q + 1].at + 0.3) : 1;
-      if (old <= 0) continue;
-      const w = propTo([0, 7, 38, 39][j], 'wire', a.x, a.y, a.z, lerp(a.x, b.x, k), lerp(a.y, b.y, k), lerp(a.z, b.z, k), (j ? 0.55 : 1) * (0.95 + 0.4 * fury), old, STORM);
-      Object.assign(w, { h: 0, k: 1, m: 0.35, nx: 40 + j + q, nz: 0, ny: 0 });
-      if (!j) light(lerp(a.x, b.x, k), lerp(a.y, b.y, k), lerp(a.z, b.z, k), 9 + 10 * fury, 22, 0.08, STORM_PALE);
+    // It, and the way it's just come: it's gone round before it's been seen to turn.
+    const head = ROUND[leg];
+    const [a, b] = [corner(head.to), corner(ROUND[leg + 1].to)];
+    const k = easeOut(seg(head.at, head.at + Math.min(0.14, (ROUND[leg + 1].at - head.at) * 0.8)));
+    const now = { x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), z: lerp(a.z, b.z, k) };
+    const pts = [now.x, now.y, now.z];
+    for (let q = leg; q >= Math.max(0, leg - 4); q--) {
+      const o = corner(ROUND[q].to);
+      pts.push(o.x, o.y, o.z);
     }
+    vein(pts, near * (0.95 + 0.5 * fury), STORM, { seed: 300 + leg, rough: 0.05, end: 0.1, forks: 0.5 });
+    vein(pts, near * 0.3, '#ffffff', { seed: 400 + Math.floor(t * 25), rough: 0.14, end: 0.12, forks: 0.2 });
+    light(now.x, now.y, now.z, 9 + 10 * fury, 22, 0.08, STORM_PALE);
   }
   if (t > SC.round && t < SC.blow) {
     // All that's in it, filling up.
