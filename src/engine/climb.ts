@@ -45,7 +45,7 @@ export const STEPS: StairStep[] = [
     with: [{ name: 'The Captain of the Ridge', element: 'storm', model: 'blackKnight', as: 'warlord', scale: 1.6 }],
     hello: ['He told me to stop anybody who got this far. He didn’t think anybody would.'], half: ['Captain! Stay with me!'], end: ['I’m going to have to tell him about this.'],
     again: ['He asked me how you got past last time. I said stairs.', 'I had one job.', 'I’ve moved my chair up here. It saves time.'] }),
-  on({ name: 'What Ate Karrow', grand: 'What Ate Four Countries', element: 'shadow', model: 'boneGolem', as: 'warlord', scale: 2.5, hp: 84, moves: ['marks', 'ring', 'grasp', 'lines'],
+  on({ name: 'What Ate Karrow', grand: 'What Ate Four Countries', element: 'shadow', model: 'karrow', as: 'warlord', scale: 2.5, hp: 84, moves: ['marks', 'ring', 'grasp', 'lines'],
     guards: { name: 'Sworn King', say: 'Come here, my kings. We’ve got company.', tell: 'Its kings take your hits for it! Hit hard enough and it goes right through.' },
     hello: ['I ate the whole country he was born in. He still dreams about me.'], half: ['I can still taste it.'], end: ['Tell him I’m gone. He won’t believe you.'],
     again: ['I’m hungry again.', 'I kept a crown back for you.', 'You smell of all the others.'] }),

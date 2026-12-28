@@ -48,6 +48,7 @@ const FROM = {
   knight: 'adventurers-2.0/Characters/gltf/Knight.glb',
   mage: 'adventurers-2.0/Characters/gltf/Mage.glb',
   hooded: 'adventurers-2.0/Characters/gltf/Rogue_Hooded.glb',
+  golem: 'skeletons-1.1/characters/gltf/Skeleton_Golem.glb',
 };
 const FUR = '#dbe8f4';
 /** `eyes`: what colour glows, where something does. */
@@ -81,6 +82,8 @@ const MIXES = {
   a_starhorn: { of: [['tiefling', /Head|Tail/, { 0: '#7f7fe0', 1: '#262a5e', 9: '#ffe08a' }], ['lorekeeper', /Arm|Body|Leg/, { 0: '#7f7fe0', 11: '#262a5e', 9: '#4b4fae', 6: '#d9b04a', 3: '#cfd6ff', 5: '#d9b04a', 15: '#ffe08a', 7: '#3a3560' }]] },
   a_stormskald: { of: [['barbarian', /^Head$/, { 1: '#e8c25a' }], ['tiefling', /Arm|Body|Leg/, { 0: '#f6bd99', 3: '#a9b6cc', 4: '#2f4470', 7: '#3a62b0', 5: '#4a4a58', 6: '#7a5236', 8: '#ffd640' }], ['skeletonWarrior', /Cloak/, { 18: '#2f55c8' }]] },
   a_snowchief: { of: [['orcBrute', /./, { 0: '#86b4d0', 1: '#eef5fb', 8: '#f2ead8', 3: '#8396ac', 5: '#3f6a9c', 6: '#5f5250', 14: '#466a98', 23: '#a9c0d4', 10: '#cfe0ec', 7: '#4a4a58' }], ['bearBarbarian', /BearHat|BearPelt/, { 7: '#e9f1f8', 25: '#ffffff', 8: '#c8d8e6', 10: '#f7f3e6', 11: '#8396ac' }]] },
+  // (All one grey as it comes: bone, plate, trim and cloth told apart, so there's a thing in there to look at.)
+  a_karrow: { of: [['golem', /./, { 9: '#f3e8cc', 3: '#4d4169', 11: '#d9a53a', 18: '#6a2fb0', 14: '#6a2fb0', 6: '#7c2436', 22: '#3a2c44', 21: '#c0405a' }]], eyes: '#dba2ff' },
   a_stitched: { of: [['monstrosity', /./, { 6: '#4b4f86', 3: '#f0c23c', 9: '#5a3c34', 7: '#6a4a3c' }]] },
 };
 

@@ -237,7 +237,7 @@ export interface HuntDef {
   name: string;
   element: Element;
   /** Its figure (a name in world/models.ts), and which of ours it's armed like. */
-  model: 'barbarian' | 'orcBrute' | 'plantWarrior' | 'blackKnight' | 'vampire' | 'boneGolem' | 'frostGolem' | 'necromancer' | 'rogueHooded'
+  model: 'barbarian' | 'orcBrute' | 'plantWarrior' | 'blackKnight' | 'vampire' | 'boneGolem' | 'karrow' | 'frostGolem' | 'necromancer' | 'rogueHooded'
     | 'bNurse' | 'bStove' | 'bTailor' | 'bBridge' | 'bAdmiral' | 'bMoth' | 'bToad' | 'bBell' | 'bBoar' | 'bKeeper';
   as: 'warlord' | 'champion' | 'knight' | 'boneMage';
   scale: number;

@@ -162,12 +162,12 @@ export class Aura {
         const big = (0.13 + 0.06 * ((i * 7) % 3)) * k;
         s.setScalar(big * 1.25);
       } else if (this.form === 'karrow') {
-        // Other people's crowns, tipping over and over as they come along behind.
+        // Other people's crowns, going round over its horns, where it can keep an eye on them (and you can see past them).
         const a = -t * 0.45 + part * Math.PI * 2;
-        const r = 1.34 + 0.12 * Math.sin(t * 0.8 + i * 1.7);
-        at.set(x + Math.sin(a) * r, y + 1.15 + 0.6 * Math.sin(i * 2.2 + 0.4) + 0.1 * Math.sin(t * 1.4 + i * 3), z + Math.cos(a) * r);
-        q.setFromEuler(e.set(0.5 * Math.sin(t * 0.6 + i), t * 0.8 + i, 0.6 * Math.cos(t * 0.5 + i * 2)));
-        s.setScalar(0.27 * k);
+        const r = 0.64;
+        at.set(x + Math.sin(a) * r, y + 2.26 + 0.05 * Math.sin(t * 1.4 + i * 3), z + Math.cos(a) * r);
+        q.setFromEuler(e.set(0.22 * Math.sin(t * 0.6 + i), t * 0.8 + i, 0.22 * Math.cos(t * 0.5 + i * 2)));
+        s.setScalar(0.25 * k);
       } else if (this.form === 'kingsfear') {
         // All nine of his, in a wheel as tall as you are, going round behind your back: slowly, and never quite level.
         const a = t * 0.16 + part * Math.PI * 2;
@@ -233,8 +233,9 @@ export class Aura {
   private hungry(P: Particles, dt: number, some: number, x: number, y: number, z: number) {
     for (let n = due(13 * some, dt); n > 0; n--) {
       const a = Math.random() * Math.PI * 2;
-      const r = 0.3 + Math.random() * 0.35;
-      P.emit({ x: x + Math.sin(a) * r, y: y + 0.2 + Math.random() * 1.5, z: z + Math.cos(a) * r, vy: 0.75, spread: 0.2, life: 1, size: 0.62, grow: 1.5, color: '#2a1040', fadeTo: '#0c0414', alpha: 0.42, drag: 0.4, glow: false });
+      const r = 0.4 + Math.random() * 0.4;
+      // (About its feet: any higher and it's all you can see.)
+      P.emit({ x: x + Math.sin(a) * r, y: y + 0.05 + Math.random() * 0.2, z: z + Math.cos(a) * r, vy: 0.2, spread: 0.25, life: 1, size: 0.5, grow: 1.4, color: '#3c1660', fadeTo: '#0c0414', alpha: 0.4, drag: 0.4, glow: false });
     }
     for (let n = due(16 * some, dt); n > 0; n--) {
       const a = Math.random() * Math.PI * 2;

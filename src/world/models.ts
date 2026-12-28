@@ -65,6 +65,7 @@ export const MODEL_FILES = {
   stormskald: require('../../assets/models/a_stormskald.glb'),
   snowchief: require('../../assets/models/a_snowchief.glb'),
   // What the quests end with.
+  karrow: require('../../assets/models/a_karrow.glb'),
   boneGolem: require('../../assets/models/a_bone_golem.glb'),
   frostGolem: require('../../assets/models/a_frost_golem.glb'),
   // More of who's on the King's Stair (see climb.ts), each made for it whole (scripts/rig-boss.py): loaded as they're climbed to.

@@ -510,7 +510,7 @@ export const HUNTS: ContractDef[] = [
     end: ['You could have just told me I looked nice.'],
   }),
   foe('karrow', 'What’s Left of Karrow', 'It was a kingdom once. Whatever ate it has gone back there.', { like: 'crypt', biome: 'ruins', tier: 3, employer: 'aurelia' }, {
-    name: 'Karrowmaw', element: 'shadow', model: 'boneGolem', as: 'warlord', scale: 2.5, hp: 110, moves: ['marks', 'ring', 'grasp', 'lines'], at: [0, -52], seek: 'Karrowmaw is in what’s left of the church', sign: '#a35ae0',
+    name: 'Karrowmaw', element: 'shadow', model: 'karrow', as: 'warlord', scale: 2.5, hp: 110, moves: ['marks', 'ring', 'grasp', 'lines'], at: [0, -52], seek: 'Karrowmaw is in what’s left of the church', sign: '#a35ae0',
     guards: { name: 'Sworn King', say: 'Get up, my kings. There’s somebody at the door.', tell: 'The kings take your hits for Karrowmaw! Hit hard enough and it goes right through.' },
     hello: ['Another one. They always send me one more.', 'I was a gift, did they tell you that? Somebody tied a ribbon on me.'],
     half: ['I ate a whole kingdom, and I never once felt full!'],
