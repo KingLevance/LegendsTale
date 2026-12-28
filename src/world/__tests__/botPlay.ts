@@ -97,9 +97,9 @@ function steer(sim: Sim, input: ReturnType<typeof makeInput>, foe: { x: number; 
 }
 
 /** Stand off from the nearest foe, face it, hold fire, throw spells when ready, blink away when crowded. */
-export function play(contract: string, hero: Hero, seed: number, call: RivalCall | null = null, watch?: (sim: Sim, t: number, events: SimEvent[]) => void, most = 600, careful = false) {
+export function play(contract: string, hero: Hero, seed: number, call: RivalCall | null = null, watch?: (sim: Sim, t: number, events: SimEvent[]) => void, most = 600, careful = false, level?: number) {
   const stats = battleStats(hero);
-  const sim = makeBattleSim(contract, seed, stats, call);
+  const sim = makeBattleSim(contract, seed, stats, call, null, 1, false, undefined, level);
   deploy(sim, stats, hero.loadout); // dropped in by portal, as in the game
   const input = makeInput();
   let t = 0;

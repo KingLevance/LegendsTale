@@ -63,7 +63,8 @@ export function shot(n: number, k: number, at: (k: number, s: number) => void) {
       if (bad < least - 1e-6) [least, mem[slot]] = [bad, w];
     }
   }
-  const [s, up] = WAYS[mem[slot]];
+  // (If there was no telling, it's as it was drawn.)
+  const [s, up] = WAYS[mem[slot] ?? 0];
   at(k, s);
   camAt(E[0], E[1] + up, E[2], E[3], E[4], E[5], E[6], E[7] * s);
 }

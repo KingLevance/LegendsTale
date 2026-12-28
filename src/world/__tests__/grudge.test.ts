@@ -2,6 +2,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { SPELLS } from '../../engine/content';
 import { battleStats } from '../../engine/game';
+import { through } from '../../engine/levels';
 import type { Loadout } from '../../engine/types';
 import { GRUDGE_BREAKS, GRUDGE_PULLS, grudgeDrain, grudgeSize, moveGrudge, raiseGrudge } from '../grudge';
 import { makeInput } from '../input';
@@ -35,7 +36,8 @@ const run = (sim: Sim, input: ReturnType<typeof makeInput>, seconds: number, eac
     each?.();
   }
 };
-const strikes = (u: Unit, damage: number) => Object.assign(u, { state: 'windup', timer: 0, damage, swing: 0, stun: 0 });
+/** (`harm`: what's to reach you, past your defense.) */
+const strikes = (u: Unit, harm: number) => Object.assign(u, { state: 'windup', timer: 0, harm: harm / through(u.level, stats.defense), swing: 0, stun: 0 });
 const lost = (us: Unit[]) => us.reduce((n, u) => n + 1e5 - u.hp, 0);
 
 describe('Grudgestar', () => {

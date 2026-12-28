@@ -15,12 +15,12 @@ export const PERFECT = 0.3;
 /** Held this long past the cast, it starts to close; and how long that takes. */
 export const HOLD_AFTER = 0.22;
 const SHUT_TIME = 0.35;
-/** The ball: how far out it stands, the mana it drinks a second, and what a point of harm costs on top. */
+/** The ball: how far out it stands, the mana it drinks a second, and what a blow a plate would be worth costs on top. */
 export const BALL = 3.2;
 /** (Its middle, above your feet.) */
 export const BALL_UP = 1;
 export const BALL_DRAIN = 13;
-const BALL_COST = 0.3;
+const BALL_COST = 12;
 /** How far out the plates stand. */
 export const PLATE_OUT = 1.45;
 /** A plate covers what comes within this far either side of it (radians); broken, its side is open this long. */
@@ -83,7 +83,7 @@ export function takeBlow(l: Lattice, now: number, yaw: number, amount: number, h
   if (isShut(l)) {
     l.knocks.push({ yaw, at: now, force });
     if (l.knocks.length > 4) l.knocks.shift();
-    return { how: 'ball', through: 0, cost: amount * BALL_COST };
+    return { how: 'ball', through: 0, cost: (amount / l.worth) * BALL_COST };
   }
   // (The nearest plate to that side, if there is one: whole, or broken lately.)
   let near: Plate | undefined;

@@ -59,7 +59,7 @@ describe('Stillwind', () => {
     expect(r.first).toBeGreaterThan(SW.wind);
     expect(r.all).toBeLessThan(SW.wind + 0.6);
     expect(r.high).toBeGreaterThan(boss ? 2.5 : 8);
-    expect(r.least).toBeGreaterThan(ME.potency * 0.7);
+    expect(r.least).toBeGreaterThan(ME.potency * 0.62);
     expect(r.most).toBeLessThan(ME.potency * 1.6);
     if (!boss) expect(r.stunned).toBeGreaterThan(0.5);
   });

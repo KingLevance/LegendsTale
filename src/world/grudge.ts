@@ -34,7 +34,7 @@ export interface Grudge {
 /** How big it is, for what it holds. */
 export const grudgeSize = (held: number) => 0.35 + 0.7 * Math.sqrt(Math.min(held, GRUDGE_FULL));
 /** The mana it drinks a second: so much for every metre of it. */
-export const grudgeDrain = (r: number) => 40 * r;
+export const grudgeDrain = (r: number) => 28 * r;
 /** Its lightning: how far from its heart, how often, how many at once, and what each is worth of the spell. */
 export const grudgeArcs = (r: number) => ({ reach: 6 + 4 * r, every: Math.max(0.28, 0.95 - 0.36 * r), n: 1 + Math.floor(2.4 * r), worth: 0.12 + 0.26 * r });
 /** How fast it draws them in, in metres a second. */

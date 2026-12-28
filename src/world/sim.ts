@@ -2,6 +2,7 @@
    tested. In Magacia (the hub) there is no battle, only walking and talking; on a contract, `battle` holds the fight.
    Each step returns events for the runtime to act on (a station talked to, a contract finished). */
 import { bite, parOf, through } from '../engine/levels';
+import { atLevel } from '../engine/harder';
 import { rolledFar, ROLL_FAR, ROLL_TIME } from './roll';
 import { bound, keenness, makeWits, watch, type Wits } from './wits';
 import { STAIR, stepAt, SUMMIT } from '../engine/climb';
@@ -766,6 +767,8 @@ export interface CapturePoint {
 }
 
 export interface Battle {
+  /** The harder level it's been taken at, if it has (see engine/harder.ts). */
+  harder?: number;
   contract: ContractDef;
   /** Fronts: reinforcements left to each side. */
   tickets: [number, number];
@@ -1479,7 +1482,7 @@ function rebuild(sim: Sim) {
 }
 
 /** (What `HuntDef.hp` comes to, in blows.) */
-const HUNT_LONG = 1.15;
+const HUNT_LONG = 1.08;
 /** What's being hunted turns up. */
 function arrive(sim: Sim, h: Hunt, b: Battle, x: number, z: number) {
   const { def } = h;
@@ -1511,8 +1514,8 @@ function huntOver(sim: Sim, h: Hunt, u: Unit) {
 /** The least hard any of the wars picked late in the story is. (The first contracts are easier than this for whoever's just starting.) */
 const LATE_JOB = 11;
 /** A battlefield with both sides mustered for the given contract. */
-export function makeBattleSim(contractId: string, seed: number, stats: BattleStats, call: RivalCall | null = null, scroll: SpellId | null = null, from = 1, feather = false, run?: StairRun): Sim {
-  const posted = CONTRACT_BY_ID[contractId];
+export function makeBattleSim(contractId: string, seed: number, stats: BattleStats, call: RivalCall | null = null, scroll: SpellId | null = null, from = 1, feather = false, run?: StairRun, level?: number): Sim {
+  const posted = atLevel(CONTRACT_BY_ID[contractId], level);
   // (Back on one near the end of the story, it isn't as gentle as it was for somebody new.)
   const contract = call?.job ? { ...posted, level: Math.max(posted.level, LATE_JOB) } : posted;
   const arena = makeBattlefield(contract, seed);
@@ -1527,6 +1530,7 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
     waveTimer: 0,
     drain: 0,
     result: null,
+    ...(level && { harder: level }),
     kills: 0,
     loot: 0,
     feed: [],
@@ -7458,7 +7462,7 @@ function stepBattle(sim: Sim, b: Battle, stats: BattleStats, own: BattleStats, l
   if (!b.result) return events;
   const calm = b.stalk || night?.kind === 'records';
   if (!calm) feed(b, b.result === 'victory' ? 'Victory!' : 'Defeat.');
-  return [...events, { type: 'finished', result: { contract: b.contract.id, victory: b.result === 'victory', kills: b.kills, loot: b.loot, ...(!calm && { report: { ...b.report } }), ...(b.climb && { climb: { from: b.climb.from, to: wonSteps(b.climb) } }), rival: b.rival?.outcome, papers: b.siege?.read, ...(b.feather && b.feather.read >= 0 && { feather: true }), ending: b.king?.ending ?? undefined, scroll: b.scroll && (b.scroll.is === 'read' || (b.scroll.is === 'lying' && b.result === 'victory')) ? b.scroll.id : undefined } }];
+  return [...events, { type: 'finished', result: { contract: b.contract.id, victory: b.result === 'victory', kills: b.kills, loot: b.loot, ...(b.harder && { level: b.harder }), ...(!calm && { report: { ...b.report } }), ...(b.climb && { climb: { from: b.climb.from, to: wonSteps(b.climb) } }), rival: b.rival?.outcome, papers: b.siege?.read, ...(b.feather && b.feather.read >= 0 && { feather: true }), ending: b.king?.ending ?? undefined, scroll: b.scroll && (b.scroll.is === 'read' || (b.scroll.is === 'lying' && b.result === 'victory')) ? b.scroll.id : undefined } }];
 }
 
 export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout, dt: number): SimEvent[] {

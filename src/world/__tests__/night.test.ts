@@ -134,6 +134,8 @@ describe('the Record House, burning', () => {
     expect(result).toMatchObject({ contract: EMBERS, victory: true, rival: 'met' });
     expect(s.saved).toBe(4);
     for (const line of [FIRE.hello, FIRE.first, ...FIRE.boxes, FIRE.last, FIRE.end].flatMap(words)) expect(said).toContain(line);
+    const g = gradeOf(sim.battle!.contract, result!.report!, true, stats.maxHp);
+    if (process.env.BOT_REPORT) console.log(seed, JSON.stringify(g));
     expect(['S', 'A', 'B']).toContain(gradeOf(sim.battle!.contract, result!.report!, true, stats.maxHp).grade);
   });
 

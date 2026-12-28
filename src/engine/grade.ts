@@ -16,11 +16,12 @@ export const GRADE_COLOR: Record<Grade, string> = { S: '#ffd54a', A: '#6fe08a', 
 export const GRADE_WORD: Record<Grade, string> = { S: 'Legendary', A: 'Masterful', B: 'Well fought', C: 'You got paid', D: 'Rough day' };
 
 /** The harm a second a mage with gear that fits this contract does (armies give you more to hit than a raid does). */
-export function parDps(c: Pick<ContractDef, 'kind' | 'level' | 'hunt'>): number {
+export function parDps(c: Pick<ContractDef, 'kind' | 'level' | 'hunt'> & { id?: string }): number {
   // (A hunt you go on alone, with a walk to it and one great foe at the end: there's less to hit, and nobody to keep the rest off.)
+  // (At the fire it's boxes you're there for, and there aren't many to stop you.)
   // (The first fronts are easier marks than the rest: there's less to hit, and a new mage hits it with less.)
   const on = Math.min(1, (c.level - 1) / 14);
-  return parOf(c.level).attack * (c.kind === 'front' ? 2.3 + 2.8 * on : (2.3 + 1.6 * on) * (c.hunt ? 0.52 : 1));
+  return parOf(c.level).attack * (c.kind === 'front' ? 2.3 + 2.8 * on : (2.3 + 1.6 * on) * (c.hunt ? 0.52 : c.id === 'embers' ? 0.7 : 1));
 }
 
 export interface Graded {
@@ -36,7 +37,7 @@ export interface Graded {
 
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 
-export function gradeOf(c: Pick<ContractDef, 'kind' | 'level' | 'hunt'>, r: BattleReport, victory: boolean, maxHp: number): Graded {
+export function gradeOf(c: Pick<ContractDef, 'kind' | 'level' | 'hunt'> & { id?: string }, r: BattleReport, victory: boolean, maxHp: number): Graded {
   const dps = r.time >= 1 ? r.dealt / r.time : 0;
   // Par earns four fifths of the marks for harm; a quarter more than par, all of them.
   const damage = 60 * clamp01(dps / parDps(c) / 1.25);

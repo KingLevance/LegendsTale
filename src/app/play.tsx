@@ -200,9 +200,9 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
     setTimeout(() => setHeld((h) => (h === id ? null : h)), wait);
     Animated.timing(veil, { toValue: 0, duration: 450, delay: wait, useNativeDriver: NATIVE }).start(({ finished }) => finished && setCover(null));
   };
-  const accept = (c: ContractDef, other = false, from?: number, run?: StairRun) => {
+  const accept = (c: ContractDef, other = false, from?: number, run?: StairRun, level?: number) => {
     // (A battle of its own every time, even one you walked out of and took again.)
-    const next: Mode = { kind: 'battle', contract: c.id, seed: (state.seed + state.outings * 7919 + c.tier * 101 + Math.floor(Math.random() * 1e6)) % 2147483647, other, from, run };
+    const next: Mode = { kind: 'battle', contract: c.id, seed: (state.seed + state.outings * 7919 + c.tier * 101 + Math.floor(Math.random() * 1e6)) % 2147483647, other, from, run, level };
     setBack(false);
     setPanel(null);
     // Into the guild's portal (it pulls you in), then out of one over the fight.

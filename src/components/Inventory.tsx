@@ -90,6 +90,7 @@ const STATS: { label: string; of: (s: BattleStats) => number; show: (n: number) 
   { label: 'Mana', of: (s) => s.maxMana, show: (n) => `${Math.round(n)}` },
   { label: 'Mana back', of: (s) => s.manaRegen, show: (n) => `${n.toFixed(1)}/s` },
   { label: 'Attack', of: (s) => s.power, show: (n) => `${Math.round(n)}` },
+  { label: 'Weapon hit', of: (s) => s.hit, show: (n) => `${Math.round(n)}` },
   { label: 'Attacks', of: (s) => 1 / s.rate, show: (n) => `${n.toFixed(1)}/s` },
   { label: 'Defense', of: (s) => s.defense, show: (n) => `${Math.round(n)}` },
   { label: 'Speed', of: (s) => s.speed, show: (n) => n.toFixed(1) },

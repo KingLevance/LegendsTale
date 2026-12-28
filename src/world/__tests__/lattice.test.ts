@@ -1,6 +1,7 @@
 /* Lattice Ward: yours (plates, the ball, the blow thrown back) and the enemy mages'. */
 import { describe, expect, it } from '@jest/globals';
 import { battleStats } from '../../engine/game';
+import { through } from '../../engine/levels';
 import type { Loadout } from '../../engine/types';
 import { makeInput } from '../input';
 import { BALL, isShut, latticeUp } from '../lattice';
@@ -29,7 +30,8 @@ const run = (sim: Sim, input: ReturnType<typeof makeInput>, seconds: number, eac
   }
 };
 /** Its blow lands on the next step. */
-const strikes = (u: Unit, damage: number) => Object.assign(u, { state: 'windup', timer: 0, damage, swing: 0 });
+/** (`harm`: what's to reach you, past your defense.) */
+const strikes = (u: Unit, harm: number) => Object.assign(u, { state: 'windup', timer: 0, harm: harm / through(u.level, stats.defense), swing: 0 });
 const words = (sim: Sim) => (sim.pops ?? []).filter((q) => q.kind === 'word').map((q) => q.word);
 
 describe('Lattice Ward', () => {

@@ -128,7 +128,7 @@ describe('Nest of Night', () => {
       const pow = f.stats.power * SPELLS.nestofnight.potency;
       const each = lost(f.foes) / n / pow;
       expect(each).toBeGreaterThan(0.6);
-      expect(each).toBeLessThan(2.6);
+      expect(each).toBeLessThan(3);
       expect(f.sim.acts?.length ?? 0).toBe(0);
     }
     // (And with nobody there, it comes and goes.)

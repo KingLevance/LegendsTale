@@ -93,7 +93,8 @@ describe('a war won before Perrin is beaten', () => {
       hp ||= v.rook?.maxHp ?? 0;
       if (v.stage === 'here') duel += 1 / 30;
     });
-    expect(hp / battleStats(strong).power).toBeGreaterThan(110);
+    // (Even for somebody twice the level of that war.)
+    expect(hp / battleStats(strong).power).toBeGreaterThan(75);
     expect(duel).toBeGreaterThan(20);
     expect(r.result).toBe('victory');
   });

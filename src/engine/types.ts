@@ -362,6 +362,8 @@ export interface Hero {
   appearance?: Appearance;
   /** How many times each contract has been won. */
   completed: Record<string, number>;
+  /** The highest of the harder levels each has been won at (see harder.ts). */
+  harder?: Record<string, number>;
   /** The best grade earned on each contract (missing from older saves). */
   grades?: Record<string, Grade>;
   /** False until the Concord has licensed them (missing from saves older than the exam: those mages have long been
@@ -398,6 +400,8 @@ export interface Appearance {
 
 export interface ContractResult {
   contract: string;
+  /** Taken at a harder level than its own (see harder.ts). */
+  level?: number;
   victory: boolean;
   kills: number;
   /** Gold picked up on the field. */
@@ -447,6 +451,9 @@ export type Grade = 'S' | 'A' | 'B' | 'C' | 'D';
 /** What the last contract paid, for the results screen. */
 export interface Payout {
   contract: string;
+  /** The harder level it was taken at; and the next one, if winning this has put it on the board. */
+  level?: number;
+  opened?: number;
   victory: boolean;
   gold: number;
   renown: number;

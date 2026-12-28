@@ -385,6 +385,8 @@ function mindthestep() {
     // Stood in the middle of it.
     const g1 = ground(mx, mz);
     if (c.mem[9] === undefined) {
+      // (Somewhere, even if there's nothing to choose between them.)
+      c.mem[9] = 0;
       // (From wherever there's nobody lying in the way.)
       let best = -1;
       for (const a of [0.7, -0.7, 1.05, -1.05, 0.35, -0.35, 1.4, -1.4]) {

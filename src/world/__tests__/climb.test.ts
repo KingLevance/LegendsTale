@@ -176,7 +176,7 @@ describe('the King’s Stair', () => {
     for (let n = 2; n <= 140; n++) {
       // (But for what comes after the top, which is only the next one.)
       if (n !== SUMMIT + 1) expect(hardAt(n).blow).toBeGreaterThan(hardAt(n - 1).blow);
-      if (n > STEPS.length && n !== SUMMIT + STEPS.length) expect(hardAt(n).hp).toBeGreaterThan(hardAt(n - STEPS.length).hp * (n > SUMMIT ? 1.1 : 1.2));
+      if (n > STEPS.length && n !== SUMMIT + STEPS.length) expect(hardAt(n).hp).toBeGreaterThan(hardAt(n - STEPS.length).hp * (n > SUMMIT ? 1.1 : 1.15));
     }
     // (Quicker, too, and never so quick there's nothing to be done about it; and no one blow's the end of you, if you've
     // got what you'd have won by then.)

@@ -145,7 +145,7 @@ const SetOut = ({ c, onPress }: { c: ContractDef; onPress: () => void }) => <But
 function workOf(hero: Hero, c: ContractDef): string {
   const lock = contractLock(hero, c);
   const kind = c.hunt ? 'On your own, against whatever’s there' : c.kind === 'front' ? 'With an army' : 'With a small warband';
-  return `${c.name} ${'★'.repeat(c.tier)} · ${kind} · ${c.pay}g · ${c.renown} renown${lock ? ` · ${lock}` : ''}`;
+  return `${c.name} · Level ${c.level} · ${kind} · ${c.pay}g · ${c.renown} renown${lock ? ` · ${lock}` : ''}`;
 }
 
 /** The story, and what it wants of you now. */

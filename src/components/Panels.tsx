@@ -4,6 +4,7 @@ import React, { memo, useEffect, useEffectEvent, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Press as Pressable, Scroll as ScrollView, Shown } from '../ui/Press';
 import { CONTRACT_BY_ID, EXAM, FREE_GEAR, NATIONS, OUTFITS, RANKS, SPELLS, spellWords, STAFFS, STIPEND } from '../engine/content';
+import { atLevel, rungsOf } from '../engine/harder';
 import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, PICKING, STAMP, SUMMONS, WHOLE } from '../engine/after';
 import { clueOn, boardTab, type BoardTab, nextUp, oldHunts, openContracts, storyContracts } from '../engine/board';
 import { type BoonId, BOONS, payFor, STAIR, startFrom, SUMMIT, TOP_GOLD, upAgain } from '../engine/climb';
@@ -190,10 +191,10 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
           const equipped = hero.loadout.staff === s.id;
           const detail =
             s.kind === 'grimoire'
-              ? `Power ${powerOf(hero, s.id)} · homing pages every ${s.rate}s · a page storm every 4th · ${s.element}`
+              ? `+${powerOf(hero, s.id)}% attack · homing pages every ${s.rate}s · a page storm every 4th · ${s.element}`
               : s.kind === 'sword'
-                ? `Power ${powerOf(hero, s.id)} · a swing every ${s.rate}s · turns missiles back · ${s.id === 'ninecrown' ? 'never runs out' : 'drinks mana while lit'}`
-                : `Power ${powerOf(hero, s.id)} · a bolt every ${s.rate}s · ${s.element}`;
+                ? `+${powerOf(hero, s.id)}% attack · a swing every ${s.rate}s · turns missiles back · ${s.id === 'ninecrown' ? 'never runs out' : 'drinks mana while lit'}`
+                : `+${powerOf(hero, s.id)}% attack · a bolt every ${s.rate}s · ${s.element}`;
           return (
             <Row key={s.id} icon={weaponIcon(s)} name={isForged(hero, s.id) ? `${s.name}  ♛` : s.name} detail={detail} description={s.description} active={equipped}>
               {equipped ? <Btn label="Equipped" kind="on" /> : owned ? <Btn label="Equip" onPress={() => dispatch({ type: 'equipStaff', id: s.id })} /> : (
@@ -341,8 +342,12 @@ function LadderWindow({ hero, onClose }: { hero: Hero; onClose: () => void }) {
 }
 
 /** One contract on the board. */
-function ContractRow({ hero, c, next = false, peace, onAccept }: { hero: Hero; c: ContractDef; next?: boolean; peace: boolean; onAccept: (c: ContractDef, other?: boolean, from?: number, run?: StairRun) => void }) {
+function ContractRow({ hero, c: posted, next = false, peace, onAccept }: { hero: Hero; c: ContractDef; next?: boolean; peace: boolean; onAccept: (c: ContractDef, other?: boolean, from?: number, run?: StairRun, level?: number) => void }) {
   const story = storyOf(hero);
+  // (At its own level, or one of the harder ones once it's been won: see harder.ts.)
+  const rungs = rungsOf(hero, posted.id);
+  const [level, setLevel] = useState<number>();
+  const c = atLevel(posted, level);
   const picked = !story.helped && jobOf(story.choice, story.pick);
   const lock = contractLock(hero, c);
   const clue = clueOn(hero, c);
@@ -360,18 +365,24 @@ function ContractRow({ hero, c, next = false, peace, onAccept }: { hero: Hero; c
     <Row
       active={next || c.id === storyGoal(hero)?.contract}
       icon={(c.hunt && !night) || stair ? 'hunt' : c.id === LANTERN_ID || c.id === RECORDS ? 'lantern' : c.kind === 'front' ? 'front' : 'raid'}
-      name={`${c.name}  ${'★'.repeat(c.tier)}`}
+      name={stair || c.id === LANTERN_ID || c.id === RECORDS ? c.name : `${c.name} · Level ${c.level}`}
       detail={stair ? `One after another, on your own · ${top ? `best: step ${top}` : 'nobody’s tried it yet'}` : night ? nightKind(c.id, storyOf(hero).choice) : c.id === LANTERN_ID ? 'Nobody’s hired you for this one · no fighting' : `${c.hunt ? 'Hunt, on your own' : c.kind === 'front' ? (peace ? 'War game' : 'Army front') : 'Raid'} · ${who} · ${c.pay ? `${c.pay}g` : 'no fee'} · ${c.renown} renown${wins ? ` · won ×${wins}` : ''}${best ? ` · best grade ${best}` : ''}${c.id === GATE && gateReady(hero) ? ' · Perrin’s waiting for you there' : ''}`}
       foes={
         <>
           <FoeMarks c={c} />
           {clue && !lock && <Text style={[leaf.soft, { fontFamily: fonts.heavy, color: clue.todo ? paper.gold : paper.good }]}>{clue.text}</Text>}
+          {!stair && !lock && c.level > hero.level + 4 && <Text style={[leaf.soft, { fontFamily: fonts.heavy, color: paper.gold }]}>{`You’re level ${hero.level}. Everybody here is level ${c.level}, so this will hurt.`}</Text>}
+          {rungs.length > 0 && !lock && (
+            <View style={styles.rungs}>
+              {[undefined, ...rungs].map((l) => <Btn key={l ?? 0} label={`${l === undefined ? 'Level ' : ''}${l ?? posted.level}${l && l <= (hero.harder?.[c.id] ?? 0) ? ' ✓' : ''}`} kind={l === level ? 'on' : 'plain'} size={30} onPress={() => setLevel(l)} />)}
+            </View>
+          )}
         </>
       }
       description={picked && c.id === picked.id ? picked.means : c.id !== SUNDERING || !story.revealed ? c.description : story.settled ? CHOICE[story.choice!].settled.text : story.caused ? CHOICE[story.choice!].posted : 'This went up this morning, for a war nobody’s started yet. You’ve seen the other copy.'}
     >
-      {c.id === SUNDERING && story.settled && <Btn label="The other road" onPress={() => onAccept(c, true)} />}
-      {lock ? <Signed name="lock" style={styles.locked}>{lock}</Signed> : <Btn label={stair ? (from > 1 || run ? 'From step 1' : 'Go up') : wins && c.hunt ? 'Go again' : 'Accept'} kind="primary" onPress={() => onAccept(c)} />}
+      {c.id === SUNDERING && story.settled && <Btn label="The other road" onPress={() => onAccept(c, true, undefined, undefined, level)} />}
+      {lock ? <Signed name="lock" style={styles.locked}>{lock}</Signed> : <Btn label={stair ? (from > 1 || run ? 'From step 1' : 'Go up') : wins && c.hunt ? 'Go again' : 'Accept'} kind="primary" onPress={() => onAccept(c, false, undefined, undefined, level)} />}
       {stair && !lock && from > 1 && <Btn label={`From step ${from}`} kind={run ? undefined : 'primary'} onPress={() => onAccept(c, false, from, kept)} />}
       {run && !lock && <Btn label={`Pick up at step ${run.to + 1}`} kind="primary" onPress={() => onAccept(c, false, run.from, run)} />}
     </Row>
@@ -1064,7 +1075,8 @@ const news = !!(payout.clue || payout.revealed || payout.quests || payout.feathe
       <Enter style={[styles.slip, { width: beside ? 740 : 560 }]}>
         <Sheet style={{ flexShrink: 1, marginTop: 21 }} inner={styles.slipIn}>
           <ScrollView style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={styles.slipRoll} showsVerticalScrollIndicator={false}>
-            <Text style={styles.contract}>{c?.name}</Text>
+            <Text style={styles.contract}>{payout.level ? `${c?.name} · Level ${payout.level}` : c?.name}</Text>
+            {payout.opened ? <Text style={styles.payLine}>{`You can take this one again at level ${payout.opened} now. It’s on the Contract Board.`}</Text> : null}
             {payout.climb && <Text style={styles.payLine}>{payout.climb.topped ? `You beat yourself! +${num(TOP_GOLD)} gold for that. That’s ten steps, and there are ${SUMMIT}.` : payout.newBest ? 'That’s the furthest you’ve ever got!' : `The furthest you’ve got is step ${payout.climb.best}.`}</Text>}
             <View style={beside ? styles.beside : { gap: 9 }}>
               <View style={{ flex: beside ? 1 : undefined, gap: 9 }}>
@@ -1139,6 +1151,7 @@ const styles = StyleSheet.create({
   window: { flex: 1, width: '100%', maxWidth: 840 },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   rowActions: { flexDirection: 'row', gap: 7, alignItems: 'center', maxWidth: 260, justifyContent: 'flex-end' },
+  rungs: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 4 },
   locked: { ...type.small, fontFamily: fonts.heavy, color: paper.soft, textAlign: 'right', maxWidth: 150 },
   unknown: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 5 },
   unknownTile: { width: 32, height: 32, borderRadius: 9, borderWidth: 2, borderColor: paper.line, backgroundColor: 'rgba(120,90,50,0.16)', alignItems: 'center', justifyContent: 'center' },

@@ -1,5 +1,7 @@
 /* Bosses that cast, on you: that a ring always says where, that you can be out of it, and stop the great ones; and Slipstream,
    with which none of it touches you, not even inside one of those. */
+import { through as getsThrough } from '../../engine/levels';
+import { stairLevel } from '../climb';
 import { describe, expect, it } from '@jest/globals';
 import { SPELLS } from '../../engine/content';
 import { battleStats, newGame } from '../../engine/game';
@@ -12,14 +14,14 @@ import { type Input, makeInput } from '../input';
 import { damageUnit, makeBattleSim, step } from '../sim';
 import { SLIPS } from '../slipbeats';
 import { nextWay, slipped, type Way } from '../slip';
-import { GEAR } from './botPlay';
+import { climber, GEAR } from './botPlay';
 
 const DT = 1 / 60;
 const WHEEL = Object.keys(GREAT) as Element[];
 const loadout: Loadout = { ...GEAR[4].loadout, spells: ['slipstream', 'firebolt', 'mend'] } as Loadout;
 /** You and the boss of a step of the Stair, `far` apart, and nothing else. */
-function meet(at = 10, far = 7, el?: Element, level = 80) {
-  const h = { ...newGame(1, 'Bot', 'fire').hero, ...GEAR[4], loadout, level, licensed: true } as Hero;
+function meet(at = 10, far = 7, el?: Element, level = 80, who?: Hero) {
+  const h = who ?? ({ ...newGame(1, 'Bot', 'fire').hero, ...GEAR[4], loadout, level, licensed: true } as Hero);
   const stats = battleStats(h);
   const sim = makeBattleSim(STAIR, 5, stats, null, null, at);
   const p = sim.player;
@@ -177,9 +179,10 @@ describe('a boss’s great spell', () => {
     expect(r.u.state).not.toBe('dead');
     expect(r.u.hp).toBeGreaterThan(0);
   });
-  it('hits for as much as they’re up to, whoever you are, and that’s the end of anybody who wasn’t ready', () => {
+  it('hits for as much as they’re up to, whoever you are, less what your defense keeps out, and that’s the end of anybody who wasn’t ready', () => {
+    // (Somebody who's won every step up to there; and two who haven't.)
     const took = [100, 80, 10].map((level) => {
-      const f = meet(20, 7, 'fire', level);
+      const f = meet(20, 7, 'fire', level, level === 100 ? climber(20) : undefined);
       f.p.hp = f.stats.maxHp;
       f.call();
       let full = 0;
@@ -187,11 +190,13 @@ describe('a boss’s great spell', () => {
         full = Math.max(full, f.sim.cut?.foe?.full ?? 0);
         return f.p.down > 0 || (!!full && !f.sim.cut);
       });
-      return { full, down: f.p.down > 0 };
+      return { full, harm: full / getsThrough(stairLevel(20), f.stats.defense), down: f.p.down > 0 };
     });
     expect(took[0].full).toBeGreaterThan(1000);
-    expect(took[1].full).toBeCloseTo(took[0].full, 0);
-    expect(took[2].full).toBeCloseTo(took[0].full, 0);
+    expect(took[1].harm / took[0].harm).toBeCloseTo(1, 2);
+    expect(took[2].harm / took[0].harm).toBeCloseTo(1, 2);
+    expect(took[2].full).toBeGreaterThan(took[1].full);
+    expect(took[1].full).toBeGreaterThan(took[0].full);
     expect([took[0].down, took[2].down]).toEqual([false, true]);
   });
   it('has you, if there was more of it than of you', () => {

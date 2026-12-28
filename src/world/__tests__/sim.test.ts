@@ -195,7 +195,7 @@ describe('battle', () => {
   it('a fallen mage costs their army dear, more each time, and comes back', () => {
     const { sim, foe } = duel();
     const fell = () => {
-      Object.assign(foe, { x: sim.player.x + 1, z: sim.player.z, hp: foe.maxHp, state: 'windup', timer: 0.05, target: 'player', damage: 9999, retarget: 99 });
+      Object.assign(foe, { x: sim.player.x + 1, z: sim.player.z, hp: foe.maxHp, state: 'windup', timer: 0.05, target: 'player', harm: 9999, retarget: 99 });
       sim.player.safe = 0;
       run(sim, makeInput(), 0.2);
       expect(sim.player.down).toBeGreaterThan(0);
@@ -282,7 +282,7 @@ describe('battle', () => {
     const sim = makeBattleSim('bog', 4, stats);
     sim.player.lives = 1;
     sim.units = sim.units.filter((u) => u.team === 1);
-    for (const u of sim.units) Object.assign(u, { x: sim.player.x + 1, z: sim.player.z, damage: 9999 });
+    for (const u of sim.units) Object.assign(u, { x: sim.player.x + 1, z: sim.player.z, harm: 9999 });
     const events = run(sim, makeInput(), 4);
     expect(events).toContainEqual(expect.objectContaining({ type: 'finished', result: expect.objectContaining({ victory: false }) }));
   });
@@ -699,7 +699,7 @@ describe('travel by portal', () => {
   it('falling, you are beamed up into a portal overhead, then drop back in through another over your side', () => {
     const { sim, foe } = duel();
     const p = sim.player;
-    Object.assign(foe, { x: p.x + 1, z: p.z, state: 'windup', timer: 0.05, target: 'player', damage: 9999, retarget: 99 });
+    Object.assign(foe, { x: p.x + 1, z: p.z, state: 'windup', timer: 0.05, target: 'player', harm: 9999, retarget: 99 });
     run(sim, makeInput(), 0.2);
     const [x0, z0] = [p.x, p.z];
     expect(p.down).toBeGreaterThan(0);
@@ -750,7 +750,7 @@ describe('travel by portal', () => {
         const at = { x: p.x, z: p.z };
         Object.assign(p, { safe: 0, hp: 0.01 });
         const foe = sim.units.find((u) => u.team === 1 && u.state !== 'dead')!;
-        Object.assign(foe, { x: p.x + 1, z: p.z, state: 'windup', timer: 0.05, target: 'player', damage: 9999, retarget: 99 });
+        Object.assign(foe, { x: p.x + 1, z: p.z, state: 'windup', timer: 0.05, target: 'player', harm: 9999, retarget: 99 });
         for (let i = 0; i < 30 * 12 && sim.drops!.length < fall + 2; i++) step(sim, makeInput(), stats, loadout, 1 / 30);
         const now = sim.drops![fall + 1];
         expect(apart(now, at)).toBeGreaterThan(12);
@@ -765,7 +765,7 @@ describe('travel by portal', () => {
     const sim = makeBattleSim('bog', 4, stats);
     sim.player.lives = 1;
     sim.units = sim.units.filter((u) => u.team === 1);
-    for (const u of sim.units) Object.assign(u, { x: sim.player.x + 1, z: sim.player.z, damage: 9999 });
+    for (const u of sim.units) Object.assign(u, { x: sim.player.x + 1, z: sim.player.z, harm: 9999 });
     let fellAt = -1;
     let endedAt = -1;
     for (let i = 0; i < 30 * 8 && endedAt < 0; i++) {

@@ -16,6 +16,7 @@ import { noticed, shown } from './bag';
 import { CONTRACT_BY_ID, CONTRACTS, DASH_BACK, DASH_EASE, DASHES, FREE_GEAR, MAX_LEVEL, OUTFITS, PERKS, RANKS, SCHOOLS, SPELL_LEVEL, SPELLS, STAFFS, STIPEND, TITHE } from './content';
 import { betterGrade, gradeOf } from './grade';
 import { BASE, grow } from './levels';
+import { atLevel, rungsOf } from './harder';
 import { rng } from './rng';
 import type { StairRun, Loadout, TitleId, TrailId, OutfitDef, SpellId, StaffDef, Action, Appearance, BattleReport, ContractDef, ContractResult, Element, GameState, Hero, Payout, School } from './types';
 
@@ -601,14 +602,20 @@ function act(state: GameState, action: Action): GameState {
       return spells.length === has.length ? state : { ...state, hero: { ...hero, loadout: { ...hero.loadout, spells } } };
     }
     case 'contractFinished': {
-      const c = CONTRACT_BY_ID[action.result.contract];
-      if (!c) return state;
+      const posted = CONTRACT_BY_ID[action.result.contract];
+      if (!posted) return state;
+      const { level } = action.result;
+      const c = atLevel(posted, level);
       const last = action.result.scroll;
       if (last && !hero.spells.includes(last)) state = reduce(state, { type: 'foundScroll', id: last });
       const { hero: paid, payout } = settle(state, c, action.result.victory, Math.max(0, action.result.kills), Math.max(0, action.result.loot), action.result.report, action.result.climb);
       // (That's the end of that run. One left unfinished before it is still there.)
       const { climb } = action.result;
       if (climb && paid.run?.from === climb.from && paid.run.to <= climb.to) delete paid.run;
+      // (And there's a harder one yet, for whoever's won this.)
+      const had = rungsOf(hero, c.id);
+      if (payout.victory && level && level > (paid.harder?.[c.id] ?? 0)) paid.harder = { ...paid.harder, [c.id]: level };
+      Object.assign(payout, level && { level }, payout.victory && { opened: rungsOf(paid, c.id).find((l) => !had.includes(l)) });
       const told = tell(paid, c.id, action.result.victory, action.result);
       // (It's been hung up, however the fight went.)
       if (action.result.feather && hangsAt(told.hero, c.id)) {

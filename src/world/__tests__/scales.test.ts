@@ -137,7 +137,7 @@ describe('Scales of Truth', () => {
   it('puts the harm each way in its own pan', () => {
     const { sim, foes, input, p } = weighed();
     p.safe = 0;
-    Object.assign(foes[0], { x: p.x, z: p.z - 1.4, timer: 0, damage: 40, swing: 0, stun: 0 });
+    Object.assign(foes[0], { x: p.x, z: p.z - 1.4, timer: 0, harm: 40, swing: 0, stun: 0 });
     run(sim, input, 0.5);
     expect(p.scales!.taken).toBeGreaterThan(0);
     expect(p.scales!.done).toBe(0);

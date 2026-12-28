@@ -50,7 +50,7 @@ describe('the arms', () => {
     const { sim, foe } = duel(5);
     const steps = new Set<number>();
     fight(sim, staff, 6, () => steps.add(sim.player.combo));
-    expect(1e5 - foe.hp).toBeGreaterThan(statsOf(staff).power * 2);
+    expect(1e5 - foe.hp).toBeGreaterThan(statsOf(staff).power * 1.5);
     expect(steps.size).toBe(ARMS[STAFFS[staff].kind]!.length);
     expect(sim.player.hp).toBeGreaterThan(0);
   });
@@ -109,7 +109,7 @@ describe.each([...KINDS, ...STAIR])('%s: heavy, from the air, out of a blink', (
       i.cast = t > 0.25 && t < 0.4;
     });
     expect(r.seen.has(`air.${kind}`)).toBe(true);
-    expect(r.lost).toBeGreaterThan(statsOf(staff).power * 1.5);
+    expect(r.lost).toBeGreaterThan(statsOf(staff).power * 1.2);
     expect(r.sim.player.onGround).toBe(true);
     expect(r.sim.player.plunge).toBe(0);
   });
