@@ -5,7 +5,7 @@ import type { OutfitId } from '../../engine/types';
 import type { Character } from '../characters';
 import { Dashes, SCRIPTED } from '../dashes';
 import type { Lighting } from '../lighting';
-import { aloft, bear, CARRIES, DASHES, dashPose, type DashId, gripped, MANNERS, type Now } from '../manners';
+import { aloft, bear, CARRIES, DASHES, dashPose, type DashId, floats, gripped, MANNERS, type Now } from '../manners';
 import { blank, type Three } from '../stance';
 import type { Particles } from '../vfx';
 
@@ -20,6 +20,19 @@ const long = (v: Three) => Math.hypot(...v);
 const numbers = (s: object) => Object.values(s).flat() as number[];
 
 describe('how each form moves', () => {
+  it('keeps the Cold Warden off the ground, one knee up as it goes', () => {
+    const m = MANNERS.coldwarden;
+    expect(floats(m)).toBe(true);
+    const [goes, stays] = [{ moving: 1 }, { still: 1 }].map((part) => bear(blank(), m, now(part)));
+    for (const s of [goes, stays]) {
+      expect(s.drop).toBeLessThan(-0.25);
+      expect([s.walk, s.hang]).toEqual([0, 1]);
+    }
+    expect(goes.lf[1] - goes.rf[1]).toBeGreaterThan(0.45);
+    expect(goes.drop).toBeLessThan(stays.drop);
+    expect(FORMS.filter((f) => floats(MANNERS[f]))).toEqual(['coldwarden']);
+  });
+
   it('has a row for every form there is, and no others', () => {
     expect(Object.keys(MANNERS).sort()).toEqual([...FORMS].sort());
   });

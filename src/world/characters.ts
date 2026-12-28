@@ -27,7 +27,7 @@ import { makeHilt } from './gear';
 import { holder, HOLDS } from './hold';
 import { type FormWings, formWings, WING_WAY, type WingKind } from './formwings';
 import { type Gale, galeWings } from './galewings';
-import { aloft, bear, CARRIES, type Kept, MANNERS, type Now } from './manners';
+import { aloft, bear, CARRIES, floats, heldUp, type Kept, MANNERS, type Now } from './manners';
 import { liveRing, ringInHand, type LiveRing } from './commonwood';
 import { flailHaft, liveFlail, type LiveFlail } from './holdfast';
 import { frostAxe } from './frostaxe';
@@ -1103,11 +1103,16 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   // How it's held at rest (see hold.ts). (Slid within the hand by what it's hung from: a thrust moves the piece itself.)
   // (And a form may have its own way with it: see manners.ts.)
   const manner = kind === 'mage' && opts.form ? MANNERS[opts.form] : null;
+  const afloat = floats(manner);
   const kept: Kept | null = !opts.weapon || opts.weapon === 'none' ? null : opts.weapon === 'staff' && opts.staff === 'wand' ? 'wand' : opts.weapon;
   const way = manner?.carry && kept && opts.staff !== 'tenthstep' ? CARRIES[manner.carry][kept] : undefined;
   const hold = kind === 'mage' && opts.weapon ? (way?.hold ?? HOLDS[opts.staff ?? ''] ?? HOLDS[opts.weapon]) : undefined;
   const rest = hold ? holder(root, body, hold, held.right?.parent ?? undefined) : null;
   let going = false;
+  /** Getting anywhere (which going up and down on the spot isn't). */
+  let travels = false;
+  /** How it was being held up, before anything else was laid over it. */
+  let hung: Stance | null = null;
   const strung = [...(chains?.meshes ?? []), ...(threads?.meshes ?? [])];
   const spin = (held.spin ?? []).map((s) => ({ ...s, y: s.o.position.y, t: 0 }));
   const slung = held.slung ? slungDrum(root, body, held.slung) : null;
@@ -1291,6 +1296,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     },
     locomote(speed, airborne, how) {
       going = speed > 0.4 || airborne;
+      travels = speed > 0.4;
       let clip = how?.idle && upper.has(how.idle) ? how.idle : (!ch.empty && stance?.idle) || 'Idle';
       let rate = pace;
       if (airborne) clip = 'Jump_Idle';
@@ -1528,9 +1534,10 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         // (Off the ground, on the wing, in a tumble or a script, it's as everybody is.)
         const own = ch.ease && !fly && !lower.held && lower.busy <= 0;
         const strides = STRIDES.has(base);
-        const moves = own && going && base !== 'Jump_Idle';
-        const stands = own && !going && base !== 'Lie_Idle';
-        const drifts = !!manner.run?.drift;
+        // (One that's up off the ground already is no different for having jumped.)
+        const moves = own && (afloat ? travels : going && base !== 'Jump_Idle');
+        const stands = own && !moves && base !== 'Lie_Idle';
+        const drifts = afloat || !!manner.run?.drift;
         now.t += dt;
         // (Let go of slowly at first, and taken up so: it's the eased share that's worn.)
         share.moving = nearer(share.moving, moves ? (base === 'Running_A' || drifts ? 1 : base === 'Jogging' ? 0.85 : 0.6) : 0, own ? 9 : 18, dt);
@@ -1553,7 +1560,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         if (now.moving > 0.004 || now.still > 0.004) under = bear(toward(borne, under ?? JOG, JOG, 0), manner, now);
         if (air > 0.004) under = aloft(under === borne ? borne : toward(borne, under ?? JOG, JOG, 0), air, balance.up, balance.r, balance.l, balance.points);
       }
-      if (ch.motion && !ch.stance) {
+      if (ch.motion && !ch.stance && !afloat) {
         const feet = (ch.feet ??= new Footwork());
         const turned = STRIDES.has(lower.curName) ? (lower.time() / Math.max(0.01, lower.length(lower.curName))) * Math.PI * 2 - (STRIDE[lower.curName] ?? 0) : 0;
         feet.update(dt, ch.motion, Math.cos(turned) >= 0 ? 1 : -1, !lower.held && (lower.busy <= 0 || !ch.motion.ground) && !fly && !cutting && !ch.dash, root.rotation.y);
@@ -1561,8 +1568,11 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         const worn = under === borne ? borne : toward(borne, under ?? JOG, JOG, 0);
         if (feet.lay(worn, now.right && upper.busy <= 0, now.left && upper.busy <= 0)) under = worn;
       } else ch.feet?.settle();
+      // (Whatever it stops to look at, or reads, or hits: it doesn't come down to do it.)
+      const up = under && under.hang > 0.01 && under === borne && !ch.stance ? heldUp((hung ??= blank()), under) : null;
       if (ch.aside && ch.aside.k > 0.001 && !ch.stance) under = toward(borne, under ?? JOG, ch.aside.pose, ch.aside.k);
       if (open > 0.01 && !ch.stance) under = reading(under, open, ch.tome?.cast ?? null);
+      if (up && under) under = heldUp(under === borne ? borne : toward(borne, under, JOG, 0), up);
       stride += ((going ? 1 : 0) - stride) * (1 - Math.exp(-14 * dt));
       if (cutting) {
         const c = CUTS[cutting.name];
@@ -1571,6 +1581,10 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         // (On the move the legs go on running, bent as low as he was going to be, and the rest of him is in the blow.)
         pose.walk = stride;
         pose.sink = Math.max(0, pose.drop) * 0.55;
+        if (afloat && up) {
+          const dip = pose.drop * 0.3;
+          heldUp(pose, up).drop += dip;
+        }
         pose.lean *= 1 - 0.2 * stride;
         // (Nothing of that length in a hand to be taken hold of.)
         if (kept === 'wand') pose.both = 0;

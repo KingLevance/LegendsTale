@@ -3602,7 +3602,7 @@ export class WorldScene {
     }
     if (this.book) this.drawBook(sim, shrink, dt);
     STARS_TIME.value = GOLD_TIME.value = this.clock % 1000;
-    const round = { dt, clock: this.clock, root: h.root, yaw: hs.yaw, speed: Math.hypot(p.vx, p.vz), onGround: p.onGround, dashing: !!p.dash, shown: h.root.visible && !down && !lying && !tr && !cut?.bare && this.morph < 0, cut: !!cut };
+    const round = { dt, clock: this.clock, ground: sim.arena.heightAt, root: h.root, yaw: hs.yaw, speed: Math.hypot(p.vx, p.vz), onGround: p.onGround, dashing: !!p.dash, shown: h.root.visible && !down && !lying && !tr && !cut?.bare && this.morph < 0, cut: !!cut };
     this.aura?.update(round, this.particles);
     if (this.enchant && !this.aura) shedGlow(this.enchant, round, this.particles);
     const about = dt > 0 && h.root.visible && !down && !lying && !cut && this.morph < 0;

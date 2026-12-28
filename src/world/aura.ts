@@ -36,6 +36,8 @@ export interface AuraFrame {
   shown: boolean;
   /** In a special move, whose own lights come first, and whose camera may be a foot from their nose. */
   cut: boolean;
+  /** How high the ground is, here or there. */
+  ground?: (x: number, z: number) => number;
   /** The crowns coming over from whoever had them last (0 to 1: how far), who was standing there. */
   from?: { x: number; y: number; z: number; k: number };
 }
@@ -56,6 +58,22 @@ const FIGURE: [string, string][] = [
   ['upperlegl', 'lowerlegl'], ['lowerlegl', 'footl'], ['upperlegr', 'lowerlegr'], ['lowerlegr', 'footr'],
 ];
 
+const UP = new THREE.Vector3(0, 1, 0);
+/** A round shade, dark in the middle and gone by the edge. */
+function underneath(): THREE.Mesh {
+  const g = new THREE.RingGeometry(0, 1, 28, 7).rotateX(-Math.PI / 2);
+  const p = g.getAttribute('position');
+  const c: number[] = [];
+  for (let i = 0; i < p.count; i++) {
+    const k = 1 - Math.min(1, Math.hypot(p.getX(i), p.getZ(i)));
+    c.push(0.03, 0.08, 0.16, k * k * (3 - 2 * k));
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(c, 4));
+  const shade = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+  shade.frustumCulled = false;
+  return shade;
+}
+
 export class Aura {
   /** (In the world, not on the figure, so none of it leans or sways with them.) */
   readonly mesh: THREE.InstancedMesh | null = null;
@@ -66,6 +84,8 @@ export class Aura {
   /** What burns in the face of it, and the ring the crowns go round on. */
   private eyes: THREE.Group | null = null;
   private ring: THREE.Mesh | null = null;
+  /** What's under the one that floats: a soft round shade, that says how far up it is. */
+  private shade: THREE.Mesh | null = null;
   private bones = new Map<string, THREE.Object3D | null>();
 
   constructor(readonly form: AuraForm) {
@@ -92,6 +112,7 @@ export class Aura {
     else this.mesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0).scale(0.17, 1, 0.1), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.92, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, toneMapped: false }), n);
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
+    if (form === 'coldwarden') this.mesh.add((this.shade = underneath()));
     if (form === 'oldking') for (let i = 0; i < n; i++) this.mesh.setColorAt(i, tint.set('#ffc34a'));
   }
 
@@ -137,6 +158,7 @@ export class Aura {
     if (this.mesh) {
       this.mesh.visible = this.seen > 0.02;
       if (this.mesh.visible) this.place(t, x, y, z, yaw, f.from);
+      if (this.mesh.visible) this.under(f);
     }
     if (!f.shown || dt <= 0) return;
     const some = f.cut ? 0.25 : 1;
@@ -157,7 +179,7 @@ export class Aura {
         // Seven splinters going round at the shoulders, points down, no two at a height; thrown wider by a blow.
         const a = t * 0.7 + part * Math.PI * 2;
         const r = 1.12 + 0.12 * Math.sin(t * 1.3 + i * 2.1) + this.flare * 0.35;
-        at.set(x + Math.sin(a) * r, y + 1.35 + 0.42 * Math.sin(i * 2.4) + 0.08 * Math.sin(t * 2 + i), z + Math.cos(a) * r);
+        at.set(x + Math.sin(a) * r, y + 1.75 + 0.42 * Math.sin(i * 2.4) + 0.08 * Math.sin(t * 2 + i), z + Math.cos(a) * r);
         q.setFromEuler(e.set(0.25 * Math.sin(t + i), a + t * 0.9, 0.2));
         const big = (0.13 + 0.06 * ((i * 7) % 3)) * k;
         s.setScalar(big * 1.25);
@@ -218,12 +240,27 @@ export class Aura {
     if (mesh.instanceColor && this.form === 'oldking') mesh.instanceColor.needsUpdate = true;
   }
 
-  /** Cold coming off the shoulders and running down to the ground, and frost where they tread. */
+  /** Laid on the ground below, whichever way that slopes; smaller and fainter the higher up it is. */
+  private under(f: AuraFrame) {
+    const { x, y, z } = f.root.position;
+    const ground = f.ground;
+    if (!this.shade || !ground) return;
+    const g = ground(x, z);
+    // (Stood on something that isn't the ground, it's on that.)
+    const up = f.onGround ? 0 : Math.max(0, y - g);
+    this.shade.position.set(x, y - up + 0.05, z);
+    at.set(ground(x - 0.5, z) - ground(x + 0.5, z), 1, ground(x, z - 0.5) - ground(x, z + 0.5)).normalize();
+    this.shade.quaternion.setFromUnitVectors(UP, at);
+    this.shade.scale.setScalar(0.72 / (1 + up * 0.12));
+    (this.shade.material as THREE.MeshBasicMaterial).opacity = (this.seen * 0.62) / (1 + up * 0.4);
+  }
+
+  /** Cold coming off the shoulders and running down to the ground, and frost on what they pass over. */
   private cold(f: AuraFrame, P: Particles, some: number) {
     const { x, y, z } = f.root.position;
     for (let n = due(9 * some, f.dt); n > 0; n--) {
       const a = Math.random() * Math.PI * 2;
-      P.emit({ x: x + Math.sin(a) * 0.5, y: y + 1.45, z: z + Math.cos(a) * 0.5, vx: Math.sin(a) * 0.5, vy: -0.9, vz: Math.cos(a) * 0.5, spread: 0.15, life: 1.2, size: 0.75, grow: 1.7, color: '#dff5ff', alpha: 0.13, drag: 0.6, glow: false });
+      P.emit({ x: x + Math.sin(a) * 0.5, y: y + 1.85, z: z + Math.cos(a) * 0.5, vx: Math.sin(a) * 0.5, vy: -1.1, vz: Math.cos(a) * 0.5, spread: 0.15, life: 1.2, size: 0.75, grow: 1.7, color: '#dff5ff', alpha: 0.13, drag: 0.6, glow: false });
     }
     for (let n = due(7 * some, f.dt); n > 0; n--) P.emit({ x: x + (Math.random() - 0.5) * 1.5, y: y + 0.4 + Math.random() * 1.7, z: z + (Math.random() - 0.5) * 1.5, vy: -0.35, spread: 0.2, life: 1, size: 0.1, color: '#ffffff', fadeTo: '#6fd2ff', alpha: 0.9 });
     if (f.onGround && f.speed > 1.5) for (let n = due(26 * some, f.dt); n > 0; n--) P.emit({ x: x + (Math.random() - 0.5) * 0.8, y: y + 0.07, z: z + (Math.random() - 0.5) * 0.8, vy: 0.25, spread: 0.2, life: 0.9, size: 0.26, grow: 0.5, color: '#e8f9ff', fadeTo: '#58c4ff', alpha: 0.75, drag: 2 });
@@ -305,6 +342,8 @@ export class Aura {
 
   dispose() {
     this.eyes?.removeFromParent();
+    this.shade?.geometry.dispose();
+    (this.shade?.material as THREE.Material | undefined)?.dispose();
     this.ring?.geometry.dispose();
     (this.ring?.material as THREE.Material | undefined)?.dispose();
     this.mesh?.geometry.dispose();

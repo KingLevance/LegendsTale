@@ -172,6 +172,12 @@ export interface ArmSwing {
   mid: Three;
   front: Three;
 }
+/** Up off the ground, and stopping there: how high (leg's lengths), and where each foot's held, from its own hip. */
+export interface Float {
+  up: number;
+  rf: Three;
+  lf: Three;
+}
 /** Laid over the run (and the walk): all of it added to what the clip does, so nothing's the same for being this. */
 export interface Going {
   /** Bent forward, the head up or down again, tipped to the right; the hips lower. */
@@ -194,6 +200,8 @@ export interface Going {
   side?: number;
   /** Not on its feet at all: they hang behind, so far back, and it comes along an inch or two up. */
   drift?: number;
+  /** ...or a good way up, with its legs held just so. (Standing, jumping and swinging too: see `floats`.) */
+  float?: Float;
 }
 export interface Standing {
   /** Legs, trunk, head; `l`: the left hand, if it's empty. (`r` is left to how the thing in it is held: hold.ts.) */
@@ -206,6 +214,7 @@ export interface Standing {
   /** How it looks about: like clockwork, like a bird, or for something. */
   look?: 'clockwork' | 'bird' | 'search';
   drift?: number;
+  float?: Float;
 }
 
 export interface Manner {
@@ -215,6 +224,9 @@ export interface Manner {
   /** How it carries things (see CARRIES). */
   carry?: CarryId;
 }
+
+/** Whether it never has a foot on the ground: nothing that's done with feet (a skid, a stride under a swing) is for it. */
+export const floats = (m: Manner | null | undefined) => !!m?.run?.float;
 
 const HEAVY_ARMS: ArmSwing = { back: [0.42, -0.72, -0.34], mid: [0.44, -0.86, 0.06], front: [0.34, -0.72, 0.46] };
 const WIDE = { rf: [-0.4, 0, 0.02] as Three, lf: [0.4, 0, 0.06] as Three, walk: 0 };
@@ -563,8 +575,10 @@ export const MANNERS: Record<OutfitId, Manner> = {
   },
   coldwarden: {
     dash: 'shatter',
-    run: { sink: 0.03, bob: 0.07, sway: 0.1, twist: 0.05, nod: 0.03, arm: { back: [0.5, -0.76, -0.22], mid: [0.54, -0.82, 0.05], front: [0.46, -0.74, 0.34] } },
-    idle: { pose: { nod: 0.1, l: [0.5, -0.8, 0.1], ...WIDE }, breath: 0 },
+    // (It hasn't walked anywhere in a thousand years: one knee up, the other leg hanging, and the hands out over the cold.)
+    run: { float: { up: 0.95, rf: [-0.1, -0.93, -0.2], lf: [0.12, -0.36, 0.3] }, lean: -0.16, nod: 0.06, arm: { back: [0.66, -0.5, -0.04], mid: [0.68, -0.48, 0.02], front: [0.66, -0.46, 0.08] } },
+    // (Nothing to do, and no weight to do it with: everything hangs.)
+    idle: { pose: { lean: -0.07, nod: 0.12, tip: 0.02, l: [0.4, -0.86, 0.06] }, float: { up: 0.8, rf: [-0.1, -0.9, -0.2], lf: [0.11, -0.82, -0.06] }, breath: 0.03, rate: 0.17, sway: 0.045 },
   },
   karrow: {
     dash: 'jaws',
@@ -735,6 +749,10 @@ export function bear(s: Stance, m: Manner, n: Now): Stance {
       hover(s, g.drift, t, claim(go, walk));
       walk *= 1 - go;
       hang = Math.max(hang, go);
+    } else if (g.float) {
+      sink -= levitate(s, g.float, t, claim(go, walk)) * go;
+      walk *= 1 - go;
+      hang = Math.max(hang, go);
     }
   }
   const i = m.idle;
@@ -764,6 +782,10 @@ export function bear(s: Stance, m: Manner, n: Now): Stance {
     if (i.drift) {
       sink -= (0.05 + 0.03 * Math.sin(t * 1.5)) * st;
       hover(s, i.drift, t, claim(st, walk));
+      walk *= 1 - st;
+      hang = Math.max(hang, st);
+    } else if (i.float) {
+      sink -= levitate(s, i.float, t, claim(st, walk)) * st;
       walk *= 1 - st;
       hang = Math.max(hang, st);
     } else if (p.walk === 0) {
@@ -823,6 +845,23 @@ function hover(s: Stance, back: number, t: number, by: number) {
     foot[2] = -back - 0.05 * j + 0.05 * Math.sin(t * 1.7 + j * 1.9);
     mix(j ? s.lf : s.rf, foot, by);
   }
+}
+/** The feet held where they're to be, swinging a little from the knee; and how high up that is, just now. */
+function levitate(s: Stance, fl: Float, t: number, by: number): number {
+  for (let j = 0; j < 2; j++) {
+    const to = j ? fl.lf : fl.rf;
+    foot[0] = to[0];
+    foot[1] = to[1] + 0.02 * Math.sin(t * 1.5 + j * 2.2);
+    foot[2] = to[2] + 0.05 * Math.sin(t * 1.5 + 0.7 + j * 1.9);
+    mix(j ? s.lf : s.rf, foot, by);
+  }
+  return fl.up + 0.1 * Math.sin(t * 1.5);
+}
+/** One stance's way of being held up (its feet, and how high it is), given to another. */
+export function heldUp(out: Stance, as: Stance): Stance {
+  [out.walk, out.hang, out.sink, out.drop, out.rb, out.lb, out.rh, out.lh] = [as.walk, as.hang, as.sink, as.drop, as.rb, as.lb, as.rh, as.lh];
+  for (let i = 0; i < 3; i++) [out.rf[i], out.lf[i]] = [as.rf[i], as.lf[i]];
+  return out;
 }
 /** Which way the head's turned, of its own accord. */
 function about(how: Standing['look'], t: number): number {
