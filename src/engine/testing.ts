@@ -33,7 +33,7 @@ export function setTesting(h: Hero, on: boolean): Hero {
   const { kept, ...rest } = h;
   const { own: _, ...was } = kept!;
   // (Forms are enchanted for nothing while it's on, so those go back as well.)
-  return { ...rest, ...was, ...given(was), enchanted: was.enchanted ?? {} };
+  return { ...rest, ...was, ...given(was), enchanted: was.enchanted && Object.keys(was.enchanted).length ? was.enchanted : undefined };
 }
 /** What the mage really has, with what they're carrying now: for whatever adds to it. */
 const real = (h: Hero): Hero => ({ ...h, ...given(h.kept!) });

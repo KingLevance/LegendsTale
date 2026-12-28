@@ -306,6 +306,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
 
   const forged = isForged(state.hero, staff);
   const enchant = useMemo(() => glowOf(dressed.hero), [dressed.hero]);
+  const flies = OUTFITS[outfit].flies ? outfit : undefined;
   const look: Look = useMemo(
     () => ({
       robe,
@@ -315,10 +316,11 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       resonance,
       forged,
       enchant,
+      flies,
       // (Your side is always blue and theirs red, whoever's flag they march under: who's who at a glance.)
       teams: ['#3f7fe0', '#d8433a'],
     }),
-    [robe, staff, appearance, resonance, forged, enchant],
+    [robe, staff, appearance, resonance, forged, enchant, flies],
   );
   // Gear changed (in a shop or the wardrobe): the hero is rebuilt in place, the world carries on.
   useEffect(() => runtime.setLook(look), [runtime, look]);

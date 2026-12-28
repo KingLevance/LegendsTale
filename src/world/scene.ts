@@ -54,6 +54,7 @@ import { Book, BLADE_LENGTH, makeBook, PAGE_GEOMETRY, pageMaterial, SwingTrail }
 import { Portal, type Vista } from './portals';
 import { isComing } from './arrivals';
 import { CAMERA_DISTANCE } from './input';
+import { WING_LIGHT, WINGS_OF } from './formwings';
 import { Aura, AURA_SIZE, dreaded, enchantBurst, type Enchantment, enchantPaint, hasAura, shedGlow, starlit, STARS_TIME } from './aura';
 import { gild, GOLD_TIME, leaveTrail } from './finery';
 import { Character, CharacterKind, makeCharacter, ownBody, PACKED_GLOW, rosterModel, twistOf } from './characters';
@@ -95,7 +96,7 @@ import { LatticeView } from './latticeview';
 const MORPH = [0.42, 1.15] as const;
 
 /** Which figure each outfit puts on the hero. */
-const OUTFIT_MODEL: Record<OutfitId, ModelName> = { wizard: 'mage', knight: 'knight', ranger: 'rogueHooded', wildheart: 'barbarian', lich: 'skeletonMage', dread: 'skeletonWarrior', duelist: 'rogue', wayfarer: 'ranger', paladin: 'paladin', blackiron: 'blackKnight', gravecrown: 'necromancer', warchief: 'orcBrute', regalia: 'mage', witch: 'witch', ninja: 'ninja', cleric: 'cleric', toysoldier: 'toySoldier', druid: 'druid', vampire: 'vampire', thornling: 'plantWarrior', skywarden: 'avian', hellkin: 'tiefling', forgehand: 'forgehand', lorekeeper: 'lorekeeper', stitched: 'stitched', firstfire: 'firstfire', thicket: 'thicket', magpie: 'magpie', morningstar: 'morningstar', thunderguard: 'thunderguard', galerunner: 'galerunner', bearlord: 'bearlord', frostwolf: 'frostwolf', coldwarden: 'frostGolem', karrow: 'boneGolem', oldking: 'mage', starself: 'mage', kingsfear: 'mage' };
+const OUTFIT_MODEL: Record<OutfitId, ModelName> = { wizard: 'mage', knight: 'knight', ranger: 'rogueHooded', wildheart: 'barbarian', lich: 'skeletonMage', dread: 'skeletonWarrior', duelist: 'rogue', wayfarer: 'ranger', paladin: 'paladin', blackiron: 'blackKnight', gravecrown: 'necromancer', warchief: 'orcBrute', regalia: 'mage', witch: 'witch', ninja: 'ninja', cleric: 'cleric', toysoldier: 'toySoldier', druid: 'druid', vampire: 'vampire', thornling: 'plantWarrior', skywarden: 'avian', hellkin: 'tiefling', forgehand: 'forgehand', lorekeeper: 'lorekeeper', stitched: 'stitched', firstfire: 'firstfire', thicket: 'thicket', magpie: 'magpie', morningstar: 'morningstar', thunderguard: 'thunderguard', galerunner: 'galerunner', bearlord: 'bearlord', frostwolf: 'frostwolf', seraph: 'seraph', pixie: 'pixie', hartknight: 'hartknight', cinderhelm: 'cinderhelm', tidecaller: 'tidecaller', stormwitch: 'stormwitch', sandblade: 'sandblade', whitebishop: 'whitebishop', corsair: 'corsair', moondancer: 'moondancer', roseknight: 'roseknight', paleking: 'paleking', highwayman: 'highwayman', starhorn: 'starhorn', stormskald: 'stormskald', snowchief: 'snowchief', coldwarden: 'frostGolem', karrow: 'boneGolem', oldking: 'mage', starself: 'mage', kingsfear: 'mage' };
 /** Whose head each hat comes off (or which is made in characters.ts); none for the outfit's own. */
 const HAT_FROM: Record<HatId, ModelName | 'crown' | 'straw' | undefined> = { own: undefined, wizard: 'mage', helm: 'knight', furs: 'barbarian', hood: 'skeletonRogue', ragged: 'skeletonMage', horned: 'skeletonWarrior', crown: 'crown', straw: 'straw' };
 /** The hat an appearance puts on, if not its outfit's own (only on an outfit whose head is bare under its hat). */
@@ -131,6 +132,8 @@ export interface Look {
   forged?: boolean;
   /** The form's been enchanted (see enchant.ts). */
   enchant?: Enchantment;
+  /** The form that's doing the work, if it flies: they've its wings, whatever they've been made to look like. */
+  flies?: OutfitId;
 }
 
 const SHOT_COLOR: Record<string, string> = { ...ELEMENT_COLOR, arrow: '#f4ead2', spit: '#9be35a' };
@@ -1054,7 +1057,7 @@ export class WorldScene {
   private rush = 0;
   /** On the wing: how far into it (0..1), how near to full speed, how far over (nose down, and into the turn), and the
       light off the points of the wings. */
-  private wing = { k: 0, fast: 0, tilt: 0, roll: 0, own: false, gale: false, trails: [] as SwingTrail[] };
+  private wing = { k: 0, fast: 0, tilt: 0, roll: 0, own: false, gale: false, light: null as [string, string] | null, trails: [] as SwingTrail[] };
   private spin: THREE.Object3D[] = [];
   private saidN = -1;
   private saidFor = 0;
@@ -1371,7 +1374,8 @@ export class WorldScene {
     // (Those from the King's Stair are bigger than most, and have more about them: see aura.ts.)
     const own = app?.outfit;
     const king = own === 'oldking';
-    this.heroDress = { form: own ?? 'wizard', size: hasAura(own) ? AURA_SIZE[own] : undefined, starlit: own === 'starself' ? starlit : own === 'kingsfear' ? dreaded : look.enchant ? enchantPaint(look.enchant) : undefined, gild: look.forged ? gild : undefined, dye: look.robe ?? undefined, tip: look.orb, weapon, staff: gear.id, blade: gear.color, trim: gear.trim, demon: gear.id === 'demonblade', hat: app?.hat, cape: app?.cape, hatDye: app?.hatColor ?? undefined, capeDye: app?.capeColor ?? (king ? KING_LOOK.capeDye : undefined), skin: app?.skin ?? (king ? KING_LOOK.skin : undefined), hair: (HAIRED.has(app?.outfit ?? 'wizard') && app?.hair) || (king ? KING_LOOK.hair : undefined), hairColor: app?.hairColor ?? (king ? '#3a2620' : undefined), outfit: OUTFIT_MODEL[app?.outfit ?? 'wizard'], headwear: hatOf(app) };
+    const wings = WINGS_OF[own ?? 'wizard'] ?? (look.flies && WINGS_OF[look.flies]);
+    this.heroDress = { form: own ?? 'wizard', size: hasAura(own) ? AURA_SIZE[own] : undefined, starlit: own === 'starself' ? starlit : own === 'kingsfear' ? dreaded : look.enchant ? enchantPaint(look.enchant) : undefined, gild: look.forged ? gild : undefined, dye: look.robe ?? undefined, tip: look.orb, weapon, staff: gear.id, blade: gear.color, trim: gear.trim, demon: gear.id === 'demonblade', wings, hat: app?.hat, cape: app?.cape, hatDye: app?.hatColor ?? undefined, capeDye: app?.capeColor ?? (king ? KING_LOOK.capeDye : undefined), skin: app?.skin ?? (king ? KING_LOOK.skin : undefined), hair: (HAIRED.has(app?.outfit ?? 'wizard') && app?.hair) || (king ? KING_LOOK.hair : undefined), hairColor: app?.hairColor ?? (king ? '#3a2620' : undefined), outfit: OUTFIT_MODEL[app?.outfit ?? 'wizard'], headwear: hatOf(app) };
     WEARER.hat = pointed(this.heroDress);
     this.hero = this.makeBody('mage', this.heroDress, () => wizardRig(this.geo, look.robe ?? '#5b6fd8', look.orb, app?.skin ?? undefined));
     this.dashes.dress(own ?? 'wizard', this.hero.ch);
@@ -1399,11 +1403,17 @@ export class WorldScene {
     } else if (gear.kind === 'sword') {
       this.swingTrail = new SwingTrail(gear.color ?? '#4fd8ff');
       this.scene.add(this.swingTrail.mesh);
-      if (gear.id === 'demonblade') {
+      if (gear.id === 'demonblade' && !wings) {
         this.wing.own = true;
         this.wing.trails = [0, 1].map(() => new SwingTrail(gear.color ?? '#ff2438'));
         for (const t of this.wing.trails) this.scene.add(t.mesh);
       }
+    }
+    if (wings) {
+      this.wing.own = true;
+      this.wing.light = WING_LIGHT[wings];
+      this.wing.trails = [0, 1].map(() => new SwingTrail(WING_LIGHT[wings][1]));
+      for (const t of this.wing.trails) this.scene.add(t.mesh);
     }
     this.hero.root.add(this.ward);
     this.scene.add(this.hero.root);
@@ -1482,6 +1492,7 @@ export class WorldScene {
     if (this.swingTrail) this.scene.remove(this.swingTrail.mesh);
     for (const t of this.wing.trails.splice(0)) this.scene.remove(t.mesh);
     this.wing.gale = this.wing.own = false;
+    this.wing.light = null;
     this.heroState.lit = false;
     this.heroState.blade = 0;
     this.buildHero(look);
@@ -3478,7 +3489,7 @@ export class WorldScene {
         if (dt > 0) m.turning = Math.atan2(Math.sin(hs.yaw - hs.faced), Math.cos(hs.yaw - hs.faced)) / dt;
       }
       hs.faced = hs.yaw;
-      ch.wing = !cut && !p.travel && p.wings ? { open: p.wings.open && p.plunge === 0, beats: p.wings.beats, fast: p.wings.fast } : null;
+      ch.wing = !cut && !p.travel && p.wings ? { open: p.wings.open && p.plunge === 0, beats: p.wings.beats, fast: p.wings.fast } : this.wing.light && dashes.on ? { open: true, beats: 0, fast: 0.7 } : null;
       ch.ease = !cut && !p.travel && p.down === 0 && !lying;
       ch.gale = p.winged && !p.travel && p.down === 0 ? 0.12 + 0.88 * Math.min(1, p.winged / FADING) : 0;
       if (this.book) {
@@ -3811,13 +3822,13 @@ export class WorldScene {
       this.wing.gale = gale;
       for (const t of trails.splice(0)) this.scene.remove(t.mesh);
       if (gale || this.wing.own) {
-        trails.push(...[0, 1].map(() => new SwingTrail(gale ? GALE : `#${this.bladeColor.getHexString()}`)));
+        trails.push(...[0, 1].map(() => new SwingTrail(gale ? GALE : (this.wing.light?.[1] ?? `#${this.bladeColor.getHexString()}`))));
         for (const t of trails) this.scene.add(t.mesh);
       }
     }
     if (!trails.length || !ch.tips || dt <= 0) return;
-    const [pale, shade] = gale ? ['#ffffff', GALE] : ['#ffd0d4', this.bladeColor];
-    const open = !!ch.wing?.open;
+    const [pale, shade] = gale ? ['#ffffff', GALE] : (this.wing.light ?? ['#ffd0d4', this.bladeColor]);
+    const open = !!ch.wing?.open && !!p.wings;
     if (open || this.wing.k > 0.01) ch.root.updateMatrixWorld(true);
     const stroke = open && p.wings!.beats !== this.beaten;
     this.beaten = p.wings?.beats ?? 0;
@@ -3828,7 +3839,7 @@ export class WorldScene {
       t.push(base, tip, open && (fast > 0.55 || p.wings!.roll) ? 0.8 : 0, dt);
       if (!open) return;
       if (stroke) this.particles.burst(tip.x, tip.y, tip.z, 7, 3.2, { life: 0.5, size: 0.17, color: pale, fadeTo: shade, drag: 3 });
-      else if (Math.random() < dt * (gale && p.winged! < FADING ? 40 : 5 + 22 * fast)) this.particles.emit({ x: tip.x, y: tip.y, z: tip.z, spread: 0.6, life: 0.7, size: 0.15, color: gale ? GALE_CORE : '#ff9aa4', fadeTo: shade, gravity: gale ? 0.5 : -0.6, drag: 1.5 });
+      else if (Math.random() < dt * (gale && p.winged! < FADING ? 40 : 5 + 22 * fast)) this.particles.emit({ x: tip.x, y: tip.y, z: tip.z, spread: 0.6, life: 0.7, size: 0.15, color: gale ? GALE_CORE : (this.wing.light?.[0] ?? '#ff9aa4'), fadeTo: shade, gravity: gale ? 0.5 : -0.6, drag: 1.5 });
     });
   }
 

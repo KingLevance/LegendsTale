@@ -186,7 +186,7 @@ const TAB_OF: Record<BagPart, Tab> = { staff: 'weapon', spells: 'spells', outfit
 /** What a form does, in one line. */
 export function outfitDetail(o: OutfitDef): string {
   const pct = (n: number, what: string) => (n ? `${n > 0 ? '+' : '−'}${Math.abs(Math.round(n * 100))}% ${what}` : '');
-  return [o.element && `${o.element} form`, pct(o.hp, 'health'), o.mana && `+${o.mana} mana`, o.regen && `+${o.regen} mana/s`, pct(o.defense, 'defense'), pct(o.power, 'attack'), pct(o.haste, 'attack speed'), pct(o.speed, 'speed'), o.leech && `drains ${Math.round(o.leech * 100)}%`, o.thorns && 'thorns'].filter(Boolean).join(' · ');
+  return [o.element && `${o.element} form`, pct(o.hp, 'health'), o.mana && `+${o.mana} mana`, o.regen && `+${o.regen} mana/s`, pct(o.defense, 'defense'), pct(o.power, 'attack'), pct(o.haste, 'attack speed'), pct(o.speed, 'speed'), o.leech && `drains ${Math.round(o.leech * 100)}%`, o.thorns && 'thorns', o.flies && 'flies'].filter(Boolean).join(' · ');
 }
 
 export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state: GameState; dispatch: (a: Action) => void; trial: Trial | null; onTrial: (t: Trial | null) => void; onClose: () => void }) {

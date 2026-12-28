@@ -188,6 +188,10 @@ const PAGE_SPEED = 22;
 const PAGE_TURN = 7;
 const STORM_EVERY = 4;
 const STORM_COOLDOWN = 6;
+/** What a form's own wings take to stay up on in a battle, as a share of all your mana each second (and what you'd be getting
+    back, on top); and how much of it there has to be to open them. */
+const FLAP_COST = 0.05;
+const FLAP_LEAST = 0.08;
 // The mana sword: lighting it costs a little, keeping it lit drains mana (and stops it coming back), each swing and
 // each missile turned aside costs a bit more. It goes out when you leave it idle or run dry.
 const IGNITE_MANA = 10;
@@ -4424,19 +4428,22 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     else input.cast = input.heavy = input.jump = p.early.cast = false;
   }
 
-  // The Demon Sword's wings, or the wind's: yours whenever you're off the ground out of doors. (Not with Perrin about: he'd
+  // The Demon Sword's wings, or the wind's, or a form's own: yours whenever you're off the ground out of doors. (Not with Perrin about: he'd
   // know you by them.)
   const had = p.winged ?? 0;
   p.winged = sim.battle?.cause?.hush ? 0 : Math.max(0, had - dt);
   if (p.onGround) p.settling = false;
-  else if ((had > 0 && !p.winged && weapon.id !== 'demonblade') || (sim.battle?.cause?.hush && p.wings)) p.settling = true;
-  if (!(weapon.id === 'demonblade' || p.winged || p.settling) || p.onGround || p.shade || !skyOver(sim)) p.wings = null;
+  else if ((had > 0 && !p.winged && weapon.id !== 'demonblade' && !stats.flies) || (sim.battle?.cause?.hush && p.wings)) p.settling = true;
+  if (!(weapon.id === 'demonblade' || stats.flies || p.winged || p.settling) || p.onGround || p.shade || !skyOver(sim)) p.wings = null;
   else p.wings ??= makeWings();
   const wings = p.wings;
   if (wings && p.settling) wings.open = false;
   // (The Demon Sword's are fed on the souls in it; then on you. Not the wind's, nor anywhere there's no fight on.)
-  const eats = !!wings && p.eater && !p.winged && !p.settling && !!sim.battle && !sim.battle.result;
-  const fed = !eats || canFly(p, stats.maxHp);
+  const costs = !!wings && !p.winged && !p.settling && !!sim.battle && !sim.battle.result;
+  // (A form's own take mana to hold you up, and a little of it to start with. They're what you're on, if you've both.)
+  const tires = costs && !!stats.flies;
+  const eats = costs && !!p.eater && !tires;
+  const fed = tires ? wings!.open || p.mana > stats.maxMana * FLAP_LEAST : !eats || canFly(p, stats.maxHp);
   const beats = wings?.open;
   if (wings) {
     if (!fed && !wings.open) input.jump = false;
@@ -4447,6 +4454,13 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     if (wings.roll && (wings.roll.t += dt) >= ROLL) wings.roll = null;
   }
   p.bled = false;
+  if (tires && wings?.open) {
+    p.mana = Math.max(0, p.mana - (FLAP_COST * stats.maxMana + (p.lit ? 0 : stats.manaRegen)) * dt);
+    if (p.mana <= 0) {
+      wings.open = false;
+      sim.cues.push({ type: 'sound', id: 'swing_heavy', x: p.x, z: p.z, reach: 40, vol: 0.5 });
+    }
+  }
   if (eats && wings?.open) {
     if (!fed) {
       wings.open = false;

@@ -32,6 +32,22 @@ const FROM = {
   ranger: 'adventurers-2.0/Characters/gltf/Ranger.glb',
   engineer: 'adventurers-2.0/Characters/gltf/Engineer.glb',
   skeletonWarrior: 'skeletons-1.1/characters/gltf/Skeleton_Warrior.glb',
+  skeletonMage: 'skeletons-1.1/characters/gltf/Skeleton_Mage.glb',
+  skeletonRogue: 'skeletons-1.1/characters/gltf/Skeleton_Rogue.glb',
+  necromancer: 'skeletons-1.1/characters/gltf/Necromancer.glb',
+  bare: `${S4}/10 - April 2024 - Paladin/characters/gltf/Paladin.glb`,
+  ninja: `${S4}/8 - February 2024 - Ninja/character/Ninja.glb`,
+  vampire: `${S5}/4 - October 2024 - Vampire/characters/Vampire.glb`,
+  witch: `${S5}/5 - November 2024 - Witch/characters/Witch.glb`,
+  tiefling: `${S5}/12 - June 2025 - Tiefling/characters/Tiefling.glb`,
+  orcBrute: `${S6}/2 - August 2025 - Orc Brute/characters/OrcBrute.glb`,
+  cleric: `${S6}/3 - September 2025 - Cleric/characters/Cleric.glb`,
+  plant: `${S6}/5 - November 2025 - Plant Warrior/characters/PlantWarrior.glb`,
+  avian: `${S6}/9 - March 2026 - Avian Swordsman/characters/AvianSwordsman.glb`,
+  druid: 'adventurers-2.0/Characters/gltf/Druid.glb',
+  knight: 'adventurers-2.0/Characters/gltf/Knight.glb',
+  mage: 'adventurers-2.0/Characters/gltf/Mage.glb',
+  hooded: 'adventurers-2.0/Characters/gltf/Rogue_Hooded.glb',
 };
 const FUR = '#dbe8f4';
 /** `eyes`: what colour glows, where something does. */
@@ -48,6 +64,23 @@ const MIXES = {
   // (Without what she's collected.)
   a_magpie: { of: [['hoarder', /^(?!Backpack)/, { 1: '#e07a34', 9: '#3f6f9c', 14: '#5f8a4a' }]] },
   a_morningstar: { of: [['magicalGirl', /./, { 1: '#ff9ec6', 14: '#f3b02c', 13: '#fff1da', 12: '#ffe0ea', 15: '#e79a1c', 11: '#ffffff' }]] },
+  // (Its wings are made in the game: see characters.ts.)
+  a_seraph: { of: [['bare', /Head|Arm|Body|Leg/, { 26: '#f0cf78', 1: '#f0cf78', 3: '#f6efdf', 4: '#eeb63a', 28: '#8fc3f0', 29: '#8fc3f0', 30: '#8fc3f0', 9: '#8fc3f0', 5: '#7b86a8', 6: '#b98a4a' }]] },
+  a_pixie: { of: [['magicalGirl', /Head/, { 1: '#7fd8a0', 14: '#f27ab0' }], ['druid', /Arm|Body|Leg/, { 9: '#2fa07c', 17: '#54c490', 8: '#b8d858', 5: '#e8b84a', 15: '#9a6a3c', 6: '#9a6a3c' }]] },
+  a_hartknight: { of: [['druid', /Head/, { 9: '#4a6b34', 8: '#6f8a3a', 10: '#d8c09a' }], ['knight', /Arm|Body|Leg/, { 3: '#6f8f4f', 7: '#d3a548', 10: '#93ab66', 15: '#3f4c30', 4: '#3f4c30', 6: '#6b4427', 8: '#a5552a', 9: '#efe3bc' }], ['plant', /Cloak/, { 5: '#87962f' }]] },
+  a_cinderhelm: { of: [['barbarian', /^(Head|BearHat)$/, { 7: '#7c2a1c', 8: '#a8442a', 25: '#ffb44a', 10: '#ffd9a0', 1: '#c8562a' }], ['knight', /Arm|Body|Leg/, { 3: '#4a3b3e', 7: '#e8692a', 10: '#67474a', 15: '#2d2326', 4: '#2d2326', 6: '#6b3424', 8: '#ff8f2a', 9: '#ffd08a' }], ['skeletonWarrior', /Cloak/, { 18: '#d03c20' }]] },
+  a_tidecaller: { of: [['druid', /Head/, { 9: '#2a7f9f', 8: '#57b6c4', 10: '#eaf6f4', 5: '#e0b35a', 1: '#eaf6f4' }], ['mage', /Arm|Body|Leg|Cape/, { 8: '#2a6f9c', 15: '#1d4a6e', 4: '#dff2f2', 3: '#a5d6de', 5: '#e0b35a', 18: '#57c0c8', 19: '#3f6478', 10: '#4fb9c6' }]] },
+  a_stormwitch: { of: [['witch', /Head|Hat|Glasses/, { 9: '#3a3f8f', 18: '#ffd640', 8: '#2b2f6c', 1: '#8f8fc0', 3: '#e0b33a', 19: '#e0b33a' }], ['mage', /Arm|Body|Leg|Cape/, { 8: '#3a3f8f', 15: '#23265a', 4: '#e8ecff', 3: '#b9c0e8', 5: '#ffd640', 18: '#ffd640', 19: '#4a4468', 10: '#ffd640' }]] },
+  a_sandblade: { of: [['ninja', /Head|Mask|Headband/, { 1: '#2a1c16', 8: '#dd5a2a', 4: '#efdcae', 6: '#c85a2a', 3: '#e0ac3c' }], ['ranger', /Arm|Body|Leg|Cape/, { 7: '#c89a5a', 3: '#dcb060', 8: '#dd5a2a', 5: '#f2e2b6', 6: '#f2e2b6', 15: '#7a4a2c', 19: '#b08040', 23: '#8a5a32', 9: '#7a4a2c' }]] },
+  a_whitebishop: { of: [['skeletonMage', /Skull|Jaw|Eyes/, { 9: '#f3ead6', 15: '#3f5f9c' }], ['skeletonRogue', /Hood/, { 18: '#f8f3e6' }], ['cleric', /Arm|Body|Leg/, { 9: '#f8f3e6', 10: '#efe6d0', 3: '#d9ac45', 11: '#d9ac45', 4: '#8a8296', 15: '#8a6a4c', 8: '#c0303a', 7: '#7a4f2c', 12: '#eeb63a' }]], eyes: '#ffe28a' },
+  a_corsair: { of: [['ranger', /Head/, { 1: '#4a2c1e' }], ['vampire', /Arm|Body|Leg/, { 0: '#f6bd99', 9: '#1f7a72', 8: '#e8b64a', 5: '#f4efe2', 10: '#fff8e8', 12: '#d9c7a0', 7: '#4a3222' }], ['hoarder', /^(FrontPouch|CollarArmor)$/, { 5: '#7a4a2c', 3: '#c8643a' }]] },
+  a_moondancer: { of: [['magicalGirl', /Head/, { 1: '#d4d8ff', 14: '#8a62f0' }], ['ninja', /Arm|Leg|Chest/, { 8: '#a88cff', 4: '#343070', 12: '#221f4a', 9: '#e6eaff', 10: '#e6eaff', 7: '#45408c', 6: '#cbb8ff', 14: '#e6eaff', 3: '#e6eaff', 0: '#f6bd99' }], ['avian', /Tail|Cloak/, { 0: '#8a62f0', 13: '#4b46a8' }]] },
+  a_roseknight: { of: [['plant', /Head|Cloak/, { 6: '#cf2f5f', 5: '#3f7f45', 4: '#f27a9c' }], ['bare', /Arm|Body|Leg|Cape/, { 3: '#efd9dc', 4: '#e2a93a', 28: '#b02850', 29: '#b02850', 30: '#b02850', 9: '#b02850', 5: '#4a3340', 6: '#3f7f45' }]] },
+  a_paleking: { of: [['necromancer', /Head|Crown/, { 1: '#e6ebf0', 29: '#f2f2ee', 28: '#e3e4db', 9: '#d9b657', 10: '#ffe9a8' }], ['bare', /Arm|Body|Leg|Cape/, { 3: '#565a80', 4: '#d9b657', 28: '#4a2474', 29: '#4a2474', 30: '#4a2474', 9: '#4a2474', 5: '#2a2c44', 6: '#4a4458' }]], eyes: '#c79aff' },
+  a_highwayman: { of: [['hooded', /Head|Mask|Cape/, { 9: '#352d42', 8: '#8f2438', 1: '#3a2a20' }], ['vampire', /Arm|Body|Leg/, { 0: '#f6bd99', 9: '#463a5a', 8: '#8f2438', 5: '#e6dcc8', 10: '#d8cfba', 12: '#3a3140', 7: '#2a2028' }]] },
+  a_starhorn: { of: [['tiefling', /Head|Tail/, { 0: '#7f7fe0', 1: '#262a5e', 9: '#ffe08a' }], ['lorekeeper', /Arm|Body|Leg/, { 0: '#7f7fe0', 11: '#262a5e', 9: '#4b4fae', 6: '#d9b04a', 3: '#cfd6ff', 5: '#d9b04a', 15: '#ffe08a', 7: '#3a3560' }]] },
+  a_stormskald: { of: [['barbarian', /^Head$/, { 1: '#e8c25a' }], ['tiefling', /Arm|Body|Leg/, { 0: '#f6bd99', 3: '#a9b6cc', 4: '#2f4470', 7: '#3a62b0', 5: '#4a4a58', 6: '#7a5236', 8: '#ffd640' }], ['skeletonWarrior', /Cloak/, { 18: '#2f55c8' }]] },
+  a_snowchief: { of: [['orcBrute', /./, { 0: '#86b4d0', 1: '#eef5fb', 8: '#f2ead8', 3: '#8396ac', 5: '#3f6a9c', 6: '#5f5250', 14: '#466a98', 23: '#a9c0d4', 10: '#cfe0ec', 7: '#4a4a58' }], ['bearBarbarian', /BearHat|BearPelt/, { 7: '#e9f1f8', 25: '#ffffff', 8: '#c8d8e6', 10: '#f7f3e6', 11: '#8396ac' }]] },
   a_stitched: { of: [['monstrosity', /./, { 6: '#4b4f86', 3: '#f0c23c', 9: '#5a3c34', 7: '#6a4a3c' }]] },
 };
 

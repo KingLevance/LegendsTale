@@ -52,6 +52,8 @@ export type SpellId = 'firebolt' | 'fireball' | 'meteor' | 'flamewave' | 'frosts
 export type OutfitId = 'wizard' | 'knight' | 'ranger' | 'wildheart' | 'lich' | 'dread' | 'duelist' | 'wayfarer' | 'paladin' | 'blackiron' | 'gravecrown' | 'warchief' | 'witch' | 'ninja' | 'cleric' | 'regalia' | 'toysoldier' | 'druid' | 'vampire' | 'thornling' | 'skywarden' | 'hellkin'
   // Put together out of more than one figure, or another's colors (scripts/mix-models.mjs).
   | 'forgehand' | 'lorekeeper' | 'stitched' | 'firstfire' | 'thicket' | 'magpie' | 'morningstar' | 'thunderguard' | 'galerunner' | 'bearlord' | 'frostwolf'
+  | 'seraph' | 'pixie' | 'hartknight' | 'cinderhelm' | 'tidecaller' | 'stormwitch' | 'sandblade' | 'whitebishop'
+  | 'corsair' | 'moondancer' | 'roseknight' | 'paleking' | 'highwayman' | 'starhorn' | 'stormskald' | 'snowchief'
   // Won on the King's Stair (stairgifts.ts).
   | 'coldwarden' | 'karrow' | 'oldking' | 'starself' | 'kingsfear';
 /** What can be won on the King's Stair to leave behind you, and to be called (see stairgifts.ts). */
@@ -170,6 +172,8 @@ export interface OutfitDef {
   power: number;
   leech: number;
   thorns: number;
+  /** It's got wings, and they work (see world/formwings.ts). */
+  flies?: boolean;
   /** Its cloth, where that isn't as the figure comes. */
   color: string | null;
   /** The hat it comes with, where that isn't the figure's own. */

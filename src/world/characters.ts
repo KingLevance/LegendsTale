@@ -25,6 +25,7 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { glow, paint, plastic } from './art';
 import { makeHilt } from './gear';
 import { holder, HOLDS } from './hold';
+import { type FormWings, formWings, WING_WAY, type WingKind } from './formwings';
 import { type Gale, galeWings } from './galewings';
 import { aloft, bear, CARRIES, type Kept, MANNERS, type Now } from './manners';
 import { liveRing, ringInHand, type LiveRing } from './commonwood';
@@ -75,7 +76,7 @@ export const rosterModels = (...who: (string | undefined)[]): ModelName[] => [..
 const MODEL_SCALE = 0.8;
 /** Some of the collection's characters are built on its larger skeleton (the same bones, near twice the size): brought
     down to stand among the rest. What they hold keeps its own size (see the hand slots, below). */
-const MODEL_FIT: Partial<Record<ModelName, number>> = { blackKnight: 0.56, bearlord: 0.56, stitched: 0.57, orcBrute: 0.62, boneGolem: 0.6, frostGolem: 0.6, bNurse: 0.6, bStove: 0.6, bTailor: 0.6, bBridge: 0.6, bAdmiral: 0.6, bMoth: 0.6, bToad: 0.6, bBell: 0.6, bBoar: 0.6, bKeeper: 0.6 };
+const MODEL_FIT: Partial<Record<ModelName, number>> = { blackKnight: 0.56, bearlord: 0.56, snowchief: 0.58, stitched: 0.57, orcBrute: 0.62, boneGolem: 0.6, frostGolem: 0.6, bNurse: 0.6, bStove: 0.6, bTailor: 0.6, bBridge: 0.6, bAdmiral: 0.6, bMoth: 0.6, bToad: 0.6, bBell: 0.6, bBoar: 0.6, bKeeper: 0.6 };
 /** Those with fists of their own to fight with, and nothing in them. */
 const BARE = new Set<ModelName>(['bNurse', 'bStove', 'bTailor', 'bBridge', 'bAdmiral', 'bMoth', 'bToad', 'bBell', 'bBoar', 'bKeeper']);
 export const ownBody = (name: ModelName) => BARE.has(name);
@@ -89,6 +90,7 @@ const OWN_BUILD: Partial<Record<ModelName, Proportions>> = {
   blackKnight: { legs: 1.25, torso: 1, head: 1.22 },
   bearlord: { legs: 1.25, torso: 1, head: 1.3 },
   stitched: { legs: 1.22, torso: 0.97, head: 1.3 },
+  snowchief: { legs: 1.2, torso: 0.95, head: 1.38 },
   bNurse: AS_MADE, bStove: AS_MADE, bTailor: AS_MADE, bBridge: AS_MADE, bAdmiral: AS_MADE, bMoth: AS_MADE, bToad: AS_MADE, bBell: AS_MADE, bBoar: AS_MADE, bKeeper: AS_MADE,
 };
 /** ...and these have another for when it's you in there: a golem ten feet tall can be all shoulders with a head like a
@@ -166,6 +168,17 @@ const SKIN_AREAS: Partial<Record<ModelName, [number, number, number, number][]>>
   galerunner: [[0, 0, 0.0625, 0.125]],
   thicket: [[0, 0, 0.0625, 0.25], [0.5, 0, 0.5625, 0.25]],
   bearlord: [[0, 0, 0.0625, 0.25]],
+  seraph: [[0, 0, 0.125, 0.25]],
+  pixie: [[0, 0, 0.0625, 0.25], [0.5, 0, 0.5625, 0.25]],
+  hartknight: [[0, 0, 0.0625, 0.125], [0.5, 0, 0.5625, 0.125]],
+  cinderhelm: [[0, 0, 0.0625, 0.125], [0.5, 0, 0.5625, 0.125]],
+  tidecaller: [[0, 0, 0.0625, 0.25], [0.9375, 0.5, 1, 0.75]],
+  stormwitch: [[0, 0, 0.0625, 0.25], [0.9375, 0.5, 1, 0.75]],
+  sandblade: [[0, 0, 0.0625, 0.25], [0.5, 0, 0.5625, 0.25]],
+  corsair: [[0, 0, 0.0625, 0.125], [0.5, 0, 0.5625, 0.125]],
+  moondancer: [[0, 0, 0.0625, 0.125], [0.5, 0, 0.5625, 0.125]],
+  highwayman: [[0, 0, 0.0625, 0.25], [0.5, 0, 0.5625, 0.25]],
+  stormskald: [[0, 0, 0.0625, 0.125], [0.5, 0, 0.5625, 0.125]],
 };
 
 /** ...and the hair, in all of them. */
@@ -654,6 +667,8 @@ export interface CharacterOpts {
   seed?: number;
   /** The hero only: a demon's sword (a black blade with teeth of crystal) and wings of red crystal at the back. */
   demon?: boolean;
+  /** ...and wings of their own, whatever they're holding. */
+  wings?: WingKind;
 }
 
 /** Wings of red crystal: on each side a fan of long shards out of the shoulder blades, each a glowing core in a
@@ -961,20 +976,28 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   let wings: { group: THREE.Group; left: THREE.Group; right: THREE.Group } | null = null;
   const chest = kind === 'mage' ? body.getObjectByName('chest') : undefined;
   /** Hung on his back; says how big that makes them. */
-  const hang = (w: NonNullable<typeof wings>): number => {
+  const hang = (w: NonNullable<typeof wings>, size = 1.15): number => {
     root.updateMatrixWorld(true);
     const ws = new THREE.Vector3();
     const rs = new THREE.Vector3();
     chest!.getWorldScale(ws);
     root.getWorldScale(rs);
     const f = rs.x / (ws.x || 1);
-    w.group.scale.setScalar(f * 1.15);
+    w.group.scale.setScalar(f * size);
     w.group.position.set(0, 0.02 * f, -0.24 * f);
     chest!.add(w.group);
-    return f * 1.15;
+    return f * size;
   };
   let wide = 1;
-  const crystal = opts.demon && chest ? crystalWings(opts.blade ?? '#ff2438') : null;
+  const mine = opts.wings ? WING_WAY[opts.wings] : { size: 1.15, quick: 1 };
+  const worn: FormWings | null = opts.wings && chest ? formWings(opts.wings) : null;
+  if (worn) {
+    wings = worn;
+    wide = hang(worn, mine.size);
+    tips.push(...worn.tips);
+    worn.group.traverse((o) => (o as THREE.Mesh).isMesh && casters.push(o as THREE.Mesh));
+  }
+  const crystal = !worn && opts.demon && chest ? crystalWings(opts.blade ?? '#ff2438') : null;
   if (crystal) {
     wings = crystal;
     wide = hang(crystal);
@@ -995,6 +1018,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       wide = hang(gale);
       wings = gale;
       if (crystal) crystal.group.visible = false;
+      if (worn) worn.group.visible = false;
       ch.tips = gale.tips as [THREE.Object3D, THREE.Object3D];
       // (Bones with nothing on them are hidden: see below.)
       for (let o: THREE.Object3D | null = chest; o && o !== root; o = o.parent) o.visible = true;
@@ -1003,7 +1027,11 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     gale!.group.removeFromParent();
     gale!.dispose();
     gale = null;
-    wings = crystal;
+    wings = worn ?? crystal;
+    if (worn) {
+      worn.group.visible = true;
+      wide = hang(worn, mine.size);
+    }
     if (crystal) {
       crystal.group.visible = true;
       wide = hang(crystal);
@@ -1454,8 +1482,10 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         swift += (Math.min(1, w?.fast ?? 0) - swift) * (1 - Math.exp(-8 * dt));
         spread += ((up ? 1 : 0) - spread) * (1 - Math.exp(-(up ? 13 : 9) * dt));
         const calm = 1 - swift;
-        beat += dt * (1.6 + spread * (1.5 + 5.5 * calm));
-        let to = w && !up ? 1.15 : (gale ? 0.95 : 0.35) + 0.1 * Math.sin(beat);
+        // (Feathers are kept folded, low and close to the back; gauze is never quite still.)
+        const folds = !!worn && wings === worn;
+        beat += dt * (1.6 + spread * (1.5 + 5.5 * calm)) * (folds ? mine.quick : 1);
+        let to = w && !up ? 1.15 : (gale ? 0.95 : folds ? (opts.wings === 'gauze' ? 0.75 : 1.2) : 0.35) + (folds && opts.wings !== 'gauze' ? 0.04 : 0.1) * Math.sin(beat);
         if (up) {
           to = 0.12 + 0.18 * calm + (0.07 + 0.36 * calm) * Math.sin(beat);
           if (stroke < 1) {
@@ -1469,9 +1499,10 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         if (dt > 0) flex += (Math.max(-0.34, Math.min(0.34, ((sweep - from) / dt) * 0.055)) - flex) * (1 - Math.exp(-14 * dt));
         gale?.update(dt, blown, flex);
         // (The +x half is swept back by turning it positively about y, the -x half negatively; raised, about z.)
-        wings.left.rotation.set(0, sweep, -0.22 * spread * swift);
-        wings.right.rotation.set(0, -sweep, 0.22 * spread * swift);
-        wings.group.scale.setScalar(wide * (1 + 0.45 * spread));
+        const droop = 0.22 * spread * swift + (folds && opts.wings !== 'gauze' ? 0.95 * (1 - spread) : 0);
+        wings.left.rotation.set(0, sweep, -droop);
+        wings.right.rotation.set(0, -sweep, droop);
+        wings.group.scale.setScalar(wide * (1 + (folds ? 0.3 : 0.45) * spread));
         // (They're the sword's: put away with it, unless he's up on them.)
         if (crystal && wings === crystal) crystal.group.visible = !ch.empty || up || spread > 0.05;
       }

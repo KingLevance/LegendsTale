@@ -9,7 +9,7 @@ import { Animated, Platform, StyleSheet, Text, TextInput, useWindowDimensions, V
 import { usePad } from '../pad/usePad';
 import { PadLayer, Press as Pressable, Scroll as ScrollView } from '../ui/Press';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ELEMENT_COLOR, MAX_LEVEL, RANKS, SCHOOLS, SPELLS, STAFFS } from '../engine/content';
+import { ELEMENT_COLOR, MAX_LEVEL, OUTFITS, RANKS, SCHOOLS, SPELLS, STAFFS } from '../engine/content';
 import { glowOf } from '../engine/enchant';
 import { outfitSeen, seenAs, newGame, rankOf, resonanceOf, robeColorOf } from '../engine/game';
 import { testing } from '../engine/testing';
@@ -29,8 +29,8 @@ import { ShowcaseRuntime } from '../world/showcase';
 const NATIVE = Platform.OS !== 'web';
 
 function lookOf(state: GameState): Look {
-  const { staff } = state.hero.loadout;
-  return { robe: robeColorOf(state.hero), appearance: seenAs(state.hero), orb: ELEMENT_COLOR[STAFFS[staff].element], teams: ['#3f7fe0', '#d8433a'], weapon: staff, resonance: resonanceOf(state.hero), forged: isForged(state.hero, staff), enchant: glowOf(state.hero) };
+  const { staff, outfit } = state.hero.loadout;
+  return { robe: robeColorOf(state.hero), appearance: seenAs(state.hero), orb: ELEMENT_COLOR[STAFFS[staff].element], teams: ['#3f7fe0', '#d8433a'], weapon: staff, resonance: resonanceOf(state.hero), forged: isForged(state.hero, staff), enchant: glowOf(state.hero), flies: OUTFITS[outfit].flies ? outfit : undefined };
 }
 
 /** The opening loading screen is shown once a launch: come back to the title later and Magacia is already in memory. */
@@ -312,7 +312,7 @@ const Setting = ({ name, on, onPress }: { name: string; on: boolean; onPress: ()
 const CREDITS: { what: string; who: string; license?: string }[] = [
   { what: 'Characters', who: 'KayKit Character Packs: Adventurers and Skeletons, by Kay Lousberg (kaylousberg.com)', license: 'CC0 1.0' },
   { what: 'Nation armies', who: 'Paladin, Black Knight and Orc Brute from KayKit Mystery Monthly; Ranger, Rogue, Skeleton Rogue and Necromancer from the KayKit Character Packs, by Kay Lousberg (kaylousberg.com)', license: 'CC0 1.0' },
-  { what: 'Forms', who: 'Ninja, Vampire, Witch, Tiefling, Cleric, Plant Warrior, Avian, Toy Soldier, Werewolf, Superhero, Lorekeeper, Hoarder, Magical Girl, Caveman, Monstrosity and Marksman from KayKit Mystery Monthly, Druid, Engineer and the big Barbarian from KayKit Adventurers 2.0, some of them mixed together, by Kay Lousberg (kaylousberg.com)', license: 'CC0 1.0' },
+  { what: 'Forms', who: 'Ninja, Vampire, Witch, Tiefling, Cleric, Plant Warrior, Avian, Toy Soldier, Werewolf, Superhero, Lorekeeper, Hoarder, Magical Girl, Caveman, Monstrosity, Marksman, Paladin, Black Knight and Orc Brute from KayKit Mystery Monthly, everyone in KayKit Adventurers 2.0 and KayKit Skeletons 1.1, a lot of them mixed together, by Kay Lousberg (kaylousberg.com)', license: 'CC0 1.0' },
   { what: 'Battlefields', who: 'KayKit Medieval Hexagon Pack, Forest Nature Pack, Dungeon Remastered and Halloween Bits, by Kay Lousberg (kaylousberg.com)', license: 'CC0 1.0' },
   { what: 'Animations', who: 'KayKit Character Animations, by Kay Lousberg (kaylousberg.com)', license: 'CC0 1.0' },
   { what: 'Animals', who: 'The cats, horses, sheep, hares, frogs and birds of every map: made for this game with Meshy AI (meshy.ai) and finished in Blender', license: 'Original' },

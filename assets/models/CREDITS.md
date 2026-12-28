@@ -17,7 +17,9 @@ Plant Warrior, Avian and Toy Soldier (`a_ninja.glb` … `a_toy_soldier.glb`) fro
 
 The forms put together out of more than one character, or in other colors (`a_thunderguard.glb`, `a_galerunner.glb`,
 `a_bearlord.glb`, `a_forgehand.glb`, `a_frostwolf.glb`, `a_lorekeeper.glb`, `a_firstfire.glb`, `a_morningstar.glb`,
-`a_stitched.glb`, `a_thicket.glb`, `a_magpie.glb`) are made by `scripts/mix-models.mjs`, which says whose parts each is,
+`a_stitched.glb`, `a_thicket.glb`, `a_magpie.glb`, `a_seraph.glb`, `a_pixie.glb`, `a_hartknight.glb`, `a_cinderhelm.glb`,
+`a_tidecaller.glb`, `a_stormwitch.glb`, `a_sandblade.glb`, `a_whitebishop.glb`, `a_corsair.glb`, `a_moondancer.glb`,
+`a_roseknight.glb`, `a_paleking.glb`, `a_highwayman.glb`, `a_starhorn.glb`, `a_stormskald.glb`, `a_snowchief.glb`) are made by `scripts/mix-models.mjs`, which says whose parts each is,
 from characters in the same collection by Kay Lousberg, CC0 1.0.
 
 The animations (`anims.glb`, one library shared by every character) are from the same Adventurers pack and from

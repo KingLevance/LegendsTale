@@ -20,7 +20,9 @@ export type DashId =
   | 'poof' | 'lunge' | 'tumble' | 'broom' | 'charge' | 'afterimage' | 'halos' | 'wings' | 'coins' | 'shade' | 'windup'
   | 'bearcrawl' | 'leaves' | 'bats' | 'burrow' | 'swoop' | 'stampede' | 'bones' | 'husk' | 'throne' | 'leap' | 'rift'
   | 'shatter' | 'jaws' | 'carpet' | 'comet' | 'nearer'
-  | 'rocket' | 'pages' | 'needle' | 'wheel' | 'bush' | 'kite' | 'twirl' | 'bolt' | 'gale' | 'bearform' | 'pack';
+  | 'rocket' | 'pages' | 'needle' | 'wheel' | 'bush' | 'kite' | 'twirl' | 'bolt' | 'gale' | 'bearform' | 'pack'
+  | 'descent' | 'mote' | 'antlers' | 'eruption' | 'wave' | 'cloud' | 'sandveil' | 'chapel' | 'cannon'
+  | 'crescent' | 'roses' | 'hands' | 'horse' | 'constellation' | 'longship' | 'snowball';
 
 export interface DashDef {
   /** Its colours: what glows, and the hot middle of it. */
@@ -117,6 +119,38 @@ export const DASHES: Record<DashId, DashDef> = {
   bearform: { ...of('earth'), gone: true, sound: [['rumble', 0.55], ['swing_heavy', 0.6]] },
   // He doesn't run by himself.
   pack: { ...of('frost'), pose: { drop: 0.36, lean: 1.05, nod: -0.95, r: [-0.2, -0.2, 0.98], l: [0.2, -0.28, 0.94], rt: [-0.6, 0.5, 0.2], rf: [-0.22, 0.24, -0.82], lf: [0.22, 0.14, -0.7], hang: 1 }, hop: 0.42, bound: true, sound: [['cast_ice', 0.35], ['swing', 0.6]] },
+  // Up on them, and down out of the light at the other end.
+  descent: { ...of('light'), color: '#ffe08a', core: '#fffdf0', pose: { drop: 0, lean: 0.5, nod: -0.6, r: [-0.3, -0.5, 0.72], l: [0.3, -0.9, -0.2], rt: [-0.2, 0.2, 0.95], rf: [-0.1, -0.3, 0.2], lf: [0.13, -0.86, -0.42], hang: 1 }, tilt: 0.55, hop: 0.9, sound: [['cast_light', 0.55], ['cast_whoosh', 0.45]] },
+  // Very small, very bright, and never in a straight line.
+  mote: { ...of('wind'), color: '#8fe8a8', core: '#f8fff0', gone: true, sound: [['shimmer', 0.75]] },
+  // The antlers go first.
+  antlers: { ...of('earth'), color: '#a8d86a', core: '#f6ffd8', pose: { drop: 0.26, lean: 0.95, nod: 0.12, r: [-0.4, -0.55, -0.5], l: [0.4, -0.55, -0.5], rt: [-0.5, 0.1, -0.85], rf: [-0.12, 0.05, 0.7], lf: [0.14, 0.24, -0.85] }, sound: [['swing_heavy', 0.6], ['cast_wind', 0.3]] },
+  // The ground goes off under him. He's stopped being surprised.
+  eruption: { ...of('fire'), pose: { drop: 0.3, lean: 0.12, nod: -0.05, r: [-0.62, 0.22, 0.36], l: [0.62, 0.22, 0.36], rt: [-0.7, 0.6, 0.2], rf: [-0.3, -0.42, 0.42], lf: [0.3, -0.42, 0.3], hang: 1 }, hop: 1.15, bound: true, sound: [['blast_fire', 0.5], ['rumble', 0.4]] },
+  // It's always high tide somewhere.
+  wave: { ...of('frost'), color: '#57c0c8', core: '#f0ffff', pose: { drop: 0.2, lean: 0.12, twist: 0.7, hip: 0.8, look: -0.8, nod: -0.05, r: [-0.72, 0.1, 0.3], l: [0.78, 0.22, -0.2], rt: [-0.6, 0.5, 0.5], rf: [-0.1, 0.02, 0.42], lf: [0.12, 0.02, -0.42] }, hop: 0.62, sound: [['splash', 0.7], ['cast_whoosh', 0.45]] },
+  // She keeps one for getting about on.
+  cloud: { glides: true, ...of('storm'), pose: { drop: 0.36, lean: 0.06, nod: 0, r: [-0.24, -0.3, 0.68], l: [0.5, -0.62, -0.24], rt: [-0.1, 0.86, 0.45], rf: [-0.12, -0.5, 0.62], lf: [0.2, -0.62, 0.5], hang: 1 }, hop: 0.5, sound: [['cast_lightning', 0.35], ['cast_wind', 0.4]] },
+  // Nothing there but the weather.
+  sandveil: { ...of('fire'), color: '#e8b45a', core: '#fff0c8', gone: true, sound: [['cast_wind', 0.65]] },
+  // In by one door, and out by another. He keeps them all over the place.
+  chapel: { ...of('light'), color: '#ffd76a', core: '#fffbe6', gone: true, sound: [['bell', 0.5], ['cast_light', 0.35]] },
+  // Quicker than walking.
+  cannon: { ...of('wind'), color: '#ffb35c', core: '#fff3c0', pose: { drop: 0, lean: 0.3, nod: -0.7, r: [-0.2, -0.5, 0.82], l: [0.34, 0.6, 0.62], rt: [-0.1, 0.3, 0.95], rf: [-0.12, -0.92, -0.2], lf: [0.14, -0.84, -0.42], hang: 1 }, tilt: 1.0, hop: 0.85, sound: [['blast_fire', 0.6], ['swing', 0.4]] },
+  // Along on the moon, for as long as it's up.
+  crescent: { ...of('arcane'), color: '#a88cff', core: '#f2ecff', glides: true, spin: Math.PI * 2, pose: { drop: 0.06, lean: -0.1, nod: -0.1, tip: 0.08, r: [-0.74, 0.3, 0.2], l: [0.5, 0.74, -0.1], rt: [-0.7, 0.7, 0], rf: [-0.06, -0.05, 0.3], lf: [0.12, 0.08, -0.5], hang: 1 }, hop: 0.42, ghosts: 2, sound: [['shimmer', 0.5], ['swing', 0.45]] },
+  // On one knee the whole way there. They come up after.
+  roses: { ...of('earth'), color: '#e0436a', core: '#ffd8e2', pose: { drop: 0.42, lean: 0.06, nod: 0.12, r: [-0.4, -0.7, 0.3], l: [0.12, -0.12, 0.86], rt: [-0.45, -0.3, 0.85], rf: [-0.14, 0, 0.52], lf: [0.14, 0.06, -0.62] }, sound: [['swing', 0.5], ['shimmer', 0.3]] },
+  // There's always somebody underneath to carry a king.
+  hands: { glides: true, ...of('shadow'), color: '#b07cff', core: '#f0e6ff', pose: { drop: 0.02, lean: -0.14, nod: 0.1, r: [-0.42, -0.66, 0.34], l: [0.6, -0.4, 0.36], rt: [-0.12, 0.98, 0.1], rf: [-0.12, 0, 0.12], lf: [0.13, 0, -0.1] }, hop: 0.52, sound: [['cast_dark', 0.5], ['block', 0.3]] },
+  // It's the horse people remember.
+  horse: { ...of('shadow'), color: '#9a5cff', core: '#e8dcff', pose: { drop: 0, lean: 0.55, nod: -0.4, r: [-0.24, -0.5, 0.66], l: [0.14, -0.42, 0.72], rt: [-0.5, 0.3, -0.7], rf: [-0.36, -0.66, 0.1], lf: [0.36, -0.66, 0.1], hang: 1 }, hop: 0.72, sound: [['cast_dark', 0.35], ['swing_heavy', 0.6]] },
+  // From one star to the next, and he's the line.
+  constellation: { ...of('arcane'), color: '#8a9aff', core: '#fff2c0', gone: true, sound: [['blink', 0.35], ['shimmer', 0.5]] },
+  // His was longer, in the song.
+  longship: { glides: true, ...of('storm'), color: '#7fb2ff', core: '#ffffff', pose: { drop: 0.04, lean: 0.1, nod: -0.08, hip: 0.25, r: [-0.36, -0.5, 0.4], l: [0.2, 0.5, 0.8], rt: [-0.2, 0.96, 0.1], rf: [-0.18, -0.02, -0.26], lf: [0.16, 0.22, 0.34] }, hop: 0.34, sound: [['cast_whoosh', 0.6], ['cast_lightning', 0.3]] },
+  // He's in there somewhere.
+  snowball: { ...of('frost'), color: '#bfe6ff', core: '#ffffff', gone: true, sound: [['rumble', 0.55], ['cast_ice', 0.35]] },
   // A statue, for a moment; then a great deal of ice, going the same way.
   shatter: { ...of('frost'), gone: true, ghosts: 1, sound: [['cast_ice', 0.7]] },
   // It opens, and you're in there; and then it opens somewhere else.
@@ -400,6 +434,132 @@ export const MANNERS: Record<OutfitId, Manner> = {
     run: { lean: 0.5, nod: -0.48, sink: 0.14, step: 0.12, bob: -0.04, twist: 0.12, arm: { back: [0.34, -0.5, -0.66], mid: [0.36, -0.86, 0.1], front: [0.22, -0.34, 0.9] } },
     // Weight on the front foot, ears up.
     idle: { pose: { drop: 0.14, sink: 0.1, lean: 0.34, nod: -0.32, hip: 0.18, l: [0.4, -0.66, 0.42], rf: [-0.26, 0, 0.3], lf: [0.3, 0, -0.22], walk: 0 }, breath: 0.045, rate: 0.55, look: 'search' },
+  },
+  seraph: {
+    dash: 'descent',
+    carry: 'sceptre',
+    // (Unhurried, and as if the ground were optional.)
+    run: { lean: -0.16, nod: 0.08, step: 0.16, bob: -0.04, twist: 0.06, arm: { back: [0.5, -0.66, -0.42], mid: [0.54, -0.78, -0.1], front: [0.42, -0.72, 0.28] } },
+    // The open hand out, as in every window he's ever been put in.
+    idle: { pose: { lean: -0.06, nod: 0.12, l: [0.48, -0.62, 0.3], lp: 0.6, rf: [-0.1, 0, 0.1], lf: [0.12, 0, -0.1], walk: 0 }, breath: 0.02, rate: 0.18, sway: 0.018 },
+  },
+  pixie: {
+    dash: 'mote',
+    // (On her toes, hands out, and up at every step.)
+    run: { lean: 0.12, nod: -0.12, step: 0.3, bob: 0.13, twist: 0.05, sway: 0.03, arm: { back: [0.7, -0.44, -0.34], mid: [0.78, -0.42, -0.1], front: [0.7, -0.36, 0.2] } },
+    // One foot tucked up behind the other. She'd sooner not be standing.
+    idle: { pose: { hip: 0.2, tip: 0.12, lean: 0.03, nod: -0.06, look: -0.14, l: [0.5, -0.36, -0.1], rf: [-0.05, 0, 0.04], lf: [0.14, 0.16, -0.3], walk: 0 }, breath: 0.035, rate: 1.1, sway: 0.03, look: 'bird' },
+  },
+  hartknight: {
+    dash: 'antlers',
+    carry: 'low',
+    // (Picks his feet up, plate and all: he's a deer from the neck up.)
+    run: { lean: 0.18, nod: 0.02, step: 0.2, bob: 0.05, sway: 0.05, twist: 0.1, arm: { back: [0.4, -0.72, -0.4], mid: [0.44, -0.86, 0], front: [0.32, -0.7, 0.44] } },
+    // Head high, and listening.
+    idle: { pose: { lean: 0.02, nod: -0.1, look: 0.26, hip: -0.14, l: [0.4, -0.76, 0.06], rf: [-0.26, 0, -0.08], lf: [0.26, 0, 0.16], walk: 0 }, breath: 0.018, rate: 0.22, look: 'search' },
+  },
+  cinderhelm: {
+    dash: 'eruption',
+    carry: 'drag',
+    // (All shoulders.)
+    run: { lean: 0.3, nod: -0.24, sink: 0.07, bob: 0.1, sway: 0.12, twist: 0.18, arm: { back: [0.54, -0.6, -0.5], mid: [0.58, -0.76, 0.06], front: [0.42, -0.5, 0.64] } },
+    // Breathing like a bellows.
+    idle: { pose: { drop: 0.07, lean: 0.13, nod: 0.02, l: [0.54, -0.72, 0.3], ...WIDE, rf: [-0.4, 0, 0.14], lf: [0.38, 0, -0.12] }, breath: 0.06, rate: 0.36, sway: 0.02 },
+  },
+  tidecaller: {
+    dash: 'wave',
+    carry: 'sceptre',
+    // (From side to side, like something coming in.)
+    run: { lean: -0.04, sway: 0.13, bob: 0.03, twist: 0.13, step: 0.06, arm: { back: [0.6, -0.5, -0.32], mid: [0.66, -0.56, 0.02], front: [0.56, -0.42, 0.36] } },
+    // Goes in and out a little, all the time.
+    idle: { pose: { hip: 0.12, l: [0.6, -0.4, 0.36], lp: 0.4, nod: 0.02, rf: [-0.14, 0, 0.08], lf: [0.16, 0, -0.04], walk: 0 }, breath: 0.03, rate: 0.14, sway: 0.075 },
+  },
+  stormwitch: {
+    dash: 'cloud',
+    // (Late for something, and cross about it.)
+    run: { lean: 0.28, nod: -0.22, step: 0.1, bob: 0.07, twist: 0.16, sway: 0.08, arm: { back: [0.4, -0.56, -0.5], mid: [0.4, -0.66, 0.08], front: [0.2, -0.3, 0.66] } },
+    // Fist on her hip, looking over her spectacles at you.
+    idle: { pose: { lean: 0.12, nod: -0.06, tip: 0.07, hip: -0.16, look: 0.14, l: [0.3, -0.48, 0.04], rf: [-0.2, 0, -0.04], lf: [0.22, 0, 0.14], walk: 0 }, breath: 0.02, rate: 0.7, look: 'bird' },
+  },
+  sandblade: {
+    dash: 'sandveil',
+    carry: 'low',
+    // (Low, and with an arm out for the corners: there's nothing to hold on to in a desert.)
+    run: { lean: 0.36, nod: -0.34, sink: 0.12, twist: 0.12, sway: 0.03, arm: { back: [0.56, -0.44, -0.62], mid: [0.54, -0.68, -0.16], front: [0.34, -0.62, 0.5] } },
+    // Side on, with a hand up against the glare.
+    idle: { pose: { drop: 0.1, lean: 0.12, nod: -0.06, hip: 0.4, twist: 0.12, look: -0.46, l: [0.1, -0.3, 0.6], rf: [-0.2, 0, 0.34], lf: [0.26, 0, -0.26], walk: 0 }, breath: 0.014, rate: 0.4 },
+  },
+  whitebishop: {
+    dash: 'chapel',
+    carry: 'sceptre',
+    // (He doesn't walk. It's more of a procession, with nobody else in it.)
+    run: { drift: 0.34, lean: 0.08, nod: 0.1, arm: { back: [0.16, -0.36, 0.52], mid: [0.12, -0.34, 0.56], front: [0.08, -0.32, 0.6] } },
+    // A hand on his chest. There's nothing under it.
+    idle: { pose: { lean: 0.04, nod: 0.2, l: [-0.08, -0.24, 0.52], rf: [-0.11, 0, 0], lf: [0.11, 0, 0.02], walk: 0 }, breath: 0, sway: 0.025, rate: 0.1 },
+  },
+  corsair: {
+    dash: 'cannon',
+    carry: 'shoulder',
+    // (The ground hasn't stopped moving. It's him.)
+    run: { lean: -0.08, nod: 0.04, sway: 0.16, bob: 0.07, step: 0.12, twist: 0.12, arm: { back: [0.56, -0.62, -0.3], mid: [0.6, -0.7, 0.04], front: [0.46, -0.52, 0.46] } },
+    // One hand on his belt, going gently up and down with a sea that isn't there.
+    idle: { pose: { lean: -0.05, hip: 0.22, tip: -0.09, nod: 0, look: -0.12, l: [0.34, -0.5, 0.05], rf: [-0.34, 0, 0.2], lf: [0.2, 0, -0.06], walk: 0 }, breath: 0.022, rate: 0.3, sway: 0.055 },
+  },
+  moondancer: {
+    dash: 'crescent',
+    carry: 'low',
+    // (The arms do half of it.)
+    run: { lean: -0.05, step: 0.22, bob: -0.03, twist: 0.2, sway: 0.07, arm: { back: [0.6, 0, -0.66], mid: [0.76, -0.16, -0.24], front: [0.64, 0.1, 0.36] } },
+    // Waiting for the music, one hand up already.
+    idle: { pose: { hip: 0.34, twist: -0.2, tip: 0.1, lean: -0.05, nod: 0.03, look: 0.08, l: [0.36, 0.5, 0.36], lp: 0.4, rf: [-0.08, 0, 0.3], lf: [0.14, 0, -0.16], walk: 0 }, breath: 0.02, rate: 0.34, sway: 0.045 },
+  },
+  roseknight: {
+    dash: 'roses',
+    carry: 'enGarde',
+    // (A hand to his heart all the way there.)
+    run: { lean: 0.04, nod: 0.02, twist: 0.05, step: 0.05, bob: 0.03, arm: { back: [-0.04, -0.4, 0.5], mid: [-0.06, -0.38, 0.52], front: [-0.08, -0.35, 0.54] } },
+    // ...and still there now. He leans to the sun a little.
+    idle: { pose: { lean: 0.03, nod: 0.05, tip: 0.05, hip: 0.1, l: [-0.14, -0.34, 0.5], rf: [-0.12, 0, 0.14], lf: [0.15, 0, -0.08], walk: 0 }, breath: 0.02, rate: 0.2, sway: 0.035 },
+  },
+  paleking: {
+    dash: 'hands',
+    carry: 'drag',
+    // (It's a long way down from a throne, and he makes sure you know it.)
+    run: { lean: -0.12, nod: 0.16, sway: 0.08, bob: 0.07, twist: 0.07, sink: 0.02, arm: { back: [0.44, -0.8, -0.2], mid: [0.46, -0.84, 0], front: [0.44, -0.8, 0.2] } },
+    // Looks down his nose at whatever it is.
+    idle: { pose: { lean: 0.02, nod: 0.18, look: -0.16, tip: -0.03, l: [0.46, -0.6, 0.34], lp: -0.4, rf: [-0.24, 0, 0.06], lf: [0.24, 0, 0], walk: 0 }, breath: 0, sway: 0.012, rate: 0.09 },
+  },
+  highwayman: {
+    dash: 'horse',
+    carry: 'low',
+    // (One hand keeping the coat back, out of the way of whatever's under it.)
+    run: { lean: 0.24, nod: -0.16, side: 0.24, step: 0.04, twist: 0.1, arm: { back: [0.4, -0.5, -0.6], mid: [0.5, -0.66, -0.3], front: [0.42, -0.72, 0.1] } },
+    // Leaning on something. There isn't anything there.
+    idle: { pose: { lean: -0.12, tip: 0.1, hip: -0.32, nod: 0.12, look: 0.24, l: [0.3, -0.52, 0.1], rf: [-0.1, 0, 0.02], lf: [0.02, 0, 0.3], walk: 0 }, breath: 0.018, rate: 0.26 },
+  },
+  starhorn: {
+    dash: 'constellation',
+    carry: 'sceptre',
+    // (A hand's breadth off the floor, reading as he goes.)
+    run: { drift: 0.46, lean: 0.14, nod: -0.06, sway: 0.02, arm: { back: [0.5, -0.42, 0.36], mid: [0.52, -0.38, 0.4], front: [0.54, -0.34, 0.44] } },
+    // Looking up. He can see them in the day as well.
+    idle: { pose: { lean: -0.1, nod: -0.22, look: 0.1, l: [0.5, 0.18, 0.46], lp: 0.5, rf: [-0.14, 0, 0.04], lf: [0.15, 0, -0.02], walk: 0 }, breath: 0.015, rate: 0.16, sway: 0.02, look: 'search', drift: 0.1 },
+  },
+  stormskald: {
+    dash: 'longship',
+    carry: 'shoulder',
+    // (In time to something.)
+    run: { lean: 0.05, nod: -0.04, bob: 0.12, sway: 0.09, twist: 0.2, step: 0.1, arm: { back: [0.46, -0.56, -0.56], mid: [0.5, -0.72, 0.06], front: [0.3, -0.14, 0.78] } },
+    // An arm out, and his chest up: it's about to be the good verse.
+    idle: { pose: { lean: -0.12, nod: -0.08, tip: 0.05, hip: 0.12, l: [0.56, -0.16, 0.5], lp: 0.4, ...WIDE, rf: [-0.36, 0, 0.12], lf: [0.32, 0, -0.06] }, breath: 0.045, rate: 0.42, sway: 0.04 },
+  },
+  snowchief: {
+    dash: 'snowball',
+    carry: 'drag',
+    // (Through it, not over it: he's used to it being up to his knees.)
+    run: { lean: 0.18, nod: -0.12, sink: 0.1, bob: 0.11, sway: 0.2, twist: 0.09, limp: 0.03, arm: { back: [0.6, -0.58, -0.3], mid: [0.66, -0.66, 0.1], front: [0.52, -0.52, 0.5] } },
+    // A hand on his stomach. It's been a good winter.
+    idle: { pose: { drop: 0.1, lean: 0.07, nod: 0.04, l: [0.3, -0.42, 0.44], ...WIDE, rf: [-0.4, 0, 0.06], lf: [0.4, 0, 0.02] }, breath: 0.055, rate: 0.2, sway: 0.02 },
   },
   coldwarden: {
     dash: 'shatter',

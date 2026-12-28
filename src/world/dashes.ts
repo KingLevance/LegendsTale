@@ -70,6 +70,15 @@ function plate(points: THREE.Vector2[], deep: number) {
   return new THREE.ExtrudeGeometry(new THREE.Shape(points), { depth: deep, bevelEnabled: false }).translate(0, 0, -deep / 2);
 }
 
+/** A round stick from one place to another, as thick as this at the one end and that at the other. */
+function rod(a: number[], b: number[], r: number, to: number) {
+  const [p, q] = [new THREE.Vector3(...a), new THREE.Vector3(...b)];
+  const g = new THREE.CylinderGeometry(to, r, p.distanceTo(q), 6);
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), q.clone().sub(p).normalize()));
+  p.lerp(q, 0.5);
+  return g.translate(p.x, p.y, p.z);
+}
+
 const SHAPES = {
   clod: () => dyed(new THREE.DodecahedronGeometry(0.5, 0).scale(1, 0.8, 1.1), '#ffffff'),
   spark: () => dyed(new THREE.OctahedronGeometry(0.5, 0).scale(0.35, 0.35, 1.4), '#ffffff'),
@@ -331,6 +340,179 @@ const SHAPES = {
       ]),
     );
   },
+  // --- (The later forms'.)
+  plume: () => join(dyed(flat([0, 0, -0.7, 0.17, 0.04, -0.1, 0, 0, 0.7, 0, 0, -0.7, 0, 0, 0.7, -0.17, 0.04, -0.1]), '#ffe9a8', '#ffffff'), dyed(box(0.03, 0.03, 1.5).translate(0, 0.01, -0.12), '#f0bf4a')),
+  // Light, coming down: bright along the middle, gone at the sides and the top.
+  shaft: () => {
+    const g: THREE.BufferGeometry[] = [];
+    for (let i = 0; i < 4; i++) {
+      const [w, h] = [0.85, 7];
+      g.push(glowing([1, -1].flatMap((s) => [[0, 0, 0, 1], [s * w, 0, 0, 0], [s * w * 0.6, h, 0, 0], [0, 0, 0, 1], [s * w * 0.6, h, 0, 0], [0, h, 0, 0]])).rotateY((i * Math.PI) / 4));
+    }
+    return join(...g);
+  },
+  // A stag's, a good deal bigger than they were on the stag: made with where they grow from at nought, looking along z.
+  antlers: () => {
+    const beam = [[0.1, 0, 0], [0.42, 0.3, -0.12], [0.72, 0.72, -0.05], [0.84, 1.18, 0.18], [0.72, 1.56, 0.44]];
+    const g: THREE.BufferGeometry[] = [];
+    for (const s of [1, -1]) {
+      const p = beam.map(([x, y, z]) => [x * s, y, z]);
+      for (let i = 0; i < 4; i++) g.push(rod(p[i], p[i + 1], 0.085 - 0.014 * i, 0.07 - 0.014 * i));
+      for (const [i, x, y, z] of [[0, 0.2, 0.2, 0.62], [1, 0.42, 0.42, 0.66], [2, 0.6, 0.86, 0.72], [3, 1.12, 1.44, 0.4], [2, 1.12, 0.86, 0.1]]) g.push(rod(p[i], [x * s, y, z], 0.055, 0.008));
+    }
+    return join(...g.map((x) => dyed(x, '#8fc25a', '#fbffe0')));
+  },
+  // A little hill with its top off, and what was in it.
+  crater: () =>
+    join(
+      dyed(new THREE.CylinderGeometry(0.42, 1.05, 0.7, 9, 1, true).translate(0, 0.35, 0), '#2a2024', '#6a4a44'),
+      dyed(new THREE.CylinderGeometry(0.42, 0.3, 0.3, 9, 1, true).translate(0, 0.56, 0), '#ff6a1e', '#3a2624'),
+      dyed(new THREE.CircleGeometry(0.4, 9).rotateX(-Math.PI / 2).translate(0, 0.52, 0), '#ffd35a'),
+      ...[0.3, 1.7, 3.0, 4.4, 5.5].map((a, i) => dyed(flat([-0.05, 0.66, 0.46, 0.05, 0.66, 0.46, 0.09 * (i % 2 ? 1 : -1), 0.1 + 0.08 * (i % 3), 0.98]).rotateY(a), '#ff4a10', '#ffc04a')),
+    ),
+  // A comber, a stride wide, curling over the way it's going.
+  wave: () => {
+    const side = [[-1.5, 0], [-0.95, 0.22], [-0.45, 0.62], [0, 1.02], [0.34, 1.2], [0.62, 1.14], [0.74, 0.94], [0.58, 0.98], [0.36, 0.86], [0.2, 0.52], [0.22, 0.2], [0.4, 0]];
+    const wet = ['#1c6f8c', '#23809c', '#2f9cb4', '#57c0c8', '#c8f4f4', '#ffffff', '#ffffff', '#e8ffff', '#7fd8dc', '#2f9cb4', '#23809c', '#1c6f8c'];
+    const [p, c]: number[][] = [[], []];
+    const n = 8;
+    const at = (i: number, k: number) => {
+      const x = (i / n) * 2 - 1;
+      const h = 1 - 0.42 * x * x;
+      return [x * 1.05, side[k][1] * h, side[k][0] * (0.6 + 0.4 * h) - 0.3 * x * x];
+    };
+    for (let i = 0; i < n; i++) for (let k = 0; k < side.length - 1; k++) for (const [a, b] of [[i, k], [i + 1, k], [i + 1, k + 1], [i, k], [i + 1, k + 1], [i, k + 1]]) {
+      p.push(...at(a, b));
+      c.push(...tint.set(wet[b]).toArray());
+    }
+    // (And the ends of it, so you see the curl from the side.)
+    for (const i of [0, n]) for (let k = 0; k < 5; k++) {
+      const far = side.length - 1;
+      for (const b of [k, k + 1, far - k - 1, k, far - k - 1, far - k]) {
+        p.push(...at(i, b));
+        c.push(...tint.set(wet[b]).multiplyScalar(0.8).toArray());
+      }
+    }
+    const g = flat(p);
+    g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+    return g;
+  },
+  // One small thunderhead, flat enough to sit on.
+  cloud: () =>
+    join(
+      ...[[0, 0, 0, 0.5], [0.42, -0.04, 0.12, 0.36], [-0.44, -0.02, 0.05, 0.38], [0.12, 0.02, 0.44, 0.34], [-0.14, 0.02, -0.44, 0.36], [0.36, -0.06, -0.34, 0.28], [-0.4, -0.06, 0.4, 0.27]].map(([x, y, z, r]) => dyed(new THREE.IcosahedronGeometry(r, 1).scale(1, 0.72, 1).translate(x, y, z), '#4a4f86', '#dfe4fa')),
+      ...[[0.1, 0.1], [-0.3, -0.15]].map(([x, z]) => dyed(plate([V(0, 0), V(0.12, -0.2), V(0.04, -0.2), V(0.12, -0.46), V(-0.1, -0.16), V(-0.02, -0.16), V(-0.08, 0)], 0.05).translate(x, -0.24, z), '#ffd640', '#fff3a0')),
+    ),
+  // Sand, going round: bands of it, each further out than the one below.
+  funnel: () => {
+    const p: number[] = [];
+    const n = 26;
+    for (let s = 0; s < 5; s++) {
+      const at = (i: number, up: number) => {
+        const u = i / n;
+        const a = s * 1.9 + u * Math.PI * 1.7;
+        const y = s * 0.44 + 0.5 * u;
+        const r = 0.22 + 0.2 * y ** 1.35;
+        return [Math.sin(a) * r, y + up * 0.24 * Math.sin(Math.PI * u) ** 0.6, Math.cos(a) * r];
+      };
+      for (let i = 0; i < n; i++) p.push(...at(i, 0), ...at(i + 1, 0), ...at(i + 1, 1), ...at(i, 0), ...at(i + 1, 1), ...at(i, 1));
+    }
+    return dyed(flat(p), '#b97a3a', '#ffe4a4');
+  },
+  // A church door, with nothing round it: two pillars, a point, and the glass lit from behind.
+  arch: () => {
+    const side = (w: number, h: number, s: number, n = 7) => Array.from({ length: n + 1 }, (_, i) => V(s * w * Math.cos((i / n) * 1.12) ** 0.9 * (i === n ? 0 : 1), h + 1.0 * Math.sin((i / n) * 1.12) * (w / 0.72)));
+    const outline = (w: number, h: number, foot: number) => [V(-w, foot), V(w, foot), ...side(w, h, 1), ...side(w, h, -1).reverse().slice(1)];
+    const frame = new THREE.Shape(outline(0.84, 1.62, 0));
+    frame.holes.push(new THREE.Path(outline(0.62, 1.62, 0.08)));
+    const stone = new THREE.ExtrudeGeometry(frame, { depth: 0.3, bevelEnabled: false }).translate(0, 0, -0.15);
+    const pane = (x: number, y: number, w: number, h: number, c: string) => dyed(box(w, h, 0.05).translate(x, y, 0), c, '#ffffff');
+    return join(
+      dyed(stone, '#d8cfbc', '#fffaf0'), dyed(new THREE.ShapeGeometry(new THREE.Shape(outline(0.62, 1.62, 0.08))), '#ffcf5a', '#fff6d8'),
+      pane(-0.3, 0.55, 0.42, 0.72, '#e0544a'), pane(0.3, 0.55, 0.42, 0.72, '#3f7fd0'), pane(-0.3, 1.36, 0.42, 0.72, '#3fa86a'), pane(0.3, 1.36, 0.42, 0.72, '#e8a83a'), dyed(new THREE.TorusGeometry(0.22, 0.05, 5, 14).translate(0, 2.05, 0), '#e2a93a', '#ffe9a0'),
+      ...[1, -1].map((s) => dyed(box(0.34, 0.2, 0.44).translate(s * 0.73, 0.1, 0), '#b8ad98')),
+    );
+  },
+  // A ship's gun on its trucks, pointing along z and up a bit.
+  cannon: () =>
+    join(
+      ...[
+        dyed(new THREE.CylinderGeometry(0.27, 0.36, 1.5, 10).rotateX(Math.PI / 2), '#2c3038', '#5a626e'), dyed(new THREE.TorusGeometry(0.29, 0.07, 6, 12).translate(0, 0, 0.75), '#8a6a34', '#e8b64a'), dyed(new THREE.TorusGeometry(0.34, 0.05, 6, 12).translate(0, 0, -0.2), '#8a6a34', '#e8b64a'),
+        dyed(new THREE.IcosahedronGeometry(0.16, 1).translate(0, 0, -0.88), '#5a626e'), dyed(new THREE.CircleGeometry(0.2, 10).translate(0, 0, 0.765), '#0c0a0c'),
+      ].map((g) => g.rotateX(-0.42).translate(0, 0.72, 0)),
+      ...[1, -1].flatMap((s) => [dyed(box(0.12, 0.42, 1.15).translate(s * 0.36, 0.44, -0.16), '#6a4226', '#a06a3c'), ...[0.22, -0.58].map((z) => dyed(new THREE.CylinderGeometry(0.2, 0.2, 0.12, 9).rotateZ(Math.PI / 2).translate(s * 0.46, 0.2, z), '#4a2e1c', '#8a5a34'))]),
+    ),
+  // The new moon, on its back, going along z.
+  moon: () => {
+    const p: THREE.Vector2[] = [];
+    const n = 14;
+    for (let i = 0; i <= n; i++) p.push(V(Math.cos(Math.PI * (1.12 * (i / n) - 0.06)) * 1.2, -Math.sin(Math.PI * (1.12 * (i / n) - 0.06)) * 0.95));
+    for (let i = n - 1; i > 0; i--) p.push(V(Math.cos(Math.PI * (1.12 * (i / n) - 0.06)) * 1.17, -Math.sin(Math.PI * (1.12 * (i / n) - 0.06)) * 0.5 + 0.02));
+    return dyed(plate(p, 0.2).rotateY(Math.PI / 2), '#b9a2ff', '#ffffff');
+  },
+  rose: () => {
+    const g: THREE.BufferGeometry[] = [dyed(new THREE.CylinderGeometry(0.022, 0.035, 0.74, 5).translate(0, 0.37, 0), '#2f6a34', '#5fa04a')];
+    for (const s of [1, -1]) g.push(dyed(flat([0, 0.3, 0, s * 0.24, 0.42, 0.06, s * 0.1, 0.24, 0.02, 0, 0.3, 0, s * 0.12, 0.44, 0.02, s * 0.24, 0.42, 0.06]), '#4f8a3a', '#8fc25a'));
+    for (let r = 0; r < 3; r++) for (let i = 0; i < 5 - r; i++) {
+      const lean = 0.95 - r * 0.34;
+      g.push(dyed(new THREE.SphereGeometry(0.15 - r * 0.02, 5, 3, 0, Math.PI, 0.2, 1.7).scale(1, 1.15, 0.5).translate(0, 0.13, 0).rotateX(lean).rotateY(((i + r * 0.5) / (5 - r)) * Math.PI * 2).translate(0, 0.72 + r * 0.03, 0), '#8a1436', r ? '#ff6a90' : '#e0436a'));
+    }
+    return join(...g);
+  },
+  // A hand, up out of the ground past the wrist, reaching.
+  hand: () => {
+    const bone = (a: number[], b: number[], r: number, to: number) => dyed(rod(a, b, r, to), '#a294bc', '#ffffff');
+    const g = [bone([-0.04, -0.4, 0], [-0.045, 0.26, 0], 0.055, 0.045), bone([0.05, -0.4, 0], [0.045, 0.26, 0], 0.05, 0.04), dyed(new THREE.IcosahedronGeometry(0.085, 0).scale(1.2, 0.7, 0.8).translate(0, 0.28, 0), '#c8bed8', '#ffffff')];
+    for (const [x, long, out] of [[-0.115, 0.2, -0.09], [-0.04, 0.26, -0.03], [0.04, 0.25, 0.03], [0.11, 0.19, 0.1]]) {
+      const [k, m, e] = [[x, 0.5, 0], [x + out * 0.7, 0.5 + long * 0.62, 0.05], [x + out * 1.2, 0.5 + long, 0.17]];
+      g.push(bone([x * 0.45, 0.3, 0], k, 0.034, 0.036), bone(k, m, 0.034, 0.028), bone(m, e, 0.028, 0.012));
+    }
+    g.push(bone([0.05, 0.31, 0.01], [0.17, 0.4, 0.07], 0.036, 0.032), bone([0.17, 0.4, 0.07], [0.24, 0.53, 0.14], 0.032, 0.014));
+    return join(...g);
+  },
+  // A star that's one from anywhere you look at it.
+  spangle: () => join(...[0, 1, 2].map((i) => dyed(new THREE.OctahedronGeometry(0.5, 0).scale(0.2, 1, 0.2).rotateX(i === 1 ? Math.PI / 2 : 0).rotateZ(i === 2 ? Math.PI / 2 : 0), '#ffffff')), dyed(new THREE.OctahedronGeometry(0.17, 0), '#ffffff')),
+  // Black, and a bit see-through about the feet: a horse that's been dead a while and hasn't let it stop him.
+  horse: () => {
+    const [d, m, hot] = ['#1a1228', '#4a3470', '#d0a8ff'];
+    const lump = (r: number, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1, a = d, b = m) => dyed(new THREE.IcosahedronGeometry(r, 1).scale(sx, sy, sz).translate(x, y, z), a, b);
+    const leg = (x: number, z: number, k: number[], f: number[]) => [dyed(rod([x, 0.86, z], [x, k[0], k[1]], 0.13, 0.07), d, m), dyed(rod([x, k[0], k[1]], [x, f[0], f[1]], 0.07, 0.05), hot, d), dyed(cone(0.1, 0.12, 6).translate(x, f[0] - 0.08, f[1]), hot, '#8a5ad0')];
+    return join(
+      lump(0.38, 0, 1.0, -0.42, 0.88, 0.92, 1.15), lump(0.36, 0, 1.0, 0.02, 0.86, 0.9, 1.3), lump(0.38, 0, 1.04, 0.42, 0.84, 1, 1),
+      dyed(rod([0, 1.12, 0.5], [0, 1.68, 1.0], 0.27, 0.15), d, m), dyed(rod([0, 1.72, 0.96], [0, 1.44, 1.46], 0.17, 0.1), d, m),
+      ...[1, -1].flatMap((s) => [dyed(cone(0.05, 0.18, 4).translate(s * 0.08, 1.8, 0.94), m), lump(0.04, s * 0.13, 1.68, 1.12, 1, 1, 1, '#ffffff', hot)]),
+      ...[0, 1, 2, 3, 4].map((i) => dyed(flat([0, 1.86 - i * 0.14, 0.9 - i * 0.11, 0, 1.7 - i * 0.14, 0.76 - i * 0.11, 0.05 * (i % 2 ? 1 : -1), 1.84 - i * 0.1, 0.38 - i * 0.12]), '#7a4ac8', hot)),
+      ...[0, 1, 2].map((i) => dyed(flat([0, 1.2, -0.74, 0, 1.02, -0.76, (i - 1) * 0.16, 0.96 + 0.1 * i, -1.6]), '#7a4ac8', hot)),
+      dyed(box(0.42, 0.07, 0.5).translate(0, 1.36, 0), '#8f2438', '#c84a5e'),
+      ...leg(0.17, 0.48, [0.72, 0.98], [0.4, 1.28]), ...leg(-0.17, 0.42, [0.56, 0.78], [0.42, 0.42]), ...leg(0.17, -0.5, [0.52, -0.72], [0.3, -1.16]), ...leg(-0.17, -0.56, [0.56, -0.34], [0.2, -0.62]),
+    );
+  },
+  // A small one, but it's all there: shields down the side, a sail, and a face on the front.
+  longship: () => {
+    const n = 8;
+    const [p, inside]: number[][] = [[], []];
+    const rib = (i: number, k: number) => {
+      const u = (i / n) * 2 - 1;
+      const w = 0.52 * (1 - Math.abs(u) ** 2.4);
+      const lift = 0.34 * Math.abs(u) ** 2.6;
+      return [[-w, 0.42 + lift, u * 1.45], [-w * 0.72, 0.12 + lift, u * 1.35], [0, lift, u * 1.28], [w * 0.72, 0.12 + lift, u * 1.35], [w, 0.42 + lift, u * 1.45]][k];
+    };
+    for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) p.push(...rib(i, k), ...rib(i + 1, k), ...rib(i + 1, k + 1), ...rib(i, k), ...rib(i + 1, k + 1), ...rib(i, k + 1));
+    for (let i = 1; i < n - 1; i++) {
+      const [a, b, c, e] = [rib(i, 1), rib(i, 3), rib(i + 1, 1), rib(i + 1, 3)].map(([x, y, z]) => [x, y + 0.1, z]);
+      inside.push(...a, ...b, ...c, ...b, ...e, ...c);
+    }
+    const sail = [-0.56, -0.28, 0, 0.28].map((x, i) => dyed(new THREE.CylinderGeometry(0.9, 0.9, 1.0, 3, 1, true, x * 1.1, 0.31).rotateX(0).translate(0, 1.72, -1.0), i % 2 ? '#f4efe2' : '#2f55c8'));
+    return join(
+      dyed(flat(p), '#5a3a24', '#b07a44'), dyed(flat(inside), '#c89858'), ...sail,
+      dyed(rod([0, 0.2, -0.2], [0, 2.3, -0.2], 0.045, 0.035), '#7a5236'), dyed(rod([-0.62, 2.22, -0.14], [0.62, 2.22, -0.14], 0.03, 0.03), '#7a5236'),
+      dyed(rod([0, 0.7, 1.42], [0, 1.4, 1.66], 0.1, 0.08), '#8a5a34', '#c8904c'), dyed(new THREE.IcosahedronGeometry(0.14, 0).scale(0.8, 0.8, 1.5).translate(0, 1.46, 1.8), '#8a5a34', '#e8b64a'), dyed(cone(0.05, 0.22, 4).rotateX(-0.9).translate(0, 1.54, 1.68), '#ffd640'), dyed(rod([0, 0.7, -1.42], [0, 1.24, -1.6], 0.09, 0.04), '#8a5a34', '#c8904c'),
+      ...[1, -1].flatMap((s) => [-0.7, -0.25, 0.2, 0.65].map((z, i) => dyed(new THREE.CylinderGeometry(0.16, 0.16, 0.05, 9).rotateZ(Math.PI / 2).translate(s * (0.53 - 0.12 * Math.abs(z)), 0.42, z), i % 2 ? '#ffd640' : '#c8403a', i % 2 ? '#fff0b0' : '#ff8a70'))),
+    );
+  },
+  snowball: () => join(dyed(new THREE.IcosahedronGeometry(0.62, 2), '#a9cbe8', '#ffffff'), ...[[0.4, 0.42, 0.2], [-0.3, -0.42, 0.34], [0.1, 0.2, -0.58], [-0.5, 0.3, -0.16], [0.36, -0.4, -0.3]].map(([x, y, z], i) => dyed(new THREE.IcosahedronGeometry(0.16 + 0.03 * (i % 3), 1).translate(x, y, z), '#cfe4f6', '#ffffff')),
+    // (One boot, and a hand.)
+    dyed(box(0.2, 0.34, 0.2).translate(0, 0.66, 0.1), '#3f6a9c', '#5f5250'), dyed(new THREE.IcosahedronGeometry(0.13, 0).translate(0.1, -0.64, 0.12), '#86b4d0')),
 } satisfies Record<string, () => THREE.BufferGeometry>;
 type ShapeId = keyof typeof SHAPES;
 const made = new Map<ShapeId, THREE.BufferGeometry>();
@@ -1007,6 +1189,18 @@ const dust = (d: Dashes, spacing: number, big = 0.7, alpha = 0.5) => d.every(spa
 /** Up from the ground, thrown out to either side of the way they're going. */
 const kick = (d: Dashes, x: number, y: number, z: number, side: number, out: number, up: number, on: number) => ({ x: x - d.dz * side * 0.3, y: y + 0.12, z: z + d.dx * side * 0.3, vx: d.dx * on - d.dz * side * out, vy: up, vz: d.dz * on + d.dx * side * out });
 
+/** The stars of a constellation: so far apart along the way, to one side of it and the other. */
+const STEP = 1.75;
+const starAt = (d: Dashes, j: number): number[] => {
+  const s = j ? (j % 2 ? 0.75 : -0.6) : 0;
+  return [d.sx + d.dx * j * STEP - d.dz * s, d.sy + 1.1 + (j ? 0.55 * Math.sin(j * 2.3) : 0), d.sz + d.dz * j * STEP + d.dx * s];
+};
+const star = (d: Dashes, j: number) => {
+  const [x, y, z] = starAt(d, j);
+  d.bit({ way: 'hang', color: j % 2 ? '#fff2c0' : '#ffffff', x, y, z, life: 0.75, size: 0.75 + 0.15 * (j % 2), yaw: d.yaw });
+  d.P.emit({ x, y, z, life: 0.45, size: 1.1, grow: 0.3, color: '#ffffff', fadeTo: d.def.color });
+};
+
 const SCRIPTS: Record<Exclude<DashId, 'poof'>, Script> = {
   lunge: {
     prop: 'streak',
@@ -1668,6 +1862,388 @@ const SCRIPTS: Record<Exclude<DashId, 'poof'>, Script> = {
         const [x, z] = [d.x - d.dz * s * 1.2 + d.dx * (on - 0.25 * i), d.z + d.dx * s * 1.2 + d.dz * (on - 0.25 * i)];
         d.big(i, x, Math.max(d.ground(x, z), d.y - 0.6) + 0.3 * Math.abs(Math.sin(beat / 2)), z, d.yaw, 0.26 * Math.cos(beat / 2), 0, k, k, k, '#e8f6ff');
       });
+    },
+  },
+  descent: {
+    bits: 'plume',
+    prop: 'shaft',
+    litProp: true,
+    begin(d) {
+      for (let i = 0; i < 9; i++) d.bit({ way: 'flutter', color: '#ffffff', x: d.sx + rnd(0.7), y: d.sy + 0.8 + Math.random() * 1.2, z: d.sz + rnd(0.7), vx: rnd(1.4), vy: 1, vz: rnd(1.4), life: 0.95, size: 0.5, spin: 4, gravity: 2, drag: 1.8 });
+    },
+    go(d) {
+      d.every(0.9, (x, _y, z) => d.bit({ way: 'flutter', color: '#ffffff', x: x + rnd(0.9), y: d.y + 1.6 + rnd(0.4), z: z + rnd(0.9), vy: 0.6, life: 0.9, size: 0.42, spin: 4, gravity: 2.4, drag: 1.6 }));
+      for (let i = 0; i < 2; i++) d.P.emit({ x: d.x + rnd(0.9), y: d.y + 1 + Math.random() * 1.4, z: d.z + rnd(0.9), vy: -0.5, life: 0.55, size: 0.2, color: '#ffffff', fadeTo: d.def.color });
+    },
+    end(d) {
+      d.L.flash(d.x, d.y + 1.2, d.z, d.def.color, 11, 6, 0.35);
+      d.P.ring(d.x, d.y + 0.12, d.z, 18, 3.8, { life: 0.5, size: 0.32, color: '#fffbe6', fadeTo: d.def.color, drag: 3 });
+    },
+    put(d, on, since) {
+      // One where they left from, going; and one where they come down.
+      const from = Math.max(0, 1 - d.t / 0.3);
+      d.big(0, d.sx, d.sy, d.sz, 0, 0, 0, 0.5 + from * 0.5, 1, 0.5 + from * 0.5, '#ffe08a', from);
+      if (!d.on) d.big(1, d.x, d.y, d.z, 0.4, 0, 0, 0.6 + 0.8 * on, 1, 0.6 + 0.8 * on, '#ffe8a8', 1 - sm(since / 0.4));
+    },
+  },
+  mote: {
+    bits: 'spark',
+    lit: true,
+    begin(d) {
+      d.P.burst(d.sx, d.sy + 1.1, d.sz, 18, 3.4, { life: 0.5, size: 0.24, color: '#ffffff', fadeTo: d.def.color, drag: 3 });
+    },
+    go(d) {
+      const side = 0.75 * Math.sin(d.t * 46);
+      const [x, y, z] = [d.x - d.dz * side, d.y + 1.15 + 0.4 * Math.sin(d.t * 31 + 1), d.z + d.dx * side];
+      d.P.emit({ x, y, z, life: 0.1, size: 1.3, color: '#ffffff', fadeTo: d.def.color });
+      for (let i = 0; i < 4; i++) d.P.emit({ x: x + rnd(0.12), y: y + rnd(0.12), z: z + rnd(0.12), spread: 0.7, life: 0.6, size: 0.24, color: i % 2 ? '#fff6b0' : '#ffffff', fadeTo: i % 2 ? '#f27ab0' : d.def.color, gravity: 1.5, drag: 1.4 });
+      d.bit({ way: 'fall', color: Math.random() < 0.5 ? '#fff6b0' : d.def.color, x, y, z, vx: rnd(1.4), vy: 1.2, vz: rnd(1.4), life: 0.8, size: 0.16, spin: 9, gravity: 5, drag: 1 });
+    },
+    end(d) {
+      d.P.burst(d.x, d.y + 1.1, d.z, 22, 3.6, { life: 0.6, size: 0.26, color: '#ffffff', fadeTo: d.def.color, gravity: 2, drag: 2.6 });
+      d.P.ring(d.x, d.y + 0.6, d.z, 12, 2.2, { life: 0.4, size: 0.24, color: '#fff6b0', fadeTo: '#f27ab0', drag: 3 });
+    },
+  },
+  antlers: {
+    prop: 'antlers',
+    bits: 'leaf',
+    go(d) {
+      d.every(0.5, (x, y, z, n) => {
+        const s = n % 2 ? 1 : -1;
+        d.bit({ way: 'flutter', color: LEAVES[n % LEAVES.length], ...kick(d, x, y, z, s, 2.6, 3.4, 3), life: 0.75, size: 0.34, spin: 7, gravity: 6, drag: 1.4 });
+        d.P.emit({ ...kick(d, x, y, z, s, 1.8, 1.8, 1), spread: 0.6, life: 0.5, size: 0.3, color: '#6b4a2c', fadeTo: '#4a3320', alpha: 0.9, gravity: 11, glow: false });
+      });
+      d.P.emit({ x: d.x + d.dx * 1.3 + rnd(0.8), y: d.y + 1.4 + rnd(0.6), z: d.z + d.dz * 1.3 + rnd(0.8), life: 0.3, size: 0.24, color: '#ffffff', fadeTo: d.def.color });
+    },
+    end(d) {
+      d.P.burst(d.x + d.dx * 1.2, d.y + 1.4, d.z + d.dz * 1.2, 16, 5, { life: 0.4, size: 0.26, color: d.def.core, fadeTo: d.def.color, drag: 3.5 });
+      earth(d, d.x + d.dx * 0.5, d.y, d.z + d.dz * 0.5, 8);
+    },
+    put(d, on, since) {
+      if (d.back) return;
+      // Down, out in front of him; and up with a toss when he stops.
+      const k = spring(d.t / 0.08) * Math.min(1, on * 1.8);
+      d.big(0, d.x + d.dx * 0.72, d.y + 1.12 + since * 2.4, d.z + d.dz * 0.72, d.yaw, 1.05 - since * 5, 0, 1.15 * k, 1.15 * k, 1.15 * k, '#ffffff');
+    },
+  },
+  eruption: {
+    prop: 'crater',
+    bits: 'clod',
+    begin(d) {
+      d.L.flash(d.sx, d.sy + 0.8, d.sz, d.def.color, 14, 7, 0.35);
+      for (let i = 0; i < 12; i++) d.bit({ way: 'fall', color: i % 3 ? '#4a3034' : '#ff8a2a', x: d.sx + rnd(0.3), y: d.sy + 0.7, z: d.sz + rnd(0.3), vx: rnd(3) + d.dx * 3, vy: 5 + Math.random() * 4, vz: rnd(3) + d.dz * 3, life: 0.85, size: 0.16 + Math.random() * 0.12, spin: 9, gravity: 17 });
+      for (let i = 0; i < 14; i++) d.P.emit({ x: d.sx + rnd(0.25), y: d.sy + 0.6, z: d.sz + rnd(0.25), vy: 5 + Math.random() * 5, spread: 1.2, life: 0.55, size: 0.6, color: i % 2 ? '#fff0b0' : d.def.core, fadeTo: '#ff3d0c', gravity: 9, drag: 1 });
+    },
+    go(d) {
+      for (let i = 0; i < 3; i++) d.P.emit({ x: d.x + rnd(0.3), y: d.y + d.taken.lift + 0.3 + rnd(0.2), z: d.z + rnd(0.3), vx: -d.dx * 3, vy: -1, vz: -d.dz * 3, spread: 0.6, life: 0.4, size: 0.42, color: '#ffd98a', fadeTo: '#ff4a10' });
+    },
+    end(d) {
+      d.L.flash(d.x, d.y + 0.8, d.z, d.def.color, 11, 6, 0.3);
+      d.P.burst(d.x, d.y + 0.3, d.z, 18, 6, { life: 0.5, size: 0.34, color: d.def.core, fadeTo: '#ff3d0c', gravity: 8, drag: 2 });
+      d.P.ring(d.x, d.y + 0.15, d.z, 14, 3.6, { life: 0.5, size: 0.7, grow: 1.8, color: '#4a3a38', fadeTo: '#a89c96', alpha: 0.5, drag: 3, glow: false });
+    },
+    put(d) {
+      const k = spring(d.t / 0.09) * (1 - sm((d.t - 0.42) / 0.3));
+      d.big(0, d.sx, d.sy - 0.06, d.sz, d.yaw, 0, 0, 1.1 * k, 1.05 * k, 1.1 * k, '#ffffff');
+    },
+  },
+  wave: {
+    prop: 'wave',
+    bits: 'clod',
+    begin(d) {
+      d.P.ring(d.sx, d.sy + 0.1, d.sz, 14, 3, { life: 0.45, size: 0.4, color: '#ffffff', fadeTo: d.def.color, alpha: 0.8, drag: 3, glow: false });
+    },
+    go(d) {
+      d.every(0.38, (x, y, z, n) => {
+        const s = n % 2 ? 1 : -1;
+        d.bit({ way: 'fall', color: n % 3 ? '#8fe0e4' : '#ffffff', ...kick(d, x - d.dz * s * 0.8, y + 0.5, z + d.dx * s * 0.8, s, 1.6, 3, 3), life: 0.55, size: 0.11, spin: 5, gravity: 13 });
+        d.P.emit({ x: x + rnd(0.9), y: y + 0.2, z: z + rnd(0.9), vy: 0.6, spread: 0.6, life: 0.6, size: 0.6, grow: 1.6, color: '#ffffff', fadeTo: '#a5dede', alpha: 0.55, drag: 1.6, glow: false });
+      });
+    },
+    end(d) {
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        d.bit({ way: 'fall', color: i % 3 ? '#8fe0e4' : '#ffffff', x: d.x, y: d.y + 0.4, z: d.z, vx: Math.cos(a) * 3 + d.dx * 3, vy: 3 + Math.random() * 2, vz: Math.sin(a) * 3 + d.dz * 3, life: 0.65, size: 0.13, spin: 5, gravity: 13 });
+      }
+      d.P.ring(d.x, d.y + 0.12, d.z, 18, 4, { life: 0.6, size: 0.7, grow: 1.8, color: '#ffffff', fadeTo: '#a5dede', alpha: 0.6, drag: 3, glow: false });
+    },
+    put(d, _on, since) {
+      // Under his feet; and on it goes without him, and flat.
+      const k = spring(d.t / 0.08);
+      const down = 1 - sm(since / 0.36);
+      const f = since * 7 - 0.1;
+      const [x, z] = [d.x + d.dx * f, d.z + d.dz * f];
+      d.big(0, x, d.ground(x, z) - 0.12 + (d.on ? Math.max(0, d.y - d.ground(x, z)) : 0), z, d.yaw, 0, 0, 1.25 * k, 0.72 * k * down, 1.2 * k, '#ffffff');
+    },
+  },
+  cloud: {
+    prop: 'cloud',
+    begin(d) {
+      mist(d, d.sx, d.sy - 0.4, d.sz, 7, '#5a5f94', '#c8d0ee');
+    },
+    go(d) {
+      const up = d.y + d.taken.lift + 0.1;
+      d.every(0.3, (x, _y, z) => {
+        d.P.emit({ x: x + rnd(0.5), y: up, z: z + rnd(0.5), vy: -7, life: 0.16, size: 0.13, color: '#eaf2ff', fadeTo: '#7fb2ff' });
+        d.P.emit({ x: x - d.dx * 0.6 + rnd(0.4), y: up + 0.2, z: z - d.dz * 0.6 + rnd(0.4), life: 0.6, size: 0.7, grow: 1.7, color: '#8a90c0', fadeTo: '#d8def4', alpha: 0.5, drag: 1, glow: false });
+      });
+      // (It strikes the ground every so often. She doesn't look.)
+      d.every(1.7, (x, y, z) => {
+        for (let i = 0; i < 7; i++) d.P.emit({ x: x + (i % 2 ? 0.09 : -0.09), y: y + 0.08 + i * 0.085, z: z + rnd(0.05), life: 0.16, size: 0.24, color: '#ffffff', fadeTo: d.def.color });
+        d.P.burst(x, y + 0.1, z, 6, 3, { life: 0.25, size: 0.16, color: '#ffffff', fadeTo: '#ffd640', gravity: 6 });
+      });
+    },
+    end(d) {
+      mist(d, d.x, d.y - 0.5, d.z, 9, '#8a90c0', '#d8def4');
+      crackle(d, d.x, d.y - 0.6, d.z);
+    },
+    put(d, on, since) {
+      const face = d.root ? d.root.rotation.y : d.yaw;
+      const k = spring(d.t / 0.08) * (d.on ? 1 : on);
+      d.big(0, d.x, d.y + d.taken.lift + 0.18 - since, d.z, face, 0, 0, 1.25 * k * (1 + since), 1.15 * k, 1.25 * k * (1 + since), '#ffffff');
+    },
+  },
+  sandveil: {
+    prop: 'funnel',
+    bits: 'clod',
+    begin(d) {
+      for (let i = 0; i < 12; i++) d.P.emit({ x: d.sx + rnd(0.35), y: d.sy + Math.random() * 1.8, z: d.sz + rnd(0.35), vx: d.dx * 3, vz: d.dz * 3, spread: 0.8, life: 0.6, size: 0.7, grow: 1.7, color: '#d8a45a', fadeTo: '#f2dcae', alpha: 0.6, drag: 2, glow: false });
+    },
+    go(d) {
+      d.every(0.35, (x, y, z, n) => {
+        d.P.emit({ x: x + rnd(0.6), y: y + 0.2 + Math.random() * 0.5, z: z + rnd(0.6), vy: 0.9, spread: 0.8, life: 0.8, size: 0.95, grow: 2, color: '#d8a45a', fadeTo: '#f2dcae', alpha: 0.5, drag: 1.6, glow: false });
+        const a = n * 2.2;
+        d.bit({ way: 'fall', color: n % 2 ? '#c89a5a' : '#f2dcae', x: x + Math.cos(a) * 0.6, y: y + 0.3 + 0.35 * (n % 5), z: z + Math.sin(a) * 0.6, vx: -Math.sin(a) * 4, vy: 1.6, vz: Math.cos(a) * 4, life: 0.5, size: 0.09, spin: 9, gravity: 8 });
+      });
+    },
+    end(d) {
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * Math.PI * 2;
+        d.P.emit({ x: d.x + Math.cos(a) * 0.4, y: d.y + 0.2 + (i % 5) * 0.4, z: d.z + Math.sin(a) * 0.4, vx: Math.cos(a) * 3 - Math.sin(a) * 2, vy: 0.4, vz: Math.sin(a) * 3 + Math.cos(a) * 2, life: 0.65, size: 0.7, grow: 1.8, color: '#e8bd74', fadeTo: '#f8e8c4', alpha: 0.55, drag: 2.6, glow: false });
+      }
+    },
+    put(d, on, since) {
+      const k = spring(d.t / 0.08);
+      const wide = k * (1 + since * 4);
+      const tall = k * (d.on ? 1 : Math.max(0, on));
+      const wag = 0.12 * Math.sin(d.t * 30);
+      d.big(0, d.x, d.y - 0.05, d.z, -d.clock * 24, 0, 0, 1.15 * wide, 0.92 * tall, 1.15 * wide, '#ffffff');
+      d.big(1, d.x + wag, d.y - 0.05, d.z - wag, -d.clock * 17 + 2, 0, 0, 1.6 * wide, 0.8 * tall, 1.6 * wide, '#ffe9c0');
+    },
+  },
+  chapel: {
+    prop: 'arch',
+    begin(d) {
+      d.P.burst(d.sx, d.sy + 1.2, d.sz, 14, 3, { life: 0.5, size: 0.26, color: '#ffffff', fadeTo: d.def.color, drag: 3 });
+    },
+    go(d) {
+      // (Candles, all along the way.)
+      d.every(1.1, (x, y, z, n) => {
+        const s = n % 2 ? 1 : -1;
+        for (let i = 0; i < 5; i++) d.P.emit({ x: x - d.dz * s * 0.55, y: y + 0.3 + i * 0.05, z: z + d.dx * s * 0.55, vy: 0.8, spread: 0.1, life: 0.55 + 0.08 * i, size: 0.3, color: '#ffffff', fadeTo: '#ffb52e' });
+      });
+    },
+    end(d) {
+      d.L.flash(d.x, d.y + 1.4, d.z, d.def.color, 11, 6, 0.35);
+      d.P.burst(d.x, d.y + 1.2, d.z, 16, 3.4, { life: 0.55, size: 0.24, color: '#ffffff', fadeTo: d.def.color, drag: 3 });
+    },
+    put(d, _on, since) {
+      const [go, come] = [spring(d.t / 0.09) * (1 - sm((d.t - 0.26) / 0.22)), d.on ? 0 : spring(since / 0.09 + 0.45) * (1 - sm((since - 0.3) / 0.28))];
+      d.big(0, d.sx + d.dx * 0.35, d.sy - 0.05, d.sz + d.dz * 0.35, d.yaw, 0, 0, Math.min(go, 1.05), go, go, '#ffffff');
+      if (come > 0) d.big(1, d.x - d.dx * 0.5, d.y - 0.05, d.z - d.dz * 0.5, d.yaw, 0, 0, come, come, come, '#ffffff');
+    },
+  },
+  cannon: {
+    prop: 'cannon',
+    begin(d) {
+      const [x, y, z] = [d.sx + d.dx * 0.5, d.sy + 1.15, d.sz + d.dz * 0.5];
+      d.L.flash(x, y, z, d.def.color, 14, 7, 0.3);
+      for (let i = 0; i < 14; i++) d.P.emit({ x, y, z, vx: d.dx * (3 + Math.random() * 6), vy: 1.6, vz: d.dz * (3 + Math.random() * 6), spread: 1.8, life: 0.8, size: 0.85, grow: 2, color: i % 3 ? '#a8a4a4' : '#ffd98a', fadeTo: '#e4e0dc', alpha: 0.55, drag: 2.6, glow: false });
+      d.P.burst(x, y, z, 16, 7, { life: 0.35, size: 0.34, color: '#fff3c0', fadeTo: '#ff6a1e', drag: 3 });
+    },
+    go(d) {
+      d.every(0.4, (x, _y, z) => d.P.emit({ x: x + rnd(0.15), y: d.y + d.taken.lift + 0.9 + rnd(0.15), z: z + rnd(0.15), spread: 0.3, life: 0.7, size: 0.5, grow: 1.9, color: '#c8c2be', fadeTo: '#f0ece8', alpha: 0.5, drag: 1, glow: false }));
+    },
+    end(d) {
+      d.P.ring(d.x, d.y + 0.12, d.z, 14, 3.4, { life: 0.5, size: 0.7, grow: 1.9, alpha: 0.5, drag: 3, ...DUST });
+    },
+    put(d) {
+      // It kicks, sits a moment, and it's gone.
+      const k = spring(d.t / 0.05 + 0.4) * (1 - sm((d.t - 0.5) / 0.22));
+      const kick1 = 0.5 * Math.sin(Math.min(1, d.t / 0.28) * Math.PI) + 0.55;
+      d.big(0, d.sx - d.dx * kick1, d.sy - 0.03, d.sz - d.dz * kick1, d.yaw, 0, 0, k, k, k, '#ffffff');
+    },
+  },
+  crescent: {
+    prop: 'moon',
+    bits: 'star',
+    begin(d) {
+      d.leave(0, 0.42, 'fade', '#5a48b0', d.def.color);
+    },
+    go(d) {
+      const was = d.t - d.dt;
+      if (was < 0.12 && d.t >= 0.12) d.leave(1, 0.4, 'fade', '#8a6cf0', d.def.color);
+      d.every(0.6, (x, y, z, n) => d.bit({ way: 'fall', color: n % 2 ? '#fff3c4' : '#d8c8ff', x: x + rnd(0.8), y: y + 0.4 + Math.random(), z: z + rnd(0.8), vx: rnd(0.8), vy: 0.8, vz: rnd(0.8), life: 0.85, size: 0.2, spin: 5, gravity: 3.5 }));
+      for (let i = 0; i < 2; i++) d.P.emit({ x: d.x + d.dx * (i ? 1.3 : -1.3), y: d.y + 0.72, z: d.z + d.dz * (i ? 1.3 : -1.3), life: 0.45, size: 0.26, color: '#ffffff', fadeTo: d.def.color });
+    },
+    end(d) {
+      d.P.ring(d.x, d.y + 0.3, d.z, 18, 3.2, { life: 0.5, size: 0.28, color: '#ffffff', fadeTo: d.def.color, drag: 3 });
+    },
+    put(d, on, since) {
+      if (d.back) return;
+      const k = spring(d.t / 0.09) * (d.on ? 1 : on);
+      const f = since * 4;
+      d.big(0, d.x + d.dx * f, d.y + 0.98 + since * 5, d.z + d.dz * f, d.yaw, 0.16 * Math.sin(d.t * 17) - since * 3, 0, 1.15 * k, 1.05 * k, 1.05 * k, '#ffffff');
+    },
+  },
+  roses: {
+    bits: 'rose',
+    go(d) {
+      d.every(0.52, (x, y, z, n) => {
+        const s = n % 2 ? 1 : -1;
+        const o = 0.42 + 0.3 * ((n * 7) % 3) * 0.5;
+        const [px, pz] = [x - d.dz * s * o, z + d.dx * s * o];
+        d.bit({ way: 'stand', color: n % 3 ? '#ffffff' : '#ffd8e2', x: px, y: d.ground(px, pz) - 0.03, z: pz, life: 1 + Math.random() * 0.3, size: 0.75 + Math.random() * 0.35, yaw: Math.random() * 6.28, tilt: rnd(0.22), wait: 0.05 });
+        d.P.emit({ x: x + rnd(0.6), y: y + 0.5 + Math.random(), z: z + rnd(0.6), vy: 0.5, spread: 0.6, life: 0.9, size: 0.2, color: '#ff8aa8', fadeTo: '#b02850', gravity: 1.4, drag: 1.2, glow: false });
+      });
+    },
+    end(d) {
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const [x, z] = [d.x + Math.cos(a) * 0.85, d.z + Math.sin(a) * 0.85];
+        d.bit({ way: 'stand', color: '#ffffff', x, y: d.ground(x, z) - 0.03, z, life: 0.95, size: 0.9 + 0.25 * (i % 2), yaw: -a, tilt: 0.18, wait: 0.02 * i });
+      }
+      d.P.ring(d.x, d.y + 0.5, d.z, 18, 2.8, { life: 0.8, size: 0.22, color: '#ff8aa8', fadeTo: '#b02850', gravity: 1.5, drag: 2.4, glow: false });
+    },
+  },
+  hands: {
+    bits: 'hand',
+    begin(d) {
+      mist(d, d.sx, d.sy - 0.4, d.sz, 7, '#2a1a44', '#0c0616');
+    },
+    go(d) {
+      d.every(0.46, (x, _y, z, n) => {
+        const s = n % 2 ? 1 : -1;
+        const [px, pz] = [x - d.dz * s * 0.2, z + d.dx * s * 0.2];
+        d.bit({ way: 'stand', color: n % 3 ? '#ffffff' : '#d8c8ff', x: px, y: d.ground(px, pz) - 0.12, z: pz, life: 0.6, size: 0.95 + 0.2 * (n % 2), yaw: d.yaw + rnd(0.9), tilt: rnd(0.2) });
+        d.P.emit({ x: x + rnd(0.5), y: d.ground(x, z) + 0.12, z: z + rnd(0.5), vy: 0.5, life: 0.6, size: 0.8, grow: 1.6, color: '#3a2560', fadeTo: '#120a20', alpha: 0.5, drag: 1, glow: false });
+      });
+      d.P.emit({ x: d.x + rnd(0.4), y: d.y + 0.5, z: d.z + rnd(0.4), vy: 1, life: 0.4, size: 0.2, color: d.def.core, fadeTo: d.def.color });
+    },
+    end(d) {
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        d.bit({ way: 'stand', color: '#ffffff', x: d.x + Math.cos(a) * 0.8, y: d.y - 0.12, z: d.z + Math.sin(a) * 0.8, life: 0.7, size: 1.2, yaw: Math.PI / 2 - a + Math.PI, tilt: 0.3, wait: 0.015 * i });
+      }
+      mist(d, d.x, d.y - 0.5, d.z, 7, '#2a1a44', '#0c0616');
+    },
+  },
+  horse: {
+    prop: 'horse',
+    bits: 'spark',
+    lit: true,
+    begin(d) {
+      mist(d, d.sx, d.sy - 0.2, d.sz, 9, '#2a1a44', '#0c0616');
+    },
+    go(d) {
+      d.every(0.75, (x, y, z, n) => {
+        const s = n % 2 ? 1 : -1;
+        for (let i = 0; i < 3; i++) d.bit({ way: 'fall', color: i ? '#b07cff' : '#ffffff', ...kick(d, x, y, z, s, 1.8 + rnd(0.8), 2.4, -1), life: 0.45, size: 0.14, spin: 8, gravity: 12 });
+        d.P.emit({ x: x + rnd(0.4), y: y + 0.2, z: z + rnd(0.4), vy: 0.6, life: 0.7, size: 0.9, grow: 1.8, color: '#3a2560', fadeTo: '#120a20', alpha: 0.5, drag: 1.4, glow: false });
+      });
+    },
+    end(d) {
+      d.P.ring(d.x, d.y + 0.12, d.z, 12, 3, { life: 0.5, size: 0.7, grow: 1.8, color: '#3a2560', fadeTo: '#120a20', alpha: 0.5, drag: 3, glow: false });
+    },
+    put(d, _on, since) {
+      if (d.back) return;
+      // Down he gets, and on it goes: up, and away to nothing.
+      const k = spring(d.t / 0.08) * Math.max(0.002, 1 - sm((since - 0.06) / 0.44));
+      const f = since * 10 - 0.12;
+      const beat = d.clock * 21;
+      const [x, z] = [d.x + d.dx * f, d.z + d.dz * f];
+      d.big(0, x, Math.max(d.ground(x, z), d.y - 0.6) + 0.16 * Math.abs(Math.sin(beat / 2)) + since * 1.8 - 0.05, z, d.yaw, 0.12 * Math.cos(beat / 2) - since * 0.7, 0, 1.12 * k, 1.12 * k, 1.12 * k, '#ffffff');
+    },
+  },
+  constellation: {
+    prop: 'streak',
+    litProp: true,
+    bits: 'spangle',
+    begin(d) {
+      star(d, 0);
+      d.P.burst(d.sx, d.sy + 1.1, d.sz, 14, 3, { life: 0.5, size: 0.24, color: '#ffffff', fadeTo: d.def.color, drag: 3 });
+    },
+    go(d) {
+      const was = d.far - Math.hypot(d.x - d.sx, d.z - d.sz) * (d.dt / Math.max(d.dt, d.t));
+      for (let j = 1; j < 5; j++) if (was < j * STEP && d.far >= j * STEP) star(d, j);
+    },
+    end(d) {
+      d.P.burst(d.x, d.y + 1.1, d.z, 18, 3.6, { life: 0.55, size: 0.26, color: '#fff2c0', fadeTo: d.def.color, drag: 3 });
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        d.bit({ way: 'fall', color: i % 2 ? '#fff2c0' : '#cfd6ff', x: d.x, y: d.y + 1.1, z: d.z, vx: Math.cos(a) * 2.6, vy: 2.2, vz: Math.sin(a) * 2.6, life: 0.8, size: 0.26, spin: 6, gravity: 6, drag: 1.4 });
+      }
+    },
+    put(d, _on, since) {
+      // A line to each from the one before, and from the last to him. They stay up a little after.
+      const dim = 1 - sm((since - 0.1) / 0.42);
+      const last = Math.min(3, Math.max(0, Math.floor(d.far / STEP)));
+      for (let j = 0; j <= last; j++) {
+        const [a, b] = [starAt(d, j), j < last ? starAt(d, j + 1) : [d.x, d.y + 1.1, d.z]];
+        const [x, y, z] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        const flat1 = Math.hypot(x, z);
+        const long = Math.hypot(flat1, y);
+        if (long < 0.05) continue;
+        d.big(j, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, Math.atan2(x, z), -Math.atan2(y, flat1), 0, 0.17 * dim, 0.17 * dim, long * 1.06, j % 2 ? '#8a9aff' : '#cfd6ff', dim);
+      }
+    },
+  },
+  longship: {
+    prop: 'longship',
+    begin(d) {
+      d.P.ring(d.sx, d.sy + 0.12, d.sz, 14, 3, { life: 0.5, size: 0.6, grow: 1.7, color: '#ffffff', fadeTo: '#a9c8f0', alpha: 0.6, drag: 3, glow: false });
+    },
+    go(d) {
+      d.every(0.34, (x, y, z, n) => {
+        for (const s of [1, -1]) d.P.emit({ x: x + d.dx * 0.8 - d.dz * s * 0.45, y: y + 0.15, z: z + d.dz * 0.8 + d.dx * s * 0.45, vx: -d.dz * s * 2.4 + d.dx * 3, vy: 1.9, vz: d.dx * s * 2.4 + d.dz * 3, spread: 0.5, life: 0.55, size: 0.5, grow: 1.5, color: '#ffffff', fadeTo: '#a9c8f0', alpha: 0.6, gravity: 5, drag: 1.4, glow: false });
+        if (n % 3 === 0) d.P.burst(x - d.dx * 0.2, y + 2.6, z - d.dz * 0.2, 4, 2.4, { life: 0.3, size: 0.2, color: '#ffffff', fadeTo: d.def.color });
+      });
+    },
+    end(d) {
+      d.P.ring(d.x, d.y + 0.12, d.z, 16, 3.4, { life: 0.55, size: 0.7, grow: 1.8, color: '#ffffff', fadeTo: '#a9c8f0', alpha: 0.6, drag: 3, glow: false });
+    },
+    put(d, _on, since) {
+      if (d.back) return;
+      const k = spring(d.t / 0.1) * Math.max(0.002, 1 - sm((since - 0.12) / 0.4));
+      const f = since * 8;
+      const [x, z] = [d.x + d.dx * f, d.z + d.dz * f];
+      d.big(0, x, Math.max(d.ground(x, z), d.y - 0.6) + 0.02 + 0.06 * Math.sin(d.t * 22) - since * 1.6, z, d.yaw, -0.1 + 0.07 * Math.sin(d.t * 22 + 1) + since * 0.8, 0.05 * Math.sin(d.t * 15), 1.05 * k, 1.05 * k, 1.05 * k, '#ffffff');
+    },
+  },
+  snowball: {
+    prop: 'snowball',
+    bits: 'clod',
+    begin(d) {
+      for (let i = 0; i < 10; i++) d.P.emit({ x: d.sx + rnd(0.4), y: d.sy + 0.3 + Math.random() * 1.4, z: d.sz + rnd(0.4), spread: 1, life: 0.55, size: 0.75, grow: 1.6, color: '#ffffff', fadeTo: '#cfe6f8', alpha: 0.6, drag: 2, glow: false });
+    },
+    go(d) {
+      d.every(0.5, (x, y, z, n) => {
+        d.bit({ way: 'lie', color: '#f4faff', x, y: d.ground(x, z) + 0.02, z, life: 0.9, size: 0.5 + 0.09 * Math.min(8, n), sy: 0.12, yaw: d.yaw });
+        d.P.emit({ ...kick(d, x, y, z, n % 2 ? 1 : -1, 1.8, 1.8, 1), spread: 0.5, life: 0.5, size: 0.45, grow: 1.4, color: '#ffffff', fadeTo: '#cfe6f8', alpha: 0.7, gravity: 6, drag: 1.4, glow: false });
+      });
+    },
+    end(d) {
+      for (let i = 0; i < 18; i++) {
+        const a = (i / 18) * Math.PI * 2;
+        d.bit({ way: 'fall', color: i % 3 ? '#ffffff' : '#bfdcf2', x: d.x + Math.cos(a) * 0.5, y: d.y + 0.4 + 0.5 * (i % 3), z: d.z + Math.sin(a) * 0.5, vx: Math.cos(a) * 3.6 + d.dx * 3, vy: 2.5 + Math.random() * 3, vz: Math.sin(a) * 3.6 + d.dz * 3, life: 0.75, size: 0.2 + Math.random() * 0.16, spin: 8, gravity: 14 });
+      }
+      d.P.ring(d.x, d.y + 0.2, d.z, 16, 3.8, { life: 0.6, size: 0.9, grow: 1.9, color: '#ffffff', fadeTo: '#cfe6f8', alpha: 0.6, drag: 3, glow: false });
+    },
+    put(d) {
+      // The further it goes, the more of it there is.
+      if (!d.on) return;
+      const k = spring(d.t / 0.06) * (0.75 + 0.85 * Math.min(1, d.t / LONG));
+      d.big(0, d.x, d.y + 0.6 * k, d.z, d.yaw, Math.max(0, d.far) / (0.62 * k), 0, k, k, k, '#ffffff');
     },
   },
   shatter: {

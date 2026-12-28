@@ -94,6 +94,8 @@ export interface BattleStats {
   /** The share of the harm you do that comes back as health, and of a close blow that goes back to who struck it. */
   leech?: number;
   thorns?: number;
+  /** The form's got wings (what it costs to be up on them is in world/sim.ts). */
+  flies?: boolean;
   /** The share of any harm that never gets to them; and what they've won to help them on the King's Stair. */
   guard?: number;
   climber?: Perks;
@@ -174,6 +176,7 @@ export function battleStats(who: Pick<Hero, 'level' | 'loadout'> & Partial<Pick<
     surge: perk('surge') + more.fury,
     leech: worn.leech,
     thorns: worn.thorns,
+    ...(worn.flies && { flies: true }),
     ...(more.guard && { guard: more.guard }),
     ...(hero.gifts && { climber: perksOf(hero) }),
     resonance,

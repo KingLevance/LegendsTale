@@ -93,12 +93,12 @@ function Row({ icon, name, detail, foes, description, children, active }: { icon
 }
 
 /** What they've got of each essence. */
-const Essences = ({ of, size = 17 }: { of: Essence; size?: number }) => (
+const Essences = ({ of, size = 17, style }: { of: Essence; size?: number; style?: object }) => (
   <View style={styles.essences}>
     {ELEMENTS.filter((e) => of[e]).map((e) => (
       <View key={e} style={styles.essence} accessibilityLabel={`${of[e]} ${e} essence`}>
         <Mark of={e} size={size} />
-        <Text style={leaf.link}>{of[e]}</Text>
+        <Text style={style ?? leaf.link}>{of[e]}</Text>
       </View>
     ))}
   </View>
@@ -1140,7 +1140,7 @@ const news = !!(payout.clue || payout.revealed || payout.quests || payout.feathe
                 {payout.essence && (
                   <Enter delay={1050}>
                     <Plate inner={styles.paidEssence}>
-                      <Essences of={payout.essence} size={20} />
+                      <Essences of={payout.essence} size={20} style={styles.paidN} />
                       <Text style={styles.paidOf}>essence, for Bim</Text>
                     </Plate>
                   </Enter>

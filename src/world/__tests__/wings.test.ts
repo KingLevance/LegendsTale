@@ -5,11 +5,14 @@ import { type Input, makeInput } from '../input';
 import { makeBattleSim, makeSchoolSim, type Sim, step } from '../sim';
 import { landed } from '../wings';
 
-const stats = battleStats(newGame(1, 'Aria', 'fire').hero);
+const { hero } = newGame(1, 'Aria', 'fire');
+const plain = battleStats(hero);
+const stats = plain;
+const seraph = battleStats({ ...hero, loadout: { ...hero.loadout, outfit: 'seraph' } });
 const FPS = 60;
 
 /** On a field with nobody on it, the Demon Sword (or whatever else) in hand. */
-function field(staff: StaffId = 'demonblade', bare = true, fed = true) {
+function field(staff: StaffId = 'demonblade', bare = true, fed = true, stats = plain) {
   const sim = makeBattleSim('border', 5, stats);
   sim.units = [];
   if (bare) sim.arena.obstacles.length = 0;
@@ -40,6 +43,50 @@ function flying() {
   f.run(1);
   return f;
 }
+
+describe('a form with wings of its own', () => {
+  const rise = (staff: StaffId = 'wand') => {
+    const f = field(staff, true, false, seraph);
+    f.p.mana = seraph.maxMana;
+    f.tap();
+    f.run(0.2);
+    f.tap();
+    f.run(1);
+    return f;
+  };
+
+  it('flies with anything in its hand, for mana and nothing else', () => {
+    for (const staff of ['wand', 'demonblade'] as StaffId[]) {
+      const f = rise(staff);
+      expect(f.p.wings?.open).toBe(true);
+      const [hp, mana] = [f.p.hp, f.p.mana];
+      f.run(5);
+      expect(f.p.onGround).toBe(false);
+      expect(f.p.mana).toBeCloseTo(mana - 0.25 * seraph.maxMana, 0);
+      expect(f.p.hp).toBeGreaterThanOrEqual(hp);
+    }
+  });
+
+  it('comes down when that runs out, and can’t go up again till some of it’s back', () => {
+    const f = rise();
+    f.p.mana = 1;
+    f.run(3);
+    expect(f.p.onGround).toBe(true);
+    f.p.mana = 2;
+    f.tap();
+    f.run(0.2);
+    f.tap();
+    expect(f.p.wings?.open ?? false).toBe(false);
+  });
+
+  it('is the only sort that does', () => {
+    const f = field('wand', true, false);
+    f.tap();
+    f.run(0.2);
+    f.tap();
+    expect(f.p.wings ?? null).toBeNull();
+  });
+});
 
 describe('the wings', () => {
   it('open on a second jump, and hold you up with nothing held', () => {
