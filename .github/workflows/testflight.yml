@@ -4,8 +4,10 @@
 #   check    Only looks: does the key work, and what does Apple have for this app? Free.
 #   signing  Once, before the first build: registers the bundle id with Apple and gives the app its signing credentials,
 #            using the distribution certificate already on the Expo account. Kept on Expo's servers. Builds nothing.
-#   build    Checks the game, then builds it and sends it to TestFlight. Uses one iOS build of the Expo plan.
-# The app's record in App Store Connect has to be made by hand (Apps, +, New App) between "signing" and "build".
+#   build    Checks the game, then builds it and sends it to TestFlight with what's saved on the Expo account. Needs
+#            EXPO_TOKEN and nothing else. Uses one iOS build of the Expo plan.
+# The Expo account has all of it (signing, an App Store Connect key, the app's record), so "build" is the one to use.
+# "check" and "signing" are for starting over without that, and need the secrets below.
 #
 # Repository secrets (Settings > Secrets and variables > Actions):
 #   EXPO_TOKEN     The one "Publish update" uses.
@@ -23,7 +25,7 @@ on:
         description: What to do
         type: choice
         options: [expo, check, signing, build]
-        default: check
+        default: expo
       new_certificate:
         description: signing only - make a new distribution certificate if the Expo account has none
         type: boolean
@@ -54,7 +56,7 @@ jobs:
         shell: bash
     steps:
       - name: Check for the secrets
-        if: inputs.step != 'expo'
+        if: inputs.step == 'check' || inputs.step == 'signing'
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
@@ -93,8 +95,14 @@ jobs:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: node scripts/testflight.mjs expo
 
+      - name: See that Expo has all it needs
+        if: inputs.step == 'build'
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: node scripts/testflight.mjs sendable
+
       - name: Unpack the App Store Connect key
-        if: inputs.step != 'expo'
+        if: inputs.step == 'check' || inputs.step == 'signing'
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
@@ -102,8 +110,8 @@ jobs:
           echo "EXPO_ASC_API_KEY_PATH=$RUNNER_TEMP/asc.p8" >> "$GITHUB_ENV"
 
       - name: See what Apple has
-        if: inputs.step != 'expo'
-        run: node scripts/testflight.mjs ${{ inputs.step == 'build' && 'ready' || 'look' }}
+        if: inputs.step == 'check' || inputs.step == 'signing'
+        run: node scripts/testflight.mjs look
 
       - name: Set up signing
         if: inputs.step == 'signing'
@@ -119,6 +127,8 @@ jobs:
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
+          # (Empty, but there: EAS CLI is to use the key it has.)
+          unset EXPO_ASC_KEY_ID EXPO_ASC_ISSUER_ID EXPO_APPLE_TEAM_ID EXPO_APPLE_TEAM_TYPE
           npx --yes "eas-cli@$EAS_CLI_VERSION" build --platform ios --profile production --auto-submit \
             --non-interactive 2>&1 | node scripts/testflight.mjs tidy
 
