@@ -68,7 +68,7 @@ import { Glow, Lighting } from './lighting';
 import type { Input } from './input';
 import type { Way } from './guide';
 import { Guide } from './guideview';
-import { type Marked, Plates } from './plate';
+import { type Marked, Plates, tallness } from './plate';
 import { ARMS, BEAM_GATE, BEAM_TIME, DROP_HEIGHT, Effect, EMERGE, Gate, INTRO_TIME, LIES, LOOK_UP, closeTo, attended, type Pickup, PLUNGE_HANG, PLUNGE_SPEED, PULL_TIME, Sim, Team, Unit, WOUNDED, fightPace } from './sim';
 import { CASTS } from './casts';
 import { type CutName, CUTS, isCut } from './cuts';
@@ -2146,7 +2146,7 @@ export class WorldScene {
   private buildView(kind: UnitKind, side: Team, scale: number, seed: number, sworn = false, rook?: RookLook, warden = false, figure: Unit['figure'] = kind === 'boss' ? this.contract?.hunt : undefined): UnitView {
     const monster = kind === 'fiend' || kind === 'spitter' || kind === 'boss';
     const team = '#' + this.teamColors[side].getHexString();
-    const body = rook ? this.makeBody('mage', 'child' in rook || 'starlit' in rook ? ({ ...rook, scale } as Parameters<typeof makeCharacter>[1]) : rook, () => soldierRig(this.geo, kind, rook.dye, seed)) : this.makeBody(figure?.as ?? CHARACTER_OF[kind], { dye: sworn ? '#f2c14e' : warden ? '#f1e8d6' : (figure?.dye ?? (monster ? undefined : team)), staff: figure?.holds, scale, seed: seed * 0.618, outfit: (sworn || (warden && kind !== 'mage')) && modelNow('paladin') ? 'paladin' : (figure?.model ?? this.modelOf(kind, side)) }, () =>
+    const body = rook ? this.makeBody('mage', 'child' in rook || 'starlit' in rook ? ({ ...rook, scale } as Parameters<typeof makeCharacter>[1]) : rook, () => soldierRig(this.geo, kind, rook.dye, seed)) : this.makeBody(figure?.as ?? CHARACTER_OF[kind], { dye: sworn ? '#f2c14e' : warden ? '#f1e8d6' : (figure?.dye ?? (monster ? undefined : team)), staff: figure?.holds, floats: figure?.floats, scale, seed: seed * 0.618, outfit: (sworn || (warden && kind !== 'mage')) && modelNow('paladin') ? 'paladin' : (figure?.model ?? this.modelOf(kind, side)) }, () =>
       monster ? monsterRig(this.geo, kind) : soldierRig(this.geo, kind, team, seed),
     );
     if (body.rig) body.root.scale.setScalar(scale);
@@ -2937,7 +2937,7 @@ export class WorldScene {
       this.lockMarks.position.set(aim.x, aim.y + aim.def.scale * 1.05, aim.z);
       this.lockMarks.scale.setScalar(s);
       this.lockMarks.rotation.y = this.clock * 1.6;
-      this.lockGem.position.set(aim.x, aim.y + aim.def.scale * 2.25 + 0.85 + Math.sin(this.clock * 4) * 0.1, aim.z);
+      this.lockGem.position.set(aim.x, aim.y + tallness(aim) + 0.85 + Math.sin(this.clock * 4) * 0.1, aim.z);
       this.lockGem.rotation.y = this.clock * 3;
     } else if (aim) {
       const s = aim.def.scale * (0.8 + Math.sin(this.clock * 8) * 0.06);
@@ -4495,6 +4495,11 @@ export class WorldScene {
         m.emissive.set('#8c2050');
         m.color.setScalar(2.3);
       }
+      else if (figure === 'frostGolem') {
+        // (Ice, and not pink.)
+        m.emissive.set('#0f4a78');
+        m.color.setScalar(1.1);
+      }
       else m.emissive.copy(this.teamHue[coat]); // (a wash of the same colour: blue for yours, red for theirs)
       // (A blow landing is a quick pale flash that dies away, not a body gone red.)
       m.emissiveIntensity = u.shocked && u.state !== 'dead' ? 0.12 + 0.5 * Math.abs(Math.sin(this.clock * 31 + u.uid) * Math.sin(this.clock * 11 + u.uid * 2)) : caught?.iced ? 0.8 : caught?.silver ? 0.75 : u.flash > 0 ? 0.85 * Math.min(1, u.flash / 0.14) : warn ? 0.3 + 0.2 * Math.sin(this.clock * 20) : u.look === 'faded' || u.look === 'blank' ? 0.8 : u.strung ? 0.34 + 0.1 * Math.sin(this.clock * 6) : u.stone ? 0.34 : u.sworn ? 0.2 + 0.05 * Math.sin(this.clock * 3) : (u.slow > 0 && !u.sunk) || u.burn > 0 ? 0.3 : u.rook ? (besideYou(u) ? 0.16 + 0.06 * Math.sin(this.clock * 3) : 0.03) : TEAM_HUE;
@@ -4521,7 +4526,7 @@ export class WorldScene {
       const b = this.bars;
       const size = u.def.kind === 'boss' ? 3 : u.rook ? 1.7 : 1.1;
       const f = Math.max(0.02, u.hp / u.maxHp);
-      const at = this.barP.set(u.x, u.y - (u.sunk ?? 0) + u.def.scale * 2.25 + 0.3, u.z);
+      const at = this.barP.set(u.x, u.y - (u.sunk ?? 0) + tallness(u) + 0.3, u.z);
       b.back.setMatrixAt(b.n++, this.barM.compose(at, cam.quaternion, this.barS.set(size, size, size)));
       // (The fill: a touch nearer the eye than its back, and shrunk towards its left end.)
       this.tmp2.set((-(1 - f) / 2) * size, 0, 0.01 * size).applyQuaternion(cam.quaternion).add(at);

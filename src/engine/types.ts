@@ -244,6 +244,8 @@ export interface HuntDef {
   /** What colour it wears (its side's, if not said), and one of your own weapons for it to be holding. */
   dye?: string;
   holds?: StaffId;
+  /** Never seen to set foot on anything (see `floats` in manners.ts). */
+  floats?: boolean;
   /** Its health, in blows of your weapon. */
   hp: number;
   moves: HuntMove[];

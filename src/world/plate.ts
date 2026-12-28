@@ -357,7 +357,7 @@ class PlateView {
     u.uHp.value = hp;
     if (hp >= u.uWas.value) u.uWas.value = hp;
     else if (this.since > 0.3) u.uWas.value = Math.max(hp, u.uWas.value - dt * 1.4);
-    const at = this.v.set(foe.x, foe.y + foe.def.scale * 2.25 + 0.25, foe.z).applyMatrix4(cam.matrixWorldInverse);
+    const at = this.v.set(foe.x, foe.y + tallness(foe) + 0.25, foe.z).applyMatrix4(cam.matrixWorldInverse);
     const p = placed(at.x, at.y, -at.z, half, cam.aspect, this.plate!, duel ? 1.18 : 1, floor);
     this.edge?.update(m && !p ? { element: foe.element, x: at.x, z: at.z } : null, [hp, u.uWas.value], cam, dt, half, sides);
     if (!p) {
@@ -379,6 +379,9 @@ class PlateView {
     this.sheet.dispose();
   }
 }
+
+/** How far up the top of somebody's head is (or would be, on the ground: some don't keep to it). */
+export const tallness = (u: Unit) => u.def.scale * (u.figure?.floats ? 3.2 : 2.25);
 
 /** One for whoever it's a duel with, and one for whoever else you're on. */
 export class Plates {

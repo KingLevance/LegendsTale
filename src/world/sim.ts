@@ -548,7 +548,7 @@ export interface Unit {
   /** ...at the top of the King's Stair, the way he saw you. */
   dread?: boolean;
   /** A figure that isn't what its kind usually has (on the King's Stair, where there's somebody new on every step). */
-  figure?: Pick<HuntDef, 'model' | 'as' | 'dye' | 'holds'>;
+  figure?: Pick<HuntDef, 'model' | 'as' | 'dye' | 'holds' | 'floats'>;
   /** Only a statue, so far (see tombs.ts); and made of stone, up and about or not. */
   statue?: boolean;
   stone?: boolean;
@@ -1424,13 +1424,13 @@ function arriveStep(sim: Sim, b: Battle, n: number, x: number, z: number) {
   b.hunt = { ...makeHunt({ ...b.contract, hunt: def }, { x, z }), wait: 2.6, harm: hard.harm, quick: hard.quick, stair: n, level: hard.level };
   // (They get to know you better all the way up.)
   sim.keen = Math.min(1, 0.2 + 0.04 * n);
-  const up = (o: Pick<HuntDef, 'name' | 'element' | 'model' | 'as' | 'scale'>, x: number, z: number, share: number, you = false) => {
+  const up = (o: Pick<HuntDef, 'name' | 'element' | 'model' | 'as' | 'scale' | 'floats'>, x: number, z: number, share: number, you = false) => {
     const u = spawnUnit(sim, 1, 'boss', x, z, hard.level);
     // (Nothing's strong against you.)
     Object.assign(u, { element: you ? undefined : o.element, def: { ...u.def, name: o.name, scale: o.scale }, summoned: true, yaw: Math.atan2(sim.player.x - u.x, sim.player.z - u.z), stun: 1.6, harm: hard.blow * share, damage: parOf(hard.level).attack * share });
     u.hp = u.maxHp = Math.round(hard.hp * share);
     if (you) Object.assign(u, { look: 'you', dread: n === SUMMIT });
-    else u.figure = { model: o.model, as: o.as };
+    else u.figure = { model: o.model, as: o.as, floats: o.floats };
     startAct(sim, 'hunt.arrive', def.element, { x: u.x, y: u.y, z: u.z, pow: 0 });
     return u;
   };

@@ -9,7 +9,7 @@ import type { HuntDef, HuntMove, StairRun } from './types';
 export const STAIR = 'stair';
 
 /** One step: who's on it, and anybody who's come with them. (`you`: they look like you do.) */
-type Figure = Pick<HuntDef, 'name' | 'element' | 'model' | 'as' | 'scale'>;
+type Figure = Pick<HuntDef, 'name' | 'element' | 'model' | 'as' | 'scale' | 'floats'>;
 export interface StairStep extends HuntDef {
   you?: boolean;
   with?: Figure[];
@@ -33,7 +33,7 @@ export const STEPS: StairStep[] = [
   on({ name: 'The Bramble', grand: 'The Whole Forest', element: 'earth', model: 'plantWarrior', as: 'warlord', scale: 2.3, hp: 70, moves: ['marks', 'lines', 'grasp'],
     hello: ['He burned my forest down. I grew back.'], half: ['I always grow back!'], end: ['I’ll be here again by spring.'],
     again: ['I said I’d grow back.', 'It’s spring again already.', 'Every time you cut me down, there’s more of me.'] }),
-  on({ name: 'The Cold Warden', grand: 'The Warden of All Winter', element: 'frost', model: 'frostGolem', as: 'warlord', scale: 2.5, hp: 74, moves: ['ring', 'marks', 'grasp'],
+  on({ name: 'The Cold Warden', grand: 'The Warden of All Winter', element: 'frost', model: 'frostGolem', as: 'warlord', scale: 2.5, floats: true, hp: 74, moves: ['ring', 'marks', 'grasp'],
     guards: { name: 'Frozen Guard', say: 'Get up, all of you.', tell: 'The guards take your hits for the Warden! Hit hard enough and it goes right through.' },
     hello: ['He couldn’t beat me, so he shut a door on me.'], half: ['You’re letting the warm in.'], end: ['You didn’t need a door.'],
     again: ['You again. Wipe your feet.', 'It’s colder up here. I like it better.', 'I’ve told the guards about you.'] }),

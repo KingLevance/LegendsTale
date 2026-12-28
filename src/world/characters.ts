@@ -27,7 +27,7 @@ import { makeHilt } from './gear';
 import { holder, HOLDS } from './hold';
 import { type FormWings, formWings, WING_WAY, type WingKind } from './formwings';
 import { type Gale, galeWings } from './galewings';
-import { aloft, bear, CARRIES, floats, heldUp, type Kept, MANNERS, type Now } from './manners';
+import { aloft, bear, CARRIES, floats, heldUp, type Kept, lower as lowered, MANNERS, type Now } from './manners';
 import { liveRing, ringInHand, type LiveRing } from './commonwood';
 import { flailHaft, liveFlail, type LiveFlail } from './holdfast';
 import { frostAxe } from './frostaxe';
@@ -460,6 +460,8 @@ float within(vec4 r, vec2 p) { return step(r.x, p.x) * step(p.x, r.z) * step(r.y
 /** How long an arm takes to go up into a wave or a shrug, and down again. */
 const RAISED = 0.3;
 const LOWERED = 0.6;
+/** On the floor, or on the way down to it, or up from it. */
+const LAID_OUT = /^(Lie|Sit|Death)/;
 
 class Layer {
   cur: THREE.AnimationAction | null = null;
@@ -647,6 +649,8 @@ export interface CharacterOpts {
   hair?: HairId;
   hairColor?: string;
   glasses?: boolean;
+  /** One of theirs that never sets a foot down (see `floats` in manners.ts). */
+  floats?: boolean;
   /** The hero only: wear another figure altogether (a knight's plate, a skeleton's bones) in place of the mage's. */
   outfit?: ModelName;
   /** The hero only: in place of the outfit's own hat, the one off this figure's head, or one made here. */
@@ -1102,7 +1106,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const ring = held.ring ? liveRing(root, held.ring, opts.blade ?? '#9dea4e') : null;
   // How it's held at rest (see hold.ts). (Slid within the hand by what it's hung from: a thrust moves the piece itself.)
   // (And a form may have its own way with it: see manners.ts.)
-  const manner = kind === 'mage' && opts.form ? MANNERS[opts.form] : null;
+  const manner = kind === 'mage' ? (opts.form ? MANNERS[opts.form] : null) : opts.floats ? lowered(MANNERS.coldwarden, 0.45) : null;
   const afloat = floats(manner);
   const kept: Kept | null = !opts.weapon || opts.weapon === 'none' ? null : opts.weapon === 'staff' && opts.staff === 'wand' ? 'wand' : opts.weapon;
   const way = manner?.carry && kept && opts.staff !== 'tenthstep' ? CARRIES[manner.carry][kept] : undefined;
@@ -1314,6 +1318,8 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         clip = 'Walking_A';
         rate = Math.min(1.9, Math.max(0.6, speed / BASE_SPEED.walk / reach));
       }
+      // (There's no running in it, for the arms either.)
+      if (opts.floats) [clip, rate] = [how?.idle && upper.has(how.idle) ? how.idle : stance?.idle || 'Idle', pace];
       base = clip;
       baseSpeed = rate;
       if (lower.busy <= 0 && !lower.held) lower.play(clip, { loop: true, speed: rate, fade: 0.26, at: STRIDES.has(clip) && STRIDES.has(lower.curName) ? inStep(lower.curName, lower.time(), clip) : undefined });
@@ -1446,6 +1452,8 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       now.right = !kept || ch.empty;
       now.left = !kept || ch.empty || ONE_HANDED.has(kept);
       now.both = !now.left;
+      // (One of theirs has its own weapon to hold, and its own way of holding it.)
+      if (opts.floats) [now.right, now.left, now.both] = [false, false, true];
       if (cutting) {
         const c = CUTS[cutting.name];
         cutting.age += dt;
@@ -1532,7 +1540,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       else if (!under && sprint > 0.01) under = sprinting(sprint);
       if (manner && !ch.stance) {
         // (Off the ground, on the wing, in a tumble or a script, it's as everybody is.)
-        const own = ch.ease && !fly && !lower.held && lower.busy <= 0;
+        const own = ch.ease && !fly && (afloat ? !LAID_OUT.test(lower.curName) && !(lower.held && lower.curName !== 'Blocking') : !lower.held && lower.busy <= 0);
         const strides = STRIDES.has(base);
         // (One that's up off the ground already is no different for having jumped.)
         const moves = own && (afloat ? travels : going && base !== 'Jump_Idle');

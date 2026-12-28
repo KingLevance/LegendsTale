@@ -1,11 +1,12 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import * as THREE from 'three';
+import { STEPS } from '../../engine/climb';
 import { OUTFITS } from '../../engine/content';
 import type { OutfitId } from '../../engine/types';
 import type { Character } from '../characters';
 import { Dashes, SCRIPTED } from '../dashes';
 import type { Lighting } from '../lighting';
-import { aloft, bear, CARRIES, DASHES, dashPose, type DashId, floats, gripped, MANNERS, type Now } from '../manners';
+import { aloft, bear, CARRIES, DASHES, dashPose, type DashId, floats, gripped, lower, MANNERS, type Now } from '../manners';
 import { blank, type Three } from '../stance';
 import type { Particles } from '../vfx';
 
@@ -31,6 +32,12 @@ describe('how each form moves', () => {
     expect(goes.lf[1] - goes.rf[1]).toBeGreaterThan(0.45);
     expect(goes.drop).toBeLessThan(stays.drop);
     expect(FORMS.filter((f) => floats(MANNERS[f]))).toEqual(['coldwarden']);
+    // (And so does the one on the King's Stair, who's a good deal bigger.)
+    expect(STEPS.filter((s) => s.floats).map((s) => s.name)).toEqual(['The Cold Warden']);
+    const big = bear(blank(), lower(m, 0.45), now({ moving: 1 }));
+    expect(big.drop).toBeGreaterThan(goes.drop);
+    expect(big.drop).toBeLessThan(-0.25);
+    expect(big.lf).toEqual(goes.lf);
   });
 
   it('has a row for every form there is, and no others', () => {

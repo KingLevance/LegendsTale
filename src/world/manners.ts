@@ -228,6 +228,12 @@ export interface Manner {
 /** Whether it never has a foot on the ground: nothing that's done with feet (a skid, a stride under a swing) is for it. */
 export const floats = (m: Manner | null | undefined) => !!m?.run?.float;
 
+/** The same way of going, for somebody so much bigger that it needn't be so far up to be seen to be. */
+export function lower(m: Manner, k: number): Manner {
+  const at = (f?: Float) => f && { ...f, up: f.up * k };
+  return { ...m, run: m.run && { ...m.run, float: at(m.run.float) }, idle: m.idle && { ...m.idle, float: at(m.idle.float) } };
+}
+
 const HEAVY_ARMS: ArmSwing = { back: [0.42, -0.72, -0.34], mid: [0.44, -0.86, 0.06], front: [0.34, -0.72, 0.46] };
 const WIDE = { rf: [-0.4, 0, 0.02] as Three, lf: [0.4, 0, 0.06] as Three, walk: 0 };
 /** A hand in the small of the back, the knuckles no further over than the spine (from the way the trunk's turned, not the
