@@ -111,7 +111,11 @@ import './spells9';
 import './spells10';
 import './spells11';
 import './spells12';
+import './slipcut';
 import './spells13';
+import { actorOf, blankCut, caughtIn, standIn, stageFor, stepFoeCut, weaving } from './foecut';
+import { knows, makeCast, stepFoeCast, type FoeCast, type Great } from './foecast';
+import { FAR, nextWay, sideOf, SLIP, type Slipping } from './slip';
 import { SHADE_AGAIN, SHADE_KEEPS, SHADE_MOST, SHADE_PACE, type Shade, type Steeped, steepedBy, SURFACES } from './shade';
 import { CAUGHT, caught, type Gather, MOTE, startGather, stepGathers } from './gather';
 import { SWARM_GREAT, whim } from './locusts';
@@ -410,6 +414,8 @@ export interface Player {
   shade?: Shade | null;
   rising?: number;
   steeped?: Steeped | null;
+  /** Slipstream: while it's going, nothing that would have hit you does (see slip.ts). */
+  slip?: Slipping | null;
   hover: number;
   /** The shield of hexagons, while it's up and for a moment after (see lattice.ts). */
   lattice?: Lattice | null;
@@ -607,6 +613,8 @@ export interface Unit {
       new one from the last), and `chain` is how many more are to follow this one without a pause. */
   swing: number;
   blows: number;
+  /** What they have going of their own magic, if they've any (see foecast.ts). */
+  casts?: FoeCast;
   chain: number;
   /** A stone in the way that's about to be struck (see `hew`); and how long they've been trying to get somewhere and not. */
   hew?: Obstacle;
@@ -2936,6 +2944,7 @@ function stepScreen(sim: Sim, u: Unit, dt: number) {
 function damagePlayer(sim: Sim, amount: number, stats: BattleStats, from?: { x: number; z: number }, by?: Unit) {
   const p = sim.player;
   if (p.down > 0 || p.safe > 0 || p.shade || p.travel || sim.battle?.result || sim.cut) return;
+  if (p.slip) return slipBy(sim, from ?? by, by);
   if (guarded(sim, amount, stats, from)) return;
   if (begrudged(sim, amount, stats, from)) return;
   amount = latticed(sim, amount, stats, from, by);
@@ -2983,7 +2992,7 @@ function damagePlayer(sim: Sim, amount: number, stats: BattleStats, from?: { x: 
   p.lit = false;
   p.slices = p.stored = 0;
   p.souls = SOULS_START;
-  p.lattice = p.grudge = p.scales = null;
+  p.lattice = p.grudge = p.scales = p.slip = null;
   p.casting = p.bound = 0;
   sim.gate = { x: p.x, y: p.y + BEAM_GATE, z: p.z, yaw: 0, sky: true, power: 0, closing: false };
   if (b.contract.kind === 'front' && !b.sunder) {
@@ -2996,6 +3005,231 @@ function damagePlayer(sim: Sim, amount: number, stats: BattleStats, from?: { x: 
     p.lives--;
     feed(b, p.lives > 0 ? `You fell! ${p.lives} ${p.lives === 1 ? 'life' : 'lives'} left.` : 'You fell, and the portal takes you home...');
   }
+}
+
+/** How long nothing else lands after one's been let by, and how long between one looked at slowly and the next. */
+const SLIP_SAFE = 0.36;
+const NEAR_AGAIN = 3.2;
+/** With Slipstream going, a blow that would have landed: you're beside it. (`from`: where it came from. `by`: whose it was.) The first,
+    and one of a great one's every few seconds, is seen slowly. */
+function slipBy(sim: Sim, from?: { x: number; z: number }, by?: Unit) {
+  const p = sim.player;
+  const s = p.slip!;
+  const way = nextWay(s.n);
+  const yaw = from && Math.hypot(from.x - p.x, from.z - p.z) > 0.1 ? Math.atan2(from.x - p.x, from.z - p.z) : p.yaw;
+  const side = sideOf(way, s.n % 2 ? 1 : -1);
+  // (Off the line of it: to your left as you face it, or your right.)
+  const far = p.wings?.open ? 0 : FAR[way] * 0.8;
+  s.on = { way, t: 0, side, x: Math.cos(yaw) * side * far, z: -Math.sin(yaw) * side * far };
+  s.n++;
+  p.safe = Math.max(p.safe, SLIP_SAFE);
+  startAct(sim, 'slipstream.past', 'wind', { x: p.x, y: p.y, z: p.z, yaw, pow: 0, count: s.n });
+  const b = sim.battle;
+  if (s.near > 0 || !b || b.result || sim.cut || sim.due || p.travel || p.y - sim.arena.heightAt(p.x, p.z) > 0.9 || b.sunder?.clash || b.king || !(s.hung === 0 || (by && lord(by)))) return;
+  const def = cutDef('slipstream.near')!;
+  s.near = NEAR_AGAIN;
+  s.hung++;
+  const who = by && by.state !== 'dead' && Math.hypot(by.x - p.x, by.z - p.z) < 14 ? by : null;
+  const at = who ?? { x: p.x + Math.sin(yaw) * 5, z: p.z + Math.cos(yaw) * 5 };
+  sim.cut = blankCut(sim.nextId++, {
+    id: 'slipstream.near', name: def.name, spell: true, element: 'wind', color: ELEMENT_COLOR_OF.wind, core: CORE_OF.wind, dur: def.dur, swept: true,
+    px: p.x, py: p.y, pz: p.z, ph: HERO_HEIGHT, yaw, ax: at.x, ay: sim.arena.heightAt(at.x, at.z), az: at.z,
+    victims: who ? [caughtIn(who, 0, lord(who))] : [], count: s.hung,
+  });
+  s.on = null;
+  p.casting = p.speed = 0;
+  p.yaw = yaw;
+}
+
+/** What Slipstream does as it goes: carries you aside, and has you moving before what's coming gets there. */
+function stepSlip(sim: Sim, stats: BattleStats, dt: number) {
+  const p = sim.player;
+  const s = p.slip!;
+  s.left -= dt;
+  s.near = Math.max(0, s.near - dt);
+  p.bound = 0;
+  if (s.on) {
+    const was = Math.min(1, s.on.t / 0.2);
+    s.on.t += dt;
+    const k = Math.min(1, s.on.t / 0.2) - was;
+    if (k > 0) moveBody(sim.arena, p, s.on.x * k, s.on.z * k, PLAYER_RADIUS);
+    if (s.on.t >= SLIP) s.on = null;
+  }
+  if (s.left <= 0) {
+    p.slip = null;
+    return;
+  }
+  if (p.safe > 0.06 || p.down > 0) return;
+  // (A missile a moment off, or somebody's blow on its way down.)
+  for (const m of sim.projectiles) {
+    if (m.team !== 1 || m.life <= 0 || m.inert) continue;
+    const v2 = m.vx * m.vx + m.vz * m.vz || 1;
+    const t = ((p.x - m.x) * m.vx + (p.z - m.z) * m.vz) / v2;
+    if (t < 0 || t > 0.13 || Math.hypot(m.x + m.vx * t - p.x, m.z + m.vz * t - p.z) > 0.8 + m.radius * 0.5) continue;
+    return slipBy(sim, { x: m.x - m.vx, z: m.z - m.vz }, sim.units.find((u) => u.uid === m.owner));
+  }
+  for (const u of sim.units) if (u.team === 1 && u.target === 'player' && u.state === 'windup' && u.timer < 0.12 && u.stun <= 0 && !u.def.ranged && Math.hypot(u.x - p.x, u.z - p.z) < u.def.range + 0.8) return slipBy(sim, u, u);
+}
+
+/** What one of the great ones' own magic takes off you, `share` of all your health: as their other blows do (see `stepHunt`'s kit). */
+const foeWorth = (sim: Sim, stats: BattleStats, share: number) => {
+  const b = sim.battle!;
+  return b.climb ? (b.climb.worn?.own ?? stats).maxHp * share * (b.hunt?.harm ?? 1) + Math.min(stats.ward, b.hunt?.ward ?? 0) : sting(stats, b.contract.tier, share);
+};
+
+/** One of their smaller spells, begun: the same script as yours, from where they are. */
+function foeSpell(sim: Sim, by: Unit, el: Element, id: SpellId, x: number, z: number, wide: number, worth: number) {
+  const p = sim.player;
+  if (!startAct(sim, id, el, { x, y: sim.arena.heightAt(x, z), z, pow: 1, rad: wide, count: SPELLS[id].jumps })) return;
+  const a = sim.acts![sim.acts!.length - 1];
+  const actor = actorOf(p, by);
+  Object.assign(a.c, { px: by.x, py: by.y, pz: by.z, yaw: Math.atan2(x - by.x, z - by.z), dist: Math.hypot(x - by.x, z - by.z) });
+  a.foe = { by, actor, you: standIn(p, by, p.hp), stage: stageFor(sim, actor), wide, worth, took: 0 };
+  if (sim.battle) feed(sim.battle, `${by.def.name} casts ${SPELLS[id].name}!`);
+}
+
+/** The world stops for one of theirs, and you're who it's thrown at. */
+function beginFoeCut(sim: Sim, by: Unit, el: Element, g: Great, stats: BattleStats) {
+  const def = cutDef(g.id);
+  const p = sim.player;
+  if (!def || sim.cut || sim.due) return;
+  // (Down on your feet for it, whatever you were doing.)
+  p.y = sim.arena.heightAt(p.x, p.z);
+  Object.assign(p, { vx: 0, vy: 0, vz: 0, onGround: true, aired: false, dash: null, casting: 0, charge: 0, plunge: 0, hover: 0, lunge: 0, swingHit: 0, speed: 0 });
+  if (p.wings) p.wings.open = false;
+  p.yaw = Math.atan2(by.x - p.x, by.z - p.z);
+  // (What said it was coming has said it.)
+  sim.acts = sim.acts?.filter((a) => !SWUNG.test(a.id) && !a.foe && !a.id.startsWith('foecast.'));
+  sim.projectiles = [];
+  const actor = actorOf(p, by);
+  const you = standIn(p, by, stats.maxHp);
+  const yaw = Math.atan2(p.x - by.x, p.z - by.z);
+  const look = { element: el, color: ELEMENT_COLOR_OF[el], core: CORE_OF[el], px: by.x, py: by.y, pz: by.z, yaw, ax: p.x, ay: p.y, az: p.z, dur: def.dur };
+  // (Never all of you, if you'd all of it: there's no doing anything about it once it's begun.)
+  const full = Math.min(0.7 * stats.maxHp, foeWorth(sim, stats, g.worth) * (1 - (stats.guard ?? 0)) * borne(by.element, stats.form));
+  const small = Math.min(1, FOE_TALL / by.def.scale);
+  sim.cut = blankCut(sim.nextId++, {
+    ...look, id: g.id, name: g.name, spell: true, pace: (def.speed ?? 1) * g.pace, ph: HERO_HEIGHT * by.def.scale * small, victims: [caughtIn(you, full, false)], swept: true,
+    foe: { by, actor, you, stage: stageFor(sim, actor), size: small, pose: blankCut(0, { ...look, id: 'foe.you', name: '', ph: HERO_HEIGHT, victims: [] }), weave: p.slip ? weaving(g.id) : null, owed: 0, took: 0, full, floored: false },
+  });
+  if (sim.battle) feed(sim.battle, `${by.def.name}: ${g.name}!`);
+}
+/** How big one of the great ones is drawn in a scene that's framed for somebody your size, at most. */
+const FOE_TALL = 1.4;
+
+/** A frame of that. */
+function stepTheirs(sim: Sim, stats: BattleStats, dt: number): SimEvent[] {
+  const c = sim.cut!;
+  const f = c.foe!;
+  const p = sim.player;
+  const kit: MoveKit = {
+    // (Their own health is nothing to do with it, and nobody else is.)
+    smite: () => {},
+    restore: () => {},
+    jolt: () => [],
+    subdue: () => null,
+    hurt(_, amount) {
+      if (f.weave) return 0;
+      amount = Math.min(amount, f.full * 1.05 - f.took);
+      if (amount <= 0) return 0;
+      f.took += amount;
+      let left = amount;
+      const soaked = Math.min(p.shield, left);
+      p.shield -= soaked;
+      left -= soaked;
+      if (left <= 0) return amount;
+      p.flash = 0.18;
+      pop(sim, { x: p.x, y: p.y + 2.3, z: p.z, amount: left, kind: 'taken', element: '' });
+      // (Never the last of you while it's still going on: that's for when it's over.)
+      const take = Math.min(left, Math.max(0, p.hp - 1));
+      p.hp -= take;
+      f.owed += left - take;
+      if (sim.battle) sim.battle.report.taken += take;
+      if (p.scales) weighTaken(p.scales, take, stats.maxHp);
+      return amount;
+    },
+    launch(u, vy, hang, kx, kz) {
+      Object.assign(u, { vy: Math.min(vy, 16), hang: Math.min(hang, MAX_HANG), kvx: kx, kvz: kz, air: Math.max(u.y - sim.arena.heightAt(u.x, u.z), 0.01) });
+    },
+    ground: (x, z) => sim.arena.heightAt(x, z),
+    crush(x, z, R) {
+      for (const o of sim.arena.obstacles) if (Math.hypot(o.x - x, o.z - z) < R + o.r * 0.5) damageObstacle(sim, o, Infinity, x, z);
+    },
+    dig(x, z, r, tiers, way) {
+      const gave = tiers === undefined ? dig(sim, x, z, r) : tiers > 0 && dig(sim, x, z, r, { deep: tiers, cap: 5.5, tiers: true, way });
+      c.ay = sim.arena.heightAt(c.ax, c.az);
+      c.py = sim.arena.heightAt(c.px, c.pz);
+      return gave;
+    },
+  };
+  // (What it has the caster do is theirs to do, and what it does to whoever's caught is yours.)
+  const cues: Cue[] = [];
+  const over = stepFoeCut(sim, c, kit, cues, sim.feel, dt);
+  for (const q of cues) {
+    if (q.type !== 'anim') sim.cues.push(q);
+    else if (!f.weave || q.who === 'hero') sim.cues.push({ ...q, who: q.who === 'hero' ? f.by.uid : 'hero' });
+  }
+  if (f.weave) c.hits = c.dealt = 0;
+  p.flash = Math.max(0, p.flash - dt);
+  p.speed = 0;
+  p.onGround = true;
+  runOn(sim, stats, dt * c.scale, new Set([f.by]));
+  if (!over) return [];
+  sim.cut = null;
+  const { by, weave } = f;
+  for (const o of [p, by]) {
+    if (sim.arena.ring) Object.assign(o, inRing(sim.arena.ring, o.x, o.z));
+    Object.assign(o, freeSpot(sim.arena, o.x, o.z, PLAYER_RADIUS));
+    o.y = sim.arena.heightAt(o.x, o.z);
+  }
+  Object.assign(by, { state: 'recover', timer: 1.4, air: 0, vy: 0, vx: 0, vz: 0, stun: 0 });
+  const h = sim.battle?.hunt;
+  if (h?.who === by) Object.assign(h, { move: 'none', wait: Math.max(h.wait, 2.4), marks: [], lines: [], waves: [], grasp: null });
+  if (weave) {
+    if (p.slip) p.slip.left = Math.max(p.slip.left, 1.5);
+    foeOpen(sim, by, 3.4);
+  } else if (f.owed > 0) {
+    // (There was more of it than there was of you.)
+    p.safe = 0;
+    p.shield = 0;
+    p.hp = 1;
+    p.slip = null;
+    damagePlayer(sim, 1e6, stats, by, by);
+  }
+  p.safe = Math.max(p.safe, 1.3);
+  return [];
+}
+/** One of the great ones, with nothing left for a moment. */
+function foeOpen(sim: Sim, u: Unit, sec: number) {
+  u.stun = Math.max(u.stun, sec);
+  Object.assign(u, { state: 'move', timer: 0 });
+  const h = sim.battle?.hunt;
+  if (h?.who === u) h.open = Math.max(h.open ?? 0, sec);
+  startAct(sim, 'hunt.open', u.element ?? 'light', { x: u.x, y: u.y, z: u.z, pow: 0, targets: [u] });
+}
+
+/** Whether they're one of those that cast, and a step of it (see foecast.ts). True while they're doing that and nothing else. */
+function foeCasts(sim: Sim, u: Unit, stats: BattleStats, dt: number): boolean {
+  const b = sim.battle!;
+  const h = b.hunt;
+  const mine = h?.who === u;
+  if (u.team !== 1 || u.def.kind !== 'boss' || b.result || (h ? !mine || h.over : b.contract.kind !== 'raid') || b.king || b.sunder) return false;
+  const rank = knows(b.contract.tier, h?.stair);
+  if (!rank) return false;
+  const f = (u.casts ??= makeCast(u.element ?? h?.def.element ?? 'fire'));
+  const free = !h || (h.move === 'none' && !h.ends && (h.open ?? 0) <= 0 && !h.grasp && !h.marks.length && !h.lines.length && !h.waves.length);
+  const busy = stepFoeCast(sim, f, u, dt, rank, free, {
+    spell: (id, x, z, wide, worth) => foeSpell(sim, u, f.el, id, x, z, wide, worth),
+    great: (g) => beginFoeCut(sim, u, f.el, g, stats),
+    act: (id, o) => void startAct(sim, id, f.el, o),
+    hint(text, sec) {
+      if (h) Object.assign(h, { hint: text, hintLeft: sec });
+      else feed(b, text);
+    },
+    open: (sec) => foeOpen(sim, u, sec),
+  });
+  if (busy && h) h.wait = Math.max(h.wait, 1);
+  return busy;
 }
 
 /** Hurt everything of the other side within a radius. */
@@ -3448,7 +3682,7 @@ function aimPoints(sim: Sim, camYaw: number, target: Unit | null, speed: number)
 const skyOver = ({ arena }: Sim) => !arena.school && !arena.tower && !arena.lodge;
 
 /** Spells that do something for you, whoever's about. */
-const FOR_YOU = new Set<SpellDef['kind']>(['heal', 'ward', 'raise', 'gather', 'wings', 'shade']);
+const FOR_YOU = new Set<SpellDef['kind']>(['heal', 'ward', 'raise', 'gather', 'wings', 'shade', 'slip']);
 /** The world isn't stopped for a move that nobody'd feel: it's not begun, it says so, and it costs nothing. (Anywhere but in a
     fight they're only being looked at, and go ahead.) */
 function wasted(sim: Sim, id: string, def: CutDef, camYaw: number): boolean {
@@ -3491,7 +3725,7 @@ function castSpell(sim: Sim, spell: SpellDef, camYaw: number, stats: BattleStats
   let targets: Unit[] = target ? [target] : [];
   const yaw = target ? Math.atan2(target.x - p.x, target.z - p.z) : Math.atan2(-Math.sin(camYaw), -Math.cos(camYaw));
   const living = (u: Unit) => u.team === 1 && u.state !== 'dead';
-  if (spell.kind === 'nova' || spell.kind === 'heal' || spell.kind === 'ward' || spell.kind === 'raise' || spell.kind === 'gather' || spell.kind === 'wings' || spell.kind === 'shade') at = { x: p.x, y: p.y, z: p.z };
+  if (spell.kind === 'nova' || spell.kind === 'heal' || spell.kind === 'ward' || spell.kind === 'raise' || spell.kind === 'gather' || spell.kind === 'wings' || spell.kind === 'shade' || spell.kind === 'slip') at = { x: p.x, y: p.y, z: p.z };
   else if (spell.kind === 'chain') {
     // Lightning needs something to strike (a wider look around than a missile gets), then leaps to whoever is nearest
     // the one it last struck.
@@ -3536,6 +3770,10 @@ function castSpell(sim: Sim, spell: SpellDef, camYaw: number, stats: BattleStats
     s.come = true;
     beginCut(sim, 'scales.rise', def, 'light', ELEMENT_COLOR_OF.light, 0, camYaw, true, blade);
     return true;
+  }
+  if (spell.kind === 'slip') {
+    p.slip = { left: spell.slips!, on: null, n: 0, near: 0, hung: 0 };
+    p.bound = 0;
   }
   if (spell.id === 'grudgestar') p.grudge = raiseGrudge(sim.time, pow, p.x, p.y, p.z, p.yaw + Math.PI / 2);
   if (spell.id === 'blooddraw') {
@@ -3620,6 +3858,56 @@ const SWUNG = /^(arm|heavy|air|dash|blade\d|shade|charge|echo)(\.|$)/;
 function regrid(arena: Arena) {
   coverGrids.delete(arena.obstacles);
   lastCover = lastCoverOf = null;
+}
+
+/** A frame of one that's theirs: its script has them for its caster, and you for all it can hit; and it never hits you outside its ring. */
+function theirAct(sim: Sim, yours: ActKit, a: Act, stats: BattleStats, dt: number) {
+  const f = a.foe!;
+  const { by, actor, you } = f;
+  const p = sim.player;
+  Object.assign(actor, { x: by.x, y: by.y, z: by.z, yaw: by.yaw });
+  Object.assign(you, { x: p.x, y: p.y, z: p.z, hp: p.hp });
+  const x = a.c.ax;
+  const z = a.c.az;
+  const within = (x: number, z: number, r: number) => seen(p) && Math.hypot(p.x - x, p.z - z) <= r + 0.2 && p.y - sim.arena.heightAt(p.x, p.z) < 3;
+  const inIt = () => within(x, z, f.wide);
+  const land = (part: number) => {
+    const share = Math.min(part, 1 - f.took);
+    if (share < 0.004 || p.safe > 0 || !inIt()) return;
+    if (!p.slip) f.took += share;
+    // (And never more than half of you, all told.)
+    damagePlayer(sim, Math.min(foeWorth(sim, stats, f.worth), 0.5 * stats.maxHp) * share, stats, { x: by.x, z: by.z }, by);
+  };
+  const held = (sec: number) => {
+    if (inIt() && p.safe <= 0 && !p.slip && !p.travel) p.bound = Math.max(p.bound ?? 0, Math.min(sec, 0.9));
+  };
+  const kit: ActKit = {
+    ...yours,
+    hurt: (_, part) => (land(part), part),
+    blast(bx, _y, bz, r, part) {
+      // (Yours who are standing in it, too.)
+      for (const u of sim.units.slice()) if (u.team === 0 && u.state !== 'dead' && Math.hypot(u.x - bx, u.z - bz) < Math.min(r, f.wide)) damageUnit(sim, u, by.damage * 2 * part, false, a.c.element);
+      if (!within(bx, bz, r) || !inIt()) return [];
+      land(part);
+      return [you];
+    },
+    foes: (bx, bz, r) => (within(bx, bz, r) && inIt() ? [you] : []),
+    freeze: (_, sec) => held(sec),
+    stun: (_, sec) => held(sec * 0.6),
+    pull(_, tx, tz, by) {
+      const d = Math.hypot(tx - p.x, tz - p.z);
+      if (d > 0.6 && inIt() && p.safe <= 0 && !p.slip) moveBody(sim.arena, p, ((tx - p.x) / d) * by * 0.35, ((tz - p.z) / d) * by * 0.35, PLAYER_RADIUS);
+    },
+    mire: () => 0,
+    launch: () => {},
+    shove: () => {},
+    shoot: () => {},
+    leap: () => {},
+    sweep: () => [],
+  };
+  const cues: Cue[] = [];
+  runAct(f.stage, kit, cues, sim.feel, a, actDef(a.id)!, dt);
+  for (const q of cues) sim.cues.push(q.type === 'anim' && q.who === 'hero' ? { ...q, who: by.uid } : q);
 }
 
 /** A frame of every spell under way. */
@@ -3858,7 +4146,8 @@ function stepActs(sim: Sim, stats: BattleStats, dt: number) {
     keeps = KEEPS.test(a.id);
     takes = TAKES.test(a.id);
     petted = a.id.startsWith('pet.');
-    runAct(sim, kit, sim.cues, sim.feel, a, actDef(a.id)!, dt);
+    if (a.foe) theirAct(sim, kit, a, stats, dt);
+    else runAct(sim, kit, sim.cues, sim.feel, a, actDef(a.id)!, dt);
   }
   heavy = keeps = takes = petted = false;
   sim.acts = acts.filter((a) => a.c.t < a.c.dur);
@@ -4153,6 +4442,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   p.early.blink = input.blink ? EARLY : Math.max(0, p.early.blink - dt);
   p.early.jump = input.jump ? EARLY * 0.7 : Math.max(0, p.early.jump - dt);
   p.bound = Math.max(0, (p.bound ?? 0) - dt);
+  if (p.slip) stepSlip(sim, stats, dt);
   if (p.bound > 0) p.early.blink = p.early.jump = 0;
   if (sim.battle && dashless(sim.battle)) p.early.blink = 0;
   input.blink = input.jump = false;
@@ -6286,6 +6576,11 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
     return done();
   }
 
+  // --- The better ones cast.
+  if (foeCasts(sim, u, stats, dt)) {
+    u.hew = undefined;
+    return done();
+  }
   // --- What's hunted has ways of its own.
   const h = b.hunt;
   if (h && h.who === u) {
@@ -7596,6 +7891,12 @@ function askAfter(sim: Sim, c: Cut, input: Input) {
 
 function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEvent[] {
   const c = sim.cut!;
+  if (c.foe) {
+    input.cast = input.heavy = input.jump = input.blink = input.special = false;
+    input.spells.fill(false);
+    input.moveX = input.moveY = 0;
+    return stepTheirs(sim, stats, dt);
+  }
   if (c.duet) askAfter(sim, c, input);
   const def = cutDef(c.id)!;
   const p = sim.player;

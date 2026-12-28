@@ -8,7 +8,7 @@ import { makeInput } from '../input';
 import { makeBattleSim, Sim, step } from '../sim';
 
 /** Those that came after the books: two that hurt (tried with the rest below), and one that hurts nobody (shade.test.ts). */
-const LATER: SpellId[] = ['nestofnight', 'shadowtravel', 'quicksand'];
+const LATER: SpellId[] = ['nestofnight', 'shadowtravel', 'quicksand', 'slipstream'];
 const ALL = (Object.keys(SPELLS) as SpellId[]).filter((id) => !LATER.includes(id));
 /** The second book (spells2.ts): everything after the first fifteen. */
 const BOOK2 = ALL.slice(15, 47);

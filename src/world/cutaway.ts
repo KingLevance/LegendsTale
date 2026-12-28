@@ -17,7 +17,8 @@ import type { Element, GatherDef } from '../engine/types';
 import type { Card } from './fxkit';
 import type { Emit } from './vfx';
 import type { Obstacle } from './arena';
-import type { Sim, Unit } from './sim';
+import type { FoeSide } from './foecut';
+import type { Player, Sim, Unit } from './sim';
 import { flow, type Stance } from './stance';
 
 /** What a script can put in the world besides effects: things that last and move as it says. */
@@ -700,6 +701,8 @@ export interface Cut {
   /** Any others that can come in on this one (see duets.ts): what it costs, how long till it's ready again, what it's worth, which
    *  button it's on (-1: it's round the wheel); whether you're being asked just now, and whether you've said so. */
   duet?: { of: Duet; cost: number; cool: number; pow: number; slot: number; open: boolean; taken: boolean; said?: boolean }[] | null;
+  /** It's not yours: a boss's, and you're who it's thrown at (see foecut.ts). */
+  foe?: FoeSide;
   /** Scratch for scripts. */
   mem: number[];
   /** A spell (see Act): what it's worth in damage, how wide it reaches, and how many it leaps to or looses. */
@@ -714,6 +717,8 @@ export interface Cut {
 export interface Act {
   id: string;
   c: Cut;
+  /** Not one of yours: whose it is, how wide its ring was, and what it's worth of all your health (and how much of that it's had). */
+  foe?: { by: Unit; actor: Player; you: Unit; stage: Sim; wide: number; worth: number; took: number };
 }
 export interface ActDef {
   run: () => void;

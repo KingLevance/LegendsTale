@@ -106,6 +106,7 @@ const ICONS: Record<string, ImageSourcePropType> = {
   nestofnight: require('../../assets/icons/nestofnight.png'),
   quicksand: require('../../assets/icons/quicksand.png'),
   shadowtravel: require('../../assets/icons/shadowtravel.png'),
+  slipstream: require('../../assets/icons/slipstream.png'),
   stormdrake: require('../../assets/icons/stormdrake.png'),
   abyssorbs: require('../../assets/icons/abyssorbs.png'),
   blooddraw: require('../../assets/icons/blooddraw.png'),

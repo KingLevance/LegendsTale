@@ -44,6 +44,7 @@ export type SpellId = 'firebolt' | 'fireball' | 'meteor' | 'flamewave' | 'frosts
   // Snakes out of the dark, and your own shadow to go about in (spells12.ts, shade.ts).
   | 'nestofnight'
   | 'shadowtravel'
+  | 'slipstream'
   // (spells13.ts.)
   | 'quicksand';
 
@@ -80,6 +81,7 @@ export type SpellKind =
   | 'gather' // brings what's lying on the field to you
   | 'wings' // wings of your own, for a while
   | 'shade' // down into your own shadow, for a while
+  | 'slip' // nothing thrown at you lands, for a while
   | 'heal' // mends the caster and nearby allies
   | 'ward'; // a shield that soaks up damage for a while
 
@@ -118,6 +120,8 @@ export interface SpellDef {
   flies?: number;
   /** How long you can stay in your own shadow for (seconds). */
   sinks?: number;
+  /** How long nothing can land on you for (seconds). */
+  slips?: number;
   /** What it costs you in health: a share of all you could have. (It never takes the last of it.) */
   blood?: number;
 }

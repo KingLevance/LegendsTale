@@ -2,6 +2,8 @@
    figures, missiles and effects are moved to match the sim. */
 import { GATE_UP, ironGate } from './holdfast';
 import { pitOut } from './spells13';
+import { YOU, yourCut, type FoeSide } from './foecut';
+import { slipped } from './slip';
 import { oldStump } from './woodprops';
 import { namesLeft } from './king';
 import { nextFrame, once, place } from './bones';
@@ -79,7 +81,7 @@ import { drawnUp, falling, type Fallen, type FallWay, LANDS, rising, RISES } fro
 import { lunging } from './footwork';
 import { TieView } from './tieview';
 import { Rubble } from './rubble';
-import type { CutProp, CutVictim, PropKind } from './cutaway';
+import type { Cut, CutProp, CutVictim, PropKind } from './cutaway';
 import { CutStage, warmCutMaterials } from './cutscene';
 import { Bolts, Particles } from './vfx';
 import { Snowfall } from './snow';
@@ -596,6 +598,7 @@ const CAST: Record<string, { clip: string; time: number; whole?: boolean; from?:
   graspingdark: { clip: 'Spellcast_Long', time: 1.2 },
   nestofnight: { clip: 'Spellcast_Raise', time: 0.9 },
   shadowtravel: { clip: 'Spellcast_Shoot', time: 0.3 },
+  slipstream: { clip: 'Spellcast_Raise', time: 0.45 },
   nightpiercer: { clip: 'Throw', time: 0.7 },
   eclipse: { clip: 'Spellcast_Raise', time: 1.6 },
   riftrend: { clip: '1H_Melee_Attack_Slice_Diagonal', time: 0.5 },
@@ -2787,7 +2790,7 @@ export class WorldScene {
       if (!v && !dead && this.full.has(u.uid) && (this.built < BUILD_PER_FRAME || this.units.size < 8 || this.introWeight > 0 || this.spare.get(`${u.def.kind}:${sideOf(u)}`)?.length)) v = this.viewOf(u);
       if (v) {
         // In a cutaway the world all but stops; those caught in it move as it says.
-        const caught = cut?.victims.find((c) => c.u === u);
+        const caught = cut?.foe?.by === u ? this.foeCaster(cut) : cut?.victims.find((c) => c.u === u);
         this.drawUnit(sim, u, v, p, cut && !caught ? dt * cut.scale : dt * pace, caught, !!cut);
         if (caught?.look && !dead) {
           const head = v.body.root.getObjectByName('head');
@@ -2853,6 +2856,11 @@ export class WorldScene {
         // Likewise in a special move: nobody but those caught in it right up against the lens or between it and what
         // it's on (in a crowd the close shots would be all shoulders).
         const r = v.body.root.position;
+        // (Whose it is, when it's not yours: they're seen when it says they are.)
+        if (uid === cut.foe?.by.uid) {
+          if (cut.hidden) v.body.root.visible = false;
+          continue;
+        }
         if (cut.star < 0 ? cut.victims.some((c) => c.u.uid === uid) : uid === cut.star) {
           // Those caught are kept in, but not one pressed to the lens or well in front of the mark, blocking it.
           if (cut.aside) {
@@ -3073,7 +3081,7 @@ export class WorldScene {
       else if (this.book) glows.push({ x: this.bookPos.x, y: this.bookPos.y, z: this.bookPos.z, color: this.bookGlow, power: 3 + hs.castGlow * 10, reach: 5 });
       else if (this.weapon === 'sword') {
         if (hs.blade > 0.05) glows.push({ x: p.x + Math.sin(p.yaw) * 0.6, y: p.y + 1.4, z: p.z + Math.cos(p.yaw) * 0.6, color: this.bladeColor, power: (5 + hs.swing * 8) * hs.blade, reach: 6 });
-      } else if (!sim.cut?.bare && !p.bed) glows.push({ x: p.x, y: p.y + 2.1, z: p.z, color: this.tipColor, power: 2.5 + hs.castGlow * 9, reach: 5 });
+      } else if (!yourCut(sim)?.bare && !p.bed) glows.push({ x: p.x, y: p.y + 2.1, z: p.z, color: this.tipColor, power: 2.5 + hs.castGlow * 9, reach: 5 });
     }
     if (this.beamGlow > 0.02) glows.push({ x: p.x, y: p.y + 2, z: p.z, color: '#c9a8ff', power: 30 * this.beamGlow, reach: 10 });
     const g = sim.gate;
@@ -3232,8 +3240,10 @@ export class WorldScene {
     // fight, then squashed flat for a moment by the landing.
     // After a fall: lifted off your feet, then drawn thin and up into the beam as you come apart into light.
     const fade = tr?.kind === 'up' ? smooth01((tr.t - 0.35) / 1.0) : 0;
-    // In a special move: raised as it says, and gone when moving too fast to see.
-    const cut = sim.cut;
+    // In a special move: raised as it says, and gone when moving too fast to see. (A boss's: where it has whoever's caught.)
+    const cut = yourCut(sim);
+    // (With Slipstream going, out of the way of something.)
+    const slip = !cut && !tr && p.down <= 0 && p.slip?.on && !p.wings?.open ? slipped(p.slip.on) : null;
     // (A dash their form has its own way of doing: where that has them, before they're put anywhere.)
     const dashes = this.dashes;
     const at = this.dashing;
@@ -3303,6 +3313,10 @@ export class WorldScene {
       h.root.rotation.set(cut.tilt, p.yaw, cut.roll, 'YXZ');
       this.tmp.set(0, mid, 0).applyEuler(h.root.rotation);
       h.root.position.add(off.set(-this.tmp.x, mid - this.tmp.y, -this.tmp.z));
+    } else if (slip) {
+      h.root.rotation.set(0, hs.yaw + slip.yaw, slip.roll, 'YXZ');
+      this.tmp.set(0, 1.1, 0).applyEuler(h.root.rotation);
+      h.root.position.add(off.set(-this.tmp.x, 1.1 - this.tmp.y + slip.lift, -this.tmp.z));
     } else if (this.leanInto(p, dt, !!cut)) {
       // On the wing: tipped over the way they're going, and into the turn, about the middle.
       const roll = p.wings?.roll;
@@ -3443,7 +3457,7 @@ export class WorldScene {
         // A dash leaves light behind it.
         if (p.dash && dt > 0 && (!dashes.own || p.wings?.open)) for (let i = 0; i < 5; i++) this.particles.emit({ x: p.x - p.dash.x * i * 0.35 + (Math.random() - 0.5) * 0.5, y: p.y + 0.3 + Math.random() * 1.6, z: p.z - p.dash.z * i * 0.35 + (Math.random() - 0.5) * 0.5, vx: p.dash.x * 5, vz: p.dash.z * 5, spread: 0.3, life: 0.32, size: 0.32, color: '#ffffff', fadeTo: '#a46bff', drag: 5 });
       }
-      ch.stance = cut?.stance ?? fell?.stance ?? null;
+      ch.stance = cut?.stance ?? fell?.stance ?? slip?.stance ?? null;
       ch.gait = cut?.gait ?? null;
       ch.dash = held ?? (p.dash && !cut && !tr && !down && !dashes.own && !p.wings?.open ? lunging(p.dash.x * Math.sin(hs.yaw) + p.dash.z * Math.cos(hs.yaw), p.dash.x * Math.cos(hs.yaw) - p.dash.z * Math.sin(hs.yaw), p.dash.t / 0.24) : null);
       const [sin, cos] = [Math.sin(hs.yaw), Math.cos(hs.yaw)];
@@ -3591,7 +3605,7 @@ export class WorldScene {
     this.lattice.update(sim, this.camera.position, !!sim.cut);
     this.ties.update(sim.cut && sim.cut.id !== 'manyroots' ? undefined : sim.ties, this.clock);
     // (A form with a dash of its own is seen doing it: what keeps it safe for that long isn't drawn over it.)
-    const warded = (p.shield > 0 || (p.safe > 0.3 && !(dashes.own && (dashes.on || dashes.since < 0.1)))) && !sim.cut;
+    const warded = (p.shield > 0 || (p.safe > 0.3 && !p.slip && !(dashes.own && (dashes.on || dashes.since < 0.1)))) && !sim.cut;
     this.ward.visible = warded;
     if (warded) {
       this.wardMat.uniforms.uTime.value = this.clock;
@@ -3914,7 +3928,7 @@ export class WorldScene {
     const p = sim.player;
     const hs = this.heroState;
     // (In a move that puts the book in your hand, or makes something else of it, it isn't at your shoulder too.)
-    b.group.visible = this.hero.root.visible && p.down === 0 && !sim.cut?.bare && !p.bed && this.out > 0.01;
+    b.group.visible = this.hero.root.visible && p.down === 0 && !yourCut(sim)?.bare && !p.bed && this.out > 0.01;
     const fx = Math.sin(p.yaw);
     const fz = Math.cos(p.yaw);
     const lx = Math.cos(p.yaw);
@@ -4227,6 +4241,7 @@ export class WorldScene {
     body.root.scale.setScalar(v.size);
     body.root.rotation.z = 0;
     if (caught) this.poseCaught(u, v, caught);
+    if (sim.cut?.foe?.by === u) body.root.position.y += sim.cut.lift;
     // Rolling clear of something: over and up again (0..1).
     const rolls = !caught && (u.roll ?? 0) > 0 && u.air <= 0 && u.down <= 0 ? 1 - u.roll! / ROLL_TIME : 0;
     if (rolls > 0) this.tumble(u, v, rolls, dt);
@@ -4360,9 +4375,13 @@ export class WorldScene {
       // (A statue's posed once.)
       const carved = u.statue && !v.fresh;
       v.fresh = false;
+      const theirs = sim.cut?.foe?.by === u ? sim.cut : null;
+      if (theirs) ch.gait = theirs.gait ?? null;
+      else if (ch.gait) ch.gait = null;
       if (!carved && (this.frameNo + u.uid) % every === 0) {
         ch.update(v.pendingDt);
         v.pendingDt = 0;
+        if (theirs) this.foeHands(theirs.foe!, theirs, v);
       } else body.root.userData.rest = true;
       // Close by, a blade going through its blow leaves a streak in the air along its way: the swing is seen as one
       // movement, there and through, however small the figure is on the screen.
@@ -4540,6 +4559,26 @@ export class WorldScene {
     }
   }
 
+  /** A boss whose scene it is, as their script has its caster: told to `drawUnit` as if they were caught in it. */
+  private foeCaster(cut: Cut): CutVictim {
+    const f = cut.foe!;
+    return { u: f.by, full: 0, dealt: 0, hx: 0, hy: 0, hz: 0, big: true, held: true, x: f.by.x, y: f.by.y, z: f.by.z, spin: cut.tilt, roll: cut.roll, flat: false, scale: f.size, iced: false, stance: cut.stance, bare: cut.bare };
+  }
+  /** ...and where their hands are, for what it puts in them. */
+  private foeHands(f: FoeSide, cut: Cut, v: UnitView) {
+    const { root, ch } = v.body;
+    if (!ch) return;
+    root.updateMatrixWorld(true);
+    const at = (o: THREE.Object3D | undefined) => {
+      if (!o) return undefined;
+      o.getWorldPosition(this.tmp);
+      return { x: this.tmp.x - f.by.x, y: this.tmp.y - f.by.y, z: this.tmp.z - f.by.z };
+    };
+    cut.hand = at(root.getObjectByName('handslotr'));
+    cut.left = at(root.getObjectByName('handslotl'));
+    cut.tip = ch.tip ? at(ch.tip) : cut.hand;
+  }
+
   private poseCaught(u: Unit, v: UnitView, c: CutVictim) {
     const root = v.body.root;
     root.scale.setScalar(v.size * c.scale);
@@ -4565,7 +4604,7 @@ export class WorldScene {
 
   /** An animation a special move's script asked for, on the caster or someone caught. */
   private cueAnim(who: 'hero' | number, clip: string, dur: number, hold: boolean) {
-    const ch = who === 'hero' ? this.hero.ch : this.units.get(who)?.body.ch;
+    const ch = who === 'hero' || who === YOU ? this.hero.ch : this.units.get(who)?.body.ch;
     ch?.whole(clip, dur, hold);
   }
 
