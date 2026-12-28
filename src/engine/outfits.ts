@@ -8,10 +8,18 @@ import type { HairId, HatId, OutfitDef, OutfitId } from './types';
     quarters that goes back to whoever struck it. (`dyes`: what takes a dye, its cloth and cape or only its cape;
     `hats`: its head is bare under its own hat, so any other fits; `bare`: your skin shows. `element`: what it's made of, if
     it's anything in particular: see affinity.ts.)
-    Every rank of form past the ones he starts you on makes your magic stronger, whatever else it's for: health and defense are
-    only felt by whoever's being hit, and without it there's nothing to change out of a Duelist for. About +5% at the first
-    rank, +10%, +13% and +16%, and half as much again for the ones that are all about power. */
-const o = (d: Pick<OutfitDef, 'id' | 'name' | 'description' | 'good' | 'price' | 'rank' | 'from'> & Partial<OutfitDef>): OutfitDef => ({ hp: 0, defense: 0, mana: 0, regen: 0, speed: 0, haste: 0, power: 0, leech: 0, thorns: 0, color: null, dyes: 'all', hats: false, bare: false, ...d });
+    The numbers written out below are what each is good at. A form's also all the armor there is, so on top of that each gives
+    what its rank does (WORTH): a rarer one's a good deal better at everything than a common one, whichever you've a mind to. */
+const o = (d: Pick<OutfitDef, 'id' | 'name' | 'description' | 'good' | 'price' | 'rank' | 'from'> & Partial<OutfitDef>): OutfitDef => ranked({ hp: 0, defense: 0, mana: 0, regen: 0, speed: 0, haste: 0, power: 0, leech: 0, thorns: 0, color: null, dyes: 'all', hats: false, bare: false, ...d });
+/** What a form of each rank adds to your health and your defense, and to your attack, whatever sort it is. (A well turned out
+    mage of the hundredth level, whom the hardest fights are measured by, has 60% on their health, 50% on their defense and 130%
+    on their attack, with half of that last from their weapon: so somebody in a good form of the fourth rank is up to them.) */
+const WORTH: [number, number][] = [[0, 0], [0.1, 0.04], [0.2, 0.08], [0.32, 0.13], [0.45, 0.18], [0.5, 0.22]];
+function ranked(d: OutfitDef): OutfitDef {
+  const [body, power] = WORTH[d.rank];
+  const sum = (a: number, b: number) => Math.round((a + b) * 100) / 100;
+  return { ...d, hp: sum(d.hp, body), defense: sum(d.defense, body), power: sum(d.power, power) };
+}
 
 export const OUTFITS: Record<OutfitId, OutfitDef> = {
   // What Bim teaches.
@@ -35,7 +43,7 @@ export const OUTFITS: Record<OutfitId, OutfitDef> = {
   blackiron: o({ id: 'blackiron', element: 'storm', name: 'Black Knight', description: 'Heavy dark plate, broad shoulders and a long cape. Bim says there’s nobody else in there. He did check.', good: 'The heaviest armor going', hp: 0.3, defense: 0.45, speed: -0.06, power: 0.12, dyes: 'cape', price: 0, rank: 3, from: 'found' }),
   lich: o({ id: 'lich', element: 'arcane', name: 'Bonecaller', description: 'You, without the soft parts, under a ragged hat. It unsettles the allies.', good: 'Deep mana, strong spells', hp: 0.03, mana: 120, regen: 2, power: 0.22, dyes: 'none', hats: true, price: 0, rank: 3, from: 'found' }),
   dread: o({ id: 'dread', element: 'frost', name: 'Dread Knight', description: 'A fallen champion, helm and all. He doesn’t seem to mind you borrowing him.', good: 'Takes it, and gives it back', hp: 0.3, defense: 0.2, power: 0.14, thorns: 0.25, dyes: 'cape', hats: true, price: 0, rank: 3, from: 'found' }),
-  gravecrown: o({ id: 'gravecrown', element: 'shadow', name: 'Gravecrown', description: 'A crowned skull in burial robes. You’ll keep wanting to sit down on anything with arms.', good: 'Raw power, and little else', hp: 0.05, mana: 60, power: 0.28, dyes: 'none', hats: true, price: 0, rank: 4, from: 'found' }),
+  gravecrown: o({ id: 'gravecrown', element: 'shadow', name: 'Gravecrown', description: 'A crowned skull in burial robes. You’ll keep wanting to sit down on anything with arms.', good: 'The rawest power out there', hp: 0.05, mana: 60, power: 0.28, dyes: 'none', hats: true, price: 0, rank: 4, from: 'found' }),
   warchief: o({ id: 'warchief', element: 'fire', name: 'Warchief', description: 'An orc chieftain, tusks and all. Soup takes some practice.', good: 'More health than anyone needs', hp: 0.45, defense: 0.15, power: 0.16, speed: -0.03, dyes: 'none', price: 0, rank: 4, from: 'found' }),
   // Earned.
   hellkin: o({ id: 'hellkin', element: 'shadow', name: 'Hellkin', description: 'Horns, a tail and a very old leather vest. It came with the sword, and it seems to have opinions.', good: 'Power, and 4% of it back as health', hp: 0.15, speed: 0.05, power: 0.2, leech: 0.04, bare: true, price: 0, rank: 3, from: 'quest' }),

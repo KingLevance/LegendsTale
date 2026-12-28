@@ -77,12 +77,14 @@ export function hardAt(n: number) {
   const past = Math.max(0, n - STEPS.length);
   // (The last ten are up against somebody who's got nearly all there is, and has every weapon made over half way through.)
   const last = n === SUMMIT ? 1.2 : lap >= ROUNDS.length - 1 ? 1.1 : 1;
+  // (And they're all in a form worth having by now: first one of the better ones, and then what's to be won here. See outfits.ts.)
+  const worn = Math.min(1, (n - 1) / 40);
   const long = 1 + 2 * (1 - Math.exp(-past / 35));
   return {
     level,
-    hp: Math.round(par.attack * stepAt(n).hp * 1.75 * (1 + 0.1 * lap) * long * last),
-    blow: par.health * 0.12 * last,
-    harm: (1.3 + 0.03 * Math.min(20, n)) * last,
+    hp: Math.round(par.attack * stepAt(n).hp * 1.75 * (1 + 0.1 * lap) * long * last * (1 + 0.08 * worn)),
+    blow: par.health * 0.12 * last * (1 + 0.42 * worn),
+    harm: (1.3 + 0.03 * Math.min(20, n)) * last * (1 + 0.42 * worn),
     quick: Math.max(0.62, 1 - 0.022 * (n - 1)) * (1 - 0.0048 * Math.min(90, past)),
   };
 }

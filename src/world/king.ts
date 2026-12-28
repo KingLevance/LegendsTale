@@ -214,8 +214,9 @@ const LOST = 0.4;
 /** What a blow of yours is worth while he's open; and for how long you've got him, each part. */
 const WIDE = 1.75;
 const OPEN = { 1: 1.8, 2: 1.5, 3: 1.3 } as const;
-/** How much harder he hits than what's in HARM: the same from first to last, however many times you fall. */
-const HEAVY = 1.12;
+/** How much harder he hits than what's in HARM: the same from first to last, however many times you fall. (It's made for
+    somebody in one of the better forms: see WORTH in outfits.ts.) */
+const HEAVY = 1.45;
 const FROM = 24;
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
