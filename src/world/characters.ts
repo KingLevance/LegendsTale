@@ -1492,15 +1492,18 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         // speed, and at each stroke hauled up and driven down; folded, they're swept right back.
         const w = ch.wing;
         const up = !!w?.open;
+        // (Kept up by them, a foot or so off the ground, when it isn't flying.)
+        const buzz = !up && afloat && !!worn && wings === worn && ch.ease && !ch.stance && !LAID_OUT.test(lower.curName);
         if (w && w.beats !== beaten) [beaten, stroke] = [w.beats, 0];
         stroke += dt / 0.46;
         swift += (Math.min(1, w?.fast ?? 0) - swift) * (1 - Math.exp(-8 * dt));
-        spread += ((up ? 1 : 0) - spread) * (1 - Math.exp(-(up ? 13 : 9) * dt));
+        spread += ((up ? 1 : buzz ? 0.6 : 0) - spread) * (1 - Math.exp(-(up ? 13 : 9) * dt));
         const calm = 1 - swift;
         // (Feathers are kept folded, low and close to the back; gauze is never quite still.)
         const folds = !!worn && wings === worn;
         beat += dt * (1.6 + spread * (1.5 + 5.5 * calm)) * (folds ? mine.quick : 1);
         let to = w && !up ? 1.15 : (gale ? 0.95 : folds ? (opts.wings === 'gauze' ? 0.75 : 1.2) : 0.35) + (folds && opts.wings !== 'gauze' ? 0.04 : 0.1) * Math.sin(beat);
+        if (buzz) to = 0.34 + 0.4 * Math.sin(beat);
         if (up) {
           to = 0.12 + 0.18 * calm + (0.07 + 0.36 * calm) * Math.sin(beat);
           if (stroke < 1) {
@@ -1509,7 +1512,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
           }
         }
         const from = sweep;
-        sweep += (to - sweep) * (1 - Math.exp(-(up ? 22 : 9) * dt));
+        sweep += (to - sweep) * (1 - Math.exp(-(up || buzz ? 22 : 9) * dt));
         // (The ends of the feathers come after the rest.)
         if (dt > 0) flex += (Math.max(-0.34, Math.min(0.34, ((sweep - from) / dt) * 0.055)) - flex) * (1 - Math.exp(-14 * dt));
         gale?.update(dt, blown, flex);

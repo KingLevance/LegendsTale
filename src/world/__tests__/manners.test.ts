@@ -31,7 +31,8 @@ describe('how each form moves', () => {
     }
     expect(goes.lf[1] - goes.rf[1]).toBeGreaterThan(0.45);
     expect(goes.drop).toBeLessThan(stays.drop);
-    expect(FORMS.filter((f) => floats(MANNERS[f]))).toEqual(['coldwarden']);
+    expect(FORMS.filter((f) => floats(MANNERS[f]))).toEqual(expect.arrayContaining(['coldwarden', 'pixie']));
+    expect(FORMS.filter((f) => floats(MANNERS[f]))).toHaveLength(2);
     // (And so does the one on the King's Stair, who's a good deal bigger.)
     expect(STEPS.filter((s) => s.floats).map((s) => s.name)).toEqual(['The Cold Warden']);
     const big = bear(blank(), lower(m, 0.45), now({ moving: 1 }));

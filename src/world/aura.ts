@@ -74,6 +74,37 @@ function underneath(): THREE.Mesh {
   return shade;
 }
 
+/** What's under anybody who floats: a soft round shade, that says how far up they are. */
+export class Shade {
+  readonly mesh = underneath();
+  private seen = 0;
+  /** (`wide`: how far across it is, from the middle.) */
+  constructor(private wide: number) {}
+
+  /** Laid on the ground below, whichever way that slopes; smaller and fainter the higher up they are. */
+  update(f: AuraFrame) {
+    const { x, y, z } = f.root.position;
+    const ground = f.ground;
+    this.seen = f.cut || !f.shown ? 0 : this.seen + (1 - this.seen) * Math.min(1, 9 * f.dt);
+    this.mesh.visible = !!ground && this.seen > 0.02;
+    if (!ground) return;
+    const g = ground(x, z);
+    // (Stood on something that isn't the ground, it's on that.)
+    const up = f.onGround ? 0 : Math.max(0, y - g);
+    this.mesh.position.set(x, y - up + 0.05, z);
+    at.set(ground(x - 0.5, z) - ground(x + 0.5, z), 1, ground(x, z - 0.5) - ground(x, z + 0.5)).normalize();
+    this.mesh.quaternion.setFromUnitVectors(UP, at);
+    this.mesh.scale.setScalar(this.wide / (1 + up * 0.12));
+    (this.mesh.material as THREE.MeshBasicMaterial).opacity = (this.seen * 0.62) / (1 + up * 0.4);
+  }
+
+  dispose() {
+    this.mesh.removeFromParent();
+    this.mesh.geometry.dispose();
+    (this.mesh.material as THREE.Material).dispose();
+  }
+}
+
 export class Aura {
   /** (In the world, not on the figure, so none of it leans or sways with them.) */
   readonly mesh: THREE.InstancedMesh | null = null;
@@ -84,8 +115,6 @@ export class Aura {
   /** What burns in the face of it, and the ring the crowns go round on. */
   private eyes: THREE.Group | null = null;
   private ring: THREE.Mesh | null = null;
-  /** What's under the one that floats: a soft round shade, that says how far up it is. */
-  private shade: THREE.Mesh | null = null;
   private bones = new Map<string, THREE.Object3D | null>();
 
   constructor(readonly form: AuraForm) {
@@ -112,7 +141,6 @@ export class Aura {
     else this.mesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0).scale(0.17, 1, 0.1), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.92, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, toneMapped: false }), n);
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
-    if (form === 'coldwarden') this.mesh.add((this.shade = underneath()));
     if (form === 'oldking') for (let i = 0; i < n; i++) this.mesh.setColorAt(i, tint.set('#ffc34a'));
   }
 
@@ -158,7 +186,6 @@ export class Aura {
     if (this.mesh) {
       this.mesh.visible = this.seen > 0.02;
       if (this.mesh.visible) this.place(t, x, y, z, yaw, f.from);
-      if (this.mesh.visible) this.under(f);
     }
     if (!f.shown || dt <= 0) return;
     const some = f.cut ? 0.25 : 1;
@@ -238,21 +265,6 @@ export class Aura {
       (this.ring.material as THREE.MeshBasicMaterial).opacity = 0.55 + 0.2 * Math.sin(t * 2.1) + 0.25 * this.flare;
     }
     if (mesh.instanceColor && this.form === 'oldking') mesh.instanceColor.needsUpdate = true;
-  }
-
-  /** Laid on the ground below, whichever way that slopes; smaller and fainter the higher up it is. */
-  private under(f: AuraFrame) {
-    const { x, y, z } = f.root.position;
-    const ground = f.ground;
-    if (!this.shade || !ground) return;
-    const g = ground(x, z);
-    // (Stood on something that isn't the ground, it's on that.)
-    const up = f.onGround ? 0 : Math.max(0, y - g);
-    this.shade.position.set(x, y - up + 0.05, z);
-    at.set(ground(x - 0.5, z) - ground(x + 0.5, z), 1, ground(x, z - 0.5) - ground(x, z + 0.5)).normalize();
-    this.shade.quaternion.setFromUnitVectors(UP, at);
-    this.shade.scale.setScalar(0.72 / (1 + up * 0.12));
-    (this.shade.material as THREE.MeshBasicMaterial).opacity = (this.seen * 0.62) / (1 + up * 0.4);
   }
 
   /** Cold coming off the shoulders and running down to the ground, and frost on what they pass over. */
@@ -342,8 +354,6 @@ export class Aura {
 
   dispose() {
     this.eyes?.removeFromParent();
-    this.shade?.geometry.dispose();
-    (this.shade?.material as THREE.Material | undefined)?.dispose();
     this.ring?.geometry.dispose();
     (this.ring?.material as THREE.Material | undefined)?.dispose();
     this.mesh?.geometry.dispose();

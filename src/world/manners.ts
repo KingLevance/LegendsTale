@@ -177,6 +177,8 @@ export interface Float {
   up: number;
   rf: Three;
   lf: Three;
+  /** How much quicker than a slow one it goes up and down (and how much less of it there is). */
+  quick?: number;
 }
 /** Laid over the run (and the walk): all of it added to what the clip does, so nothing's the same for being this. */
 export interface Going {
@@ -463,10 +465,10 @@ export const MANNERS: Record<OutfitId, Manner> = {
   },
   pixie: {
     dash: 'mote',
-    // (On her toes, hands out, and up at every step.)
-    run: { lean: 0.12, nod: -0.12, step: 0.3, bob: 0.13, twist: 0.05, sway: 0.03, arm: { back: [0.7, -0.44, -0.34], mid: [0.78, -0.42, -0.1], front: [0.7, -0.36, 0.2] } },
-    // One foot tucked up behind the other. She'd sooner not be standing.
-    idle: { pose: { hip: 0.2, tip: 0.12, lean: 0.03, nod: -0.06, look: -0.14, l: [0.5, -0.36, -0.1], rf: [-0.05, 0, 0.04], lf: [0.14, 0.16, -0.3], walk: 0 }, breath: 0.035, rate: 1.1, sway: 0.03, look: 'bird' },
+    // (On the wing, or as good as: leaning into it, hands out, and feet trailing.)
+    run: { float: { up: 1.15, rf: [-0.07, -0.86, -0.42], lf: [0.09, -0.6, -0.52], quick: 2.6 }, lean: 0.26, nod: -0.24, arm: { back: [0.72, -0.44, -0.24], mid: [0.78, -0.42, -0.12], front: [0.72, -0.4, 0.02] } },
+    // One foot tucked up behind the other, and neither of them on anything.
+    idle: { pose: { hip: 0.16, tip: 0.08, lean: 0.03, nod: -0.06, look: -0.14, l: [0.56, -0.46, 0.04] }, float: { up: 1, rf: [-0.05, -0.93, -0.06], lf: [0.08, -0.66, -0.36], quick: 2.2 }, breath: 0.03, rate: 0.7, sway: 0.03, look: 'bird' },
   },
   hartknight: {
     dash: 'antlers',
@@ -854,6 +856,7 @@ function hover(s: Stance, back: number, t: number, by: number) {
 }
 /** The feet held where they're to be, swinging a little from the knee; and how high up that is, just now. */
 function levitate(s: Stance, fl: Float, t: number, by: number): number {
+  t *= fl.quick ?? 1;
   for (let j = 0; j < 2; j++) {
     const to = j ? fl.lf : fl.rf;
     foot[0] = to[0];
@@ -861,7 +864,7 @@ function levitate(s: Stance, fl: Float, t: number, by: number): number {
     foot[2] = to[2] + 0.05 * Math.sin(t * 1.5 + 0.7 + j * 1.9);
     mix(j ? s.lf : s.rf, foot, by);
   }
-  return fl.up + 0.1 * Math.sin(t * 1.5);
+  return fl.up + (0.1 / Math.sqrt(fl.quick ?? 1)) * Math.sin(t * 1.5);
 }
 /** One stance's way of being held up (its feet, and how high it is), given to another. */
 export function heldUp(out: Stance, as: Stance): Stance {

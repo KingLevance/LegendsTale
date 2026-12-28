@@ -55,7 +55,8 @@ import { Portal, type Vista } from './portals';
 import { isComing } from './arrivals';
 import { CAMERA_DISTANCE } from './input';
 import { WING_LIGHT, WINGS_OF } from './formwings';
-import { Aura, AURA_SIZE, dreaded, enchantBurst, type Enchantment, enchantPaint, hasAura, shedGlow, starlit, STARS_TIME } from './aura';
+import { Aura, AURA_SIZE, dreaded, enchantBurst, type Enchantment, enchantPaint, hasAura, Shade, shedGlow, starlit, STARS_TIME } from './aura';
+import { floats, MANNERS } from './manners';
 import { gild, GOLD_TIME, leaveTrail } from './finery';
 import { Character, CharacterKind, makeCharacter, ownBody, PACKED_GLOW, rosterModel, twistOf } from './characters';
 import { stepAt } from '../engine/climb';
@@ -905,6 +906,8 @@ export class WorldScene {
   private book: Book | null = null;
   /** What hangs about a form from the King's Stair. */
   private aura: Aura | null = null;
+  /** Under a form that floats (see `floats` in manners.ts). */
+  private shade: Shade | null = null;
   /** ...and about whoever's at the top of the King's Stair, till it's yours. */
   private dread: { aura: Aura; uid: number; x: number; y: number; z: number; t: number } | null = null;
   /** How the form they're in dashes, if it isn't the usual way (see dashes.ts). */
@@ -1386,6 +1389,9 @@ export class WorldScene {
       this.aura = hasAura(own) ? new Aura(own) : null;
       if (this.aura?.mesh) this.scene.add(this.aura.mesh);
     }
+    this.shade?.dispose();
+    this.shade = floats(own && MANNERS[own]) ? new Shade(own === 'pixie' ? 0.5 : 0.72) : null;
+    if (this.shade) this.scene.add(this.shade.mesh);
     this.heroHead = undefined;
     this.heroLeft = undefined;
     this.hero.root.rotation.order = 'YXZ'; // so a skydive can tip you forward whichever way you face
@@ -3604,6 +3610,7 @@ export class WorldScene {
     STARS_TIME.value = GOLD_TIME.value = this.clock % 1000;
     const round = { dt, clock: this.clock, ground: sim.arena.heightAt, root: h.root, yaw: hs.yaw, speed: Math.hypot(p.vx, p.vz), onGround: p.onGround, dashing: !!p.dash, shown: h.root.visible && !down && !lying && !tr && !cut?.bare && this.morph < 0, cut: !!cut };
     this.aura?.update(round, this.particles);
+    this.shade?.update(round);
     if (this.enchant && !this.aura) shedGlow(this.enchant, round, this.particles);
     const about = dt > 0 && h.root.visible && !down && !lying && !cut && this.morph < 0;
     if (this.leaving && about && !tr) leaveTrail(this.leaving, this.particles, { dt, clock: this.clock, x: h.root.position.x, y: h.root.position.y, z: h.root.position.z, speed: Math.hypot(p.vx, p.vz), vx: p.vx, vz: p.vz, dashing: !!p.dash });
@@ -5005,6 +5012,7 @@ export class WorldScene {
           for (const x of Array.isArray(m.material) ? m.material : m.material ? [m.material] : []) mats.add(x);
         });
     this.particles.dispose();
+    this.shade?.dispose();
     this.aura?.dispose();
     this.dashes.dispose();
     this.endDread();
