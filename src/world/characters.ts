@@ -75,13 +75,19 @@ export const rosterModels = (...who: (string | undefined)[]): ModelName[] => [..
 const MODEL_SCALE = 0.8;
 /** Some of the collection's characters are built on its larger skeleton (the same bones, near twice the size): brought
     down to stand among the rest. What they hold keeps its own size (see the hand slots, below). */
-const MODEL_FIT: Partial<Record<ModelName, number>> = { blackKnight: 0.56, orcBrute: 0.62, boneGolem: 0.6, frostGolem: 0.6 };
+const MODEL_FIT: Partial<Record<ModelName, number>> = { blackKnight: 0.56, orcBrute: 0.62, boneGolem: 0.6, frostGolem: 0.6, bNurse: 0.6, bStove: 0.6, bTailor: 0.6, bBridge: 0.6, bAdmiral: 0.6, bMoth: 0.6, bToad: 0.6, bBell: 0.6, bBoar: 0.6, bKeeper: 0.6 };
+/** Those with fists of their own to fight with, and nothing in them. */
+const BARE = new Set<ModelName>(['bNurse', 'bStove', 'bTailor', 'bBridge', 'bAdmiral', 'bMoth', 'bToad', 'bBell', 'bBoar', 'bKeeper']);
+export const ownBody = (name: ModelName) => BARE.has(name);
+/** As made: they've joints where their own bodies have them. */
+const AS_MADE: Proportions = { legs: 1, torso: 1, head: 1 };
 
 /** The larger figures aren't chibi to begin with: the stretch the rest are given would draw them out to a pin's head on a
     maypole. These have builds of their own. */
 const OWN_BUILD: Partial<Record<ModelName, Proportions>> = {
   orcBrute: { legs: 1.12, torso: 0.94, head: 1.5 },
   blackKnight: { legs: 1.25, torso: 1, head: 1.22 },
+  bNurse: AS_MADE, bStove: AS_MADE, bTailor: AS_MADE, bBridge: AS_MADE, bAdmiral: AS_MADE, bMoth: AS_MADE, bToad: AS_MADE, bBell: AS_MADE, bBoar: AS_MADE, bKeeper: AS_MADE,
 };
 /** ...and these have another for when it's you in there: a golem ten feet tall can be all shoulders with a head like a
     pea, but at your own height it has to be thick in the leg, and have a face you can see. */
@@ -1005,7 +1011,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   // Weapons in hand.
   const right = body.getObjectByName('handslotr');
   const left = body.getObjectByName('handslotl');
-  const held = weaponsFor(kind, opts);
+  const held = BARE.has(name) ? {} as Held : weaponsFor(kind, opts);
   if (opts.gild) for (const o of [held.right, held.left, held.shoulder?.g, held.slung]) if (o) opts.gild(o);
   let bowHold: THREE.Group | null = null;
   let aim = 0;
@@ -1108,6 +1114,9 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const stance = kind === 'mage' && opts.weapon ? STANCE[opts.weapon] : undefined;
   // The clips set the hips' height each frame (or leave it): take off our lift, let them, then put it back.
   let lifted = 0;
+  // (A moth's wings, if it's a moth: slowly, and quicker as it moves.)
+  const fans = (['wingl', 'wingr'] as const).map((n) => body.getObjectByName(n));
+  let fan = opts.seed ?? 0;
   // What the clips leave out: lean, follow-through, breath, and a spine that takes knocks.
   const loose = new Loose(body, opts.seed ?? 0);
   // How far a stride carries it: the paces above were matched to legs half as long again as the models' own, and
@@ -1123,6 +1132,12 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     upper.pace();
     lower.pace();
     mixer.update(dt);
+    if (fans[0] && fans[1]) {
+      fan += dt * (base === 'Idle' ? 2.6 : 9);
+      const w = 0.22 + 0.3 * Math.sin(fan);
+      fans[0].rotation.y = w;
+      fans[1].rotation.y = -w;
+    }
     if (stretch) stretch.hips.position.y += (lifted = legLift(stretch.hips, stretch.legs));
   };
 

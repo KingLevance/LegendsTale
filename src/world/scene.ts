@@ -45,7 +45,7 @@ import { Contact, plainShade } from './contact';
 import { BUMPS, Grass, GROUNDS, GroundMap, groundPaint, cloudPaint, waterPaint } from './terrain';
 import { CloudDeck, DECK_REACH, Mist } from './mist';
 import { type DashFrame, Dashes } from './dashes';
-import { forgetModel, modelNow } from './models';
+import { forgetModel, modelNow, preloadModels } from './models';
 import type { ModelName } from './models';
 import { buildDressing, buildHubProps, buildObstacles, figureGeometry, glow, HubPortal, monsterRig, paletteOf, part, Rig, soldierRig, paint, wizardRig } from './art';
 import { Book, BLADE_LENGTH, makeBook, PAGE_GEOMETRY, pageMaterial, SwingTrail } from './gear';
@@ -54,9 +54,9 @@ import { isComing } from './arrivals';
 import { CAMERA_DISTANCE } from './input';
 import { Aura, AURA_SIZE, dreaded, hasAura, starlit, STARS_TIME } from './aura';
 import { gild, GOLD_TIME, leaveTrail } from './finery';
-import { Character, CharacterKind, makeCharacter, PACKED_GLOW, rosterModel, twistOf } from './characters';
+import { Character, CharacterKind, makeCharacter, ownBody, PACKED_GLOW, rosterModel, twistOf } from './characters';
 import { stepAt } from '../engine/climb';
-import { CROWNING, RISE } from './climb';
+import { CROWNING, RISE, stairModels } from './climb';
 import { READING, SAID, speaking } from './speak';
 import { SpearLight } from './spearlight';
 import { coatOf, fadeOf, sideOf } from './coats';
@@ -2018,17 +2018,32 @@ export class WorldScene {
 
   /** On the King's Stair, whoever's on the next step (and anybody with them) is made while you're choosing, with the
       world held still, and not as they come up out of the stone. */
-  private readyStep(sim: Sim) {
+  private readyStep(sim: Sim, dt: number) {
     const c = sim.battle?.climb;
-    if (!c || c.stage !== 'choose' || this.readied === c.at) return;
-    this.readied = c.at;
-    const def = stepAt(c.owed ? c.at : c.at + 1);
+    if (!c || c.stage === 'fight' || c.stage === 'won') return;
+    const n = c.owed || c.stage === 'come' ? c.at : c.at + 1;
+    if (this.readied === n) return;
+    const def = stepAt(n);
+    // (Not without their bodies: if those aren't in yet they go to the front of the queue, and the climb waits.)
+    const short = stairModels(n, 1).filter((m) => !modelNow(m));
+    c.wait = short.length > 0 && this.waited < 25;
+    if (c.wait) {
+      if (this.fetched !== n) void preloadModels(short);
+      this.fetched = n;
+      this.waited += dt;
+      return;
+    }
+    this.readied = n;
+    this.waited = 0;
+    void preloadModels(stairModels(n + 1, 3), undefined, true);
     for (const f of [...(def.you ? [] : [def]), ...(def.with ?? [])]) {
       const key = `${f.model}:${f.as}:${f.scale}`;
       if (!this.spare.get(key)?.length) this.spare.set(key, [this.buildView('boss', 1, f.scale, 7, false, undefined, false, f)]);
     }
   }
   private readied = -1;
+  private fetched = -1;
+  private waited = 0;
   /** The top of the King's Stair: the crowns go round behind whoever's there; and once they're beaten, they come over to
       you. */
   private lookOut(sim: Sim, dt: number, hero: THREE.Object3D, yaw: number) {
@@ -3104,7 +3119,7 @@ export class WorldScene {
     }
     // What's being hunted, till it's found: something going up from where it is, to be seen over the trees.
     const den = sim.battle?.hunt;
-    if (sim.battle?.climb) this.readyStep(sim);
+    if (sim.battle?.climb) this.readyStep(sim, dt);
     if (den && !den.who && !errand && !sim.battle?.climb) {
       const { x, z } = den.lair;
       const y = sim.arena.heightAt(x, z);
@@ -4413,6 +4428,11 @@ export class WorldScene {
       else if (u.burn > 0) m.emissive.set('#ff5a10');
       else if (u.strung) m.emissive.set('#ff5d8f');
       else if (u.rook) m.emissive.set(u.rook.king === 'lorne' ? '#fff0c8' : u.rook.arb || u.rook.king ? '#ffb84a' : '#7a4cff');
+      // (One with a body of its own is seen in its own colours: there's nobody it could be taken for.)
+      else if (u.figure && ownBody(u.figure.model)) {
+        m.emissive.set('#241d2c');
+        m.color.setScalar(1.45);
+      }
       else m.emissive.copy(this.teamHue[coat]); // (a wash of the same colour: blue for yours, red for theirs)
       // (A blow landing is a quick pale flash that dies away, not a body gone red.)
       m.emissiveIntensity = u.shocked && u.state !== 'dead' ? 0.12 + 0.5 * Math.abs(Math.sin(this.clock * 31 + u.uid) * Math.sin(this.clock * 11 + u.uid * 2)) : caught?.iced ? 0.8 : caught?.silver ? 0.75 : u.flash > 0 ? 0.85 * Math.min(1, u.flash / 0.14) : warn ? 0.3 + 0.2 * Math.sin(this.clock * 20) : u.look === 'faded' || u.look === 'blank' ? 0.8 : u.strung ? 0.34 + 0.1 * Math.sin(this.clock * 6) : u.stone ? 0.34 : u.sworn ? 0.2 + 0.05 * Math.sin(this.clock * 3) : (u.slow > 0 && !u.sunk) || u.burn > 0 ? 0.3 : u.rook ? (besideYou(u) ? 0.16 + 0.06 * Math.sin(this.clock * 3) : 0.03) : TEAM_HUE;

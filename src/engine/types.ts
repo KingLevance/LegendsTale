@@ -211,7 +211,7 @@ export type ContractKind =
   | 'raid'; // a small warband against waves of monsters and a boss
 
 /** What a hunted thing can do besides fight (see world/hunt.ts). */
-export type HuntMove = 'marks' | 'ring' | 'lines' | 'grasp';
+export type HuntMove = 'marks' | 'ring' | 'lines' | 'grasp' | 'rush' | 'leap' | 'bars' | 'toll';
 /** The side quests: the eight teachers' own, three more of theirs, and the one that leads to each of the pets. */
 export type QuestId = Element | 'clans' | 'gate' | 'league' | `pet-${Element}`;
 
@@ -220,7 +220,8 @@ export interface HuntDef {
   name: string;
   element: Element;
   /** Its figure (a name in world/models.ts), and which of ours it's armed like. */
-  model: 'barbarian' | 'orcBrute' | 'plantWarrior' | 'blackKnight' | 'vampire' | 'boneGolem' | 'frostGolem' | 'necromancer' | 'rogueHooded';
+  model: 'barbarian' | 'orcBrute' | 'plantWarrior' | 'blackKnight' | 'vampire' | 'boneGolem' | 'frostGolem' | 'necromancer' | 'rogueHooded'
+    | 'bNurse' | 'bStove' | 'bTailor' | 'bBridge' | 'bAdmiral' | 'bMoth' | 'bToad' | 'bBell' | 'bBoar' | 'bKeeper';
   as: 'warlord' | 'champion' | 'knight' | 'boneMage';
   scale: number;
   /** What colour it wears (its side's, if not said), and one of your own weapons for it to be holding. */

@@ -39,6 +39,17 @@ export const MODEL_FILES = {
   // What the quests end with.
   boneGolem: require('../../assets/models/a_bone_golem.glb'),
   frostGolem: require('../../assets/models/a_frost_golem.glb'),
+  // More of who's on the King's Stair (see climb.ts), each made for it whole (scripts/rig-boss.py): loaded as they're climbed to.
+  bNurse: require('../../assets/models/b_nurse.glb'),
+  bStove: require('../../assets/models/b_stove.glb'),
+  bTailor: require('../../assets/models/b_tailor.glb'),
+  bBridge: require('../../assets/models/b_bridge.glb'),
+  bAdmiral: require('../../assets/models/b_admiral.glb'),
+  bMoth: require('../../assets/models/b_moth.glb'),
+  bToad: require('../../assets/models/b_toad.glb'),
+  bBell: require('../../assets/models/b_bell.glb'),
+  bBoar: require('../../assets/models/b_boar.glb'),
+  bKeeper: require('../../assets/models/b_keeper.glb'),
   // Every bare head there is, to be worn by any of them: hair, in other words (see hair.ts).
   heads: require('../../assets/models/h_heads.glb'),
   // Every character stands on the same skeleton, so their animation clips are kept once, here.

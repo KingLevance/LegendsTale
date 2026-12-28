@@ -41,7 +41,7 @@ export const STEPS: StairStep[] = [
     guards: { name: 'Footnote', say: 'See to this for me, please.', tell: 'The footnotes take your hits for the Scholar! Hit hard enough and it goes right through.' },
     hello: ['He asked me how to live forever. I told him I was busy reading.'], half: ['I’ll have to write this down.'], end: ['How interesting.'],
     again: ['Ah, chapter two.', 'I’ve read up on you. It didn’t take long.', 'You’ve got a whole shelf to yourself now.'] }),
-  on({ name: 'The King’s Keeper', grand: 'The Keeper of Every Door', element: 'light', model: 'blackKnight', as: 'knight', scale: 2.3, hp: 80, moves: ['ring', 'lines', 'marks'],
+  on({ name: 'The King’s Keeper', grand: 'The Keeper of Every Door', element: 'light', model: 'bKeeper', as: 'warlord', scale: 2.3, hp: 80, moves: ['ring', 'bars', 'marks'],
     with: [{ name: 'The Captain of the Ridge', element: 'storm', model: 'blackKnight', as: 'warlord', scale: 1.6 }],
     hello: ['He told me to stop anybody who got this far. He didn’t think anybody would.'], half: ['Captain! Stay with me!'], end: ['I’m going to have to tell him about this.'],
     again: ['He asked me how you got past last time. I said stairs.', 'I had one job.', 'I’ve moved my chair up here. It saves time.'] }),
@@ -58,8 +58,43 @@ export const STEPS: StairStep[] = [
     again: ['I hoped it’d be you.', 'You’ve got better. So have I.', 'I can do this all day. So can you, I suppose.'] }),
 ];
 
+/** The ones he left out, the first time he told it: every other time round it's them (and you, always, at the end of it). */
+export const LEFT_OUT: StairStep[] = [
+  on({ name: 'His Nurse', grand: 'Everybody’s Nurse', element: 'light', model: 'bNurse', as: 'warlord', scale: 2, hp: 55, moves: ['rush', 'grasp', 'marks'],
+    hello: ['He’s not coming down. He hasn’t washed his hands.'], half: ['That’s enough! Go and stand in the corner!'], end: ['Well. Mind your step on the way up.'],
+    again: ['Have you eaten? You look thin.', 'I taught him to tie his shoes. He cried.', 'No running on my stairs.'] }),
+  on({ name: 'The Stove', grand: 'The Whole Kitchen', element: 'fire', model: 'bStove', as: 'champion', scale: 2.1, hp: 62, moves: ['marks', 'bars', 'ring'],
+    hello: ['When he was little he thought I was looking at him. I was.'], half: ['Now I’m warm.'], end: ['Leave the door open, would you?'],
+    again: ['Somebody’s put more coal in.', 'Don’t touch. It’s hot.', 'He has his dinner cold now, because of me.'] }),
+  on({ name: 'The Tailor', grand: 'The Royal Tailor', element: 'wind', model: 'bTailor', as: 'knight', scale: 2.1, hp: 66, moves: ['bars', 'marks', 'grasp'],
+    hello: ['Arms out, please. It won’t hurt if you hold still.'], half: ['You’ve put a crease in it!'], end: ['I’ll have to start again.'],
+    again: ['I’ve still got your measurements.', 'He never could stand pins.', 'You’ve grown. I’ll have to let it out.'] }),
+  on({ name: 'The Bridge', grand: 'The Longest Bridge', element: 'earth', model: 'bBridge', as: 'warlord', scale: 2.4, hp: 70, moves: ['leap', 'lines', 'ring'],
+    hello: ['He crossed me a thousand times and never once said thank you.'], half: ['Watch out. Loose stones.'], end: ['Go on, then. Cross.'],
+    again: ['Oh, it’s you. That’ll be one coin.', 'I’ve had some work done.', 'Everybody walks all over me.'] }),
+  on({ name: 'The Drowned Admiral', grand: 'The Whole Drowned Fleet', element: 'frost', model: 'bAdmiral', as: 'champion', scale: 2.2, hp: 74, moves: ['toll', 'marks', 'grasp'],
+    guards: { name: 'Drowned Sailor', say: 'All hands on deck!', tell: 'The crew take your hits for the Admiral! Hit hard enough and it goes right through.' },
+    hello: ['He told us the ice would hold.'], half: ['We’re not sunk yet!'], end: ['Down we go again.'],
+    again: ['I found the rest of my crew.', 'You never do get the salt out.', 'He says the ice will hold this time.'] }),
+  on({ name: 'The Moth', grand: 'Every Moth There Is', element: 'shadow', model: 'bMoth', as: 'knight', scale: 2.1, hp: 74, moves: ['leap', 'marks', 'bars'],
+    hello: ['He always left a candle burning at night. So I always came.'], half: ['Don’t put it out!'], end: ['It’s dark now. Good night.'],
+    again: ['You’re very bright, from up here.', 'I ate his best coat. He never said a word.', 'I only wanted to look at it.'] }),
+  on({ name: 'The Toad Prince', grand: 'The Toad King', element: 'arcane', model: 'bToad', as: 'warlord', scale: 2.2, hp: 80, moves: ['leap', 'ring', 'leap', 'grasp'],
+    hello: ['I was a prince. He said he’d turn me back after dinner.'], half: ['Do you know who my father is?'], end: ['Fine. I didn’t want to be a prince anyway.'],
+    again: ['Still a toad, as you can see.', 'Nobody’s kissing anybody. I’ve asked.', 'I’ve started to like the pond.'] }),
+  on({ name: 'The Bell', grand: 'Every Bell in the City', element: 'storm', model: 'bBell', as: 'warlord', scale: 2.4, hp: 84, moves: ['toll', 'lines', 'marks'],
+    hello: ['Every time he did something terrible, I rang. I never got a day off.'], half: ['Louder!'], end: ['That’s the hour, then.'],
+    again: ['Can you hear that? So can he.', 'It’s later than you think.', 'They tried to melt me down. I’m still ringing.'] }),
+  on({ name: 'The Boar', grand: 'The King of the Woods', element: 'earth', model: 'bBoar', as: 'champion', scale: 2.4, hp: 88, moves: ['rush', 'ring', 'rush', 'lines'],
+    hello: ['He hunted me for thirty years. I was right behind him for most of it.'], half: ['Run, then!'], end: ['Good hunt.'],
+    again: ['He shot me once. I kept the arrow.', 'You run well. I like that.', 'The apple’s a joke. He didn’t laugh.'] }),
+  STEPS[STEPS.length - 1],
+];
+/** Who's on it that time round. */
+export const castOn = (lap: number) => (lap % 2 ? LEFT_OUT : STEPS);
+
 /** Ten times round, and it isn't the same twice: each time it's how the King remembered them later, and he never told it
-    the same way or made anybody smaller. (`as`: what that does to whoever's name it is; the first time, it's their `grand` one. `extra`: how many of the things
+    the same way or made anybody smaller. (`as`: what that does to whoever's name it is; the second time you meet them, it's their `grand` one. `extra`: how many of the things
     they don't usually do they've learned.) Past the tenth it goes on as the tenth. */
 export interface Round {
   name: string;
@@ -73,7 +108,7 @@ export interface Round {
 }
 export const ROUNDS: Round[] = [
   { name: 'As It Happened', as: '', size: 1, extra: 0, friends: 0 },
-  { name: 'As He Told It Later', as: '', size: 1.12, extra: 1, friends: 0 },
+  { name: 'And the Ones He Left Out', as: '', size: 1.12, extra: 1, friends: 0 },
   { name: 'And They Weren’t Alone', as: 'and a Friend', size: 1.1, extra: 0, friends: 1 },
   { name: 'And There Were Guards', as: 'and the Guards', size: 1.12, extra: 1, friends: 0, guards: true },
   { name: 'And It Was Dark', as: 'in the Dark', size: 1.15, extra: 2, friends: 0, dark: true },
@@ -85,8 +120,11 @@ export const ROUNDS: Round[] = [
 ];
 /** The top of it: past here nobody's got anything new to show you. */
 export const SUMMIT = STEPS.length * ROUNDS.length;
-const MOVES: HuntMove[] = ['marks', 'ring', 'lines', 'grasp'];
+const MOVES: HuntMove[] = ['marks', 'rush', 'ring', 'bars', 'lines', 'leap', 'grasp', 'toll'];
 const GUARDS = { name: 'Stair Guard', say: 'Guards! Over here!', tell: 'Their guards take your hits for them! Hit hard enough and it goes right through.' };
+
+/** What else they can learn, from a different place on the list for everybody. */
+const learnt = (n: number) => MOVES.map((_, k) => MOVES[(k + n * 3) % MOVES.length]);
 
 /** How many times round that is. */
 export const lapOf = (n: number) => Math.floor((n - 1) / STEPS.length);
@@ -98,22 +136,23 @@ export function stepAt(n: number): StairStep {
   const had = made.get(n);
   if (had) return had;
   const i = (n - 1) % STEPS.length;
-  const base = STEPS[i];
+  const base = castOn(lap)[i];
   const r = ROUNDS[Math.min(ROUNDS.length - 1, lap)];
   const last = n === SUMMIT;
   // (Whoever's a few steps down comes too: never you, and never the same one twice.)
-  const others = STEPS.filter((s, k) => !s.you && k !== i && s.model !== base.model && !base.with?.some((w) => w.model === s.model));
+  const others = [...STEPS, ...LEFT_OUT].filter((s) => !s.you && s.name !== base.name && s.model !== base.model && !base.with?.some((w) => w.model === s.model));
   const friends: Figure[] = Array.from({ length: last ? 0 : r.friends }, (_, k) => others[(i + lap + k * 3) % others.length]).map((s) => ({ name: s.name, element: r.dark ? 'shadow' : s.element, model: s.model, as: s.as, scale: s.scale * 0.85 }));
   const size = last ? 1.75 : Math.min(r.size, 3.5 / base.scale);
   const step: StairStep = {
     ...base,
-    name: r.as ? `${base.name} ${r.as}` : base.grand,
+    // (Whoever it is's only just been met: it's their own name. The next time, it's what he'd made of them by then.)
+    name: base.you && lap === 1 ? base.grand : lap === 1 ? base.name : lap < 4 && !base.you ? base.grand : `${base.name} ${r.as}`,
     scale: Math.round(base.scale * size * 100) / 100,
     element: r.dark ? 'shadow' : base.element,
-    moves: [...base.moves, ...MOVES.filter((m) => !base.moves.includes(m)), ...MOVES].slice(0, base.moves.length + r.extra),
+    moves: [...base.moves, ...learnt(i + lap).filter((m) => !base.moves.includes(m))].slice(0, base.moves.length + r.extra),
     ...((base.with || friends.length) && { with: [...(base.with ?? []), ...friends].slice(0, 2) }),
     ...(r.guards && !base.guards && { guards: last ? { ...GUARDS, name: 'Broken Crown', say: 'He gave me all of these. Get up.', tell: 'The crowns take your hits! Hit hard enough and it goes right through.' } : GUARDS }),
-    hello: last ? ['This is the one he couldn’t sleep after.', 'He didn’t dream about you as you are. He dreamed about this.'] : [base.again[(lap - 1) % base.again.length]],
+    hello: last ? ['This is the one he couldn’t sleep after.', 'He didn’t dream about you as you are. He dreamed about this.'] : lap === 1 && !base.you ? base.hello : [base.again[((lap >> 1) + (base.you ? lap : 0)) % base.again.length]],
     ...(last && { half: ['You’re not scared? He was.'], end: ['Then you’d better have it. It was always you.'] }),
   };
   made.set(n, step);

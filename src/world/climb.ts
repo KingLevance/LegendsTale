@@ -33,6 +33,8 @@ export interface Climb {
   rest: number;
   /** You've had enough, half way through one. */
   quit?: boolean;
+  /** Whoever's next is still being unpacked (see `readyStep` in scene.ts): the climb takes that much longer. */
+  wait?: boolean;
   /** Things to pick before you've begun, for the steps you've not had to win again (and what was dealt you besides). */
   owed: number;
   /** Your own strength, with all of that on top of it (worked out again when either changes). */
@@ -142,6 +144,7 @@ export function stepClimb(c: Climb, p: Climber, dt: number, random: () => number
   };
   if (c.stage === 'come') {
     if (c.owed > 0 && c.t > 0.3) choose();
+    else if (c.wait) c.t = Math.min(c.t, COME);
     else if (c.t > COME && c.owed <= 0) {
       // (Across the middle from you, wherever that is.)
       const d = Math.hypot(p.x, p.z);
@@ -182,7 +185,7 @@ export function stepClimb(c: Climb, p: Climber, dt: number, random: () => number
     kit.mend();
     kit.act('climb.rise');
     go('rise');
-  } else if (c.t > RISE) {
+  } else if (c.t > RISE && !c.wait) {
     c.at++;
     go('come');
   }
@@ -206,8 +209,8 @@ export interface ClimbView {
 }
 export const climbView = (c: Climb): ClimbView | null => (c.stage === 'choose' && !c.picked ? { at: c.at, won: c.at - c.from + (c.owed ? 0 : 1), offer: c.offer, have: c.boons, owed: c.owed, dealt: c.boons.length, swaps: c.swaps, next: stepAt(c.at + (c.owed ? 0 : 1)).name } : null);
 
-/** Every figure there is on it. */
-export const STAIR_MODELS = [...new Set(STEPS.flatMap((s) => [s.model, ...(s.with ?? []).map((w) => w.model)]))];
+/** The figures there are on it, from step `n` for so many. */
+export const stairModels = (n: number, many: number) => [...new Set(Array.from({ length: many }, (_, i) => stepAt(n + i)).flatMap((s) => [...(s.you ? [] : [s.model]), ...(s.with ?? []).map((w) => w.model)]))];
 
 // ---- What it looks like ------------------------------------------------------------------------------------------------
 

@@ -1,6 +1,6 @@
 /* The King's Stair: who's on it, what it gives you, and going up it. */
 import { describe, expect, it } from '@jest/globals';
-import { BOONS, type BoonId, dealt, offerOf, owedAt, payFor, PICKS, ROUNDS, startFrom, STAIR, stepAt, STEPS, SUMMIT, TOP_GOLD, upAgain } from '../../engine/climb';
+import { BOONS, type BoonId, dealt, offerOf, owedAt, payFor, PICKS, ROUNDS, castOn, lapOf, LEFT_OUT, startFrom, STAIR, stepAt, STEPS, SUMMIT, TOP_GOLD, upAgain } from '../../engine/climb';
 import { STAIRS } from '../../engine/content';
 import { openContracts } from '../../engine/board';
 import { battleStats, contractLock, newGame, reduce } from '../../engine/game';
@@ -194,17 +194,22 @@ describe('the King’s Stair', () => {
     const names = Array.from({ length: SUMMIT }, (_, i) => stepAt(i + 1).name);
     expect(new Set(names).size).toBe(SUMMIT);
     for (let n = STEPS.length + 1; n <= SUMMIT; n++) {
-      const [was, now] = [STEPS[(n - 1) % STEPS.length], stepAt(n)];
+      const [was, now] = [castOn(lapOf(n))[(n - 1) % STEPS.length], stepAt(n)];
       expect(now.scale).toBeGreaterThan(was.scale);
       expect(now.scale).toBeLessThanOrEqual(3.6);
-      expect(now.hello).not.toEqual(was.hello);
+      // (Those he left out are only just being met, the second time round.)
+      if (lapOf(n) > 1 || now.you) expect(now.hello).not.toEqual(was.hello);
       // (Something besides their size: more of what they do, or somebody with them, or a guard to call.)
       expect([n, now.moves.length > was.moves.length || (now.with?.length ?? 0) > (was.with?.length ?? 0) || !!now.guards !== !!was.guards || !!was.with || now.name.includes('Friend')]).toEqual([n, true]);
       for (const w of now.with ?? []) expect(w.name).not.toBe('You');
     }
     expect(ROUNDS).toHaveLength(SUMMIT / STEPS.length);
     // (Nobody on the first ten talks as if they were the last of it, and nobody's only themselves "again".)
-    for (const s of STEPS) expect([s.name, ...s.hello, ...(s.half ?? []), ...(s.end ?? [])].join(' ')).not.toMatch(/one step left|last step|the top/);
+    expect(LEFT_OUT).toHaveLength(STEPS.length);
+    // (Nobody but you is on more than one of the first twenty, and the nine he left out have a body each.)
+    expect(new Set([...STEPS, ...LEFT_OUT].map((s) => s.name)).size).toBe(19);
+    expect(new Set(LEFT_OUT.map((s) => s.model)).size).toBe(10);
+    for (const s of [...STEPS, ...LEFT_OUT]) expect([s.name, ...s.hello, ...(s.half ?? []), ...(s.end ?? [])].join(' ')).not.toMatch(/one step left|last step|the top/);
     expect(names.filter((n) => / Again$/.test(n))).toEqual([]);
     expect([stepAt(100).name, stepAt(100).you, stepAt(100).guards?.name]).toEqual(['You at Last', true, 'Broken Crown']);
     // (And past that it just goes on.)
@@ -254,9 +259,10 @@ describe('the King’s Stair', () => {
       lengths.push(goes.reduce((a, b) => a + b, 0) / goes.length);
     }
     if (process.env.SEE) console.log(all.join('\n'));
-    // (Longer all the way, near enough, but for what they're made of, which can put one ahead of the next; and three minutes or so at the
+    // (Longer all the way, near enough, but for what they're made of and which moves they've learnt, which can put one a fair way ahead of the next (one that
+    // runs at you is in reach a lot more than one that jumps); and three minutes or so at the
     // top, special moves and all, not ten.)
-    for (let i = 2; i < lengths.length; i++) expect(lengths[i]).toBeGreaterThan(lengths[i - 2] * 0.9);
+    for (let i = 2; i < lengths.length; i++) expect(lengths[i]).toBeGreaterThan(lengths[i - 2] * 0.75);
     expect(lengths[4]).toBeGreaterThan(lengths[3]);
     expect(lengths[4]).toBeGreaterThan(110);
     expect(lengths[4]).toBeLessThan(260);
@@ -309,6 +315,76 @@ describe('the King’s Stair', () => {
     const at = (open: number) => strikeHunt({ stair: 9, who, guards: [], open } as unknown as Hunt, who, 9999, true);
     expect(at(0)).toBe(9999);
     expect(at(1)).toBeGreaterThan(1.5 * at(0));
+  });
+
+  it('comes down on you, down a lane at you, side by side and wave after wave, and there’s a way out of all of it', () => {
+    const own = battleStats(hero(60));
+    const go = (move: 'rush' | 'leap' | 'bars' | 'toll', dodge: (sim: Sim, h: Hunt, t: number) => void) => {
+      const sim = makeBattleSim(STAIR, 5, own, null, null, 12);
+      const c = sim.battle!.climb!;
+      c.owed = 0;
+      sim.player.travel = null;
+      const input = makeInput();
+      for (let t = 0; t < 6 && !sim.battle!.hunt?.who; t += 1 / 30) step(sim, input, own, hero().loadout, 1 / 30);
+      const h = sim.battle!.hunt!;
+      const u = h.who!;
+      let hurt = 0;
+      let far = 0;
+      let high = 0;
+      for (let t = 0; t < 9; t += 1 / 30) {
+        const p = sim.player;
+        Object.assign(u, { hp: u.maxHp, stun: 0 });
+        if (h.move === 'none' && h.turn > 0 && t > 1) break;
+        if (h.move === 'none') Object.assign(h, { next: move, wait: 0, leapIn: 99 }), Object.assign(u, { state: 'move', timer: 0 });
+        h.also = undefined;
+        Object.assign(p, { safe: 0, down: 0, shield: 0, bound: 0 });
+        p.hp = own.maxHp;
+        dodge(sim, h, t);
+        step(sim, input, own, hero().loadout, 1 / 30);
+        if (p.hp < own.maxHp) hurt++;
+        far = Math.max(far, Math.hypot(u.x, u.z));
+        high = Math.max(high, u.y - sim.arena.heightAt(u.x, u.z));
+        expect([u.x, u.y, u.z].every(Number.isFinite)).toBe(true);
+      }
+      return { hurt, far, high, down: u.y - sim.arena.heightAt(u.x, u.z), turns: h.turn };
+    };
+    const jump = (sim: Sim) => Object.assign(sim.player, { y: sim.arena.heightAt(sim.player.x, sim.player.z) + 1.4, vy: 0 });
+    for (const move of ['rush', 'leap', 'bars', 'toll'] as const) {
+      // (Stand there, and it's you it lands on.)
+      expect([move, go(move, () => {}).hurt > 0]).toEqual([move, true]);
+      const out = go(move, (sim, h) => {
+        const p = sim.player;
+        if (move === 'toll') jump(sim);
+        if (move === 'rush' && h.rush) {
+          const r = h.rush;
+          const off = (p.x - r.x) * Math.cos(r.yaw) - (p.z - r.z) * Math.sin(r.yaw);
+          if (Math.abs(off) < 3.4) Object.assign(p, { x: p.x + Math.cos(r.yaw) * (off < 0 ? -0.3 : 0.3), z: p.z - Math.sin(r.yaw) * (off < 0 ? -0.3 : 0.3) });
+        }
+        if (move === 'leap') {
+          if (h.leap && h.leap.t > 0.95) {
+            const d = Math.hypot(p.x - h.leap.x, p.z - h.leap.z) || 1;
+            Object.assign(p, { x: p.x + ((p.x - h.leap.x) / d || 1) * 0.3, z: p.z + ((p.z - h.leap.z) / d) * 0.3 });
+          }
+          if (h.waves.length) jump(sim);
+        }
+        if (move === 'bars') {
+          // (To the middle of the nearest gap in whichever comes next.)
+          const t = Math.min(...h.lines.map((l) => l.t));
+          const next = h.lines.filter((l) => l.t < t + 0.01);
+          if (next.length) {
+            const { yaw } = next[0];
+            const offs = next.map((l) => (p.x - l.x) * Math.cos(yaw) - (p.z - l.z) * Math.sin(yaw));
+            const near = offs.reduce((a, b) => (Math.abs(b) < Math.abs(a) ? b : a));
+            const by = Math.abs(near) < 2 ? 0.2 * (near < 0 ? -1 : 1) : 0;
+            Object.assign(p, { x: p.x + Math.cos(yaw) * by, z: p.z - Math.sin(yaw) * by });
+          }
+        }
+      });
+      expect([move, out.hurt]).toEqual([move, 0]);
+      // (Never off the edge of it; up out of sight if it's a leap, and back on the ground after.)
+      expect(out.far).toBeLessThan(27);
+      expect([move, out.high > 10, Math.abs(out.down) < 0.5]).toEqual([move, move === 'leap', true]);
+    }
   });
 
   it('never holds a special move back for how far up you are', () => {

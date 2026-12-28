@@ -6299,7 +6299,10 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
     });
     if (busy) {
       u.hew = undefined;
-      return done();
+      done();
+      // (Up off the ground, in the middle of a jump.)
+      u.y += h.high ?? 0;
+      return;
     }
   }
 

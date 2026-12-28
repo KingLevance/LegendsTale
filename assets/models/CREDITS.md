@@ -58,3 +58,8 @@ The magical pets (`pet_<kind>_<age>.glb`: eight kinds, three ages each) were mad
 [Meshy AI](https://www.meshy.ai) from our own prompts and concept images, then cut down in Blender, which also worked out
 where each is thin, how much sky each part of it sees and which parts are wings (`scripts/prep-pets.py`; run them all with
 `scripts/pack-pets.sh`). Everything about them that glows or moves is drawn by the game (`src/world/petlook.ts`).
+
+Ten of those on the King's Stair (`b_<name>.glb`: the nurse, the stove, the tailor, the bridge, the admiral, the moth, the toad,
+the bell, the boar and the King's Keeper) were made for the game with [Meshy AI](https://www.meshy.ai) from our own prompts and
+concept images, then cut down in Blender and put on the same skeleton as the rest of the cast, so they move by the same
+clips (`scripts/rig-boss.py`, then `scripts/pack-snow.mjs`).

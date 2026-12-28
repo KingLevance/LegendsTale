@@ -6,6 +6,10 @@
      ring   a blow on the ground, and a wave out from it: jump it
      lines  cracks out from where they stand, then all of them go off: stand between
      grasp  a ring that follows you, stops, and shuts: be out of it
+     rush   a lane through you to the far side, and then they come down it: be out of it, and there's another
+     leap   up out of sight, and their shadow follows you: it stops, and down they come, and a wave out from it
+     bars   cracks side by side across the whole field; and then where the gaps were
+     toll   one wave after another: jump them all
 
    Once round, each of what they do in turn, so you've seen it all; and after that whichever suits: jump about and it isn't the
    wave, stand still and it's the cracks, run out of dashes and it's the ring that shuts (see wits.ts). And if that
@@ -37,9 +41,13 @@ export interface Hunt {
   lore: Lore;
   /** Things written on the ground, that haven't happened yet. */
   marks: { x: number; z: number; t: number }[];
-  lines: { x: number; z: number; yaw: number; t: number }[];
+  lines: { x: number; z: number; yaw: number; t: number; far?: number }[];
   waves: { x: number; z: number; r: number; hit: boolean }[];
   grasp: { x: number; z: number; t: number } | null;
+  /** Where they're coming down the field from and to; and where they've jumped from and are coming down, and how high up they are. */
+  rush?: { x: number; z: number; yaw: number; far: number; t: number; hit: boolean } | null;
+  leap?: { x: number; z: number; fx: number; fz: number; t: number } | null;
+  high?: number;
   half: boolean;
   /** Times they've called for their guards, and the ones still standing. */
   called: number;
@@ -88,16 +96,26 @@ export interface HuntKit {
   guard(x: number, z: number, name: string): Unit;
 }
 
-const TELL = { marks: 1.1, ring: 0.95, lines: 1.05, grasp: 1.2 };
+const TELL = { marks: 1.1, ring: 0.95, lines: 1.05, grasp: 1.2, rush: 0.85, leap: 1.5, bars: 1.1 };
 const MARK_WIDE = 2.6;
 const LINE_FAR = 26;
 const LINE_WIDE = 1.1;
 const FOLLOW = 0.65;
 const GRASP_WIDE = 2.5;
+const RUSH_WIDE = 1.9;
+const RUSH_SPEED = 40;
+const LEAP_WIDE = 3.3;
+/** They're off the ground from here; and the shadow's stopped following you by here, which is time enough to be out of it. */
+const LEAP_UP = 0.3;
+const LEAP_SET = 0.95;
+const LEAP_HIGH = 17;
+const BARS = 9;
+const BAR_GAP = 4.4;
+const TOLL_GAP = 0.85;
 const WAVE_SPEED = 15;
 const WAVE_FAR = 24;
 /** Shares of your health. */
-const HARM = { marks: 0.11, ring: 0.13, lines: 0.13, grasp: 0.05 };
+const HARM = { marks: 0.11, ring: 0.13, lines: 0.13, grasp: 0.05, rush: 0.13, leap: 0.14, bars: 0.12 };
 /** When they call their guards: at these shares of their health. */
 const CALLS = [0.7, 0.35];
 /** On the Stair, what a blow of yours is worth while they're open: get clear of all of what they've just done, and they
@@ -107,7 +125,7 @@ const OPEN = 2;
 /** ...how likely they are to do two things at once, by the step; and what goes with what, so there's always a way out of
     both (the ring's jumped, and all the rest you get out from under). */
 const pairs = (n: number) => (n < 4 ? 0 : Math.min(0.85, 0.2 + 0.012 * n));
-const WITH: Record<HuntMove, HuntMove> = { marks: 'ring', ring: 'marks', lines: 'ring', grasp: 'lines' };
+const WITH: Record<HuntMove, HuntMove> = { marks: 'ring', ring: 'marks', lines: 'ring', grasp: 'lines', rush: 'marks', leap: 'marks', bars: 'ring', toll: 'marks' };
 /** ...how likely they are to go straight into another, with nothing in between (likelier, if you've no dashes left); and
     how far off you can be, from the second time round, before they come and find you. */
 const strings = (n: number, winded: boolean) => (n < 11 ? 0 : Math.min(0.6, 0.1 + 0.003 * n + (winded ? 0.2 : 0)));
@@ -160,6 +178,10 @@ function suited(sim: Sim, h: Hunt, d: number, over: number): HuntMove {
     ring: (d < 14 ? 1.5 : d < 22 ? 0.8 : 0.2) * (over > 1 ? 0.4 : 1),
     lines: (d < LINE_FAR - 4 ? 1.1 : 0.3) * (still ? 1.6 : 1),
     grasp: (w?.winded ? 2.4 : 1) * (w?.busy ? 1.2 : 1),
+    rush: (d > 9 ? 1.4 : 0.8) * (w?.busy ? 1.3 : 1),
+    leap: (still ? 1.5 : 1) * (d > 12 ? 1.3 : 1),
+    bars: (w?.steady ?? 0) > 0.7 ? 1.4 : 1,
+    toll: (d < 16 ? 1.3 : 0.5) * (over > 1 ? 0.5 : 1),
   };
   const own: Partial<Record<HuntMove, number>> = {};
   for (const q of h.def.moves) own[q] = suits[q];
@@ -209,7 +231,7 @@ export function stepHunt(sim: Sim, h: Hunt, u: Unit, dt: number, kit: HuntKit): 
     if ((l.t -= dt) > 0 || !up) continue;
     const ahead = (p.x - l.x) * Math.sin(l.yaw) + (p.z - l.z) * Math.cos(l.yaw);
     const off = Math.abs((p.x - l.x) * Math.cos(l.yaw) - (p.z - l.z) * Math.sin(l.yaw));
-    if (ahead > 0 && ahead < LINE_FAR && off < LINE_WIDE && over < 2.6) hurt(HARM.lines, 'lines');
+    if (ahead > 0 && ahead < (l.far ?? LINE_FAR) && off < LINE_WIDE && over < 2.6) hurt(l.far ? HARM.bars : HARM.lines, l.far ? 'bars' : 'lines');
   }
   h.lines = h.lines.filter((l) => l.t > 0);
   for (const w of h.waves) {
@@ -218,7 +240,7 @@ export function stepHunt(sim: Sim, h: Hunt, u: Unit, dt: number, kit: HuntKit): 
     const far = Math.hypot(p.x - w.x, p.z - w.z);
     if (up && !w.hit && w.r > 0 && far > was - 0.5 && far <= w.r + 0.3) {
       w.hit = true;
-      if (over < 0.55) hurt(HARM.ring, 'ring');
+      if (over < 0.55) hurt(HARM.ring, h.last === 'toll' ? 'toll' : 'ring');
     }
   }
   h.waves = h.waves.filter((w) => w.r < WAVE_FAR);
@@ -277,7 +299,7 @@ export function stepHunt(sim: Sim, h: Hunt, u: Unit, dt: number, kit: HuntKit): 
   }
 
   if (u.stun > 0 || u.air > 0) {
-    if (h.move !== 'none') Object.assign(h, { move: 'none', wait: 1.5 });
+    if (h.move !== 'none') Object.assign(h, { move: 'none', wait: 1.5, high: 0, rush: null, leap: null });
     return false;
   }
   const cast = (time: number) => {
@@ -366,6 +388,105 @@ export function stepHunt(sim: Sim, h: Hunt, u: Unit, dt: number, kit: HuntKit): 
       h.step++;
     }
     if (h.t >= TELL.lines + (n - 1) * 0.7 + 0.25) rest();
+  } else if (h.move === 'toll') {
+    const n = h.half ? 4 : 3;
+    if (h.step < n && h.t >= h.step * TOLL_GAP) {
+      if (h.step === 0) cast(TELL.ring + (n - 1) * TOLL_GAP);
+      h.step++;
+      h.waves.push({ x: u.x, z: u.z, r: -WAVE_SPEED * TELL.ring + 1.5, hit: false });
+      kit.act('hunt.ring', { x: u.x, y, z: u.z, pow: 1 });
+    }
+    if (h.t >= TELL.ring + (n - 1) * TOLL_GAP + 0.3) rest();
+  } else if (h.move === 'bars') {
+    const n = h.half ? 3 : 2;
+    if (h.step < n && h.t >= h.step * 0.95) {
+      if (h.step === 0) {
+        cast(TELL.bars + 0.4);
+        h.rush = { x: p.x, z: p.z, yaw: Math.atan2(dx, dz) + (sim.random() - 0.5) * 0.9, far: 0, t: 0, hit: false };
+      }
+      // (The first has one right through you; and every one after is where the last wasn't.)
+      const { x, z, yaw } = h.rush!;
+      const [fx, fz] = [Math.sin(yaw), Math.cos(yaw)];
+      const s = h.step % 2 ? 0.5 : 0;
+      const far = 2 * LINE_FAR;
+      const [ax, az] = [x - fx * LINE_FAR + fz * s * BAR_GAP, z - fz * LINE_FAR - fx * s * BAR_GAP];
+      for (let i = 0; i < BARS; i++) {
+        const k = (i - (BARS - 1) / 2) * BAR_GAP;
+        h.lines.push({ x: ax + fz * k, z: az - fx * k, yaw, t: TELL.bars, far });
+      }
+      kit.act('hunt.bars', { x: ax, y, z: az, yaw, pow: BARS });
+      h.step++;
+    }
+    if (h.t >= TELL.bars + (n - 1) * 0.95 + 0.2) {
+      h.rush = null;
+      rest();
+    }
+  } else if (h.move === 'rush') {
+    if (!h.rush) {
+      if (h.step >= (h.half ? 3 : 2)) {
+        rest();
+        return true;
+      }
+      const at = bound(sim, 0.3);
+      const yaw = Math.atan2(at.x - u.x, at.z - u.z);
+      const [fx, fz] = [Math.sin(yaw), Math.cos(yaw)];
+      // (Through you and out the other side; but on the Stair, not off the edge of it.)
+      let far = Math.min(34, Math.hypot(at.x - u.x, at.z - u.z) + 11);
+      if (h.stair) {
+        const b = u.x * fx + u.z * fz;
+        far = Math.min(far, -b + Math.sqrt(Math.max(0, b * b - (u.x * u.x + u.z * u.z) + 24 * 24)));
+      }
+      h.rush = { x: u.x, z: u.z, yaw, far: Math.max(4, far), t: 0, hit: false };
+      cast(TELL.rush * quick);
+      h.step++;
+      kit.act('hunt.rush', { x: u.x, y, z: u.z, yaw, pow: h.rush.far, rad: TELL.rush * quick });
+      return true;
+    }
+    const r = h.rush;
+    r.t += dt;
+    u.yaw = r.yaw;
+    const gone = (r.t - TELL.rush * quick) * RUSH_SPEED;
+    if (gone > 0) {
+      const k = Math.min(r.far, gone);
+      const [fx, fz] = [Math.sin(r.yaw), Math.cos(r.yaw)];
+      Object.assign(u, { x: r.x + fx * k, z: r.z + fz * k, state: 'move', timer: 0, moving: k < r.far, vx: k < r.far ? fx * 12 : 0, vz: k < r.far ? fz * 12 : 0 });
+      const [ax, az] = [p.x - u.x, p.z - u.z];
+      if (up && !r.hit && over < 2.2 && Math.abs(ax * fx + az * fz) < 2 && Math.abs(ax * fz - az * fx) < RUSH_WIDE) {
+        r.hit = true;
+        hurt(HARM.rush, 'rush');
+      }
+      if (gone > r.far + RUSH_SPEED * 0.22) h.rush = null;
+    }
+  } else if (h.move === 'leap') {
+    if (!h.leap) {
+      if (h.step >= (h.half ? 3 : 2)) {
+        rest();
+        return true;
+      }
+      h.leap = { x: u.x, z: u.z, fx: u.x, fz: u.z, t: 0 };
+      cast(LEAP_UP);
+      h.step++;
+      kit.act('hunt.leap', { x: u.x, y, z: u.z, pow: 0 });
+    }
+    const l = h.leap;
+    l.t += dt;
+    const k = Math.min(1, Math.max(0, (l.t - LEAP_UP) / (TELL.leap - LEAP_UP)));
+    if (l.t > LEAP_UP && l.t < LEAP_SET) {
+      const q = 1 - Math.exp(-9 * dt);
+      const at = bound(sim, 0.25);
+      l.x += (at.x - l.x) * q;
+      l.z += (at.z - l.z) * q;
+    }
+    // (Up in a moment, and there till there's hardly time to look: and over you before that.)
+    h.high = LEAP_HIGH * Math.min(1, Math.sin(Math.PI * Math.min(1, k)) * 1.7);
+    const over_ = easeOut(Math.min(1, k * 1.5));
+    Object.assign(u, { x: lerp(l.fx, l.x, over_), z: lerp(l.fz, l.z, over_) });
+    if (k >= 1) {
+      h.high = 0;
+      if (up && Math.hypot(p.x - l.x, p.z - l.z) < LEAP_WIDE && over < 3) hurt(HARM.leap, 'leap');
+      h.waves.push({ x: l.x, z: l.z, r: LEAP_WIDE, hit: Math.hypot(p.x - l.x, p.z - l.z) < LEAP_WIDE });
+      h.leap = null;
+    }
   } else {
     if (h.step === 0) {
       h.step = 1;
@@ -437,6 +558,8 @@ defineAct('hunt.ring', TELL.ring + 1.7, () => {
   const { ax: x, ay: y, az: z } = st.c;
   const T = TELL.ring;
   if (on(0)) sound('charge', x, z, 60, 0.7);
+  // (One of several: each of them's struck.)
+  if (st.c.pow && on(T)) sound('bell', x, z, 120, 1);
   if (st.t < T) {
     const k = seg(0, T);
     prop(0, 'circle', x, y + 0.1, z, 4.5 * easeOut(seg(0, 0.3)), 0.4 + 0.6 * k, WARN);
@@ -495,6 +618,102 @@ defineAct('hunt.lines', TELL.lines + 0.7, () => {
   light(x, y + 2, z, 12, 28, 0.28);
   shake(0.45 * felt(x, z));
   sound('explosion', x, z, 80, 0.8);
+});
+/** Side by side, the whole way across. */
+defineAct('hunt.bars', TELL.bars + 0.7, () => {
+  const { ax: x, az: z, yaw, pow: n } = st.c as { ax: number; az: number; yaw: number; pow: number };
+  const T = TELL.bars;
+  const [fx, fz] = [Math.sin(yaw), Math.cos(yaw)];
+  const mid = [x + fx * LINE_FAR, z + fz * LINE_FAR] as const;
+  const y = ground(mid[0], mid[1]);
+  if (on(0)) sound('charge', mid[0], mid[1], 60, 0.7);
+  for (let i = 0; i < n; i++) {
+    const k = (i - (n - 1) / 2) * BAR_GAP;
+    const at = (q: number) => [x + fz * k + fx * q, z - fx * k + fz * q] as const;
+    const [sx, sz] = at(0);
+    const [tx, tz] = at(2 * LINE_FAR);
+    if (st.t < T) {
+      const w = seg(0, T);
+      propTo(i, 'beam', sx, y + 0.15, sz, tx, y + 0.15, tz, 0.2 + 0.4 * w, 0.45 + 0.55 * w, WARN).m = 2;
+    } else if (during(T, T + 0.32)) {
+      const w = seg(T, T + 0.32);
+      propTo(i, 'beam', sx, y + 0.7, sz, tx, y + 0.7, tz, 0.95 * (1 - w * w), 1 - w).m = 2;
+    }
+    if (on(T))
+      for (let j = 0; j < 6; j++) {
+        const [px, pz] = at(LINE_FAR + (j - 2.5) * 6 + rnd(i * 6 + j) * 3);
+        card({ tile: 'column', x: px, y: ground(px, pz), z: pz, size: 1.6, tall: 4.2, life: 0.38, face: 'stand', hot: 0.9 });
+        if (j % 3 === 0) sparks(px, ground(px, pz) + 0.4, pz, 4, 8, { life: 0.5, size: 0.28, color: '#ffffff', fadeTo: st.c.color, gravity: 10, drag: 1.4 });
+      }
+  }
+  if (!on(T)) return;
+  light(mid[0], y + 3, mid[1], 12, 34, 0.28);
+  shake(0.45);
+  sound('explosion', mid[0], mid[1], 80, 0.8);
+});
+/** The lane they're about to come down (so long, and after so long); and what they kick up on the way. */
+defineAct('hunt.rush', 2.4, () => {
+  const { ax: x, az: z, yaw, pow: far, rad: T } = st.c as { ax: number; az: number; yaw: number; pow: number; rad: number };
+  const [fx, fz] = [Math.sin(yaw), Math.cos(yaw)];
+  const y = ground(x, z);
+  if (on(0)) sound('charge', x, z, 60, 0.8);
+  if (st.t < T) {
+    const k = seg(0, T);
+    for (const s of [-1, 1]) {
+      const [ox, oz] = [fz * RUSH_WIDE * s, -fx * RUSH_WIDE * s];
+      propTo(s > 0 ? 0 : 1, 'beam', x + ox, y + 0.15, z + oz, x + ox + fx * far, y + 0.15, z + oz + fz * far, 0.1 + 0.1 * k, 0.5 + 0.5 * k, WARN).m = 2;
+    }
+    // (Filling up, from their end to the other.)
+    propTo(2, 'beam', x, y + 0.12, z, x + fx * far * k, y + 0.12, z + fz * far * k, RUSH_WIDE * 0.62, 0.5, WARN).m = 2;
+    return;
+  }
+  if (on(T)) {
+    sound('whoosh', x, z, 80, 1);
+    ringOut(x, z, 1, 9, 0.35);
+  }
+  const n = Math.max(3, Math.round(far / 2.4));
+  beats(T, T + far / RUSH_SPEED, n, (i) => {
+    const [px, pz] = [x + (fx * far * i) / n, z + (fz * far * i) / n];
+    erupt(px, pz, 1.7, 3.4);
+    shake(0.25 * felt(px, pz));
+    if (i % 3 === 0) sound('slam', px, pz, 60, 0.6);
+  });
+});
+/** Up they go; there's their shadow, and it's after you; and down. */
+defineAct('hunt.leap', TELL.leap + (WAVE_FAR - LEAP_WIDE) / WAVE_SPEED, () => {
+  const T = TELL.leap;
+  const l = st.sim.battle?.hunt?.leap;
+  if (l && st.t < T) [st.c.mem[0], st.c.mem[1]] = [l.x, l.z];
+  const x = st.c.mem[0] ?? st.c.ax;
+  const z = st.c.mem[1] ?? st.c.az;
+  const y = ground(x, z);
+  if (on(LEAP_UP)) {
+    sound('slam', st.c.ax, st.c.az, 80, 0.8);
+    floor('burst', st.c.ax, st.c.az, 7, 0.45, { grow: 1.3 });
+    shake(0.4 * felt(st.c.ax, st.c.az));
+  }
+  if (st.t < T) {
+    if (st.t < LEAP_UP) return;
+    const k = seg(LEAP_UP, T);
+    const set = st.t > LEAP_SET;
+    prop(0, 'circle', x, y + 0.1, z, LEAP_WIDE, set ? 1 : 0.55, set ? '#ff5a3a' : WARN);
+    prop(1, 'circle', x, y + 0.14, z, LEAP_WIDE * k, 0.8, set ? '#ff5a3a' : WARN);
+    if (on(LEAP_SET)) sound('whoosh', x, z, 60, 0.8);
+    return;
+  }
+  const r = LEAP_WIDE + (st.t - T) * WAVE_SPEED;
+  const fade = Math.max(0, 1 - (r / WAVE_FAR) ** 3);
+  prop(0, 'circle', x, y + 0.25, z, r, fade, WARN);
+  prop(1, 'circle', x, y + 0.5, z, r * 0.97, 0.8 * fade);
+  if (!on(T)) return;
+  erupt(x, z, 5, 9);
+  floor('burst', x, z, 11, 0.55, { grow: 1.3 });
+  ringOut(x, z, 1.5, WAVE_FAR * 2, (WAVE_FAR - 1.5) / WAVE_SPEED, { alpha: 0.5 });
+  scorch(x, z, 3.2);
+  light(x, y + 2, z, 14, 30, 0.35);
+  shake(0.9 * felt(x, z));
+  sound('explosion', x, z, 90, 1);
+  sound('slam', x, z, 90, 1);
 });
 defineAct('hunt.grasp', TELL.grasp + 1.3, () => {
   const T = TELL.grasp;
