@@ -29,7 +29,7 @@ import { SPELL_ICON, weaponIcon } from '../ui/icons';
 import { LoadingScreen } from '../ui/LoadingScreen';
 import { colors } from '../ui/theme';
 import type { Station } from '../world/arena';
-import { GameCanvas } from '../world/GameCanvas';
+import { GameCanvas, setOut } from '../world/GameCanvas';
 import { specialFor } from '../world/sim';
 import { attachKeyboard } from '../world/keyboard';
 import { mark } from '../ui/marks';
@@ -206,6 +206,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       Animated.timing(whiteout, { toValue: 0, duration: 450, delay: 80, useNativeDriver: NATIVE }).start();
     }, c);
     if (!pulled) return go(next);
+    setOut(c, state.hero.loadout);
     setHud(runtime.hud());
     Animated.timing(whiteout, { toValue: 1, duration: 450, delay: 2150, useNativeDriver: NATIVE }).start();
   };

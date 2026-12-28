@@ -273,10 +273,13 @@ const JUMP = { from: 0.34, for: 0.82, high: 1.45 };
 const FREE = { for: 1.1, high: 2.3, far: 5.2 };
 const BOLT = 0.75;
 
+/** Its shape, kept once it's made: it's the same one every time you're back in Magacia. */
+let made: Geo | null = null;
+
 export class CloudFish {
   readonly group = new THREE.Group();
   private skin = fishPaint();
-  private fish = new THREE.Mesh(fishGeometry(), this.skin.m);
+  private fish = new THREE.Mesh((made ??= fishGeometry()), this.skin.m);
   private shade: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private trail = new Trail();
   private does: 'none' | 'comes' | 'has' | 'free' | 'bolts' = 'none';

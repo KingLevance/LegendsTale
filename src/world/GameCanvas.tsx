@@ -3,24 +3,35 @@ import { ExpoWebGLRenderingContext, GLView } from 'expo-gl';
 import React, { memo, useEffect, useRef, useState } from 'react';
 import { Animated, PixelRatio, Platform, StyleSheet, Text, View } from 'react-native';
 import { soundCost } from '../audio/sound';
+import type { ContractDef, Loadout } from '../engine/types';
 import { mark, marksBetween } from '../ui/marks';
 import { colors, type } from '../ui/theme';
 import { warmFxQuietly } from './fxkit';
 import { makePet, petModel } from './petlook';
 import { CHARACTER_MODELS, rosterModels, TOWN_MODELS, YARD_MODELS } from './characters';
 import { STAIR_MODELS } from './climb';
-import { modelNow, preloadModels, SUMMONED } from './models';
+import { type ModelName, modelNow, preloadModels, SUMMONED } from './models';
 import { type Box, pixelsOf, shrunk, TURNING, upright } from './picture';
+import { hurry } from './quick';
 import { createRenderer } from './renderer';
 import { perfOn, type WorldRuntime } from './runtime';
 import { heroModels, Look, REED_LOOK, WorldScene } from './scene';
 import { specialFor } from './sim';
+
+hurry();
 
 const DRAW_SCALE = Platform.OS === 'web' ? 1 : shrunk(PixelRatio.get());
 
 /** How much was being drawn when the last world closed (see WorldScene.pace): a phone that was struggling there isn't made
     to find it out all over again in the next. */
 let lastQuality = 0;
+
+/** Who comes when these spells are cast, and when this weapon's special move is used. */
+const summonsOf = (l: Loadout): ModelName[] => [...l.spells, specialFor(l)].flatMap((id) => (id && SUMMONED[id]) || []);
+/** Everybody in a fight. */
+const musterOf = (c: ContractDef, l: Loadout): ModelName[] => [...CHARACTER_MODELS, ...rosterModels(c.employer, c.enemy, c.like ?? c.id), ...(c.hunt ? [c.hunt.model] : []), ...summonsOf(l)];
+/** You're off to a fight: whoever's in it and isn't here yet is begun on now, while the portal's taking you. */
+export const setOut = (c: ContractDef, l: Loadout) => void preloadModels(musterOf(c, l), undefined, true);
 
 /** What's being loaded, for a loading screen: how far along (0 to 1) and a line to say so. */
 export type LoadStep = (progress: number, note: string) => void;
@@ -87,8 +98,8 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
     onLoad?.(0.05, quiet);
     // (Only a fight waits for what the hero's spells call up, or the weapon's special move: each is most of a second to
     // unpack on a phone, and somebody carrying the greatest of them had to sit through five before they saw the title.)
-    const summons = [...runtime.loadout.spells, specialFor(runtime.loadout)].flatMap((id) => (id && SUMMONED[id]) || []);
-    const wanted = c ? [...CHARACTER_MODELS, ...rosterModels(c.employer, c.enemy, c.like ?? c.id), ...(c.hunt ? [c.hunt.model] : []), ...(runtime.sim.battle?.climb ? STAIR_MODELS : []), ...summons] : [...TOWN_MODELS, ...(!backdrop && runtime.sim.units.length ? YARD_MODELS : [])];
+    const summons = summonsOf(runtime.loadout);
+    const wanted = c ? [...musterOf(c, runtime.loadout), ...(runtime.sim.battle?.climb ? STAIR_MODELS : [])] : [...TOWN_MODELS, ...(!backdrop && runtime.sim.units.length ? YARD_MODELS : [])];
     // (And in the Pet Room, whoever's in there, and who looks after them.)
     if (runtime.sim.arena.dock) wanted.push(REED_LOOK.outfit);
     if (runtime.sim.den) wanted.push('vampire', ...runtime.sim.den.guests.map((g) => petModel(g.m.kind, g.m.age)));

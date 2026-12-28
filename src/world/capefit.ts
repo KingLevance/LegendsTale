@@ -5,6 +5,7 @@
 
    All of it in the space of the chest: y up the spine, z out of the front. */
 import * as THREE from 'three';
+import { flat } from './quick';
 
 /** How far out his back is, by height and by how far from the spine. */
 export interface Back {
@@ -48,13 +49,14 @@ function measure(skin: THREE.SkinnedMesh, chest: THREE.Object3D): Back | null {
   const his = new Uint8Array(at.count);
   const v = new THREE.Vector3();
   const w = new THREE.Vector3();
+  const [much4, tied4] = [flat(sw, 4, Float64Array), flat(si, 4)];
   for (let i = 0; i < at.count; i++) {
     let share = 0;
     w.set(0, 0, 0);
-    for (let k = 0; k < 4; k++) {
-      const much = sw.getComponent(i, k);
+    for (let k = i * 4; k < i * 4 + 4; k++) {
+      const much = much4[k];
       if (!much) continue;
-      const j = si.getComponent(i, k);
+      const j = tied4[k];
       if (trunk[j]) share += much;
       w.addScaledVector(v.fromBufferAttribute(at, i).applyMatrix4(each[j]), much);
     }
@@ -65,17 +67,27 @@ function measure(skin: THREE.SkinnedMesh, chest: THREE.Object3D): Back | null {
   const idx = skin.geometry.index;
   const n = idx ? idx.count : at.count;
   const MANY = 5;
+  // (Spelled out, with nothing made along the way: it's gone through a hundred thousand times for everyone with a cape.)
   for (let t = 0; t < n; t += 3) {
-    const [a, b, c] = [0, 1, 2].map((k) => (idx ? idx.getX(t + k) : t + k));
+    let a = idx ? idx.getX(t) : t;
+    let b = idx ? idx.getX(t + 1) : t + 1;
+    let c = idx ? idx.getX(t + 2) : t + 2;
     if (!his[a] || !his[b] || !his[c]) continue;
+    a *= 3;
+    b *= 3;
+    c *= 3;
     for (let p = 0; p <= MANY; p++)
       for (let q = 0; q <= MANY - p; q++) {
-        const [i, j] = [p / MANY, q / MANY];
+        const i = p / MANY;
+        const j = q / MANY;
         const k = 1 - i - j;
-        const [x, y, d] = [0, 1, 2].map((e) => place[a * 3 + e] * i + place[b * 3 + e] * j + place[c * 3 + e] * k);
+        const d = place[a + 2] * i + place[b + 2] * j + place[c + 2] * k;
+        if (d > 0) continue;
+        const x = place[a] * i + place[b] * j + place[c] * k;
+        const y = place[a + 1] * i + place[b + 1] * j + place[c + 1] * k;
         const r = Math.round((y - LOW) / TALL);
         const col = Math.round(Math.abs(x) / WIDE);
-        if (r < 0 || r >= ROWS || col >= COLS || d > 0) continue;
+        if (r < 0 || r >= ROWS || col >= COLS) continue;
         const cell = r * COLS + col;
         if (!(z[cell] <= d)) z[cell] = d;
       }
@@ -153,7 +165,11 @@ export function fitCape(p: ArrayLike<number> & { [i: number]: number }, back: Ba
   // thickness, and that's kept).
   const was = (h: number) => {
     let w = 1e-3;
-    for (let i = 0; i < p.length; i += 3) w = Math.max(w, Math.abs(q[i]) * (1 - Math.min(1, Math.max(0, Math.abs((top - q[i + 1]) / long - h) - 0.06) * 2.5)));
+    for (let i = 0; i < p.length; i += 3) {
+      // (It only counts for less, further up or down: one no wider than the widest so far needn't be asked.)
+      const wide = Math.abs(q[i]);
+      if (wide > w) w = Math.max(w, wide * (1 - Math.min(1, Math.max(0, Math.abs((top - q[i + 1]) / long - h) - 0.06) * 2.5)));
+    }
     return w;
   };
   const q = Float32Array.from(p);

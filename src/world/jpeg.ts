@@ -101,8 +101,9 @@ function rows(p: Int32Array) {
   }
 }
 
-/** The other half (down the first `n` columns), and out as bytes. */
-function columns(p: Int32Array, n: number, out: Uint8Array) {
+/** The other half (down the first `n` columns), and out as bytes. (`out` keeps what's put in it
+    between 0 and 255 by itself.) */
+function columns(p: Int32Array, n: number, out: Uint8ClampedArray) {
   for (let c = 0; c < n; c++) {
     const p0 = p[c];
     const p1 = p[c + 8];
@@ -113,7 +114,7 @@ function columns(p: Int32Array, n: number, out: Uint8Array) {
     const p6 = p[c + 48];
     const p7 = p[c + 56];
     if (p1 === 0 && p2 === 0 && p3 === 0 && p4 === 0 && p5 === 0 && p6 === 0 && p7 === 0) {
-      const v = byte((5793 * p0 + 8192) >> 14);
+      const v = 128 + ((((5793 * p0 + 8192) >> 14) + 8) >> 4);
       out[c] = out[c + 8] = out[c + 16] = out[c + 24] = out[c + 32] = out[c + 40] = out[c + 48] = out[c + 56] = v;
       continue;
     }
@@ -146,19 +147,64 @@ function columns(p: Int32Array, n: number, out: Uint8Array) {
     t = (v5 * 799 + v6 * 4017 + 2048) >> 12;
     v5 = (v5 * 4017 - v6 * 799 + 2048) >> 12;
     v6 = t;
-    out[c] = byte(v0 + v7);
-    out[c + 56] = byte(v0 - v7);
-    out[c + 8] = byte(v1 + v6);
-    out[c + 48] = byte(v1 - v6);
-    out[c + 16] = byte(v2 + v5);
-    out[c + 40] = byte(v2 - v5);
-    out[c + 24] = byte(v3 + v4);
-    out[c + 32] = byte(v3 - v4);
+    out[c] = 128 + ((v0 + v7 + 8) >> 4);
+    out[c + 56] = 128 + ((v0 - v7 + 8) >> 4);
+    out[c + 8] = 128 + ((v1 + v6 + 8) >> 4);
+    out[c + 48] = 128 + ((v1 - v6 + 8) >> 4);
+    out[c + 16] = 128 + ((v2 + v5 + 8) >> 4);
+    out[c + 40] = 128 + ((v2 - v5 + 8) >> 4);
+    out[c + 24] = 128 + ((v3 + v4 + 8) >> 4);
+    out[c + 32] = 128 + ((v3 - v4 + 8) >> 4);
   }
 }
-function byte(v: number): number {
-  const s = 128 + ((v + 8) >> 4);
-  return s < 0 ? 0 : s > 255 ? 255 : s;
+
+/** What a square's colour does to its light: so much added to the red and the blue, and taken from the green (of which each
+    has a share). All of it moved up by `UP`, for looking up in `INK`, which keeps it between 0 and 255: a stretch of it to
+    each of red, green and blue, in its own place in a dot's one number (the blue's with the full measure of alpha). */
+const UP = 384;
+const EACH = 1024;
+const INK = Int32Array.from({ length: EACH * 3 }, (_, i) => {
+  const v = Math.max(0, Math.min(255, (i % EACH) - UP));
+  return i < EACH ? v : i < EACH * 2 ? v << 8 : -16777216 | (v << 16);
+});
+const RED = Int32Array.from({ length: 256 }, (_, i) => UP + Math.floor(1.402 * (i - 128)));
+const BLUE = Int32Array.from({ length: 256 }, (_, i) => EACH * 2 + UP + Math.floor(1.772 * (i - 128)));
+const GREEN_B = Float64Array.from({ length: 256 }, (_, i) => 0.3441363 * (i - 128));
+const GREEN_R = Float64Array.from({ length: 256 }, (_, i) => 0.71413636 * (i - 128));
+const green = (b: number, r: number) => EACH + UP + Math.floor(-GREEN_B[b] - GREEN_R[r]);
+
+/** One square of light, laid down with its colour: `at` its first dot, of a picture `width` across. `lx` and `ly`: whether
+    it varies that way (1 and 7) or not (0). Its colours begin at `col` and `row` of the three lists, and vary (`cx`, `cy`)
+    or don't likewise; `half`: they're kept half as fine. */
+function lay(px: Int32Array, at: number, width: number, L: Uint8ClampedArray, lx: number, ly: number, reds: Int32Array, greens: Int32Array, blues: Int32Array, col: number, row: number, cx: number, cy: number, half: number) {
+  const ink = INK;
+  for (let y = 0; y < 8; y++, at += width) {
+    let l = (y & ly) << 3;
+    const c = ((row + (y >> half)) & cy) << 3;
+    if (!lx && !cx) {
+      const v = L[l];
+      px[at] = px[at + 1] = px[at + 2] = px[at + 3] = px[at + 4] = px[at + 5] = px[at + 6] = px[at + 7] = ink[v + reds[c]] | ink[v + greens[c]] | ink[v + blues[c]];
+      continue;
+    }
+    // (Two at a time, which share a colour if the colour's kept half as fine.)
+    for (let x = 0; x < 8; x += 2) {
+      let k = c + ((col + (x >> half)) & cx);
+      let r = reds[k];
+      let g = greens[k];
+      let b = blues[k];
+      let v = L[l];
+      px[at + x] = ink[v + r] | ink[v + g] | ink[v + b];
+      if (!half) {
+        k = c + ((x + 1) & cx);
+        r = reds[k];
+        g = greens[k];
+        b = blues[k];
+      }
+      v = L[l + lx];
+      px[at + x + 1] = ink[v + r] | ink[v + g] | ink[v + b];
+      l += lx + lx;
+    }
+  }
 }
 
 /** Unpack it a few squares at a time: `next()` until it's done. */
@@ -233,56 +279,66 @@ export function* unpack(d: Uint8Array): Generator<void, Picture, void> {
   // --- The bits, `held` of them waiting in `bits`. (A byte of 255 is followed by a nought that means nothing.)
   let bits = 0;
   let held = 0;
-  const fill = () => {
-    while (held <= 16) {
-      const b = d[o++];
-      if (b === 255) o++;
-      bits = (bits << 8) | b;
-      held += 8;
-    }
-  };
   const p = new Int32Array(64);
-  /** The next square of a channel, worked out into `out`. */
-  const square = (c: Channel, out: Uint8Array): number => {
+  /** The next square of a channel, worked out into `out`. (Nearly all of its time goes on the bits, so it has the three of
+      them to itself while it's at it, and takes in more of them where it stands.) */
+  const square = (c: Channel, out: Uint8ClampedArray): number => {
     const { q, ac } = c;
-    if (held < 16) fill();
-    let e = c.dc[(bits >>> (held - 16)) & 0xffff];
-    held -= e >> 8;
-    let s = e & 255;
-    if (s) {
-      if (held < 16) fill();
-      held -= s;
-      const v = (bits >>> held) & ((1 << s) - 1);
-      c.pred += v >= 1 << (s - 1) ? v : v - (1 << s) + 1;
+    let have = bits;
+    let n = held;
+    let at = o;
+    while (n <= 16) {
+      const b = d[at++];
+      if (b === 255) at++;
+      have = (have << 8) | b;
+      n += 8;
     }
-    const first = c.pred * q[0];
+    let e = c.dc[(have >>> (n - 16)) & 0xffff];
+    n -= e >> 8;
+    let s = e & 255;
+    let first = c.pred;
     let k = 1;
     // (Every place in it that isn't nought, run together: whether it only varies downward shows in the low three bits.)
     let across = 0;
     let any = 0;
-    while (k < 64) {
-      if (held < 16) fill();
-      e = ac[(bits >>> (held - 16)) & 0xffff];
-      held -= e >> 8;
+    for (let z = 0; ; ) {
+      if (s) {
+        while (n < s) {
+          const b = d[at++];
+          if (b === 255) at++;
+          have = (have << 8) | b;
+          n += 8;
+        }
+        n -= s;
+        let v = (have >>> n) & ((1 << s) - 1);
+        if (v < 1 << (s - 1)) v -= (1 << s) - 1;
+        if (z) {
+          p[z] = v * q[z];
+          across |= z & 7;
+          any = 1;
+        } else first = c.pred += v;
+      }
+      if (k > 63) break;
+      while (n < 16) {
+        const b = d[at++];
+        if (b === 255) at++;
+        have = (have << 8) | b;
+        n += 8;
+      }
+      e = ac[(have >>> (n - 16)) & 0xffff];
+      n -= e >> 8;
       s = e & 15;
       const skip = (e >> 4) & 15;
-      if (s === 0) {
-        if (skip < 15) break;
-        k += 16;
-        continue;
-      }
+      if (s === 0 && skip < 15) break;
       k += skip;
-      const z = ZIGZAG[k];
-      if (held < 16) fill();
-      held -= s;
-      const v = (bits >>> held) & ((1 << s) - 1);
-      p[z] = (v >= 1 << (s - 1) ? v : v - (1 << s) + 1) * q[z];
-      across |= z & 7;
-      any = 1;
-      k++;
+      z = ZIGZAG[k++];
     }
+    first *= q[0];
+    bits = have;
+    held = n;
+    o = at;
     if (!any) {
-      out[0] = byte((5793 * ((5793 * first + 512) >> 10) + 8192) >> 14);
+      out[0] = 128 + ((((5793 * ((5793 * first + 512) >> 10) + 8192) >> 14) + 8) >> 4);
       return FLAT;
     }
     p[0] = first;
@@ -300,22 +356,21 @@ export function* unpack(d: Uint8Array): Generator<void, Picture, void> {
 
   // --- The picture: light and colour put together, a square at a time.
   const data = new Uint8Array(width * height * 4);
-  const px = new Uint32Array(data.buffer);
-  const light = Array.from({ length: big * big }, () => new Uint8Array(64));
+  const px = new Int32Array(data.buffer);
+  const light = Array.from({ length: big * big }, () => new Uint8ClampedArray(64));
   const lit = new Uint8Array(big * big);
   // (No colour in it: both stay at their middle, which is grey.)
-  const cb = new Uint8Array(64).fill(128);
-  const cr = new Uint8Array(64).fill(128);
-  const mix = (y: number, b: number, r: number): number => {
-    const R = y + 1.402 * (r - 128);
-    const G = y - 0.3441363 * (b - 128) - 0.71413636 * (r - 128);
-    const B = y + 1.772 * (b - 128);
-    return (0xff000000 | ((B < 0 ? 0 : B > 255 ? 255 : B) << 16) | ((G < 0 ? 0 : G > 255 ? 255 : G) << 8) | (R < 0 ? 0 : R > 255 ? 255 : R)) >>> 0;
-  };
+  const cb = new Uint8ClampedArray(64).fill(128);
+  const cr = new Uint8ClampedArray(64).fill(128);
+  const mix = (y: number, b: number, r: number): number => INK[y + RED[r]] | INK[y + green(b, r)] | INK[y + BLUE[b]];
+  // (The same three for each place in the colour squares, worked out once for the four of the light's that share it.)
+  const reds = new Int32Array(64);
+  const greens = new Int32Array(64);
+  const blues = new Int32Array(64);
   // Squares alike all the way along are laid down together: the colour of each of their eight rows, where they began.
-  const run = new Uint32Array(8);
+  const run = new Int32Array(8);
   let from = -1;
-  const lay = (to: number, top: number) => {
+  const flush = (to: number, top: number) => {
     if (from >= 0) for (let y = 0; y < 8; y++) px.fill(run[y], (top + y) * width + from, (top + y) * width + to);
     from = -1;
   };
@@ -332,7 +387,7 @@ export function* unpack(d: Uint8Array): Generator<void, Picture, void> {
         for (let r = 0; r < 8; r++) {
           const c = r && !kind && !kb && !kr ? run[0] : mix(y[kind ? r * 8 : 0], cb[kb ? r * 8 : 0], cr[kr ? r * 8 : 0]);
           if (same && run[r] !== c) {
-            lay(left, top);
+            flush(left, top);
             same = false;
             // (Rows already gone by were the same in both.)
           }
@@ -340,48 +395,33 @@ export function* unpack(d: Uint8Array): Generator<void, Picture, void> {
         }
         if (!same) from = left;
       } else {
-        lay(left, top);
+        flush(left, top);
         const half = big - 1;
-        // (The colour squares' sixty-four, where each stands for a row or the whole.)
+        // (The colour squares' sixty-four, where each stands for a row or the whole; and the light's.)
+        const cx = kb === FULL || kr === FULL ? 7 : 0;
+        const cy = kb || kr ? 7 : 0;
         const bx = kb === FULL ? 7 : 0;
         const by = kb ? 7 : 0;
         const rx = kr === FULL ? 7 : 0;
         const ry = kr ? 7 : 0;
-        for (let i = 0; i < light.length; i++) {
-          const x0 = (i & half) * 8;
-          const y0 = (i >> half) * half * 8;
-          const L = light[i];
-          const lx = lit[i] === FULL ? 7 : 0;
-          const ly = lit[i] ? 7 : 0;
-          for (let y = 0; y < 8; y++) {
-            let at = (top + y0 + y) * width + left + x0;
-            const cy = (y0 + y) >> half;
-            const rowL = (y & ly) * 8;
-            const rowB = (cy & by) * 8;
-            const rowR = (cy & ry) * 8;
-            if (!lx && !bx && !rx) {
-              const c = mix(L[rowL], cb[rowB], cr[rowR]);
-              px[at] = px[at + 1] = px[at + 2] = px[at + 3] = px[at + 4] = px[at + 5] = px[at + 6] = px[at + 7] = c;
-              continue;
-            }
-            let wasL = -1;
-            let wasB = -1;
-            let wasR = -1;
-            let c = 0;
-            for (let x = 0; x < 8; x++) {
-              const cx = (x0 + x) >> half;
-              const l = L[rowL + (x & lx)];
-              const b = cb[rowB + (cx & bx)];
-              const r = cr[rowR + (cx & rx)];
-              if (l !== wasL || b !== wasB || r !== wasR) c = mix((wasL = l), (wasB = b), (wasR = r));
-              px[at++] = c;
-            }
+        for (let y = 0; y <= cy; y++)
+          for (let x = 0; x <= cx; x++) {
+            const b = cb[(y & by) * 8 + (x & bx)];
+            const r = cr[(y & ry) * 8 + (x & rx)];
+            const i = y * 8 + x;
+            reds[i] = RED[r];
+            greens[i] = green(b, r);
+            blues[i] = BLUE[b];
           }
+        for (let i = 0; i < light.length; i++) {
+          const x = (i & half) * 8;
+          const y = (i >> half) * half * 8;
+          lay(px, (top + y) * width + left + x, width, light[i], lit[i] === FULL ? 1 : 0, lit[i] ? 7 : 0, reds, greens, blues, x >> half, y >> half, cx, cy, half);
         }
       }
       if (++n % 16 === 0) yield;
     }
-    lay(width, top);
+    flush(width, top);
   }
   return { width, height, data };
 }

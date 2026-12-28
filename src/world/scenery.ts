@@ -15,6 +15,7 @@ import { glint, SHINE } from './shine';
 import { snowy } from './snow';
 import { changing } from './changing';
 import type { Coat } from './places';
+import { flat } from './quick';
 
 /** How a map paints what stands on it. */
 interface Paint {
@@ -91,6 +92,10 @@ function material(clear: boolean): THREE.MeshPhongMaterial {
 /** One model's copies: all of them kept here, and the near ones handed to the graphics. */
 /** How near a thing has to be to cast a shadow. */
 const SHADOWS = 34;
+
+/** The last town's streets as they were put together (see `slices`), and what of it went into them: you come back to the same
+    one after everything you do, and it's a good part of the work of raising it. */
+let town: { plan: string; laid: Set<string>; slices: Map<string, THREE.BufferGeometry> } | null = null;
 
 export class Herd {
   readonly mesh: THREE.InstancedMesh;
@@ -250,7 +255,9 @@ function painted(name: string, k: number, p: Paint, team: THREE.Color): { geo: T
     c.setRGB(c.r * (1 - 0.6 * shut), c.g * (1 - 0.58 * shut), c.b * (1 - 0.5 * shut));
     foot[i * 2] = y;
     foot[i * 2 + 1] = p === COATS.ice ? 0.9 : leaf ? 0 : golden ? 0.8 : iron && max - Math.min(c.r, c.g, c.b) < 0.3 * max ? 0.7 : 0;
-    out.set([c.r, c.g, c.b], i * 3);
+    out[i * 3] = c.r;
+    out[i * 3 + 1] = c.g;
+    out[i * 3 + 2] = c.b;
     sum.r += c.r / n;
     sum.g += c.g / n;
     sum.b += c.b / n;
@@ -295,13 +302,9 @@ function fromFile(name: string): THREE.BufferGeometry | null {
   const src = mesh.geometry;
   const plain = (key: string, size: number) => {
     const a = src.getAttribute(key);
-    const f = new Float32Array(a.count * size);
-    for (let i = 0; i < a.count; i++) {
-      f[i * size] = a.getX(i);
-      f[i * size + 1] = a.getY(i);
-      f[i * size + 2] = a.getZ(i);
-      if (size > 3) f[i * size + 3] = a.itemSize > 3 ? a.getW(i) : 1;
-    }
+    if (a.itemSize >= size) return new THREE.BufferAttribute(flat(a, size), size);
+    const [f, has] = [new Float32Array(a.count * size).fill(1), flat(a)];
+    for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) f[i * size + k] = has[i * a.itemSize + k];
     return new THREE.BufferAttribute(f, size);
   };
   const geo = new THREE.BufferGeometry();
@@ -617,7 +620,11 @@ export class Scenery implements Cover {
     const c = new THREE.Color();
     // In town nothing breaks, and there's hardly two buildings alike: they're drawn a slice of the town at a time.
     const slices = new Map<string, THREE.BufferGeometry[]>();
-    for (const { name, side, k, dye, coat, list } of wants.values()) {
+    const plan = arena.dock ? JSON.stringify([own, [...wants].map(([key, { k, list }]) => [key, k, list.map((w) => [w.part, ...w.m.elements])])]) : '';
+    const again = plan && town?.plan === plan ? town : null;
+    const laid = again?.laid ?? new Set<string>();
+    for (const [want, { name, side, k, dye, coat, list }] of wants) {
+      if (again && laid.has(want)) continue;
       const p = coat ? COATS[coat] : own;
       const made = painted(name, k, p, dye ? new THREE.Color(dye) : team[side < 0 ? 0 : side]);
       if (!made) continue;
@@ -627,12 +634,14 @@ export class Scenery implements Cover {
       // (And so nothing's ever a wreck.)
       if (arena.walk && list[0].part === 'wreck') continue;
       if (arena.walk && !name.endsWith('.leaf') && (great || (tall < 1.3 && list.length < 8)) && list.every((w) => w.part !== 'sails')) {
+        laid.add(want);
         for (const w of list) {
           const g = (made.geo.index ? made.geo.toNonIndexed() : made.geo.clone()).applyMatrix4(w.m);
           for (const at of Object.keys(g.attributes)) if (!['position', 'normal', 'color', 'aFoot'].includes(at)) g.deleteAttribute(at);
           const C = g.getAttribute('color');
           const v = 0.9 + 0.2 * (Math.abs(Math.sin(w.x * 12.9898 + w.z * 78.233) * 43758.5453) % 1);
-          for (let i = 0; i < C.count; i++) C.setXYZ(i, C.getX(i) * v, C.getY(i) * v, C.getZ(i) * v);
+          const own = C.array;
+          for (let i = 0; i < own.length; i++) own[i] *= v;
           const key = `${great ? 1 : 0}${Math.floor((Math.atan2(w.x, w.z) / Math.PI + 1) * 4.999)}${Math.hypot(w.x, w.z) > 54 ? 'far' : ''}`;
           slices.set(key, [...(slices.get(key) ?? []), g]);
         }
@@ -667,10 +676,11 @@ export class Scenery implements Cover {
       this.herds.push(herd);
       this.group.add(herd.mesh);
     }
-    for (const [key, list] of slices) {
-      const geo = mergeGeometries(list)!;
+    const streets = again?.slices ?? new Map([...slices].map(([key, list]) => [key, mergeGeometries(list)!]));
+    if (plan && !again) town = { plan, laid, slices: streets };
+    for (const [key, geo] of streets) {
       const herd = new Herd(geo, this.mats[+key[0]], 1, 1e4, key[0] === '1' && !key.endsWith('far')); // (the outer streets are too far off for a shadow to be seen)
-      geo.computeBoundingSphere();
+      if (!geo.boundingSphere) geo.computeBoundingSphere();
       herd.mesh.boundingSphere = geo.boundingSphere!.clone();
       herd.mesh.frustumCulled = true;
       herd.setMatrixAt(0, this.m.identity());

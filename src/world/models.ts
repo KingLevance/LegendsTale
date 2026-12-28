@@ -117,6 +117,9 @@ if (typeof g.TextDecoder === 'undefined') {
 /** The models somebody is waiting for, with a loading screen up. Whatever else is still coming in is coming in behind the
     game. */
 const awaited = new Map<string, number>();
+/** Those being unpacked behind the game, the last asked for at the end: it goes first, and the others wait their turn, so
+    however many are wanted it's one sliver a frame between them. */
+const behind: string[] = [];
 
 /** Unpack a model's picture without holding up the screen: a slice of it at a time, and behind the game only a sliver,
     once a frame (until a loading screen comes up that's waiting for that very one). */
@@ -124,13 +127,18 @@ async function unpacked(jpeg: Uint8Array, name: string): Promise<Picture> {
   const now = () => (globalThis as { performance?: { now?: () => number } }).performance?.now?.() ?? Date.now();
   const work = unpack(jpeg);
   let since = now();
-  for (;;) {
-    const r = work.next();
-    if (r.done) return r.value;
-    const quiet = !awaited.has(name);
-    if (now() - since < (quiet ? 3 : 30)) continue;
-    await new Promise<void>((go) => (quiet ? requestAnimationFrame(() => go()) : setTimeout(go, 0)));
-    since = now();
+  behind.push(name);
+  try {
+    for (;;) {
+      const r = work.next();
+      if (r.done) return r.value;
+      if (now() - since < (awaited.has(name) ? 30 : 3)) continue;
+      do await new Promise<void>((go) => (awaited.has(name) ? setTimeout(go, 0) : requestAnimationFrame(() => go())));
+      while (!awaited.has(name) && behind[behind.length - 1] !== name);
+      since = now();
+    }
+  } finally {
+    behind.splice(behind.lastIndexOf(name), 1);
   }
 }
 
