@@ -18,8 +18,8 @@ const DT = 1 / 60;
 const WHEEL = Object.keys(GREAT) as Element[];
 const loadout: Loadout = { ...GEAR[4].loadout, spells: ['slipstream', 'firebolt', 'mend'] } as Loadout;
 /** You and the boss of a step of the Stair, `far` apart, and nothing else. */
-function meet(at = 10, far = 7, el?: Element) {
-  const h = { ...newGame(1, 'Bot', 'fire').hero, ...GEAR[4], loadout, level: 30, licensed: true } as Hero;
+function meet(at = 10, far = 7, el?: Element, level = 80) {
+  const h = { ...newGame(1, 'Bot', 'fire').hero, ...GEAR[4], loadout, level, licensed: true } as Hero;
   const stats = battleStats(h);
   const sim = makeBattleSim(STAIR, 5, stats, null, null, at);
   const p = sim.player;
@@ -176,6 +176,23 @@ describe('a boss’s great spell', () => {
     expect(r.sec).toBeCloseTo(cutDef(id)!.dur / (pace * (cutDef(id)!.speed ?? 1)), 0);
     expect(r.u.state).not.toBe('dead');
     expect(r.u.hp).toBeGreaterThan(0);
+  });
+  it('hits for as much as they’re up to, whoever you are, and that’s the end of anybody who wasn’t ready', () => {
+    const took = [100, 80, 10].map((level) => {
+      const f = meet(20, 7, 'fire', level);
+      f.p.hp = f.stats.maxHp;
+      f.call();
+      let full = 0;
+      f.run(30, {}, () => {
+        full = Math.max(full, f.sim.cut?.foe?.full ?? 0);
+        return f.p.down > 0 || (!!full && !f.sim.cut);
+      });
+      return { full, down: f.p.down > 0 };
+    });
+    expect(took[0].full).toBeGreaterThan(1000);
+    expect(took[1].full).toBeCloseTo(took[0].full, 0);
+    expect(took[2].full).toBeCloseTo(took[0].full, 0);
+    expect([took[0].down, took[2].down]).toEqual([false, true]);
   });
   it('has you, if there was more of it than of you', () => {
     const f = meet();

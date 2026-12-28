@@ -13,7 +13,7 @@ import type { Sim, Unit } from './sim';
 import { felt, floor, ringOut } from './spells';
 
 /** Its school's smaller spells: how wide the ring is, how long after it's drawn the spell begins, and what it's worth (of all the
- *  health you could have). */
+ *  health of somebody who's ready for them: not of yours). */
 interface Small {
   id: SpellId;
   wide: number;
@@ -22,14 +22,14 @@ interface Small {
 }
 const s = (id: SpellId, wide: number, tell: number, worth: number): Small => ({ id, wide, tell, worth });
 export const SMALL: Record<Element, Small[]> = {
-  fire: [s('meteor', 5, 0.5, 0.13), s('hellgate', 4.6, 0.75, 0.12)],
-  frost: [s('blizzard', 5.2, 0.8, 0.12), s('frozencoffin', 3.6, 0.8, 0.12)],
-  storm: [s('judgment', 4.4, 0.6, 0.13), s('tempestorb', 4.8, 0.7, 0.11)],
-  arcane: [s('singularity', 4.8, 0.7, 0.12), s('thousandblades', 4.8, 0.6, 0.12)],
-  earth: [s('titansthrow', 4.8, 0.4, 0.13), s('quicksand', 5.2, 0.5, 0.12)],
-  wind: [s('downburst', 5, 0.7, 0.12), s('cyclone', 4.6, 0.8, 0.11)],
-  shadow: [s('reaperstoll', 4.8, 0.7, 0.12), s('eclipse', 5.2, 0.5, 0.13)],
-  light: [s('dawnlances', 4.8, 0.7, 0.12), s('starfall', 5.4, 0.6, 0.13)],
+  fire: [s('meteor', 5, 0.5, 0.35), s('hellgate', 4.6, 0.75, 0.32)],
+  frost: [s('blizzard', 5.2, 0.8, 0.32), s('frozencoffin', 3.6, 0.8, 0.32)],
+  storm: [s('judgment', 4.4, 0.6, 0.35), s('tempestorb', 4.8, 0.7, 0.3)],
+  arcane: [s('singularity', 4.8, 0.7, 0.32), s('thousandblades', 4.8, 0.6, 0.32)],
+  earth: [s('titansthrow', 4.8, 0.4, 0.35), s('quicksand', 5.2, 0.5, 0.32)],
+  wind: [s('downburst', 5, 0.7, 0.32), s('cyclone', 4.6, 0.8, 0.3)],
+  shadow: [s('reaperstoll', 4.8, 0.7, 0.32), s('eclipse', 5.2, 0.5, 0.35)],
+  light: [s('dawnlances', 4.8, 0.7, 0.32), s('starfall', 5.4, 0.6, 0.35)],
 };
 /** Its great one: the scene, what it's called, and how fast it's played (it's you that's waiting for it to be over). */
 export interface Great {
@@ -39,14 +39,14 @@ export interface Great {
   worth: number;
 }
 export const GREAT: Record<Element, Great> = {
-  fire: { id: 'sunfall', name: 'Sunfall', pace: 0.85, worth: 0.28 },
-  frost: { id: 'tidewyrm', name: SPELLS.tidewyrm.name, pace: 1.3, worth: 0.3 },
-  storm: { id: 'thunderfang', name: SPELLS.thunderfang.name, pace: 1.1, worth: 0.28 },
-  arcane: { id: 'hundredpalms', name: SPELLS.hundredpalms.name, pace: 1.1, worth: 0.28 },
-  earth: { id: 'gravemoon', name: SPELLS.gravemoon.name, pace: 1.4, worth: 0.32 },
-  wind: { id: 'stillwind', name: SPELLS.stillwind.name, pace: 1.1, worth: 0.28 },
-  shadow: { id: 'blackpyre', name: SPELLS.blackpyre.name, pace: 1.15, worth: 0.3 },
-  light: { id: 'heavenpiercer', name: 'Heavenpiercer', pace: 1.1, worth: 0.28 },
+  fire: { id: 'sunfall', name: 'Sunfall', pace: 0.85, worth: 0.8 },
+  frost: { id: 'tidewyrm', name: SPELLS.tidewyrm.name, pace: 1.3, worth: 0.85 },
+  storm: { id: 'thunderfang', name: SPELLS.thunderfang.name, pace: 1.1, worth: 0.8 },
+  arcane: { id: 'hundredpalms', name: SPELLS.hundredpalms.name, pace: 1.1, worth: 0.8 },
+  earth: { id: 'gravemoon', name: SPELLS.gravemoon.name, pace: 1.4, worth: 0.91 },
+  wind: { id: 'stillwind', name: SPELLS.stillwind.name, pace: 1.1, worth: 0.8 },
+  shadow: { id: 'blackpyre', name: SPELLS.blackpyre.name, pace: 1.15, worth: 0.85 },
+  light: { id: 'heavenpiercer', name: 'Heavenpiercer', pace: 1.1, worth: 0.8 },
 };
 
 /** How long they take to call one, how wide its ring is, and how much of their health it takes to stop them. */
@@ -79,7 +79,7 @@ export const makeCast = (el: Element): FoeCast => ({ el, stage: 'none', t: 0, wa
 export const knows = (tier: number, step?: number) => (step !== undefined ? (step < 4 ? 0 : step < 8 ? 1 : step < 20 ? 2 : 3) : tier < 2 ? 0 : tier < 3 ? 1 : tier < 4 ? 2 : 3);
 
 export interface CastKit {
-  /** One of the smaller ones, from their side. `worth`: a share of all the health you could have. */
+  /** One of the smaller ones, from their side. `worth`: a share of all the health of somebody who's ready for them. */
   spell(id: SpellId, x: number, z: number, wide: number, worth: number): void;
   /** You're in it. */
   great(g: Great): void;

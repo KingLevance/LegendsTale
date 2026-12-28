@@ -28,7 +28,7 @@ import { command, Order, station } from './command';
 import { EXAM_RING, EXAM_START, Exam, ExamKit, fell as examFell, makeExam, ROOK_START, SPEAKER, stageOf, stepExam, warn } from './exam';
 import { makeArb, stepArb, strikeArb } from './arbiter';
 import { calmKing, dashless, floorOfKing, type King, KING_LIVES, kingFights, type KingKit, makeKing, stepKing, strikeKing } from './king';
-import { boosted, type Climb, type ClimbKit, hardAt, makeClimb, resumed, STAIR_R, stepClimb, wonSteps } from './climb';
+import { boosted, type Climb, type ClimbKit, hardAt, makeClimb, meantFor, resumed, STAIR_R, stepClimb, wonSteps } from './climb';
 import { pullFrom } from '../engine/feather';
 import { type FeatherPost, makePost, stepPost } from './featherpost';
 import { LAIR_NEAR, makeHunt, say, shielders, stepHunt, strikeHunt, talkHunt, type Hunt } from './hunt';
@@ -3081,10 +3081,17 @@ function stepSlip(sim: Sim, stats: BattleStats, dt: number) {
   for (const u of sim.units) if (u.team === 1 && u.target === 'player' && u.state === 'windup' && u.timer < 0.12 && u.stun <= 0 && !u.def.ranged && Math.hypot(u.x - p.x, u.z - p.z) < u.def.range + 0.8) return slipBy(sim, u, u);
 }
 
-/** What one of the great ones' own magic takes off you, `share` of all your health: as their other blows do (see `stepHunt`'s kit). */
-const foeWorth = (sim: Sim, stats: BattleStats, share: number) => {
+/** What one of the great ones' own magic hits for: `share` of all the health of somebody who's ready for them, whoever it is that's come. It's as
+    strong as they are, and there's no most to it: come up short of that, or hurt already, and it's the end of you. */
+const foeWorth = (sim: Sim, share: number) => {
   const b = sim.battle!;
-  return b.climb ? (b.climb.worn?.own ?? stats).maxHp * share * (b.hunt?.harm ?? 1) + Math.min(stats.ward, b.hunt?.ward ?? 0) : sting(stats, b.contract.tier, share);
+  const n = b.hunt?.stair;
+  if (b.climb && n) {
+    const m = meantFor(n);
+    return m.maxHp * share * (1 + 0.15 * Math.min(1, n / 60)) + m.ward;
+  }
+  const i = Math.min(b.contract.tier, PAR_HEALTH.length) - 1;
+  return PAR_HEALTH[i] * share + PAR_WARD[i];
 };
 
 /** One of their smaller spells, begun: the same script as yours, from where they are. */
@@ -3115,8 +3122,7 @@ function beginFoeCut(sim: Sim, by: Unit, el: Element, g: Great, stats: BattleSta
   const you = standIn(p, by, stats.maxHp);
   const yaw = Math.atan2(p.x - by.x, p.z - by.z);
   const look = { element: el, color: ELEMENT_COLOR_OF[el], core: CORE_OF[el], px: by.x, py: by.y, pz: by.z, yaw, ax: p.x, ay: p.y, az: p.z, dur: def.dur };
-  // (Never all of you, if you'd all of it: there's no doing anything about it once it's begun.)
-  const full = Math.min(0.7 * stats.maxHp, foeWorth(sim, stats, g.worth) * (1 - (stats.guard ?? 0)) * borne(by.element, stats.form));
+  const full = Math.max(1, foeWorth(sim, g.worth) * (1 - (stats.guard ?? 0)) - stats.ward) * borne(by.element, stats.form);
   const small = Math.min(1, FOE_TALL / by.def.scale);
   sim.cut = blankCut(sim.nextId++, {
     ...look, id: g.id, name: g.name, spell: true, pace: (def.speed ?? 1) * g.pace, ph: HERO_HEIGHT * by.def.scale * small, victims: [caughtIn(you, full, false)], swept: true,
@@ -3888,8 +3894,7 @@ function theirAct(sim: Sim, yours: ActKit, a: Act, stats: BattleStats, dt: numbe
     const share = Math.min(part, 1 - f.took);
     if (share < 0.004 || p.safe > 0 || !inIt()) return;
     if (!p.slip) f.took += share;
-    // (And never more than half of you, all told.)
-    damagePlayer(sim, Math.min(foeWorth(sim, stats, f.worth), 0.5 * stats.maxHp) * share, stats, { x: by.x, z: by.z }, by);
+    damagePlayer(sim, foeWorth(sim, f.worth) * share, stats, { x: by.x, z: by.z }, by);
   };
   const held = (sec: number) => {
     if (inIt() && p.safe <= 0 && !p.slip && !p.travel) p.bound = Math.max(p.bound ?? 0, Math.min(sec, 0.9));
