@@ -266,7 +266,7 @@ export type PropKind =
   // The moon, `r` across the middle, turned by `m`, cracked by `k`.
   | 'silvermoon'
   // (props19.ts.) Black fire, alight only along its edges, standing on (x,y,z): `r` wide, `h` tall, drawn up thin by `k`;
-  // `m`: which one it is.
+  // `m`: which one it is; `nx`: off the ground, and closed underneath (0..1).
   | 'blackfire'
   // A field of it, out to `r` round (x,y,z): `h` of the way there (0..1), drawn up thin by `k`; `m`: how it's strewn;
   // `ny`: how big each is.

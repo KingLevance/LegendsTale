@@ -138,6 +138,7 @@ function blackpyre() {
     b.h = lerp(0.8, 3.4, k);
     b.k = 0.3;
     b.m = 1;
+    b.nx = seg(BP.toss, BP.toss + 0.15);
     const w = propTo(2, 'wire', bx, by, bz, x, y, z, lerp(0.1, 0.5, k), 1, PYRE);
     w.h = 0;
     w.k = 0.6;
@@ -196,10 +197,12 @@ function blackpyre() {
       if (i > 9) return;
       const lit_ = easeOut(seg(BP.land + 0.25 + 0.06 * i, BP.land + 0.75 + 0.06 * i));
       const rise = v.big ? 0 : sm(seg(BP.up, BP.up + 1.1));
-      const f = prop(8 + i, 'blackfire', vx(v), lerp(ground(v.hx, v.hz), v.y - 1.6, rise), vz(v), (v.big ? 2.6 : 1.25) * lit_, 1 - drawn, PYRE);
+      const off = v.big ? 0 : sm(seg(BP.up, BP.up + 0.4));
+      const f = prop(8 + i, 'blackfire', vx(v), lerp(ground(v.hx, v.hz), v.y - 0.5, off), vz(v), (v.big ? 2.6 : 1.25) * lit_, 1 - drawn, PYRE);
       f.h = (v.big ? 7 : 3.4) * lit_ * (1 + 0.5 * rise);
       f.k = 0;
       f.m = i + 3;
+      f.nx = off; // (off the ground: it's got an underside)
     });
   }
   if (on(BP.land)) {

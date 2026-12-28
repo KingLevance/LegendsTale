@@ -105,7 +105,7 @@ void main() {
 /** One flame, `r` wide and `h` tall; or a field of them, out to `r`, `h` of the way across it. */
 function fire(n: number): Look {
   const field = n > 1;
-  const uniforms = { uT: { value: 0 }, uA: { value: 1 }, uPull: { value: 0 }, uTo: { value: 1 }, uCam: { value: new THREE.Vector3() }, uC: { value: new THREE.Color() } };
+  const uniforms = { uT: { value: 0 }, uA: { value: 1 }, uPull: { value: 0 }, uLoose: { value: 0 }, uTo: { value: 1 }, uCam: { value: new THREE.Vector3() }, uC: { value: new THREE.Color() } };
   const mat = new THREE.ShaderMaterial({
     ...LAID,
     uniforms,
@@ -129,7 +129,7 @@ void main() {
     fragmentShader: `
 varying vec2 vUv;
 varying vec4 vAs;
-uniform float uT, uA, uPull;
+uniform float uT, uA, uPull, uLoose;
 uniform vec3 uC;
 #define TONGUES ${field ? 3 : 5}
 #define LICKS ${field ? 1 : 3}
@@ -167,6 +167,19 @@ void main() {
     o.x += o.y * 0.7 * sin(T * 2.0 + h * 9.0);
     f = max(f, 0.075 * sin(3.14159 * min(1.0, at * 1.15)) * (0.6 + 0.6 * h) - length(vec2(o.x * (1.0 + 5.0 * max(0.0, o.y)), o.y * 0.5)));
   }
+  // (Up in the air there's no ground for it to come out of: it closes underneath, in points that trail and flicker as the top
+  // does.)
+  if (uLoose > 0.0) {
+    float hem = 0.0;
+    for (int i = 0; i < 4; i++) {
+      float n = float(i), c1 = -0.6 + 0.4 * n + 0.09 * sin(T * 1.9 + n * 2.6 + s);
+      float long1 = 0.2 + 0.1 * hash(vec2(s + n, 8.0)) + 0.07 * sin(T * (2.6 + 0.3 * n) + n * 1.7 + s);
+      hem = max(hem, long1 * exp(-pow((x - c1 - 0.25 * (0.3 - y) * sin(T * 2.3 + n + s)) / 0.17, 2.0)));
+    }
+    float under1 = (y - 0.36 - 0.16 * x * x + hem) * 0.62;
+    float k = clamp(0.5 + 0.5 * (under1 - f) / 0.12, 0.0, 1.0);
+    f = mix(f, mix(under1, f, k) - 0.12 * k * (1.0 - k), uLoose);
+  }
   f -= (1.0 - vAs.w) * 0.5;
   float px = fwidth(f); // (Asked before anything's thrown away: after that there's no telling.)
   if (f < -0.2) discard;
@@ -182,7 +195,7 @@ void main() {
   float fold = noise(vec2(x * 2.4 + s + 0.5 * sin(y * 5.0 - T * 2.0), y * 2.6 - T * 1.6), 4096.0);
   vec3 col = vec3(0.016, 0.005, 0.032) + uC * (rim * 0.95 + 0.34 * smoothstep(0.42, 0.85, fold) * (1.0 - 0.6 * y));
   col = mix(col, mix(uC, vec3(1.0), 0.72), line * 0.9);
-  col += uC * 0.35 * exp(-y * max(12.0, vAs.y * 1.8));
+  col += uC * 0.35 * exp(-y * max(12.0, vAs.y * 1.8)) * (1.0 - uLoose);
   float al = uA * smoothstep(0.0, 0.012 + px, f) * smoothstep(0.0, 0.05, y);
   // (Under the soft edge of it there's the same light as there is outside: no dark seam between the two.)
   float under = uA * 0.6 * smoothstep(0.0, 0.08, y) * smoothstep(1.0, 0.9, y);
@@ -212,6 +225,7 @@ void main() {
       uniforms.uT.value = t;
       uniforms.uA.value = pr.a;
       uniforms.uPull.value = pr.k;
+      uniforms.uLoose.value = field ? 0 : pr.nx;
       uniforms.uCam.value.copy(camera.position);
       screen(uniforms.uC, pr.color);
       if (!field) {
