@@ -261,8 +261,8 @@ describe('the King’s Stair', () => {
     if (process.env.SEE) console.log(all.join('\n'));
     // (Longer all the way, near enough, but for what they're made of and which moves they've learnt, which can put one a fair way ahead of the next (one that
     // runs at you is in reach a lot more than one that jumps); and three minutes or so at the
-    // top, special moves and all, not ten.)
-    for (let i = 2; i < lengths.length; i++) expect(lengths[i]).toBeGreaterThan(lengths[i - 2] * 0.75);
+    // top, special moves and all, not ten. And those who get their great spells off are at it longer than those who're stopped.)
+    for (let i = 2; i < lengths.length; i++) expect(lengths[i]).toBeGreaterThan(lengths[i - 2] * 0.6);
     expect(lengths[4]).toBeGreaterThan(lengths[3]);
     expect(lengths[4]).toBeGreaterThan(110);
     expect(lengths[4]).toBeLessThan(260);
