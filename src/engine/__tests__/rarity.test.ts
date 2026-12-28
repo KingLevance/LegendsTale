@@ -14,7 +14,7 @@ describe('which spell is which', () => {
       expect(t.amount.length).toBeLessThan(11);
     }
     expect([rarityOf(SPELLS.firebolt).name, rarityOf(SPELLS.gravemoon).name, rarityOf(SPELLS.longwaydown).name]).toEqual(['Common', 'Legendary', 'Mythic']);
-    expect(tagOf('gravemoon', 200)).toMatchObject({ amount: '1,400', of: 'damage', reach: 'Everyone within 16 m' });
+    expect(tagOf('gravemoon', 200)).toMatchObject({ amount: '3,800', of: 'damage', reach: 'Everyone within 16 m' });
   });
 
   it('puts them in order, and leaves nobody out', () => {

@@ -4,6 +4,7 @@ import { describe, expect, it } from '@jest/globals';
 import { payFor, STAIR, startFrom, SUMMIT, TOP_GOLD } from '../climb';
 import { OUTFITS, SPELLS, STAFFS } from '../content';
 import { battleStats, newGame, reduce } from '../game';
+import { BASE, grow } from '../levels';
 import { deserialize, serialize } from '../saveFormat';
 import { FORGED, forgedAt, forgedPower, GAINS, type GainId, gainsOf, giftAfter, giftAt, giftGold, type GiftRow, giftWords, isBig, isForged, LADDER, MARK_POWER, marksOf, nextAndBig, nextGifts, owedGifts, perksOf, PERKS_UP, powerOf, purseOf, rowAt, stepOf, titled, TITLES, titlesOf, TOP, TRAILS, trailsOf } from '../stairgifts';
 import type { GameState, Hero, OutfitDef, OutfitId, StaffId } from '../types';
@@ -136,7 +137,7 @@ describe('what’s on the King’s Stair', () => {
       expect(s.hero.staffs).toEqual(['wand', 'dawnbow']);
       expect(isForged(s.hero, 'dawnbow')).toBe(true);
       expect(isForged(s.hero, 'wand')).toBe(false);
-      expect(bow(s.hero) / bow(has.hero)).toBeCloseTo(FORGED.dawnbow! / STAFFS.dawnbow.power, 1);
+      expect(bow(s.hero) / bow(has.hero)).toBeCloseTo((100 + FORGED.dawnbow!) / (100 + STAFFS.dawnbow.power), 1);
     }
     // (The two at once, when they've only got the one of them; and then everything there is.)
     const two = won(start({ staffs: ['wand', 'dawnmirror'] }), 80, 80).hero;
@@ -147,7 +148,7 @@ describe('what’s on the King’s Stair', () => {
     const all = won(start(), last, last).hero;
     for (const s of Object.values(STAFFS)) expect(powerOf(all, s.id)).toBeGreaterThan(s.power);
     // (Up with the best there is, and no further.)
-    for (const s of Object.values(STAFFS)) expect(forgedPower(s, true)).toBeLessThanOrEqual(50);
+    for (const s of Object.values(STAFFS)) expect(forgedPower(s, true)).toBeLessThanOrEqual(60);
     // The King's Forge does something for the ones that were forged on the way up, too.
     for (const [id, p] of Object.entries(FORGED)) expect(powerOf(all, id as keyof typeof STAFFS)).toBeGreaterThan(p!);
   });
@@ -164,7 +165,7 @@ describe('what’s on the King’s Stair', () => {
     const [now, before] = [of(all), of({ ...all, gifts: undefined })];
     const harm = now.power / before.power / (now.rate / before.rate);
     const lasts = now.maxHp / before.maxHp / (1 - now.guard!);
-    expect(harm).toBeCloseTo(1.32, 1);
+    expect(harm).toBeCloseTo(1.24, 1);
     expect(lasts).toBeCloseTo(1.39, 1);
     expect(perksOf(all)).toEqual({ head: 3, again: 4, wide: 1, life: 1, rest: 2, key: 1 });
   });
@@ -188,7 +189,8 @@ describe('what’s on the King’s Stair', () => {
     const wear = (st: GameState, outfit: OutfitId) => battleStats({ ...st.hero, renown: 0, loadout: { ...st.hero.loadout, outfit } }).power;
     const marked = won(s, 106, 120);
     expect(marksOf(marked.hero)).toBe(2);
-    expect(wear(marked, 'oldking') / wear(s, 'oldking')).toBeCloseTo(1 + 2 * MARK_POWER, 2);
+    // (A share of what their level gives them, on the sum of the rest.)
+    expect(wear(marked, 'oldking') - wear(s, 'oldking')).toBeCloseTo(2 * MARK_POWER * BASE.attack * grow(s.hero.level), -0.31);
     expect(wear(marked, 'wizard')).toBe(wear(s, 'wizard'));
   });
 

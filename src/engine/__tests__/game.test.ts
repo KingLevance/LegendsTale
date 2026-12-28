@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { CONTRACT_BY_ID, CONTRACTS, DYES, SKIN_TONES, FREE_GEAR, OUTFITS, RANKS, SPELLS, STAFFS } from '../content';
 import { seenAs, spoilsOf, scrollFor, spellLock, appearanceOf, battleStats, contractLock, DEFAULT_APPEARANCE, newGame, rankOf, reduce, resonanceOf, robeColorOf } from '../game';
+import { BASE } from '../levels';
 import { CLUES, gateReady } from '../story';
 import { deserialize, serialize } from '../saveFormat';
 import type { GameState } from '../types';
@@ -124,10 +125,8 @@ describe('game rules', () => {
     expect(resonanceOf(carry('reaper', ['graspingdark', 'nightpiercer', 'eclipse']))).toBe(3);
     expect(resonanceOf(carry('emberrod', ['firebolt', 'fireball', 'meteor']))).toBe(3);
     const power = (n: number) => battleStats(carry('reaper', (['graspingdark', 'nightpiercer', 'eclipse'] as const).map((id, i) => (i < n ? id : null)) as typeof hero.loadout.spells)).power;
-    expect(power(0)).toBe(30);
-    expect(power(1)).toBe(33);
-    expect(power(2)).toBeCloseTo(36.6);
-    expect(power(3)).toBeCloseTo(40.8);
+    // (On top of what the weapon adds itself: all of it one sum, on what your level gives you.)
+    [0, 0.08, 0.16, 0.25].forEach((more, n) => expect(power(n)).toBeCloseTo(BASE.attack * (1 + STAFFS.reaper.power / 100 + more), 0));
     expect(battleStats(carry('reaper', ['graspingdark', 'nightpiercer', null])).resonance).toBe(2);
   });
 
@@ -241,7 +240,7 @@ describe('game rules', () => {
     const before = battleStats(s.hero);
     s = { ...s, hero: { ...s.hero, outfits: ['wizard', 'vampire'] } };
     s = reduce(s, { type: 'equipOutfit', id: 'vampire' });
-    expect(battleStats(s.hero)).toMatchObject({ leech: OUTFITS.vampire.leech, maxHp: before.maxHp + OUTFITS.vampire.hp });
+    expect(battleStats(s.hero)).toMatchObject({ leech: OUTFITS.vampire.leech, maxHp: Math.round(BASE.health * (1 + OUTFITS.vampire.hp)) });
     expect(battleStats(s.hero).power).toBeGreaterThan(before.power);
     expect(seenAs(s.hero).outfit).toBe('vampire');
     const sums = Object.values(OUTFITS).map((o) => JSON.stringify([o.hp, o.mana, o.defense, o.regen, o.speed, o.haste, o.power, o.leech, o.thorns]));

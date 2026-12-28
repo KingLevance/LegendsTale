@@ -271,7 +271,7 @@ export function giftWords(g: StairGift): { name: string; kind: string; line: str
   if ('trail' in row) return { name: TRAILS[row.trail].name, kind: 'Trail', line: TRAILS[row.trail].line };
   if (g.kind === 'title') return { name: `“${TITLES[g.id as TitleId].after}”`, kind: 'Title', line: TITLES[g.id as TitleId].line };
   if (g.kind === 'purse') return { name: 'The King’s Purse', kind: 'Gold', line: `${purseOf(g.step).gold.toLocaleString('en-US')} gold, and ${purseOf(g.step).renown.toLocaleString('en-US')} renown.` };
-  return { name: 'The King’s Mark', kind: 'Mark', line: `Everything you’ve won here hits ${Math.round(MARK_POWER * 100)}% harder, for good.` };
+  return { name: 'The King’s Mark', kind: 'Mark', line: `Whatever you’re using that you won here adds ${Math.round(MARK_POWER * 100)}% attack, for good.` };
 }
 /** The first sentence of it. */
 const firstOf = (s: string) => /^.*?[.!?](?= |$)/.exec(s)?.[0] ?? s;
