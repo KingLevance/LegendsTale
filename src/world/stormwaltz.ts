@@ -1,6 +1,6 @@
 /* Stormwaltz: Eye of the Storm coming in on Dancing Tempest (see duets.ts). The wind's in three-time. (moves8.ts has the flower; props36.ts the
    room.) */
-import { act, actOn, apart, camAt, card, chip, crater, crush, dark, each, easeIn, easeOut, fell, finish, flash, fling, frame, ground, impact, key, lerp, light, lines, midY, on, pose, prop, propTo, punch, rnd, seg, seize, shake, showAll, slow, sm, sound, sparks, st, stand, tap, up, vx, vz } from './cutaway';
+import { act, actOn, apart, aside, camAt, card, chip, crater, crush, dark, each, easeIn, easeOut, fell, finish, flash, fling, frame, ground, impact, key, lerp, light, lines, midY, on, pose, prop, propTo, punch, rnd, seg, seize, shake, showAll, slow, sm, sound, sparks, st, stand, tap, up, vx, vz } from './cutaway';
 import { defineMove, hitFx, setBlast, shock } from './moves';
 import { HUNG, stage, THROWN } from './moves8';
 import { type Beat, flow, type Stance } from './stance';
@@ -26,19 +26,25 @@ const SW = {
   end: 11.9,
 };
 const ROOM = 14.5;
-/** Where the caster's left standing. */
+/** Where the caster's left standing, off the line a little; and where they take their bow, clear of what the storm's dug up. */
 const MID = -4.6;
+const OFF = -3;
+const OUT = -10;
 
-const SPUN: Partial<Stance> = { r: [-0.92, 0.25, 0.1], l: [0.92, 0.1, -0.1], rf: [-0.08, -0.98, 0.05], lf: [0.45, -0.45, 0.35], hang: 1 };
-const WELCOME: Partial<Stance> = { drop: 0.1, lean: -0.1, r: [-0.85, 0.35, 0.35], l: [0.85, 0.35, 0.35], rf: [-0.3, 0, 0.15], lf: [0.3, 0, -0.15], nod: -0.15 };
-const LEADS_R: Partial<Stance> = { drop: 0.1, lean: 0.05, tip: 0.1, r: [-0.6, 0.75, 0.35], l: [0.5, 0.05, 0.65], rf: [-0.3, 0, 0.15], lf: [0.3, 0, -0.1], nod: -0.05 };
-const LEADS_L: Partial<Stance> = { ...LEADS_R, tip: -0.1, r: [-0.5, 0.05, 0.65], l: [0.6, 0.75, 0.35] };
-const LEADS_D: Partial<Stance> = { ...LEADS_R, tip: 0, drop: 0.2, r: [-0.35, -0.2, 0.75], l: [0.35, -0.2, 0.75], nod: 0.12 };
-const ASKS: Partial<Stance> = { drop: 0.3, lean: 0.75, r: [-0.75, 0.1, -0.3], l: [0.12, -0.15, 0.85], rf: [-0.2, 0, -0.5], lf: [0.2, 0, 0.35], nod: -0.1 };
-const HOLDS: Partial<Stance> = { drop: 0.02, lean: -0.12, r: [-0.75, 0.55, 0.45], l: [0.45, 0.5, 0.75], rf: [-0.3, 0, 0.25], lf: [0.3, 0.12, -0.35], nod: -0.3 };
-const STOPPED: Partial<Stance> = { drop: 0.25, lean: -0.1, twist: 0.35, r: [-0.8, 0.75, 0.05], l: [0.85, -0.25, 0.3], rf: [-0.35, 0, 0.4], lf: [0.4, 0, -0.5], nod: -0.1, look: -0.2 };
-const SNAPS: Partial<Stance> = { drop: 0.4, lean: 0.3, r: [0.18, 0.05, 0.75], l: [-0.18, 0.05, 0.75], rf: [-0.35, 0, 0.35], lf: [0.4, 0, -0.45], nod: 0.1 };
-const THANKS: Partial<Stance> = { drop: 0.28, lean: 0.85, r: [-0.8, -0.05, -0.35], l: [0.3, -0.2, 0.55], rf: [-0.15, 0, -0.55], lf: [0.2, 0, 0.3], nod: 0.35 };
+// (A fan's as long as an arm, and opens nearly flat: wherever a hand is, its fan's pointed out from there, away from the face and whatever hat's
+// over it. Left to lie as the wrist does, it went through both.)
+const SPUN: Partial<Stance> = { r: [-0.92, 0.25, 0.1], l: [0.92, 0.1, -0.1], rt: [-0.95, 0.2, 0], lt: [0.95, 0.1, 0], rf: [-0.08, -0.98, 0.05], lf: [0.45, -0.45, 0.35], hang: 1 };
+const WELCOME: Partial<Stance> = { drop: 0.1, lean: -0.1, r: [-0.88, 0.22, 0.3], l: [0.88, 0.22, 0.3], rt: [-0.95, 0.25, 0.15], lt: [0.95, 0.25, 0.15], rf: [-0.3, 0, 0.15], lf: [0.3, 0, -0.15], nod: -0.15 };
+const LEADS_R: Partial<Stance> = { drop: 0.1, lean: 0.05, tip: 0.1, r: [-0.85, 0.5, 0.25], l: [0.6, 0, 0.6], rt: [-0.9, 0.4, 0.1], lt: [0.9, 0.05, 0.4], rf: [-0.3, 0, 0.15], lf: [0.3, 0, -0.1], nod: -0.05 };
+const LEADS_L: Partial<Stance> = { ...LEADS_R, tip: -0.1, r: [-0.6, 0, 0.6], l: [0.85, 0.5, 0.25], rt: [-0.9, 0.05, 0.4], lt: [0.9, 0.4, 0.1] };
+const LEADS_D: Partial<Stance> = { ...LEADS_R, tip: 0, drop: 0.2, r: [-0.5, -0.25, 0.7], l: [0.5, -0.25, 0.7], rt: [-0.85, -0.1, 0.5], lt: [0.85, -0.1, 0.5], nod: 0.12 };
+const ASKS: Partial<Stance> = { drop: 0.3, lean: 0.6, r: [-0.75, 0.1, -0.3], l: [0.2, -0.2, 0.85], rt: [-0.9, 0, -0.4], lt: [0.35, -0.15, 0.9], rf: [-0.2, 0, -0.5], lf: [0.2, 0, 0.35], nod: -0.1 };
+const HOLDS: Partial<Stance> = { drop: 0.02, lean: -0.12, r: [-0.85, 0.4, 0.35], l: [0.5, 0.4, 0.75], rt: [-0.95, 0.2, 0.2], lt: [0.7, 0.25, 0.65], rf: [-0.3, 0, 0.25], lf: [0.3, 0.12, -0.35], nod: -0.3 };
+const STOPPED: Partial<Stance> = { drop: 0.25, lean: -0.1, twist: 0.35, r: [-0.88, 0.5, 0.05], l: [0.85, -0.3, 0.3], rt: [-0.9, 0.42, 0], lt: [0.92, -0.35, 0.15], rf: [-0.35, 0, 0.4], lf: [0.4, 0, -0.5], nod: -0.1, look: -0.2 };
+/** The one brought down flat on the other, out in front and well under the chin. */
+const SNAPS: Partial<Stance> = { drop: 0.4, lean: 0.22, r: [0.16, -0.42, 0.74], l: [-0.16, -0.36, 0.74], rt: [-0.2, -0.5, 0.84], lt: [0.2, -0.45, 0.86], rk: [1, 0, 0], lk: [1, 0, 0], rf: [-0.35, 0, 0.35], lf: [0.4, 0, -0.45], nod: 0.02 };
+/** Down, one foot behind; the arms go out and back, and the face stays up to be seen. */
+const THANKS: Partial<Stance> = { drop: 0.42, lean: 0.4, r: [-0.88, -0.08, -0.15], l: [0.88, -0.08, -0.15], rt: [-0.97, 0.05, -0.2], lt: [0.97, 0.05, -0.2], rf: [-0.1, 0, -0.55], lf: [0.18, 0, 0.25], nod: -0.12 };
 /** Two of them, a hand on a shoulder and the other hand out: who leads, and who doesn't. */
 const HAND_A: Partial<Stance> = { drop: 0.05, lean: -0.05, r: [-0.75, 0.3, 0.45], l: [0.2, 0.05, 0.7], rf: [-0.28, 0, 0.3], lf: [0.28, 0, -0.25], nod: -0.1 };
 const HAND_B: Partial<Stance> = { drop: 0.05, lean: -0.1, r: [-0.15, 0.2, 0.68], l: [0.75, 0.3, 0.45], rf: [-0.28, 0, -0.25], lf: [0.28, 0, 0.3], nod: -0.25, look: 0.35 };
@@ -65,7 +71,10 @@ function stormwaltz() {
   const floor = c.mem[1];
   dark(t < SW.blow ? 0.82 : 0.82 * (1 - sm(seg(SW.blow + 0.1, SW.thanks))), NIGHT);
   if (t < SW.end - 0.3) apart();
-  showAll();
+  // (The last of it's the caster's: nobody at their shoulder with an axe as big as they are.)
+  const bows = t >= SW.thanks - 0.4;
+  if (bows) aside();
+  else showAll();
   slow(t < SW.blow ? 0.03 : 0.8);
   if (on(0)) act('Idle', SW.end, true);
 
@@ -151,10 +160,12 @@ function stormwaltz() {
   const with1 = { x: pair.x - (Math.sin(facing) * apart1) / 2, z: pair.z - (Math.cos(facing) * apart1) / 2 };
   const own1 = { x: PX(t < SW.room ? 0 : lerp(0, HOME, sm(seg(SW.room - 0.1, SW.one)))), z: PZ(t < SW.room ? 0 : lerp(0, HOME, sm(seg(SW.room - 0.1, SW.one)))) };
   const to = sm(seg(SW.ask - 0.35, SW.ask)) * (1 - sm(seg(SW.stop - 0.2, SW.stop + 0.1)));
-  const mid = { x: PX(MID), z: PZ(MID) };
+  // (Moved while there's nothing to be seen for the light, and not with the lens on them.)
+  const left = t < SW.blow + 0.03 ? MID : OUT;
+  const mid = { x: PX(left, OFF), z: PZ(left, OFF) };
   const [x0, z0] = t < SW.stop - 0.25 ? [lerp(own1.x, with1.x, to), lerp(own1.z, with1.z, to)] : [lerp(mid.x, with1.x, to), lerp(mid.z, with1.z, to)];
   const spun = t < SW.room ? 9 * (1 - seg(0, SW.room)) ** 2 : 0;
-  const out = t > SW.blow + 0.3 ? Math.PI * sm(seg(SW.blow + 0.5, SW.blow + 0.95)) : 0;
+  const out = t > SW.blow + 0.3 ? (Math.PI - 0.38) * sm(seg(SW.blow + 0.5, SW.blow + 0.95)) : 0;
   const lifted = lerp(5.2 + g0 - floor, 0, sm(seg(0, SW.room))) + 1.7 * wild * (1 - sm(seg(SW.stop - 0.15, SW.stop + 0.1)));
   const under = t < SW.blow ? floor : lerp(floor, ground(x0, z0), sm(seg(SW.blow + 0.1, SW.blow + 0.7)));
   stand(x0, z0, (dancing ? facing : c.yaw) + spun + out, Math.max(0, under + lifted - ground(x0, z0)));
@@ -332,17 +343,18 @@ function stormwaltz() {
     key(4, '#eafff6', 34);
   } else if (t < SW.blow - 0.02) {
     const k = seg(SW.stop, SW.blow);
-    const o = eye(MID + lerp(3.4, 2.7, k), lerp(-1.4, -1, k), floor - g0 + 1.3, 0.7);
+    const o = eye(MID + lerp(3.9, 3.3, k), OFF + lerp(-1.5, -1.1, k), floor - g0 + 1.4, 0.7);
     camAt(o.x, o.y, o.z, p.x, up(0.6), p.z, 0, 0.03);
     key(3.2, '#eafff6', 7);
-  } else if (t < SW.thanks - 0.4) {
+  } else if (!bows) {
     const k = easeOut(seg(SW.blow, SW.thanks - 0.4));
     const o = eye(-20 - 6 * k, 13 + 4 * k, 2.6 + 0.6 * k, 1.4);
     camAt(o.x, o.y, o.z, PX(-0.5), g0 + lerp(6, 15, k), PZ(-0.5), 24, 0.03);
     key(2.6, '#eafff6', 34);
   } else {
     const k = sm(seg(SW.thanks - 0.4, SW.end));
-    const o = eye(MID - lerp(4.2, 3.4, k), lerp(1.3, 0.6, k), ground(p.x, p.z) - g0 + 1.4, 0.8);
+    // (Up at the face, whatever's on top of it: from no higher than the chin.)
+    const o = eye(OUT - lerp(4.4, 3.7, k), OFF + lerp(1.9, 1.5, k), ground(p.x, p.z) - g0 + 1.25, 0.8);
     camAt(o.x, o.y, o.z, p.x, up(0.56), p.z, 0, 0.01);
     key(3, '#fff2f6', 8);
   }

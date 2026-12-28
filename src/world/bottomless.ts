@@ -1,9 +1,9 @@
-/* Bottomless: Singularity coming in on Starbreaker (see duets.ts). A hole overhead, and the same hole underfoot. (moves2.ts has the star; props36.ts
+/* Bottomless: Singularity coming in on Starbreaker (see duets.ts). The star falls in on itself, and there's a hole; and the same hole underfoot. (moves2.ts has the star; props36.ts
    what's seen down it.) */
-import { act, actOn, apart, bareHands, camAt, card, chip, crater, crush, dark, each, easeIn, easeOut, fell, finish, flash, fling, frame, grip, ground, GUN_SIDE, impact, key, lerp, light, lines, midY, on, pose, prop, propTo, punch, rnd, seg, seize, shake, showAll, slow, sm, sound, sparks, st, stand, streak, tap, up, vx, vz } from './cutaway';
+import { act, actOn, apart, aside, bareHands, camAt, card, chip, crater, crush, dark, each, easeIn, easeOut, fell, finish, flash, fling, frame, grip, ground, GUN_SIDE, impact, key, lerp, light, lines, midY, on, pose, prop, propTo, punch, rnd, seg, seize, shake, showAll, slow, sm, sound, sparks, st, stand, streak, tap, up, vx, vz } from './cutaway';
 import { defineMove, hitFx, setBlast, shock } from './moves';
-import { felt, heave } from './moves2';
-import { CRANED, HUNG, stage, THROWN } from './moves8';
+import { BENEATH, felt, heave, STAR_UP } from './moves2';
+import { CRANED, HUNG, stage, THROWN, WARY } from './moves8';
 import { type Beat, flow, type Stance } from './stance';
 
 const TAU = Math.PI * 2;
@@ -12,9 +12,10 @@ const AETHER = '#7fc4ff';
 const VIOLET = '#a98bff';
 
 const BL = {
-  pinch: 0.55, // the star, out
-  sky: 0.95, // a hole up there
-  under: 1.3, // and one down here
+  dim: 0.12, // the star starts in on itself
+  pinch: 0.55, // and that's all of it, and all of them
+  sky: 0.8, // a hole up there, where it was
+  under: 1.2, // and one down here
   fall: 1.5,
   watch: 2.35,
   down: 3.25, // (the view from the top)
@@ -33,11 +34,16 @@ const TOP = 15;
 const R = 5.8;
 
 const STOOD: Partial<Stance> = { drop: 0.06, lean: -0.02, r: [-0.42, -0.3, 0.3], l: [0.42, -0.3, 0.3], rp: 0.6, lp: 0.6, rf: [-0.32, 0, 0.05], lf: [0.32, 0, -0.05] };
+/** A hand up to it, as if it were there to be had; and shut; and brought down. */
+const REACHES: Partial<Stance> = { drop: 0.06, lean: -0.12, r: [-0.28, 0.72, 0.62], l: [0.45, -0.7, 0.1], lp: 0.6, rf: [-0.34, 0, 0.2], lf: [0.34, 0, -0.25], nod: -0.5 };
+const TAKES: Partial<Stance> = { ...REACHES, r: [-0.3, 0.55, 0.42], nod: -0.45 };
+const BRINGS: Partial<Stance> = { drop: 0.3, lean: 0.25, r: [-0.36, -0.45, 0.62], l: [0.55, -0.4, -0.2], lp: 0.6, rf: [-0.4, 0, 0.3], lf: [0.4, 0, -0.35], nod: 0.05 };
 const SNAPS: Partial<Stance> = { drop: 0.05, lean: -0.05, r: [-0.34, 0.42, 0.62], l: [0.42, -0.3, 0.3], lp: 0.6, rf: [-0.32, 0, 0.05], lf: [0.32, 0, -0.05], nod: 0.05 };
 const SNAPPED: Partial<Stance> = { ...SNAPS, r: [-0.46, 0.2, 0.7], nod: 0.14 };
 
 /**
- * Bottomless. The star goes out, like a pinched candle; and there's a hole in the sky; and under it another, in the ground, and it's the
+ * Bottomless. The caster puts a hand up to the star, over there above everybody, and shuts it; and the star falls in on itself, with all of them
+ * that were on it, till it's a hole in the sky. The hand comes down; and under it there's another, in the ground, and it's the
  * same one. Everybody falls into the one and out of the other, and into the one. The caster watches them go by, up and down,
  * up and down, quicker and quicker. Then puts a shell down there with them. It comes round, and round; it's all one
  * light. A snap of the fingers, and there's only ground there. That's everybody. No: one more.
@@ -46,7 +52,8 @@ function bottomless() {
   const { c, t, sx, cz, PX, PZ, g0, eye, from, n, tick } = stage();
   c.color = VIOLET;
   c.core = '#fff3cf';
-  const AT = t < BL.pinch + 0.12 ? Math.min(from - 4.4, -13) : -10.5;
+  // (Just where the shot left them; and nearer, once there's something to be near to.)
+  const AT = t < BL.watch - 0.1 ? from - 4.4 : -10.5;
   if (c.mem[1] === undefined) {
     let y = g0;
     for (let i = 0; i < 16; i++) y = Math.max(y, ground(PX(Math.cos((i / 16) * TAU) * (i % 2 ? R : R * 0.55), Math.sin((i / 16) * TAU) * (i % 2 ? R : R * 0.55)), PZ(Math.cos((i / 16) * TAU) * (i % 2 ? R : R * 0.55), Math.sin((i / 16) * TAU) * (i % 2 ? R : R * 0.55))));
@@ -57,7 +64,8 @@ function bottomless() {
   const H = c.mem[1] + TOP - y0;
   dark(t < BL.blow ? 0.8 : 0.42 * (1 - sm(seg(BL.shut - 0.1, BL.end - 0.05))), '#080618');
   if (t < BL.end - 0.3) apart();
-  showAll();
+  if (t < BL.late + 0.55) showAll();
+  else aside();
   // (Let what the hole threw up come down again.)
   slow(t < BL.blow ? (t > BL.under && t < BL.under + 1.5 ? 0.9 : 0.03) : 0.75);
 
@@ -69,30 +77,46 @@ function bottomless() {
 
   // ---- The caster: nothing to do but watch.
   stand(PX(AT), PZ(AT));
-  const armed = t > BL.aim - 0.05 && t < BL.light + 0.3;
-  if (on(0)) act('Idle', BL.aim, true);
+  const armed = t < BL.dim || (t > BL.aim - 0.05 && t < BL.light + 0.3);
+  if (on(0)) act('2H_Ranged_Aiming', BL.dim, true);
+  if (on(BL.dim)) act('Idle', BL.aim, true);
   if (on(BL.aim - 0.05)) act('2H_Ranged_Aiming', BL.fire - BL.aim + 0.05, true);
   if (on(BL.fire)) act('2H_Ranged_Shoot', 1, true);
   if (on(BL.light + 0.3)) act('Idle', BL.end, true);
   if (!armed) {
     bareHands();
-    const line: Beat[] = [[0, { ...STOOD, nod: -0.4 }], [BL.sky, { ...STOOD, nod: -0.5 }], [BL.under, { ...STOOD, nod: 0.1 }], [BL.watch - 0.3, STOOD]];
+    const line: Beat[] = [[BL.dim, { ...STOOD, nod: -0.4 }], [BL.dim + 0.16, REACHES], [BL.pinch - 0.1, REACHES], [BL.pinch, TAKES], [BL.under - 0.16, TAKES], [BL.under, BRINGS], [BL.fall + 0.1, BRINGS], [BL.watch - 0.3, STOOD]];
     pose(t < BL.watch - 0.3 ? flow(t, line) : t < BL.aim ? { ...flow(0, [[0, STOOD]]), nod: -0.42 + 0.85 * ((fell1(t) / H) % 1) } : flow(t, [[BL.light + 0.3, STOOD], [BL.snap - 0.42, STOOD], [BL.snap - 0.2, SNAPS], [BL.snap - 0.05, SNAPS], [BL.snap, SNAPPED], [BL.late - 0.75, SNAPPED], [BL.late - 0.5, STOOD], [BL.late - 0.35, { ...STOOD, nod: -0.55 }], [BL.late - 0.05, { ...STOOD, nod: -0.4 }], [BL.late, { ...STOOD, nod: 0.1, drop: 0.2 }], [BL.late + 0.7, STOOD], [BL.end, { ...STOOD, nod: -0.05 }]]));
   }
   const p = st.p;
 
-  // ---- The star, out.
-  const star = { x: PX(40), y: g0 + 28.4, z: PZ(40) };
-  if (t < BL.pinch) {
-    const k = seg(0, BL.pinch);
-    const s = prop(0, 'newstar', star.x, star.y, star.z, lerp(1.3, 0.12, easeIn(k)), 1, GOLD);
-    s.h = 1 - 0.5 * k;
-    if (tick(20)) light(star.x, star.y, star.z, 11 * (1 - k), 40, 0.12, GOLD);
+  // ---- The star, in on itself.
+  const high = c.mem[1] + TOP + 2.6;
+  const star = { x: PX(0), y: lerp(g0 + STAR_UP, high, sm(seg(0, BL.pinch))), z: PZ(0) };
+  const inward = easeIn(seg(BL.dim, BL.pinch));
+  if (t < BL.pinch - 0.1) {
+    const s = prop(0, 'newstar', star.x, star.y, star.z, lerp(0.9, 0.3, inward), 1, GOLD);
+    s.h = 1 - 0.5 * inward;
+    // (Only till its heart's there, which has a light of its own: there are only so many to go round.)
+    if (t < BL.dim && tick(20)) light(star.x, star.y, star.z, 11, 40, 0.12, GOLD);
+  }
+  // (A black heart to it; and everything round about going in.)
+  const heart = 1.7 * easeOut(seg(BL.dim, BL.pinch)) * (1 - easeIn(seg(BL.sky - 0.12, BL.sky + 0.06)));
+  if (heart > 0.02) prop(9, 'void', star.x, star.y, star.z, heart, 1, VIOLET);
+  if (t < BL.sky - 0.1 && tick(24)) {
+    const a = rnd(n, 51) * TAU;
+    const r = 7 + 5 * rnd(n, 52);
+    const [x, y] = [star.x + cz * Math.cos(a) * r, star.y + Math.sin(a) * r];
+    const z = star.z - sx * Math.cos(a) * r;
+    streak(x, y, z, lerp(x, star.x, 0.6), lerp(y, star.y, 0.6), lerp(z, star.z, 0.6), 0.1, 0.2, n % 2 ? '#fff3cf' : VIOLET);
   }
   if (on(0.05)) sound('gather', c.ax, c.az, 200, 1);
+  if (on(BL.dim)) sound('cast_dark', c.ax, c.az, 200, 0.8);
   if (on(BL.pinch)) {
     sound('tap', p.x, p.z, 100, 1);
+    shake(0.4);
     card({ tile: 'glint', ...star, size: 9, life: 0.3, hot: 1, color: '#ffffff' });
+    card({ tile: 'puffRing', ...star, size: 9, grow: 0.2, life: 0.25, hot: 0.8, color: VIOLET });
   }
 
   // ---- The holes.
@@ -101,7 +125,7 @@ function bottomless() {
   const skyR = R * easeOut(seg(BL.sky, BL.sky + 0.22)) * (1 - easeIn(seg(BL.shut, BL.shut + 0.14)));
   const lowR = R * easeOut(seg(BL.under, BL.under + 0.22)) * (t < BL.snap ? 1 : 1 - seg(BL.snap, BL.blow));
   if (skyR > 0.02) {
-    const w = prop(1, 'well', PX(0), y0 + H + 2.6, PZ(0), skyR, 1, VIOLET);
+    const w = prop(1, 'well', PX(0), high, PZ(0), skyR, 1, VIOLET);
     Object.assign(w, { h: H, k: all1 * (1 - seg(BL.blow, BL.blow + 0.3)), m: 0 });
   }
   if (lowR > 0.02) {
@@ -150,8 +174,26 @@ function bottomless() {
     const r = many > 1 ? Math.min(R * 0.66, 1.4 + 0.95 * Math.sqrt(i)) : 0;
     const tall = 2.1 * v.u.def.scale;
     // (Out at the top one after another.)
-    const s = fell1(t - 0.13 * i);
-    if (t < BL.fall + 0.13 * i) {
+    // (And the great, who are too heavy for any star: they were stood there looking up at it, and it's their ground that goes.)
+    const lag = v.big ? 0.3 : 0.13 * i;
+    const s = fell1(t - lag);
+    if (v.big && t < BL.under + 0.36) {
+      const k = seg(BL.under + 0.04, BL.under + 0.36);
+      if (k > 0) seize(v, lerp(v.hx, PX(Math.cos(a) * r, Math.sin(a) * r), k), y0, lerp(v.hz, PZ(Math.cos(a) * r, Math.sin(a) * r), k), Math.max(0.002, 1 - easeIn(k)));
+      v.stance = flow(t, [[0, WARY], [BL.pinch, WARY], [BL.sky + 0.1, CRANED], [BL.under, CRANED], [BL.under + 0.15, THROWN]]);
+      return;
+    }
+    if (!v.big && t < BL.pinch) {
+      // Round it, and in.
+      const turn = (t + 4.56) * 2.4 + 3 * inward;
+      const q = (i / Math.max(1, many)) * TAU + turn;
+      const w = lerp(2, 0.1, inward);
+      seize(v, star.x + cz * Math.cos(q) * w, star.y + Math.sin(q) * w - 1 + inward, star.z - sx * Math.cos(q) * w, Math.max(0.002, 1 - 0.95 * inward));
+      Object.assign(v, { flat: true, spin: (t + 4.56) * 7 + i });
+      v.stance = flow(0, [[0, HUNG]]);
+      return;
+    }
+    if (t < BL.fall + lag) {
       seize(v, PX(Math.cos(a) * r, Math.sin(a) * r), y0 + H, PZ(Math.cos(a) * r, Math.sin(a) * r), 0.002);
       return;
     }
@@ -167,7 +209,7 @@ function bottomless() {
     v.u.yaw = Math.atan2(-sx, -cz) + 0.8 * Math.sin(t * 1.3 + i * 2);
     const flap = Math.floor(t * 7 + i) % 2 === 0;
     v.stance = flow(t * 7 + i - Math.floor(t * 7 + i), flap ? [[0, HUNG], [1, THROWN]] : [[0, THROWN], [1, HUNG]]);
-    if (t < BL.fall + 0.13 * i + 0.3) v.stance = flow(t, [[0, { ...CRANED, hang: 1 }]]);
+    if (t < BL.fall + lag + 0.3) v.stance = flow(t, [[0, { ...CRANED, hang: 1 }]]);
     // The speed of them.
     const fast = seg(BL.fall + 1.3, BL.aim);
     if (fast > 0 && tick(24)) streak(x, y + 2, z, x, Math.min(y0 + H + 2, y + 2 + 9 * fast), z, 0.12 * v.u.def.scale, 0.1, i % 2 ? AETHER : '#e2d6ff');
@@ -276,16 +318,13 @@ function bottomless() {
   }
 
   // ---- The shots.
-  if (t < BL.pinch + 0.12) {
-    const o = eye(AT - 4.6, -1.4, 1.2, 0.8);
-    camAt(o.x, o.y, o.z, lerp(p.x, star.x, 0.5), g0 + 12.4, lerp(p.z, star.z, 0.5), 10 - 6 * seg(0, BL.pinch), 0.01);
-    key(2.8, '#fff0d0', 9);
-  } else if (t < BL.watch - 0.1) {
-    // The one, and the other.
-    const k = sm(seg(BL.pinch + 0.12, BL.watch));
-    const o = eye(lerp(-12, -10, k), lerp(-16, -14.5, k), lerp(6, 8.4, k), 2);
-    camAt(o.x, o.y, o.z, PX(-1), lerp(y0 + H * 0.6, y0 + H * 0.47, k), PZ(-1), 30, 0.02);
-    key(2.6, '#fff0d0', 34);
+  if (t < BL.watch - 0.1) {
+    // The same look as before: them, and it, and what's under it. (And round a little and up, to see down into the one below.)
+    const k = sm(seg(BL.pinch, BL.watch));
+    const o = eye(AT - lerp(BENEATH.back, 5.5, k), lerp(BENEATH.side, -11, k), lerp(BENEATH.high, 10.5, k), 1.2);
+    camAt(o.x, o.y, o.z, PX(-1), lerp(g0 + BENEATH.look, y0 + H * 0.5, k), PZ(-1), lerp(BENEATH.fov, 18, k), 0.01 * k);
+    key(2.8, '#fff0d0', 20);
+    light(p.x - sx * 1.4, up(1.5), p.z - cz * 1.4, 4.5, 8, 0.08, t < BL.pinch ? '#ffe2b0' : '#cdbcff');
   } else if (t < BL.down - 0.02) {
     // Up and down, up and down.
     const k = seg(BL.watch - 0.1, BL.down);

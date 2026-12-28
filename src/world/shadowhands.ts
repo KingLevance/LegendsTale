@@ -9,11 +9,11 @@ export const WINGS = 2;
 
 /** The show, by the scene's clock. */
 export const SP = {
-  out: 0.5, // the lights
-  match: 0.95, // one struck
-  lamp: 1.6,
-  drop: 1.85, // the screen, let down
-  hands: 2.65, // two of them, on it
+  out: 0.35, // the lights
+  lamp: 0.75, // and one, behind them all
+  drop: 0.9, // the paper, let down in front of it
+  jig: 1.3, // they're fetched along to their places on it, still on their strings
+  hands: 2.65, // the hands that had the strings let go of them; and come up
   bird: 3.0,
   gone: 4.35,
   one: 4.95, // a snake; and somebody's not there any more
@@ -37,6 +37,29 @@ const MARK = [1, 2, 3, 4, 5, 6, 7, 8]; // (whose place each goes for)
 export const eaten = (i: number) => (i ? WHEN[HAS[i % 12]] : SP.shut);
 
 const seg = (t: number, a: number, b: number) => Math.min(1, Math.max(0, (t - a) / (b - a)));
+
+/** How tall the screen is, how far off it's watched from, and how far in front of it they stand; and what that makes of a share of it, there. */
+export const TALL = 12.5;
+export const SEEN = 14.6;
+export const FORE = 1.3;
+export const WIDE = TALL * ((SEEN - FORE) / SEEN);
+/** Where in the row (or rows) the curtain call left them each of them is, across. (moves13.ts puts them there.) */
+export function calledAt(i: number, n: number) {
+  const cols = Math.min(4, n);
+  const row = Math.floor(i / cols);
+  return { row, side: ((i % cols) - (Math.min(cols, n - row * cols) - 1) / 2) * 2.5 };
+}
+/** And from there to their place on the screen, by the string: over in a hop, and a kick or two when they're there. */
+export function puppetAt(i: number, n: number, t: number) {
+  const at = SP.jig + 0.06 * (i % 4);
+  const k = seg(t, at, at + 0.62);
+  const jig = seg(t, SP.jig + 0.8, SP.jig + 0.9) * (1 - seg(t, SP.hands - 0.22, SP.hands - 0.12));
+  return { x: lerp(-calledAt(i, n).side / WIDE, SLOT[i % 12], sm(k)), y: 0.085 * Math.sin(Math.PI * k) + 0.035 * jig * Math.abs(Math.sin((t - SP.jig) * 9 + i * 0.7)) };
+}
+/** The crosses the strings come down from: across, and up; and how far up out of it they've gone, when they're let go. */
+export const CROSS = { x: 0.237, y: 0.83 };
+export const loosed = (t: number) => easeIn(seg(t, SP.hands - 0.08, SP.hands + 0.3));
+export const PUPPETS = 12;
 
 /** One of the eight: where its neck comes up, its head, which way that's going (radians, from flat to the right), how big, how open,
  *  and how far down what it's had has got (from 1; under 0: nothing). */
