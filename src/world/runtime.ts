@@ -185,7 +185,7 @@ export interface HudSnapshot {
   scroll: SpellId | null;
   /** Another spell that could come in on the one that's playing: on its button (-1: it's round the wheel), for so many seconds more;
    *  and whether you've said so (see duets.ts). */
-  duet: { key: number; icon: string; name: string; slot: number; seconds: number; taken: boolean } | null;
+  duet: { key: string; icon: string; name: string; slot: number; seconds: number; taken: boolean }[] | null;
   cut: { key: number; icon: string; name: string; note?: string; combo?: boolean; spell: boolean; color: string; dur: number; hits: number; dealt: number; total: boolean } | null;
 }
 
@@ -648,9 +648,10 @@ export class WorldRuntime {
   }
 
   /** Yes: the other spell too (see Duet.tsx). */
-  duet() {
-    const d = this.sim.cut?.duet;
-    if (d?.open) this.input.spells[Math.max(0, d.slot)] = true;
+  duet(key: string) {
+    const c = this.sim.cut;
+    const d = c?.duet?.find((o) => `${c.key}${o.of.cut}` === key);
+    if (d?.open) d.said = true;
   }
 
   hurryExam() {
@@ -971,7 +972,10 @@ export class WorldRuntime {
       tint: b?.king?.mind ? TINT[b.king.mind.room] : null,
       climb: b?.climb && !b.result ? climbView(b.climb) : null,
       choosing: b?.king?.stage === 'choose' && !b.king.ending ? b.king.path : null,
-      duet: ((c) => (c?.duet && (c.duet.open || c.duet.taken) ? { key: c.key, icon: SPELL_ICON(c.duet.of.second), name: SPELLS[c.duet.of.second].name, slot: c.duet.slot, seconds: Math.max(0, c.duet.of.till - c.t), taken: c.duet.taken } : null))(this.sim.cut),
+      duet: ((c) => {
+        const on = c?.duet?.filter((d) => d.open || d.taken);
+        return c && on?.length ? on.map((d) => ({ key: `${c.key}${d.of.cut}`, icon: SPELL_ICON(d.of.second), name: SPELLS[d.of.second].name, slot: d.slot, seconds: Math.max(0, d.of.till - c.t), taken: d.taken })) : null;
+      })(this.sim.cut),
       cut: ((c) => (c ? { key: c.key, icon: c.spell && (duetBy(c.id) || c.id in SPELLS) ? SPELL_ICON(duetBy(c.id)?.second ?? (c.id as SpellId)) : weaponIcon(STAFFS[this.loadout.staff]), name: c.name, note: c.note, combo: !!duetBy(c.id), spell: !!c.spell, color: c.color, dur: c.lasts ?? c.dur / (c.pace ?? cutDef(c.id)?.speed ?? 1), hits: c.hits, dealt: Math.round(c.dealt), total: c.total } : null))(this.sim.cut),
     };
   }

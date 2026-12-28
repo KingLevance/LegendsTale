@@ -32,7 +32,7 @@ function play(first: SpellId, spells: (SpellId | null)[], o: { press?: number; a
     const input = makeInput();
     if (f < 3) input.spells[spells.indexOf(first)] = true;
     const c = sim.cut;
-    if (c?.duet?.open) asked += 1 / 30;
+    if (c?.duet?.some((d) => d.open)) asked += 1 / 30;
     if (c && o.press !== undefined && c.id === first && c.t >= (o.at ?? 0)) input.spells[o.press] = true;
     step(sim, input, stats, l, 1 / 30);
     o.each?.(sim);
@@ -63,7 +63,7 @@ describe.each(DUETS.map((d) => [d.name, d] as const))('%s', (_, d) => {
     expect(play(d.first, both, { press: 2 }).seen).toEqual([d.first]);
     const alone = play(d.first, both);
     let paid = 0;
-    const two = play(d.first, both, { press: 1, at: 1, each: (s) => s.cut?.duet?.taken && !paid && (paid = s.player.mana) });
+    const two = play(d.first, both, { press: 1, at: 1, each: (s) => s.cut?.duet?.some((q) => q.taken) && !paid && (paid = s.player.mana) });
     expect(two.seen).toEqual([d.first, d.cut]);
     expect(paid).toBeCloseTo(999 - (SPELLS[d.first].mana + SPELLS[d.second].mana) * (1 - stats.thrift), 0);
     expect(two.sim.player.spellCd[1]).toBeGreaterThan(5);
@@ -83,6 +83,24 @@ describe.each(DUETS.map((d) => [d.name, d] as const))('%s', (_, d) => {
     expect(cutDef(d.cut)?.name).toBe(d.name);
     expect(Math.abs(play(d.first, both, { press: 1, at: 1 }).blow - VOICED[d.cut].blow)).toBeLessThan(0.1);
   });
+});
+
+it('Tidewyrm has two it can turn into: with both, you’re asked about both, and it’s whichever you say', () => {
+  const spells: SpellId[] = ['tidewyrm', 'stormdrake', 'whiteout'];
+  let open = 0;
+  play('tidewyrm', spells, { each: (s) => (open = Math.max(open, s.cut?.duet?.filter((d) => d.open).length ?? 0)) });
+  expect(open).toBe(2);
+  for (const [press, other, cut] of [[1, 2, 'thunderdeep'], [2, 1, 'wyrmglass']] as const) {
+    const { seen, sim } = play('tidewyrm', spells, { press, at: 1 });
+    expect(seen).toEqual(['tidewyrm', cut]);
+    expect(sim.player.spellCd[other]).toBe(0);
+  }
+  // (One ready and one not: only the one that is.)
+  expect(play('tidewyrm', spells, { press: 1, at: 1, before: (s) => (s.player.spellCd[1] = 99) }).seen).toEqual(['tidewyrm']);
+});
+
+it('nothing archived is any part of it', () => {
+  for (const d of DUETS) expect([SPELLS[d.first].archived, SPELLS[d.second].archived]).toEqual([undefined, undefined]);
 });
 
 it('Black Pyre’s sun is as far over the ground wherever it’s thrown', () => {

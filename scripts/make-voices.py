@@ -175,6 +175,18 @@ VOICES = {
     # (Something breathing, close to; and all of them at once.)
     'nightmother': (1.9, lambda d: mix((up(lay(rec('monster_19', 0.3), d), 1.4), 0.8), (beats('bfh1_hit_02', [i * 0.38 for i in range(5)], 0.42, [0.5 + 0.12 * i for i in range(5)]), 0.9), (up(chord(notes(-14, *DREAD), d, (80, 2200), up=0.4)), 0.8)),
                     lambda: mix((rec(BIG, 0.36), 1), (rec(FAR, 0.4), 1), (sub(4, 85, 19, 2), 1), (rec(ROAR, 0.3), 0.7, 0.05), (choir(notes(-14, *DREAD), 5) * fall(5, 2), 0.7), (rec(FLARE, 0.32, 0.3), 0.5, 0.1)), 4.2),
+    # (Two at once: the sea with a storm in it; ice, all that way up; a fire with the wind behind it; eight moons and one; and glass, with
+    # all that wind let go through it.)
+    'thunderdeep': (1.6, lambda d: mix((up(sparks(d, 90, 2500, -1), 1.4), 0.6), (up(lay(rec(WAVES, 0.42), d)), 0.7), (up(chord(notes(-9, *MINOR), d, (90, 5200), up=0.7)), 0.9)),
+                    lambda: mix((rec(THUNDER, 0.62, 0.8), 1), (rec(SPLASH, 0.36), 0.9, 0.04), (rec(BIG, 0.4), 0.9), (sub(3.6, 90, 22, 2.2), 1), (rec(WAVES, 0.7) * 1, 0.4, 0.3), (crack(0.3, 2200), 0.6)), 3.8),
+    'wyrmglass': (1.1, lambda d: mix((up(glints(d, notes(41, 0, 3, 7, 10), 34, True)), 0.6), (beats('bfh1_glass_hit_01', run(9, d), 0.5), 0.6), (up(wind(d, 3200, 300, 0.4)), 0.6)),
+                  lambda: mix((rec(GLASS, 0.34), 1), (rec(SHARDS, 0.42), 0.8, 0.2), (rec('bfh1_glass_breaking_04', 0.36), 0.8, 0.05), (rec(BIG, 0.42), 0.9), (sub(3.2, 95, 24, 2.4), 1), (glints(3, notes(41, 0, 3, 7), 26), 0.3, 0.3)), 3.8),
+    'cinderspire': (1.8, lambda d: mix((up(wind(d, 260, 6500, 0.4), 1.8), 1), (up(lay(rec(FLAME, 0.5), d)), 0.6), (up(chord(notes(2, *MINOR), d, (200, 6500), up=1.0)), 0.8)),
+                    lambda: mix((rec(FLARE, 0.34, 0.3), 0.9), (rec(BIG, 0.38), 1), (rec(FAR, 0.45), 0.9), (sub(3.6, 88, 22, 2.2), 1), (last(rec(ROAR, 0.36), 2.4), 0.6), (wind(2.6, 5200, 240, 0.4) * fall(2.6, 2), 0.7)), 3.8),
+    'crownofmoons': (1.2, lambda d: mix((up(chord(notes(-5, *MAJOR), d, (90, 8000), 7, 0.6), 1.6), 1), (up(lay(rec(ROCKS, 0.6), d)), 0.5), (up(choir(notes(7, 0, 4, 7, 12), d, 0.2)), 0.6)),
+                     lambda: mix((rec(BIG, 0.34), 1), (rec(FAR, 0.38), 1), (rec(ROCKS, 0.55, 1.7), 0.6, 0.1), (sub(4, 78, 20, 2), 1), (choir(notes(-5, 0, 4, 7, 12, 16), 5) * fall(5, 2), 0.8), (bell(hz(26), 4.5), 0.45), (glints(3.4, notes(43, 0, 4, 7, 11), 30), 0.3, 0.2)), 4.2),
+    'skyshear': (1.4, lambda d: mix((up(chord(notes(1, 0, 7, 14), d, (250, 7500), up=0.6)), 0.8), (beats('bfh1_glass_hit_01', run(10, d), 0.42), 0.5), (last(rec(DEEP, 0.6), d), 0.4)),
+                 lambda: mix((rec(GLASS, 0.3), 1), (rec(BLADE, 0.4), 0.8), (wind(2.2, 7500, 260, 0.6) * fall(2.2, 2.2), 0.9), (rec(BIG, 0.44), 0.9), (sub(3.2, 105, 24, 2.4), 1), (rec(SHARDS, 0.42), 0.6, 0.3), (choir(notes(7, 0, 7, 12), 4) * fall(4, 2.4), 0.5, 0.1)), 3.6),
     'heavenbreak': (2.4, lambda d: mix((beats('bfh1_glass_hit_01', run(12, d), 0.5), 0.5), (up(chord(notes(1, *DREAD), d, (200, 7000), up=0.8)), 0.8), (up(lay(rec('monster_19', 0.5), d)), 0.4)),
                     lambda: mix((rec(GLASS, 0.32), 1), (rec('bfh1_glass_breaking_04', 0.4), 0.7, 0.06), (rec(BIG, 0.5), 0.9), (sub(3, 110, 24, 2.6), 1), (rec(THUNDER, 0.6, 0.8), 0.6), (rec(SHARDS, 0.45), 0.6, 0.35)), 3.4),
     'riftrend': (2.6, lambda d: mix((up(chord(notes(-5, *DREAD), d, (200, 5500), up=0.7, trem=7)), 0.8), (last(rec('scream_01', 0.45), d), 0.35), (up(wind(d, 300, 5000, 0.35)), 0.5)),

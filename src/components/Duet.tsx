@@ -14,7 +14,8 @@ import type { HudSnapshot } from '../world/runtime';
 
 const ON = ['square', 'triangle', 'circle'];
 
-export function DuetPrompt({ duet, onTake }: { duet: NonNullable<HudSnapshot['duet']>; onTake: () => void }) {
+/** `along`: with more than one to choose from, which it is, counting in from the corner. */
+export function DuetPrompt({ duet, along, onTake }: { duet: NonNullable<HudSnapshot['duet']>[number]; along: number; onTake: () => void }) {
   const { right, bottom } = useSafeAreaInsets();
   const pad = usePadKind();
   const [come] = useState(() => new Animated.Value(0));
@@ -22,6 +23,7 @@ export function DuetPrompt({ duet, onTake }: { duet: NonNullable<HudSnapshot['du
   const [beat] = useState(() => new Animated.Value(0));
   const [took] = useState(() => new Animated.Value(0));
   const [seconds] = useState(duet.seconds);
+  const [spot] = useState(along); // (it stays where it was, once the other's gone)
   const { taken } = duet;
   useEffect(() => {
     playSfx('appear', 0.7);
@@ -52,7 +54,7 @@ export function DuetPrompt({ duet, onTake }: { duet: NonNullable<HudSnapshot['du
   );
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-      <Animated.View pointerEvents={taken ? 'none' : 'box-none'} style={[styles.spot, { right: right + 26, bottom: bottom + 44 }, styled.all]}>
+      <Animated.View pointerEvents={taken ? 'none' : 'box-none'} style={[styles.spot, { right: right + 26 + spot * (R * 2 + 46), bottom: bottom + 44 }, styled.all]}>
         <View pointerEvents="none" style={styles.word}>
           <Outlined style={styles.name}>{duet.name}</Outlined>
         </View>

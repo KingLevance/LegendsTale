@@ -30,7 +30,7 @@ const q1 = new THREE.Quaternion();
 const TO_EYE = `
 varying vec2 vUv;
 uniform float uSize;
-void main() { vUv = uv * 2.0 - 1.0; vec4 c = viewMatrix * modelMatrix * vec4(0.0, 0.0, 0.0, 1.0); c.xy += position.xy * 2.0 * uSize; gl_Position = projectionMatrix * c; }`;
+void main() { vUv = uv * 2.0 - 1.0; vec4 c = viewMatrix * modelMatrix * vec4(0.0, 0.0, 0.0, 1.0); c.xy += position.xy * 2.0 * uSize; gl_Position = projectionMatrix * c; gl_Position.z = min(gl_Position.z, gl_Position.w * 0.9999); }`;
 const card = () => new THREE.PlaneGeometry(1, 1);
 const numbered = <G extends THREE.BufferGeometry>(g: G, n: number) => g.setAttribute('aN', new THREE.InstancedBufferAttribute(Float32Array.from({ length: n }, (_, i) => i), 1)) as G;
 
@@ -241,7 +241,7 @@ void main() {
 
 const PLATE_VERT = `
 varying vec2 vUv;
-void main() { vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position * 2.0, 1.0); }`;
+void main() { vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position * 2.0, 1.0); gl_Position.z = min(gl_Position.z, gl_Position.w * 0.9999); }`;
 
 function galaxy(): Look {
   const mat = new THREE.ShaderMaterial({

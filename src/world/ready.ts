@@ -28,6 +28,11 @@ const BY_SPELL: Partial<Record<SpellId, Needs>> = {
 /** Two of them together (see duets.ts). */
 const BY_DUET: Record<string, Needs> = {
   nightmother: { greateye: 1, manyeyes: 1, nightsnake: 9, ink: 9, blacksun: 1, skyfire: 1, skyash: 1, blackland: 1, wildfire: 1, blackfire: 9, murk: 1 },
+  thunderdeep: { voltsea: 1, sea: 1, nightsky: 1, wyrm: 1, surge: 3, waterball: 1, downpour: 1, serpent: 2, cloud: 3, beam: 2 },
+  wyrmglass: { icesea: 1, icebreak: 1, sea: 1, nightsky: 1, wyrm: 1, waterball: 1, northlight: 1, snowstar: 1, snowburst: 3 },
+  cinderspire: { pyrespire: 1, phoenix: 1, emberdusk: 1, cloudsea: 1, firewall: 3, blackland: 1 },
+  crownofmoons: { cosmos: 1, galaxy: 1, moon: 1, silvermoon: 2, world: 6, newstar: 1, nova: 5 },
+  skyshear: { cutsky: 1, panes: 3, adrift: 2, slash: 6 },
 };
 
 /** The props to have ready for a hero carrying these, and how many of each. */

@@ -34,7 +34,7 @@ const CUT_DOWN: Partial<Stance> = { drop: 0.72, lean: 0.6, twist: 0.3, r: [-0.12
 const CUT_BACK: Partial<Stance> = { drop: 0.5, lean: 0.2, hip: 0.5, twist: 1.0, r: [0.62, 0.05, 0.72], l: [0.55, 0.5, -0.6], rf: [-0.5, 0, 0.3], lf: [0.45, 0, -0.55], nod: -0.15, look: -0.3 };
 const WAYS = [CUT_UP, CUT_FLAT, CUT_DOWN, CUT_BACK];
 /** How the cut each leaves lies: the plane of it, tipped to either side of level (radians), and how far round it goes. */
-const TIPS = [0.85, 0.08, -1.15, 0.3];
+export const TIPS = [0.85, 0.08, -1.15, 0.3];
 
 const SLID: Partial<Stance> = { drop: 0.66, lean: 0.36, twist: -0.4, r: [-0.88, -0.2, -0.2], l: [0.4, -0.7, 0.5], rf: [-0.52, 0, -0.5], lf: [0.46, 0, 0.5], nod: -0.1 };
 const STOOD: Partial<Stance> = { drop: 0.04, r: [-0.52, -0.8, 0.06], l: [0.38, -0.88, 0.04], rf: [-0.3, 0, 0.12], lf: [0.3, 0, -0.1], nod: 0.38 };
@@ -58,13 +58,12 @@ interface Pass {
   at: number;
 }
 
-function stillwind() {
-  const { c, t, PX, PZ, g0, eye, from, sx, cz } = stage();
+/** The way through them, and where it ends up: `far` on and `aside`, clear of the last of them. (The same each time it's asked, for
+ *  as long as they're the same people: what comes after this has the same cuts. See skyshear.ts.) */
+export function wayThrough() {
+  const { c, PX, PZ, from, sx, cz } = stage();
   const S = SW;
-  c.color = JADE;
-  c.core = PALE;
-
-  // ---- The way through them: the nearest first, and as often as there's time for if there are only a few.
+  // The way through them: the nearest first, and as often as there's time for if there are only a few.
   const line = c.victims.slice().sort((a, b) => a.hx * sx + a.hz * cz - (b.hx * sx + b.hz * cz));
   const many = Math.min(CUTS[1], Math.max(CUTS[0], line.length));
   const path: Pass[] = [];
@@ -94,6 +93,17 @@ function stillwind() {
     aside = lost(0, 9) ? -9 : 9;
     while (far > -12 && lost(far, aside)) far -= 0.5;
   }
+  return { path, many, far, aside };
+}
+
+function stillwind() {
+  const { c, t, PX, PZ, g0, eye, from, sx, cz } = stage();
+  const S = SW;
+  c.color = JADE;
+  c.core = PALE;
+
+  // ---- The way through them.
+  const { path, many, far, aside } = wayThrough();
   const [fx, fz] = [PX(far, aside), PZ(far, aside)];
 
   const quiet = t >= S.still && t < S.wind;

@@ -81,7 +81,12 @@ import './spellcuts6';
 import './spellcuts7';
 import './blackpyre';
 import './nightmother';
-import { duetOf } from './duets';
+import './thunderdeep';
+import './wyrmglass';
+import './cinderspire';
+import './crownofmoons';
+import './skyshear';
+import { type Duet, duetsOf } from './duets';
 import './heavenbreak';
 import './eclipse';
 import './rend';
@@ -7546,30 +7551,40 @@ function dropDown(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout, 
 }
 
 /** A frame of a special move: the script runs on real time, the rest of the world at its pace (all but held). */
-/** The spell you're carrying that this one could turn into something else with (see duets.ts), on a button or round the wheel. */
+/** The spells you're carrying that this one could turn into something else with (see duets.ts), on a button or round the wheel. */
 function pairing(sim: Sim, first: string, loadout: Loadout, stats: BattleStats): Cut['duet'] {
-  const of = duetOf(first, [...loadout.spells, ...(Object.keys(sim.aside ?? {}) as SpellId[])]);
-  if (!of || !cutDef(of.cut)) return null;
-  const s = SPELLS[of.second];
-  return { of, cost: s.mana * (1 - stats.thrift), cool: s.cooldown * (1 - stats.ease), pow: stats.power * s.potency * steep(sim.player, s.element) * of.more, slot: loadout.spells.indexOf(of.second), open: false, taken: false };
+  const all = duetsOf(first, [...loadout.spells, ...(Object.keys(sim.aside ?? {}) as SpellId[])]).filter((of) => cutDef(of.cut));
+  if (!all.length) return null;
+  const pair = (of: Duet) => {
+    const s = SPELLS[of.second];
+    return { of, cost: s.mana * (1 - stats.thrift), cool: s.cooldown * (1 - stats.ease), pow: stats.power * s.potency * steep(sim.player, s.element) * of.more, slot: loadout.spells.indexOf(of.second), open: false, taken: false };
+  };
+  return all.map(pair);
 }
-/** While there's still time to say so, and it's ready, and you can pay for it: its button (or, if it's not on one, any), and it's
-    coming. Then, when the time comes, the scene's its own. */
+/** While there's still time to say so, and it's ready, and you can pay for it: its button (or, if it's not on one, any that isn't
+    another's), and it's coming. Then, when the time comes, the scene's its own. */
 function askAfter(sim: Sim, c: Cut, input: Input) {
-  const d = c.duet!;
+  const all = c.duet!;
   const p = sim.player;
+  const said = all.some((d) => d.taken);
+  for (const d of all) {
+    const ready = d.slot >= 0 ? p.spellCd[d.slot] === 0 : (sim.aside?.[d.of.second] ?? 0) <= sim.time;
+    d.open = !said && c.t >= d.of.asks && c.t < d.of.till && ready && p.mana >= d.cost && c.victims.some((v) => v.u.state !== 'dead');
+  }
+  const open = all.filter((d) => d.open);
+  const pick = open.find((d) => d.said || (d.slot >= 0 && input.spells[d.slot])) ?? (input.spells.some((on, i) => on && !all.some((d) => d.slot === i)) || (open.length === all.length && input.spells.some(Boolean)) ? open.find((d) => d.slot < 0) : undefined);
+  const d = pick ?? all.find((o) => o.taken);
+  if (!d) return;
   const { of } = d;
-  const ready = d.slot >= 0 ? p.spellCd[d.slot] === 0 : (sim.aside?.[of.second] ?? 0) <= sim.time;
-  d.open = !d.taken && c.t >= of.asks && c.t < of.till && ready && p.mana >= d.cost && c.victims.some((v) => v.u.state !== 'dead');
-  if (d.open && (d.slot >= 0 ? input.spells[d.slot] : input.spells.some(Boolean))) {
+  if (pick) {
     d.taken = true;
-    d.open = false;
+    for (const o of all) o.open = false;
     p.mana -= d.cost;
     if (d.slot >= 0) p.spellCd[d.slot] = d.cool;
     else sim.aside![of.second] = sim.time + d.cool;
     sim.used = of.name;
   }
-  if (!d.taken || c.t < of.turns) return;
+  if (c.t < of.turns) return;
   const def = cutDef(of.cut)!;
   Object.assign(c, { id: of.cut, name: def.name, key: sim.nextId++, t: 0, prev: 0, dur: def.dur, mem: [], duet: null });
   for (const v of c.victims) v.full += d.pow * worthOn(sim, v.u, c.element);

@@ -6,13 +6,13 @@ import * as THREE from 'three';
 import type { PropKind } from './cutaway';
 import { makeDrake } from './meshy';
 import { modelNow } from './models';
-import { NOISE } from './noise';
+import { CRACK, NOISE } from './noise';
 import type { Look } from './props2';
 import { chance, LAID } from './props7';
 import { along, WHIRL } from './wyrmway';
 
 export const lookFor23 = (kind: PropKind): Look | null =>
-  kind === 'sea' ? sea() : kind === 'nightsky' ? nightsky() : kind === 'wyrm' ? wyrm() : kind === 'surge' ? surge() : kind === 'waterball' ? waterball() : kind === 'downpour' ? downpour() : null;
+  kind === 'sea' ? sea() : kind === 'voltsea' ? sea(1) : kind === 'icesea' ? sea(2) : kind === 'nightsky' ? nightsky() : kind === 'wyrm' ? wyrm() : kind === 'surge' ? surge() : kind === 'waterball' ? waterball() : kind === 'downpour' ? downpour() : null;
 
 /** The night over the sea, and the moon in it. */
 const HEAVEN = `
@@ -106,8 +106,51 @@ const ROUND = (() => {
   return g;
 })();
 
-function sea(): Look {
-  const own = { uT: { value: 0 }, uA: { value: 1 }, uC: { value: new THREE.Vector3() }, uFwd: { value: new THREE.Vector2(0, 1) }, uFrom: { value: new THREE.Vector3() }, uSunk: { value: 0 }, uRing: { value: 0 }, uTall: { value: 0 }, uWhirl: { value: 0 }, uBeast: { value: new THREE.Vector2() } };
+/** Lightning in it: branches running out from the middle, as far as they've got, never the same twice; and all of it lit. */
+const VOLTS = `
+  {
+    float out1 = uBeast.x - r + 5.0 * (noise(c * 0.3, 4096.0) - 0.5);
+    float in1 = smoothstep(0.0, 1.5, out1);
+    float beat = floor(uT * 13.0);
+    vec2 w = c + 2.6 * (vec2(noise(c * 0.45 + beat * 3.1, 4096.0), noise(c * 0.45 + 50.0 + beat * 1.7, 4096.0)) - 0.5);
+    float wr = length(w), wa = atan(w.y, w.x) * 0.95493;
+    // (Out from the middle, forking as they go; and finer ones across.)
+    float b1 = abs(noise(vec2(wa * 3.0 + 60.0, wr * 0.06 + beat * 7.0), 18.0) - 0.5);
+    float b2 = abs(noise(vec2(wa * 9.0 + 60.0, wr * 0.13 + beat * 3.0), 54.0) - 0.5);
+    float b3 = abs(noise(w * 0.42 + beat * 5.0, 4096.0) - 0.5);
+    float wide = 0.012 + 0.0011 * away;
+    float vein = exp(-b1 / wide) + 0.7 * exp(-b2 / (wide * 1.3)) * smoothstep(3.0, 9.0, r) + 0.5 * exp(-b3 / wide) * smoothstep(0.35, 0.65, noise(c * 0.1 + beat, 4096.0));
+    float halo = exp(-b1 * 14.0) * 0.5 + exp(-b3 * 11.0) * 0.28;
+    float lead = exp(-pow(out1 / 2.2, 2.0));
+    vec3 blue = vec3(0.16, 0.62, 1.0);
+    col += blue * (0.14 + 0.6 * h0 * h0 + halo) * in1 * uBeast.y;
+    col += mix(blue, vec3(1.0), 0.8) * (min(vein, 1.4) * in1 + lead * 1.3) * uBeast.y * (0.75 + 0.5 * hash(vec2(beat, 3.0)));
+  }`;
+/** Ice, as far as it's got from where it began, and a line of white where it's still going; and cracks in it from the middle out. */
+const FROZEN = `
+  {
+    float edge1 = uBeast.x - from + 2.4 * (noise(c * 0.6, 4096.0) - 0.5) + 1.2 * (noise(c * 2.1, 4096.0) - 0.5);
+    float ice = smoothstep(0.0, 0.5, edge1);
+    vec2 q0 = c + 1.4 * (vec2(noise(c * 0.5, 4096.0), noise(c * 0.5 + 40.0, 4096.0)) - 0.5);
+    float frost = noise(q0 * 0.35, 4096.0) * 0.5 + noise(q0 * 1.4 + 9.0, 4096.0) * 0.3 + noise(q0 * 6.0, 4096.0) * 0.2;
+    float fine = exp(-crack(q0 * 0.2) * (34.0 / (1.0 + away * 0.05))) * 0.8 + exp(-crack(q0 * 0.62 + 7.0) * 26.0 / (1.0 + away * 0.12)) * 0.35 * smoothstep(60.0, 10.0, away);
+    vec3 body = mix(vec3(0.035, 0.2, 0.3), vec3(0.42, 0.68, 0.8), smoothstep(0.38, 0.72, frost + 0.25 * vCrest * 0.25));
+    vec3 cold = mix(body, heaven(normalize(R), uFwd) * 1.3, fres * 0.8) + vec3(0.55, 0.8, 0.9) * fine * 0.55;
+    cold += vec3(0.9, 0.98, 1.0) * (pow(m, 90.0) * 1.1 + pow(m, 12.0) * 0.12);
+    // (Points of light caught in it.)
+    cold += vec3(1.0) * step(0.985, hash(floor(c * 7.0))) * pow(max(0.0, sin(dot(V, vec3(31.0, 17.0, 23.0)) + hash(floor(c * 7.0) + 5.0) * 40.0)), 8.0) * smoothstep(30.0, 6.0, away);
+    // Broken: wide cracks, lit from under, out from where it was struck.
+    float broke = smoothstep(0.0, 4.0, uBeast.y * 75.0 - from);
+    float big = crack(q0 * 0.13 + 3.0);
+    cold = mix(cold, vec3(0.002, 0.03, 0.05), broke * (1.0 - smoothstep(0.03, 0.09, big)));
+    cold += vec3(0.35, 0.95, 1.0) * broke * exp(-pow((big - 0.1) * 26.0, 2.0)) * 0.9;
+    col = mix(col, cold, ice);
+    col += vec3(0.8, 0.97, 1.0) * exp(-pow(edge1 / 0.8, 2.0)) * step(0.01, uBeast.x);
+  }`;
+
+/** `what`: 0 only a sea; 1 lightning in it; 2 frozen over. (See cutaway.ts.) */
+function sea(what = 0): Look {
+  const own = { uAt: { value: 0 }, uT: { value: 0 }, uA: { value: 1 }, uC: { value: new THREE.Vector3() }, uFwd: { value: new THREE.Vector2(0, 1) }, uFrom: { value: new THREE.Vector3() }, uSunk: { value: 0 }, uRing: { value: 0 }, uTall: { value: 0 }, uWhirl: { value: 0 }, uBeast: { value: new THREE.Vector2() } };
   const mat = new THREE.ShaderMaterial({
     ...LAID,
     depthWrite: true,
@@ -115,15 +158,20 @@ function sea(): Look {
     uniforms: own,
     vertexShader: `
 uniform vec3 uC;
+uniform float uAt;
 uniform float uT, uSunk, uRing, uTall;
+uniform vec2 uBeast;
+uniform vec3 uFrom;
 varying vec3 vW;
 varying float vCrest;
 void main() {
   vec3 p = position + uC;
   float r = length(position.xz);
+  // (What's frozen has stopped.)
+  float uNow = ${what === 2 ? 'length(p.xz - uFrom.xy) < uBeast.x ? uAt : uT' : 'uT'};
   float ring = exp(-pow((r - uRing) / 4.2, 2.0)) * uTall;
   float calm = 1.0 - exp(-r * 0.05);
-  p.y += -uSunk * exp(-pow(r / ${WHIRL.toFixed(1)}, 2.0)) + ring + (0.32 * sin(p.x * 0.16 + uT * 1.1) + 0.26 * sin(p.z * 0.21 - p.x * 0.07 + uT * 1.5)) * (0.35 + 0.65 * calm);
+  p.y += -uSunk * exp(-pow(r / ${WHIRL.toFixed(1)}, 2.0)) + ring + (0.32 * sin(p.x * 0.16 + uNow * 1.1) + 0.26 * sin(p.z * 0.21 - p.x * 0.07 + uNow * 1.5)) * (0.35 + 0.65 * calm);
   vCrest = ring;
   vW = p;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
@@ -134,7 +182,9 @@ uniform vec2 uFwd, uBeast;
 uniform float uT, uA, uSunk, uRing, uTall, uWhirl;
 varying vec3 vW;
 varying float vCrest;
+uniform float uAt;
 ${NOISE}
+${what === 2 ? CRACK : ''}
 ${HEAVEN}
 float chop(vec2 p) { return noise(p * 0.55 + vec2(uT * 0.5, uT * 0.3), 4096.0) * 0.6 + noise(p * 1.5 - vec2(uT * 0.7, uT * 0.45) + 40.0, 4096.0) * 0.28 + noise(p * 4.1 + vec2(-uT, uT * 0.8), 4096.0) * 0.12; }
 void main() {
@@ -163,7 +213,7 @@ void main() {
   vec3 deep = mix(vec3(0.004, 0.06, 0.1), vec3(0.02, 0.2, 0.26), smoothstep(0.35, 0.8, h0));
   deep += vec3(0.05, 0.42, 0.46) * clamp(vCrest * 0.1, 0.0, 1.0) * (0.6 + 0.5 * h0);
   // What's down there, going round.
-  if (uBeast.x > 0.0) {
+  if (uBeast.x > 0.0 && ${what === 0}) {
     float back = mod(uBeast.y - ang, 6.2831853);
     float bodyLong = 4.6;
     float t1 = back / bodyLong;
@@ -184,7 +234,9 @@ void main() {
   float m = max(0.0, dot(normalize(R), moonWay(uFwd)));
   col += vec3(0.85, 0.96, 1.0) * (pow(m, 260.0) * 2.2 + pow(m, 30.0) * 0.16);
   // Foam: drawn out in arms where it whirls, on the back of a wave, round the edge as it comes in.
-  float froth = 0.55 * noise(g * 1.7, 4096.0) + 0.45 * noise(g * 4.7 + 9.0, 4096.0);
+  // (Each finer lot of it turned from the last, and drawn about: squared up with one another they look like tiles from overhead.)
+  vec2 gw = g + 0.55 * (vec2(noise(g * 1.3 + 3.0, 4096.0), noise(g * 1.3 + 57.0, 4096.0)) - 0.5);
+  float froth = 0.45 * noise(gw * 1.7, 4096.0) + 0.33 * noise(mat2(0.8, 0.6, -0.6, 0.8) * gw * 3.3 + 9.0, 4096.0) + 0.22 * noise(mat2(0.28, 0.96, -0.96, 0.28) * gw * 6.9 + 21.0, 4096.0);
   float k = ang * 0.95493 * 1.0; // (six to the turn)
   float arms = noise(vec2(k * 2.0 + log(r + 0.6) * 5.4 + uT * 3.2 + 480.0, log(r + 0.6) * 3.2 - uT * 0.6), 12.0);
   float fine = noise(vec2(k * 6.0 + log(r + 0.6) * 15.0 + uT * 9.0 + 480.0, r * 0.8), 36.0);
@@ -192,10 +244,11 @@ void main() {
   foam = max(foam, uWhirl * exp(-r * 0.75));
   foam = max(foam, smoothstep(0.12, 0.6, vCrest * 0.075 + froth - 0.45) * smoothstep(0.6, 3.0, vCrest));
   // (What the wave leaves behind it.)
-  foam = max(foam, step(0.1, uTall + uRing) * smoothstep(0.5, 0.75, froth + 0.12) * (1.0 - smoothstep(uRing - 3.0, uRing + 1.0, r)) * exp(-uRing * 0.018) * 0.8);
+  foam = max(foam, step(0.1, uTall + uRing) * smoothstep(0.5, 0.75, froth + 0.12) * (1.0 - smoothstep(uRing - 3.0, uRing + 1.0, r)) * exp(-uRing * 0.018) * ${what === 1 ? '0.12' : '0.8'});
   float shore = exp(-(reach - from) * 0.55);
   foam = max(foam, shore * smoothstep(0.25, 0.6, froth + shore * 0.3));
   col = mix(col, vec3(0.72, 0.92, 0.95) * (0.62 + 0.4 * froth), clamp(foam, 0.0, 1.0) * 0.92);
+${what === 1 ? VOLTS : what === 2 ? FROZEN : ''}
   // Away into the night.
   col = mix(col, heaven(normalize(vec3(-V.x, 0.02, -V.z)), uFwd), smoothstep(55.0, 150.0, r));
   float a = uA * mix(0.97, 0.75, shore);
@@ -219,6 +272,7 @@ void main() {
       own.uRing.value = pr.k;
       own.uTall.value = pr.m;
       own.uBeast.value.set(pr.ny, pr.ty);
+      if (pr.ny <= 0) own.uAt.value = t;
     },
   };
 }
@@ -228,7 +282,9 @@ void main() {
 function wyrm(): Look {
   const g = new THREE.Group();
   let made: ReturnType<typeof makeDrake> = null;
-  const own = { uT: { value: 0 }, uGone: { value: 0 }, uGlow: { value: 0 }, uFloor: { value: 0 } };
+  const own = { uT: { value: 0 }, uGone: { value: 0 }, uGlow: { value: 0 }, uFloor: { value: 0 }, uIce: { value: -1e4 }, uCrack: { value: 0 } };
+  // (When each part of it last moved.)
+  const moved = new Float32Array(97);
   const pts = Array.from({ length: 97 }, () => new THREE.Vector3());
   const backs = pts.map(() => new THREE.Vector3());
   return {
@@ -250,8 +306,8 @@ ${s.vertexShader.replace(
   float let = max(0.0, uGone * 1.25 - 0.25 * own);
   transformed.y = max(min(transformed.y, uFloor), transformed.y - let * let * 14.0);`,
 )}`;
-            s.fragmentShader = `uniform float uT, uGone, uGlow; varying vec3 vWy;
-${NOISE.replace(/\bnoise\b/g, 'wNoise').replace(/\bhash\b/g, 'wHash')}
+            s.fragmentShader = `uniform float uT, uGone, uGlow, uIce, uCrack; varying vec3 vWy;
+${`${NOISE}${CRACK}`.replace(/\bnoise\b/g, 'wNoise').replace(/\bhash\b/g, 'wHash').replace(/\bcrack\b/g, 'wCrack')}
 ${s.fragmentShader.replace(
   '#include <emissivemap_fragment>',
   `#include <emissivemap_fragment>
@@ -264,10 +320,24 @@ ${s.fragmentShader.replace(
   }
   float edge = 1.0 - abs(dot(normalize(vViewPosition), normal));
   float net = abs(wNoise(wp * 0.8 + vec2(uT * 0.7, -uT * 0.5), 4096.0) + wNoise(wp * 1.3 - vec2(uT * 0.6, uT * 0.4) + 20.0, 4096.0) - 1.0);
-  totalEmissiveRadiance += vec3(0.35, 0.85, 0.95) * (pow(edge, 2.6) * 0.95 + (1.0 - smoothstep(0.0, 0.09, net)) * 0.3) + diffuseColor.rgb * uGlow;`,
+  totalEmissiveRadiance += vec3(0.35, 0.85, 0.95) * (pow(edge, 2.6) * 0.95 + (1.0 - smoothstep(0.0, 0.09, net)) * 0.3) + diffuseColor.rgb * uGlow;
+  // Frozen, from the sea up.
+  float cold = uIce - vWy.y + 1.6 * (wNoise(wp * 1.3, 4096.0) - 0.5) + 0.7 * (wNoise(wp * 4.0, 4096.0) - 0.5);
+  if (cold > -2.0) {
+    float ice = smoothstep(0.0, 0.4, cold);
+    float rime = 0.6 * wNoise(wp * 1.1 + 5.0, 4096.0) + 0.4 * wNoise(wp * 5.0, 4096.0);
+    float lay = smoothstep(0.35, 0.95, normal.y + rime * 0.8 - 0.2);
+    vec3 clear = mix(vec3(0.03, 0.2, 0.3), vec3(0.4, 0.74, 0.88), pow(edge, 1.3)) + vec3(0.5, 0.85, 0.95) * exp(-wCrack(wp * 0.55) * 24.0) * 0.35;
+    vec3 skin = mix(clear, vec3(0.7, 0.86, 0.94), 0.3 + 0.55 * lay);
+    float big = wCrack(wp * 0.34 + 2.0);
+    skin = mix(skin, vec3(0.85, 1.0, 1.0) * 1.5, uCrack * (1.0 - smoothstep(0.02, 0.07, big)));
+    diffuseColor.rgb = mix(diffuseColor.rgb, skin * 0.55, ice);
+    totalEmissiveRadiance = mix(totalEmissiveRadiance, skin * 0.5 + vec3(0.4, 0.7, 0.8) * pow(edge, 3.0) * 0.6, ice);
+    totalEmissiveRadiance += vec3(0.7, 0.97, 1.0) * exp(-pow(cold / 0.55, 2.0)) * 1.3;
+  }`,
 )}`;
           };
-          mat.customProgramCacheKey = () => 'tidewyrm';
+          mat.customProgramCacheKey = () => 'tidewyrm2';
           mat.transparent = false; // (what's under the sea is under it)
           obj.renderOrder = 0;
           g.add(obj);
@@ -275,14 +345,17 @@ ${s.fragmentShader.replace(
       }
       if (!made) return;
       const [f, s] = [pr.nz, pr.nx];
+      const icy = Math.max(0, pr.ny - 1); // (1 is what it is if nobody's said)
       for (let i = 0; i < pts.length; i++) {
         const back = 1 - i / (pts.length - 1);
         const u = backs[i];
         const p = along(pr.m, pr.h - pr.tx * back, pts[i], u);
         u.set(f * u.x + s * u.z, u.y, f * u.z - s * u.x);
         // (Winding a little as it goes, but for its head.)
-        const wind = Math.sin(back * 11 - t * 2.4) * pr.r * 0.4 * Math.min(1, back * 5);
-        const [x, z] = [p.x + wind, p.z + Math.cos(back * 9 - t * 2.1) * pr.r * 0.25 * Math.min(1, back * 5)];
+        if (!icy || p.y > icy) moved[i] = t;
+        const tm = moved[i];
+        const wind = Math.sin(back * 11 - tm * 2.4) * pr.r * 0.4 * Math.min(1, back * 5);
+        const [x, z] = [p.x + wind, p.z + Math.cos(back * 9 - tm * 2.1) * pr.r * 0.25 * Math.min(1, back * 5)];
         p.set(pr.x + f * x + s * z, pr.y + p.y, pr.z - s * x + f * z);
       }
       made.lay(pts, pr.r, t, backs);
@@ -290,6 +363,8 @@ ${s.fragmentShader.replace(
       own.uGone.value = pr.k;
       own.uFloor.value = pr.k > 0 ? pr.y - 0.2 : 1e4;
       own.uGlow.value = pr.ty;
+      own.uIce.value = icy > 0 ? pr.y + icy : -1e4;
+      own.uCrack.value = pr.tz;
       made.mat.emissive.set('#d8f6ff').multiplyScalar(0.5);
     },
   };
@@ -363,16 +438,17 @@ void main() {
 
 /** A ball of water, never quite round, that you can see into. */
 function waterball(): Look {
-  const own = { uT: { value: 0 }, uA: { value: 1 }, uWild: { value: 0 } };
+  const own = { uT: { value: 0 }, uA: { value: 1 }, uWild: { value: 0 }, uIce: { value: 0 }, uStop: { value: 0 } };
   const mat = new THREE.ShaderMaterial({
     ...LAID,
     side: THREE.FrontSide,
     uniforms: own,
     vertexShader: `
-uniform float uT, uWild;
+uniform float uStop, uWild;
 varying vec3 vP, vV, vN;
 void main() {
   vec3 d = normalize(position);
+  float uT = uStop;
   float w = sin(d.x * 4.0 + uT * 2.6) * sin(d.y * 5.0 - uT * 2.1) + 0.6 * sin(d.z * 7.0 + d.x * 3.0 + uT * 3.4);
   vec3 p = position * (1.0 + (0.035 + uWild) * w);
   vP = d;
@@ -382,10 +458,12 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * at;
 }`,
     fragmentShader: `
-uniform float uT, uA;
+uniform float uStop, uA, uIce;
 varying vec3 vP, vV, vN;
 ${NOISE}
+${CRACK}
 void main() {
+  float uT = uStop;
   vec3 V = normalize(vV);
   vec2 q = vP.xy * 3.0 + vP.z * vec2(1.7, -2.3);
   float n = noise(q + vec2(uT * 0.8, -uT), 4096.0), n2 = noise(q * 2.1 - vec2(uT, uT * 0.6) + 30.0, 4096.0);
@@ -395,6 +473,15 @@ void main() {
   float shine = pow(max(0.0, dot(reflect(-V, N), normalize(vec3(0.3, 0.9, 0.2)))), 40.0);
   vec3 col = mix(vec3(0.03, 0.3, 0.4), vec3(0.55, 0.92, 1.0), edge) + vec3(0.5, 0.95, 1.0) * net * 0.35 + shine * 1.2;
   float al = uA * clamp(0.3 + 0.65 * edge + 0.25 * net + shine, 0.0, 1.0);
+  if (uIce > 0.0) {
+    // (Frozen from the bottom up; you can still see who's in it.)
+    float cold = uIce * 2.6 - 1.3 - vP.y + 0.35 * (n - 0.5);
+    float ice = smoothstep(0.0, 0.12, cold);
+    float lines1 = exp(-crack(q * 0.75) * 22.0);
+    vec3 hard = mix(vec3(0.16, 0.42, 0.54), vec3(0.88, 0.97, 1.0), clamp(edge * 0.9 + 0.35 * n2 + 0.5 * lines1, 0.0, 1.0)) + shine;
+    col = mix(col, hard, ice) + vec3(0.8, 0.98, 1.0) * exp(-pow(cold / 0.1, 2.0));
+    al = mix(al, uA * clamp(0.36 + 0.6 * edge + 0.5 * lines1 + shine, 0.0, 1.0), ice);
+  }
   gl_FragColor = vec4(col * al, al);
 }`,
   });
@@ -410,6 +497,8 @@ void main() {
       own.uT.value = t;
       own.uA.value = pr.a;
       own.uWild.value = pr.h;
+      own.uIce.value = pr.k;
+      if (pr.k < 0.5) own.uStop.value = t;
     },
   };
 }

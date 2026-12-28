@@ -148,7 +148,7 @@ void main() {
 function panes(): Look {
   const N = 44;
   const SIDES = 7;
-  const uniforms = { uT: { value: 0 }, uA: { value: 1 }, uAge: { value: 0 }, uBurst: { value: 0 }, uO: { value: new THREE.Vector3() } };
+  const uniforms = { uT: { value: 0 }, uA: { value: 1 }, uAge: { value: 0 }, uBurst: { value: 0 }, uClear: { value: 0 }, uO: { value: new THREE.Vector3() } };
   const mat = new THREE.ShaderMaterial({
     ...LAID,
     uniforms,
@@ -189,6 +189,7 @@ void main() {
 varying float vRim, vN, vLit;
 varying vec2 vP;
 uniform float uT, uA;
+uniform float uClear;
 ${NOISE}
 void main() {
   if (vLit < 0.01) discard;
@@ -196,8 +197,10 @@ void main() {
   float n = hash(vec2(vN, 5.0));
   // (A piece of the painted sky, still.)
   vec3 sky = mix(vec3(0.1, 0.03, 0.2), vec3(0.62, 0.06, 0.11), smoothstep(0.35, 0.75, noise(vP * 1.6 + vN * 3.0, 4096.0) * 0.6 + n * 0.4));
+  // (Or a grey one.)
+  sky = mix(sky, mix(vec3(0.2, 0.28, 0.3), vec3(0.6, 0.74, 0.74), smoothstep(0.35, 0.75, noise(vP * 1.6 + vN * 3.0, 4096.0) * 0.6 + n * 0.4)), uClear);
   float sweep = pow(0.5 + 0.5 * sin(dot(vP, vec2(2.6, 1.7)) + vN * 2.0 + uT * 1.6), 10.0);
-  vec3 col = sky * 0.75 + vec3(1.0, 0.8, 0.68) * (sweep * 0.55 + line);
+  vec3 col = sky * 0.75 + mix(vec3(1.0, 0.8, 0.68), vec3(0.86, 1.0, 0.95), uClear) * (sweep * 0.55 + line);
   float al = clamp((0.5 + 0.4 * sweep + line) * vLit, 0.0, 1.0) * uA;
   gl_FragColor = vec4(col * al, al * 0.85);
 }`,
@@ -244,6 +247,7 @@ void main() {
       uniforms.uA.value = pr.a;
       uniforms.uAge.value = pr.h;
       uniforms.uBurst.value = pr.k;
+      uniforms.uClear.value = pr.nz;
       uniforms.uO.value.set(pr.x, pr.y, pr.z);
     },
   };

@@ -169,13 +169,27 @@ export type PropKind =
   // `h`: how far it's sunk in the middle, turning; `k`, `m`: how far out a wave on it has got, and how tall it is; `ny`: how
   // plain to see something under it is (0..1), going round, and `ty`: where it's got to (radians).
   | 'sea'
+  // The same with lightning in it, out to `ny` from its middle, as bright as `ty`; and frozen over, that far from
+  // where it began, broken by `ty` (0..1).
+  | 'voltsea'
+  | 'icesea'
   // The Tidewyrm, going its way (`m`: which; see wyrmway.ts) about (x,y,z), faced (nx,nz): its head `h` along it, the rest of
-  // it `tx` long, `r` thick; `ty`: lit from inside; `k`: gone back to water (0..1).
+  // it `tx` long, `r` thick; `ty`: lit from inside; `k`: gone back to water (0..1);
+  // `ny`: frozen, one over however far up from (y) the ice has got; `tz`: cracked (0..1).
   | 'wyrm'
   // Water thrown up in a wall round (x,y,z): `r` out, `h` tall, leaning out by `k` at the top, turning by `nx`; `m`: how torn.
   | 'surge'
-  // A ball of water, `r` from its middle to its edge; `h`: how wild it is (0: hardly; 0.1: very).
+  // A ball of water, `r` from its middle to its edge; `h`: how wild it is (0: hardly; 0.1: very); `k`: frozen (0..1).
   | 'waterball'
+  // (props33.ts.) What the wyrm's in when it's broken: ice, lying along its way about (x,y,z), faced (nx,nz), `h` seconds after it's
+  // let go, `r` big; the ground (or the sea's ice) at `ty`.
+  | 'icebreak'
+  // (props33.ts.) A whirlwind up from (x,y,z): `r` out at the foot, `nx` at the top, `h` tall, turned by `m`; on fire from the top down
+  // by `k` (0..1), and white-hot by `ny` (0..1); `nz`: how far its middle strays.
+  | 'pyrespire'
+  // (props33.ts.) The sky as eight cuts leave it, the way (nx,nz) lies: `h` of them made (0..8), the pieces slid along them by `k`,
+  // and `m` of them fallen (0..1), out of what's behind.
+  | 'cutsky'
   // Rain, `a` of it, down to `y`.
   | 'downpour'
   // A great barbed blade of crystal from its pommel at (x,y,z) to its point at (tx,ty,tz): `r` how broad for its
@@ -280,7 +294,7 @@ export type PropKind =
   // the two sides slid by `m`; cracked by `h`, out from there; `k` of it fallen; `nz`: how bright what's behind it is.
   | 'glasssky'
   // Panes of it coming down about (x,y,z), out to `r`: `h` seconds since the first let go, over `nx` seconds; `k`: broken;
-  // `m`: only one of them, this big.
+  // `m`: only one of them, this big; `nz`: of a grey sky, not a red one (0..1).
   | 'panes'
   // That moon, a plate `r` out facing (nx,ny,nz), the cut in it lying toward (tx,ty,tz); `h`: all of it (0), the upper half (1)
   // or the lower (-1); `k`: cracked and alight; `m`: gone to dust.
@@ -671,9 +685,9 @@ export interface Cut {
   swept?: boolean;
   /** Where it has blown its widest crater (or tried to): the heart of its blast. */
   pit?: { x: number; z: number; r: number };
-  /** Another spell that can come in on this one (see duets.ts): what it costs, how long till it's ready again, what it's worth, which
+  /** Any others that can come in on this one (see duets.ts): what it costs, how long till it's ready again, what it's worth, which
    *  button it's on (-1: it's round the wheel); whether you're being asked just now, and whether you've said so. */
-  duet?: { of: Duet; cost: number; cool: number; pow: number; slot: number; open: boolean; taken: boolean } | null;
+  duet?: { of: Duet; cost: number; cool: number; pow: number; slot: number; open: boolean; taken: boolean; said?: boolean }[] | null;
   /** Scratch for scripts. */
   mem: number[];
   /** A spell (see Act): what it's worth in damage, how wide it reaches, and how many it leaps to or looses. */

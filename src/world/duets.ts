@@ -16,9 +16,17 @@ export interface Duet {
   /** What the second's worth in it, over what it is on its own. */
   more: number;
 }
-export const DUETS: readonly Duet[] = [{ first: 'blackpyre', second: 'nestofnight', cut: 'nightmother', name: 'Nightmother', asks: 2.6, till: 6.4, turns: 7.4, more: 1.5 }];
+export const DUETS: readonly Duet[] = [
+  { first: 'blackpyre', second: 'nestofnight', cut: 'nightmother', name: 'Nightmother', asks: 2.6, till: 6.4, turns: 7.4, more: 1.5 },
+  { first: 'tidewyrm', second: 'stormdrake', cut: 'thunderdeep', name: 'Thunderdeep', asks: 3.2, till: 8, turns: 8.9, more: 1.5 },
+  { first: 'tidewyrm', second: 'whiteout', cut: 'wyrmglass', name: 'Wyrmglass', asks: 3.2, till: 8, turns: 8.9, more: 1.5 },
+  { first: 'pyrebeast', second: 'cyclone', cut: 'cinderspire', name: 'Cinderspire', asks: 4.9, till: 9.5, turns: 10.45, more: 1.5 },
+  { first: 'gravemoon', second: 'genesis', cut: 'crownofmoons', name: 'Crown of Moons', asks: 4.3, till: 8.6, turns: 9.53, more: 1.5 },
+  { first: 'stillwind', second: 'heavenbreak', cut: 'skyshear', name: 'Skyshear', asks: 1.6, till: 5.3, turns: 6, more: 1.5 },
+];
 
-export const duetOf = (first: string, spells: readonly (SpellId | null)[]) => DUETS.find((d) => d.first === first && spells.includes(d.second)) ?? null;
+/** All those this one could turn into, with what's being carried (Tidewyrm has two). */
+export const duetsOf = (first: string, spells: readonly (SpellId | null)[]) => DUETS.filter((d) => d.first === first && spells.includes(d.second));
 export const duetBy = (cut: string) => DUETS.find((d) => d.cut === cut) ?? null;
 /** The scenes any of these might turn into. */
 export const duetsIn = (spells: readonly (SpellId | null)[]) => DUETS.filter((d) => spells.includes(d.first) && spells.includes(d.second)).map((d) => d.cut);
