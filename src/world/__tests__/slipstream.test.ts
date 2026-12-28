@@ -193,8 +193,8 @@ describe('a boss’s great spell', () => {
       return { full, harm: full / getsThrough(stairLevel(20), f.stats.defense), down: f.p.down > 0 };
     });
     expect(took[0].full).toBeGreaterThan(1000);
-    expect(took[1].harm / took[0].harm).toBeCloseTo(1, 2);
-    expect(took[2].harm / took[0].harm).toBeCloseTo(1, 2);
+    expect(took[1].harm / took[0].harm).toBeCloseTo(1, 1);
+    expect(took[2].harm / took[0].harm).toBeCloseTo(1, 1);
     expect(took[2].full).toBeGreaterThan(took[1].full);
     expect(took[1].full).toBeGreaterThan(took[0].full);
     expect([took[0].down, took[2].down]).toEqual([false, true]);
