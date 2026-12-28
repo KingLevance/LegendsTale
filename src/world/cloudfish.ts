@@ -120,13 +120,13 @@ const COATS = [
 ] as const;
 
 function fishPaint() {
-  const u = { uSwim: { value: 0 }, uBeat: { value: 1 }, uTurn: { value: 0 }, uFlap: { value: 0 }, uMain: { value: new THREE.Color() }, uPatch: { value: new THREE.Color() }, uBelly: { value: new THREE.Color() }, uTip: { value: new THREE.Color() }, uSeed: { value: 0 } };
-  const m = paint('#ffffff', { vertexColors: true, shininess: 60, specular: '#3a3a44', side: THREE.DoubleSide });
+  const u = { uSwim: { value: 0 }, uClock: { value: 0 }, uLaid: { value: 0 }, uBeat: { value: 1 }, uTurn: { value: 0 }, uFlap: { value: 0 }, uMain: { value: new THREE.Color() }, uPatch: { value: new THREE.Color() }, uBelly: { value: new THREE.Color() }, uTip: { value: new THREE.Color() }, uSeed: { value: 0 } };
+  const m = paint('#ffffff', { vertexColors: true, shininess: 60, specular: '#3a3a44', side: THREE.DoubleSide, transparent: true });
   const plain = m.onBeforeCompile;
   m.onBeforeCompile = (shader, r) => {
     plain.call(m, shader, r);
     Object.assign(shader.uniforms, u);
-    shader.vertexShader = `attribute vec3 aFin; varying vec3 vFin, vSkin; uniform float uSwim, uBeat, uTurn, uFlap;\n${shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    shader.vertexShader = `attribute vec3 aFin; varying vec3 vFin, vSkin; varying float vHigh; uniform float uSwim, uBeat, uTurn, uFlap, uLaid;\n${shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
   vFin = aFin;
   vSkin = position / ${BIG.toFixed(3)};
   {
@@ -135,12 +135,21 @@ function fishPaint() {
     float sway = 0.03 + 0.2 * back * back;
     if (aFin.x > 0.5 && aFin.x < 1.5) {
       float loose = aFin.y * aFin.y;
+      // (Its tail and its sail trail behind it as it swims, and stand up when it's in the air.)
+      float laid = uLaid * aFin.y * step(0.0, transformed.y) * (1.0 - step(0.35, abs(vSkin.x)) * step(-0.8, vSkin.z));
+      transformed.y *= 1.0 - 0.5 * laid;
+      transformed.z -= 0.35 * laid;
       transformed.x += loose * 0.12 * sin(uSwim * 0.9 - aFin.y * 2.4 + aFin.z * 3.0);
       transformed.y += loose * (0.07 * sin(uSwim * 0.7 - aFin.y * 2.0 + aFin.z * 4.0) + abs(vSkin.x) * uFlap * step(-0.7, vSkin.z));
     }
     transformed.x += sway * uBeat * sin(uSwim - vSkin.z * -2.1) - uTurn * back * back;
+    vHigh = (modelMatrix * vec4(transformed, 1.0)).y;
   }`)}`;
-    shader.fragmentShader = `varying vec3 vFin, vSkin; uniform vec3 uMain, uPatch, uBelly, uTip; uniform float uSeed;\n${shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    shader.fragmentShader = `varying vec3 vFin, vSkin; varying float vHigh; uniform vec3 uMain, uPatch, uBelly, uTip; uniform float uSeed, uClock;
+// Every colour there is, going round: pale, like oil on water.
+vec3 pearl(float t) { return 0.58 + 0.42 * cos(6.2832 * (t + vec3(0.0, 0.36, 0.62))); }
+float bit(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
+${shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
   float lit = 0.0;
   if (vFin.x < 0.5) {
     // Patches over its back, a pale belly, and a row or two of scales between.
@@ -163,16 +172,36 @@ function fishPaint() {
     float bead_ = length(vec2(fract(vSkin.z * 4.6) - 0.5, (vSkin.y - 0.02) * 4.6 * 1.05));
     float row = (1.0 - smoothstep(0.13, 0.2, bead_)) * smoothstep(0.4, 0.3, vSkin.z) * smoothstep(-0.95, -0.85, vSkin.z);
     skin = mix(skin, uTip, row);
-    lit = row * 0.7;
+    // Light going slowly through it, from its nose to its tail; and stars in it, that come and go.
+    float drift = 0.5 + 0.5 * sin(vSkin.z * 5.0 + 1.6 * sin(vSkin.y * 4.0 + uClock * 0.7) + uClock * 1.8);
+    vec2 sky = vec2(vSkin.z, round_ * 0.42) * 9.0;
+    float seed = bit(floor(sky));
+    float star = step(0.62, seed) * smoothstep(0.26, 0.02, length(fract(sky) - 0.5 + (seed - 0.8) * 0.9)) * (0.25 + 0.75 * pow(0.5 + 0.5 * sin(uClock * (1.5 + 2.5 * seed) + seed * 50.0), 2.0));
+    skin = mix(skin, pearl(vSkin.z * 0.5 + vSkin.y * 0.6 + uClock * 0.12), 0.34 * drift);
+    skin = mix(skin, vec3(1.0, 0.99, 0.94), star);
+    lit = 0.2 + row * 0.8 + 0.12 * drift + star * 1.2;
     diffuseColor.rgb = skin;
+    // (Less and less of it toward its tail.)
+    diffuseColor.a = mix(0.62, 0.95, smoothstep(-1.0, 0.1, vSkin.z));
   } else if (vFin.x < 1.5) {
     float ray = 0.5 + 0.5 * cos(vFin.z * 88.0);
     vec3 silk = mix(uMain, uTip, smoothstep(0.12, 0.92, vFin.y));
     silk *= 0.82 + 0.25 * ray;
     silk = mix(silk, vec3(1.0, 0.98, 0.92), 0.7 * smoothstep(0.9, 0.98, vFin.y));
     diffuseColor.rgb = silk;
-    lit = 0.16 + 0.3 * vFin.y;
-  }`).replace('#include <opaque_fragment>', `outgoingLight += diffuseColor.rgb * lit;
+    silk = mix(silk, pearl(vFin.y * 0.7 + vFin.z * 0.45 - uClock * 0.16), smoothstep(0.15, 0.75, vFin.y) * 0.72);
+    diffuseColor.rgb = silk;
+    float run = pow(0.5 + 0.5 * sin(vFin.y * 7.0 - uClock * 3.2 + vFin.z * 5.0), 4.0);
+    lit = 0.22 + 0.14 * vFin.y + 0.4 * run * ray;
+    diffuseColor.a = (0.85 - 0.55 * vFin.y) * (0.55 + 0.45 * ray) + 0.45 * smoothstep(0.88, 0.97, vFin.y) + 0.2 * run;
+  }`).replace('#include <opaque_fragment>', `if (vFin.x < 1.5) {
+    // Alight round its edges; and where it goes into the cloud it's all light, and then it isn't there.
+    float edge = 1.0 - abs(dot(normalize(vViewPosition), normal));
+    float low = 1.0 - smoothstep(0.06, 0.24, vHigh);
+    outgoingLight += pearl(vSkin.z * 0.6 - uClock * 0.2) * (edge * edge * 0.7 * step(vFin.x, 0.5) + low * 0.25);
+    diffuseColor.a *= 1.0 - 0.7 * low * low;
+  }
+  outgoingLight += diffuseColor.rgb * lit;
 #include <opaque_fragment>`)}`;
   };
   m.customProgramCacheKey = () => 'legendstale-cloudfin';
@@ -190,7 +219,7 @@ class Trail {
   private n = 0;
   private at = new THREE.BufferAttribute(new Float32Array(TRAIL * 2 * 3), 3).setUsage(THREE.DynamicDrawUsage);
   private how = new THREE.BufferAttribute(new Float32Array(TRAIL * 2 * 3), 3).setUsage(THREE.DynamicDrawUsage);
-  constructor() {
+  constructor(tip: { value: THREE.Color }, clock: { value: number }) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', this.at);
     g.setAttribute('aHow', this.how);
@@ -201,17 +230,19 @@ class Trail {
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
+      uniforms: { uTip: tip, uClock: clock },
       vertexShader: 'attribute vec3 aHow; varying vec3 vHow; void main() { vHow = aHow; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `varying vec3 vHow;
+      fragmentShader: `varying vec3 vHow; uniform vec3 uTip; uniform float uClock;
 void main() {
   // (Across it, how old it is, and whether it was in the cloud there at all.)
   float a = abs(vHow.x);
   float lip = smoothstep(0.5, 0.74, a) * (1.0 - smoothstep(0.8, 1.0, a));
   float inside = 1.0 - smoothstep(0.35, 0.62, a);
   float left = 1.0 - vHow.y * vHow.y;
-  // (Pale lips can't be told from the cloud but for the dark either side of them.)
+  // (Pale lips can't be told from the cloud but for the dark either side of them. And down the middle, its light, going out.)
   float dark = max(inside * 0.62, (1.0 - smoothstep(0.0, 0.1, abs(a - 0.9))) * 0.4);
-  vec3 c = mix(vec3(0.22, 0.3, 0.66), vec3(1.0), lip * (1.0 - smoothstep(0.76, 0.86, a)));
+  float light = inside * (0.65 + 0.35 * sin(vHow.y * 24.0 + uClock * 5.0));
+  vec3 c = mix(mix(vec3(0.22, 0.3, 0.66), mix(uTip, vec3(0.62, 0.5, 1.0), 0.55), light), vec3(1.0), lip * (1.0 - smoothstep(0.76, 0.86, a)));
   gl_FragColor = vec4(c, max(lip * 0.95, dark) * left * vHow.z);
   #include <colorspace_fragment>
 }`,
@@ -264,14 +295,17 @@ void main() {
   }
 }
 
-/** How high it swims, with its back and its eyes out of the cloud; and how deep it goes when it's gone. */
-const SWIM = 0.02;
+/** How high it swims, with just its back and its sail out of the cloud; and how deep it goes when it's gone. */
+const SWIM = -0.15;
 const DEEP = -1.7;
 /** On its way in: when it's up, and when it jumps and for how long. */
 const JUMP = { from: 0.34, for: 0.82, high: 1.45 };
 /** When it's let go: how long it's in the air, how high and how far. */
 const FREE = { for: 1.1, high: 2.3, far: 5.2 };
 const BOLT = 0.75;
+
+/** How big the light of it in the cloud is. */
+const SHEET = 6;
 
 /** Its shape, kept once it's made: it's the same one every time you're back in Magacia. */
 let made: Geo | null = null;
@@ -281,7 +315,7 @@ export class CloudFish {
   private skin = fishPaint();
   private fish = new THREE.Mesh((made ??= fishGeometry()), this.skin.m);
   private shade: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
-  private trail = new Trail();
+  private trail = new Trail(this.skin.u.uTip, this.skin.u.uClock);
   private does: 'none' | 'comes' | 'has' | 'free' | 'bolts' = 'none';
   private t = 0;
   private n = -1;
@@ -298,14 +332,29 @@ export class CloudFish {
   constructor() {
     this.fish.rotation.order = 'YXZ';
     this.fish.frustumCulled = false;
-    this.shade = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+    this.shade = new THREE.Mesh(new THREE.PlaneGeometry(SHEET, SHEET).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      uniforms: { uK: { value: 0 } },
+      uniforms: { uK: { value: 0 }, uSwim: this.skin.u.uSwim, uTurn: this.skin.u.uTurn, uClock: this.skin.u.uClock, uMain: this.skin.u.uMain },
       vertexShader: 'varying vec2 vAt; void main() { vAt = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `varying vec2 vAt; uniform float uK;
+      // The rest of it, seen through the cloud: its own shape, in light. (Its nose is at the bottom of the sheet.)
+      fragmentShader: `varying vec2 vAt; uniform float uK, uSwim, uTurn, uClock; uniform vec3 uMain;
 void main() {
-  gl_FragColor = vec4(0.2, 0.24, 0.55, uK * (1.0 - smoothstep(0.25, 1.0, length(vAt * vec2(1.55, 1.0)))));
+  float z = -vAt.y * ${(SHEET / 2 / BIG).toFixed(3)};
+  float back = (1.0 - z) * 0.5;
+  float x = vAt.x * ${(SHEET / 2 / BIG).toFixed(3)} - (0.03 + 0.2 * back * back) * sin(uSwim + z * 2.1) + uTurn * back * back;
+  float wide = 0.44 * sqrt(max(0.0, 1.0 - pow(abs(z - 0.2) / (z > 0.2 ? 0.85 : 1.25), 2.0)));
+  float body = (1.0 - smoothstep(wide * 0.55, wide + 0.16, abs(x))) * smoothstep(0.0, 0.3, wide);
+  float t = clamp((-0.85 - z) / 1.2, 0.0, 1.0);
+  float tail = step(z, -0.85) * (1.0 - smoothstep(0.35, 1.0, abs(abs(x) - 0.32 * t) / (0.12 + 0.3 * t))) * (1.0 - t * t) * (0.6 + 0.4 * cos(x * 30.0));
+  float side = 1.0 - smoothstep(0.3, 1.0, length(vec2((abs(x) - 0.78) / 0.55, (z - 0.02 + 0.4 * abs(x)) / 0.3)));
+  float glow = exp(-3.2 * dot(vAt, vAt));
+  float is = max(body, max(tail * 0.8, side * 0.6));
+  // (The cloud's pale: what shows on it is colour, not light.)
+  vec3 pearl = 0.5 + 0.5 * cos(6.2832 * (length(vec2(x, z)) * 0.4 - uClock * 0.16 + vec3(0.0, 0.36, 0.62)));
+  vec3 c = mix(mix(vec3(0.4, 0.34, 0.95), pearl, 0.4), uMain, is * 0.55);
+  float fade = 1.0 - smoothstep(0.7, 1.0, length(vAt));
+  gl_FragColor = vec4(c, uK * fade * (0.6 * is + 0.5 * glow * (0.85 + 0.15 * sin(uClock * 2.4))));
   #include <colorspace_fragment>
 }`,
     }));
@@ -439,12 +488,21 @@ void main() {
       const s = Math.random() < 0.5 ? -1 : 1;
       particles.emit({ x: nose.x - Math.sin(this.yaw) * 0.5, y: 0.2, z: nose.z - Math.cos(this.yaw) * 0.5, vx: Math.cos(this.yaw) * s * 1.1, vy: 0.9, vz: -Math.sin(this.yaw) * s * 1.1, spread: 0.3, life: 0.6, size: 0.34, grow: 0.6, color: '#ffffff', fadeTo: '#c3d2f4', alpha: 0.8, glow: false, gravity: 2.5, drag: 1 });
     }
+    // Motes of light, coming off it all the while.
+    if (dt > 0 && does !== 'none' && mid.y > -0.7 && Math.random() < dt * 15) {
+      const [along, across] = [Math.random() * 2.2 - 1.3, Math.random() * 1.2 - 0.6];
+      const [sy, cy] = [Math.sin(this.yaw), Math.cos(this.yaw)];
+      particles.emit({ x: mid.x + sy * along + cy * across, y: Math.max(0.15, mid.y + 0.3), z: mid.z + cy * along - sy * across, vy: 0.55, spread: 0.25, life: 1.3, size: 0.13, color: '#ffffff', fadeTo: `#${skin.u.uTip.value.getHexString()}`, gravity: -0.4, drag: 0.6 });
+    }
     if (dt > 0) {
       const turned = Math.atan2(Math.sin(this.yaw - was), Math.cos(this.yaw - was)) / dt;
       this.bend += (Math.max(-0.55, Math.min(0.55, turned * 0.16)) - this.bend) * (1 - Math.exp(-9 * dt));
     }
     if (does === 'comes' && mid.y < 0.5) roll = -this.bend * 0.6;
     this.swim += quick * dt;
+    // (Quickly up, and quickly down.)
+    skin.u.uLaid.value += ((wet ? 1 : 0) - skin.u.uLaid.value) * (1 - Math.exp(-8 * dt));
+    skin.u.uClock.value = this.clock;
     skin.u.uSwim.value = this.swim;
     skin.u.uBeat.value = beat;
     skin.u.uTurn.value = this.bend;
@@ -457,6 +515,6 @@ void main() {
     this.shade.visible = does !== 'none';
     this.shade.position.set(mid.x, 0.075, mid.z);
     this.shade.rotation.y = this.yaw;
-    this.shade.material.uniforms.uK.value = 0.78 * Math.max(0, 1 - Math.abs(mid.y) / 2.6);
+    this.shade.material.uniforms.uK.value = Math.max(0, 1 - Math.max(0, Math.abs(mid.y) - 0.3) / 1.9);
   }
 }

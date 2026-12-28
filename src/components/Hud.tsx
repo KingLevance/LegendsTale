@@ -280,19 +280,24 @@ export function MyDraw({ lot }: { lot: NonNullable<HudSnapshot['drawn']> }) {
 /** Scales of Truth: which way they lean, and how long there is to change it. */
 export function Weighed({ scales }: { scales: NonNullable<HudSnapshot['scales']> }) {
   const { lean, left } = scales;
-  const says = Math.abs(lean) < 0.05 ? 'IN THE BALANCE' : lean > 0 ? 'IN YOUR FAVOUR' : 'AGAINST YOU';
+  const says = Math.abs(lean) < 0.05 ? 'In the balance' : lean > 0 ? 'In your favour' : 'Against you';
   const color = Math.abs(lean) < 0.05 ? '#ffffff' : lean > 0 ? '#ffd860' : '#ff7a6a';
   return (
     <View pointerEvents="none" style={styles.weighed} accessibilityLabel={`Scales of Truth: ${says.toLowerCase()}, ${left} seconds left`}>
-      <Outlined style={[styles.weighedSays, { color }]}>{`${says}: ${left}`}</Outlined>
-      <View style={styles.weighedRow}>
-        <Text style={[styles.weighedEnd, { color: '#ff9a8c', textAlign: 'right' }]}>TAKEN</Text>
-        <View style={styles.weighedBar}>
-          <View style={[styles.weighedFill, lean < 0 ? { right: '50%', backgroundColor: '#ff5a4a' } : { left: '50%', backgroundColor: '#ffc93c' }, { width: `${Math.abs(lean) * 50}%` }]} />
-          <View style={styles.weighedMid} />
+      <Plate inner={styles.weighedPlate}>
+        <View style={styles.weighedTop}>
+          <Text style={[styles.weighedSays, { color }]}>{says}</Text>
+          <Text style={[styles.weighedLeft, left <= 3 && { color: '#ffd860' }]}>{left}</Text>
         </View>
-        <Text style={[styles.weighedEnd, { color: '#ffe08a' }]}>DEALT</Text>
-      </View>
+        <View style={styles.weighedRow}>
+          <Text style={[styles.weighedEnd, { color: '#ffb0a4', textAlign: 'right' }]}>Taken</Text>
+          <View style={styles.weighedBar}>
+            <View style={[styles.weighedFill, lean < 0 ? { right: '50%', backgroundColor: '#ff5a4a' } : { left: '50%', backgroundColor: '#ffc93c' }, { width: `${Math.abs(lean) * 50}%` }]} />
+            <View style={styles.weighedMid} />
+          </View>
+          <Text style={[styles.weighedEnd, { color: '#ffe08a' }]}>Dealt</Text>
+        </View>
+      </Plate>
     </View>
   );
 }
@@ -512,11 +517,14 @@ const styles = StyleSheet.create({
   way: { position: 'absolute', left: 0, right: 0, bottom: 4, alignItems: 'center' },
   wayText: { color: '#ffe81a', fontSize: 15, lineHeight: 19 },
   drawn: { position: 'absolute', left: 0, right: 0, bottom: 10, alignItems: 'center' },
-  weighed: { position: 'absolute', left: 0, right: 0, top: 74, alignItems: 'center', gap: 2 },
-  weighedSays: { fontSize: 16, lineHeight: 20, letterSpacing: 1 },
+  weighed: { position: 'absolute', left: 0, right: 0, top: 74, alignItems: 'center' },
+  weighedPlate: { paddingHorizontal: 12, paddingTop: 4, paddingBottom: 7, gap: 3 },
+  weighedTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
+  weighedSays: { fontFamily: fonts.title, fontSize: 16, lineHeight: 21 },
+  weighedLeft: { minWidth: 26, fontFamily: fonts.title, fontSize: 21, lineHeight: 25, color: '#ffffff', textAlign: 'center', fontVariant: ['tabular-nums'] },
   weighedRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  weighedEnd: { ...shade, width: 50, fontFamily: fonts.title, fontSize: 12, lineHeight: 15 },
-  weighedBar: { width: 160, height: 15, borderRadius: 8, borderWidth: 2, borderColor: INK, backgroundColor: '#43305c', overflow: 'hidden' },
+  weighedEnd: { width: 40, fontFamily: fonts.heavy, fontSize: 12.5, lineHeight: 16 },
+  weighedBar: { width: 150, height: 14, borderRadius: 8, borderWidth: 2, borderColor: INK, backgroundColor: '#43305c', overflow: 'hidden' },
   weighedFill: { position: 'absolute', top: 0, bottom: 0 },
   weighedMid: { position: 'absolute', top: 0, bottom: 0, left: '50%', width: 3, marginLeft: -1.5, backgroundColor: '#ffffff' },
   lot: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 50, marginTop: 4 },

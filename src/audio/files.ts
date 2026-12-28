@@ -12,6 +12,8 @@ export const SFX_FILES = {
   hurt: [require('../../assets/audio/sfx/hurt.wav')],
   block: [require('../../assets/audio/sfx/block.wav')],
   clang_big: [require('../../assets/audio/voices/clang_big.m4a')],
+  arrive: [require('../../assets/audio/voices/arrive.m4a')],
+  unfurl: [require('../../assets/audio/voices/unfurl.m4a')],
   chain: [require('../../assets/audio/voices/chain.m4a')],
   ringthrow: [require('../../assets/audio/voices/ringthrow.m4a')],
   ringcatch: [require('../../assets/audio/voices/ringcatch.m4a')],

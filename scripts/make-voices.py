@@ -76,6 +76,10 @@ EVERYDAY = {
     'rootcreak': (1.1, lambda: mix((flutter(rec(TIMBER, 0.55, 0, 1.0) * fall(1.0, 1.6), 17, 11, 0.5), 1), (rec(ROCKS, 1.3, 1.9, 0.6), 0.35), (sub(0.5, 100, 48), 0.6))),
     'drum': (1.3, lambda: mix((rec('bfh1_hit_02', 0.55), 1), (sub(0.9, 110, 46), 0.9), (rec('slam_02', 0.6), 0.4))),
     'dive': (1.3, lambda: mix((wind(1.2, 500, 3200, 0.5) * swell(1.2, 1.2), 0.9), (rec('sfx100v2_air_02', 0.9), 0.4), (chord(notes(12, 0, 7), 1.2, (300, 2500), up=0.5) * swell(1.2), 0.3))),
+    # (The judge of Scales of Truth, stopping dead over the ground: one blow, everything in it at once, and a bell left ringing.)
+    'arrive': (2.8, lambda: mix((rec('bfh1_hit_02', 0.5), 1), (sub(1.6, 105, 30, 3.5), 1), (boom(2.0, 900, 3.5), 0.7), (bell(hz(14), 2.8, 0.8, 0.03) * fall(2.8, 1.6), 0.5), (bell(hz(21), 2.4, 0.6) * fall(2.4, 2), 0.22), (choir(notes(14, 0, 7, 12), 2.8) * fall(2.8, 2), 0.3))),
+    # (And its wings, opening: a great deal of air, and light. No blow in it, or it'd have come down twice.)
+    'unfurl': (2.4, lambda: mix((wind(1.5, 350, 2600, 0.8) * swell(1.5, 0.35) * fall(1.5, 2.2), 1), (flutter(wind(1.6, 1800, 500, 0.5) * fall(1.6, 2.6), 11, 4, 0.7), 0.7, 0.12), (chord(notes(26, 0, 7, 12, 16), 2.3, (900, 5200), up=0.15) * fall(2.3, 1.6), 0.4, 0.05), (glints(2.0, notes(50, 0, 4, 7), 16), 0.28, 0.15))),
     'charge': (1.2, lambda: mix((chord(notes(12, 0, 7, 12), 1.15, (400, 6000), up=0.6) * swell(1.15, 1.5), 0.8), (wind(1.15, 400, 4500, 0.4) * swell(1.15, 1.4), 0.6))),
 }
 

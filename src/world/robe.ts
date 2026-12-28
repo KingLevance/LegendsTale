@@ -20,6 +20,9 @@ const SLEEVE = { at: [0, 0.22, 0.45, 0.66, 0.84, 0.95], hang: [0.2, 0.22, 0.28, 
 /** Round the arm, over the top of it: this many; then down one side of what hangs and up the other. */
 const OVER = 5;
 const LOOP = OVER + HANG * 2;
+/** And in from the shoulder to the foot of its neck: so many more rows, or a sleeve would end in the air, cut off square. They
+ *  go by way of `by` to `to` (on its +x side), so wide there. */
+const YOKE = { rows: 5, by: [0.115, 1.432, 0.056], to: [0.04, 1.44, 0.066], wide: 0.076 };
 /** Its hair: strands from ear to ear over the crown, and beads on each. */
 const HAIRS = 11;
 const HAIR = 10;
@@ -126,12 +129,18 @@ export function drapery(lit: Lit) {
     sheets.push({ at, w, h });
   };
   sheet(RX, RY, 0);
-  sheet(SX, SY, 1);
-  sheet(SX, SY, 1);
+  sheet(SX, SY + YOKE.rows, 1);
+  sheet(SX, SY + YOKE.rows, 1);
   RIBBONS.forEach((r) => sheet(2, (LINKS - 1) * 2, r.gold ? 4 : 3));
   sheet(HX, HY, 2);
   // (Along a sleeve's edge: how far down what hangs each place round it is.)
-  for (const s of [1, 2]) for (let j = 0; j <= SY; j++) for (let i = 0; i <= SX; i++) uvs[(sheets[s].at + j * (SX + 1) + i) * 2] = i < OVER || i === SX ? 0 : 1 - Math.abs(i - OVER + 1 - HANG) / HANG;
+  for (const s of [1, 2]) for (let j = 0; j <= SY + YOKE.rows; j++) for (let i = 0; i <= SX; i++) {
+    const q = (sheets[s].at + j * (SX + 1) + i) * 2;
+    uvs[q] = i < OVER || i === SX ? 0 : 1 - Math.abs(i - OVER + 1 - HANG) / HANG;
+    uvs[q + 1] = (j - YOKE.rows) / SY;
+    // (There's no hem to it in at its shoulder.)
+    if (j < YOKE.rows) uvs[q] *= j / YOKE.rows;
+  }
 
   const spots = new Float32Array(verts * 3);
   const faces = new Float32Array(verts * 3);
@@ -227,7 +236,7 @@ ${s.fragmentShader
   const upright = new THREE.Quaternion();
   const Y = new THREE.Vector3(0, 1, 0);
   const [v, w, e, c1, hilt, along] = Array.from({ length: 6 }, () => new THREE.Vector3());
-  const [f1, f2, f3] = Array.from({ length: 3 }, () => new THREE.Vector3());
+  const [f1, f2, f3, outward] = Array.from({ length: 4 }, () => new THREE.Vector3());
   const skull = new THREE.Vector3();
   const put = (a: Float32Array, i: number, p: THREE.Vector3) => {
     a[i * 3] = p.x;
@@ -559,6 +568,10 @@ ${s.fragmentShader
       for (let s = 0; s < 2; s++) {
         const [from, bend, end] = arms[s];
         const part = s ? left : right;
+        const sg = s ? -1 : 1;
+        e.set(sg * YOKE.to[0], YOKE.to[1], YOKE.to[2]).applyMatrix4(worn.chest).divideScalar(k);
+        c1.set(sg * YOKE.by[0], YOKE.by[1], YOKE.by[2]).applyMatrix4(worn.chest).divideScalar(k);
+        outward.copy(c1).sub(e).normalize();
         for (let r = 0; r <= SY; r++) {
           const i0 = Math.min(ALONG - 2, Math.floor(r / 2));
           const u = r / 2 - i0;
@@ -567,12 +580,14 @@ ${s.fragmentShader
           const wide = SLEEVE.wide[i0] + (SLEEVE.wide[i0 + 1] - SLEEVE.wide[i0]) * u;
           // (Out along the arm; across it; and up from it.)
           f1.copy(bend).multiplyScalar(1 - (2 * r) / SY).addScaledVector(from, r / SY - 1).addScaledVector(end, r / SY).normalize();
+          // (At the shoulder itself, half way round from the way it comes out of its neck.)
+          if (r === 0) f1.add(outward).normalize();
           f2.crossVectors(Y, f1).normalize();
           if (f2.lengthSq() < 0.5) f2.set(cosY, 0, -sinY);
           f3.crossVectors(f1, f2).normalize();
           for (let i = 0; i <= SX; i++) {
             const n = i % SX;
-            const q = (part.at + r * (SX + 1) + i) * 3;
+            const q = (part.at + (r + YOKE.rows) * (SX + 1) + i) * 3;
             const j = n < OVER ? 0 : HANG - Math.abs(n - OVER + 1 - HANG);
             const [q0, q1, q2, q3] = [(s0 + j) * 3, (s1 + j) * 3, (s2 + j) * 3, (s3 + j) * 3];
             v.set(g[0] * now[q0] + g[1] * now[q1] + g[2] * now[q2] + g[3] * now[q3], g[0] * now[q0 + 1] + g[1] * now[q1 + 1] + g[2] * now[q2 + 1] + g[3] * now[q3 + 1], g[0] * now[q0 + 2] + g[1] * now[q1 + 2] + g[2] * now[q2 + 2] + g[3] * now[q3 + 2]);
@@ -582,6 +597,38 @@ ${s.fragmentShader
             } else {
               const f = j / HANG;
               v.addScaledVector(f2, (n - OVER + 1 < HANG ? -1 : n - OVER + 1 > HANG ? 1 : 0) * wide * (1 - 0.45 * f));
+            }
+            spots[q] = v.x * k;
+            spots[q + 1] = v.y * k;
+            spots[q + 2] = v.z * k;
+          }
+        }
+        // In from there to its neck.
+        const o = strands[sleeves[s][0]].o * 3;
+        w.set(now[o], now[o + 1], now[o + 2]);
+        f1.copy(bend).sub(from).normalize().add(outward).normalize();
+        for (let r = 0; r < YOKE.rows; r++) {
+          const u = r / YOKE.rows;
+          const wide = YOKE.wide + (SLEEVE.wide[0] - YOKE.wide) * u;
+          const turn = u * u;
+          f3.copy(outward).multiplyScalar(1 - turn).addScaledVector(f1, turn).normalize();
+          f2.crossVectors(Y, f3).normalize();
+          if (f2.lengthSq() < 0.5) f2.set(cosY, 0, -sinY);
+          f3.cross(f2).normalize();
+          for (let i = 0; i <= SX; i++) {
+            const n = i % SX;
+            const q = (part.at + r * (SX + 1) + i) * 3;
+            const j = n < OVER ? 0 : HANG - Math.abs(n - OVER + 1 - HANG);
+            v.copy(e).multiplyScalar((1 - u) * (1 - u)).addScaledVector(c1, 2 * u * (1 - u)).addScaledVector(w, u * u);
+            if (n < OVER) {
+              const b = Math.PI * (n / (OVER - 1));
+              v.addScaledVector(f2, Math.cos(b) * wide).addScaledVector(f3, Math.sin(b) * wide);
+            } else {
+              const d = o + j * 3;
+              v.x += (now[d] - w.x) * u;
+              v.y += (now[d + 1] - w.y) * u;
+              v.z += (now[d + 2] - w.z) * u;
+              v.addScaledVector(f2, (n - OVER + 1 < HANG ? -1 : n - OVER + 1 > HANG ? 1 : 0) * wide * (1 - (0.45 * j) / HANG));
             }
             spots[q] = v.x * k;
             spots[q + 1] = v.y * k;

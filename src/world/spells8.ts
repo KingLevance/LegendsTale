@@ -105,7 +105,8 @@ defineMove(
       flash(0.1);
       punch(1);
       shake(1);
-      for (const id of ['explosion', 'slam', 'clang_big'] as const) sound(id, s.x, s.z, 240, 1);
+      // (One sound with all of it in: three begun together never quite land together.)
+      sound('arrive', s.x, s.z, 240, 1);
       heave(s.x, s.z, 5, 6);
       for (let i = 0; i < 3; i++) shock(s.x, s.z, 14 + 10 * i, 0.6, 0.07 * i, i % 2 ? PALE : GOLD);
       floor('crackle', s.x, s.z, 14, 3, { grow: 1.1, color: GOLD });
@@ -125,7 +126,7 @@ defineMove(
     if (t > R.land + 0.2 && t < R.burst && tick(9)) feather(s.x, g + 5, s.z, n);
     if (on(R.burst - 0.3)) sound('gather', s.x, s.z, 200, 1);
     if (on(R.burst + 0.12)) {
-      for (const id of ['cast_wind', 'boom', 'finisher'] as const) sound(id, s.x, s.z, 240, 1);
+      sound('unfurl', s.x, s.z, 240, 1);
       flash(0.1);
       shake(0.9);
       punch(0.8);
@@ -154,8 +155,7 @@ defineMove(
     if (on(R.drop)) sound('swing_2', s.x, s.z, 200, 0.8);
     for (const side of [1, -1] as const) {
       if (!on(R.taut + (side > 0 ? 0 : 0.05))) continue;
-      sound('clang_big', s.x, s.z, 240, 1);
-      sound(side > 0 ? 'shimmer' : 'chain', s.x, s.z, 240, 1);
+      sound(side > 0 ? 'clang_big' : 'chain', s.x, s.z, 240, side > 0 ? 0.8 : 1);
       shake(0.5);
       const q = panOf(feet, TALL, yaw, side, 1, t, 0);
       card({ tile: 'glint', ...q, size: 5, grow: 1.6, life: 0.4, hot: 1, color: PALE, rot: 0.3 });
