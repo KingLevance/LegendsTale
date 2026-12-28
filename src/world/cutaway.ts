@@ -211,7 +211,8 @@ export type PropKind =
   // got up (0..1), `m` of it gone back (0..1); the light of something burning at (tx,ty,tz) on it; `ny`, over 1: what's alight in it.
   | 'fieldgiant'
   // (reaperprops.ts.) Who carries it: hooded, the middle of it on the ground at (x,y,z), facing (nx,nz), `r` tall, bent over by `ny`
-  // (0 upright), standing in water at the height `h`; `k`: what's in the hood lit; `m`: how wet it is.
+  // (0 upright), standing in water at the height `h`; `k`: what's in the hood lit; `m`: how wet it is;
+  // `tx`: how far open its jaw is; `ty`: 1 if it's not in that red place.
   | 'reaper'
   // One of its sleeves, from the shoulder at (x,y,z) by way of an elbow at (nx,ny,nz) to the wrist at (tx,ty,tz), for one `r` tall; `h`,
   // `k` and `m` as above.
