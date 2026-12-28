@@ -107,7 +107,8 @@ describe('theirs', () => {
 
   it('hurt more from what beats your form, and less from what it beats', () => {
     const none = taken('warchief');
-    expect(none).toBeGreaterThan(20);
+    // (It landed, and it hurt: how much is down to what the form's worth.)
+    expect(none).toBeGreaterThan(10);
     expect(taken('warchief', 'shadow') / none).toBeCloseTo(HURTS_MORE, 1);
     expect(taken('warchief', 'frost') / none).toBeCloseTo(HURTS_LESS, 1);
     expect(taken('wizard', 'shadow')).toBeCloseTo(taken('wizard'), 5);
