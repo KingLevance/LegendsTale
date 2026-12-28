@@ -160,6 +160,8 @@ const GAIN: Record<SfxId, number> = {
   clang_big: 0.5,
   arrive: 0.95,
   unfurl: 0.7,
+  splash: 0.55,
+  wade: 0.3,
   chain: 0.45,
   ringthrow: 0.4,
   ringcatch: 0.5,

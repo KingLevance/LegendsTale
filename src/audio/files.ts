@@ -13,6 +13,8 @@ export const SFX_FILES = {
   block: [require('../../assets/audio/sfx/block.wav')],
   clang_big: [require('../../assets/audio/voices/clang_big.m4a')],
   arrive: [require('../../assets/audio/voices/arrive.m4a')],
+  splash: [require('../../assets/audio/voices/splash.m4a')],
+  wade: [require('../../assets/audio/voices/wade1.m4a'), require('../../assets/audio/voices/wade2.m4a'), require('../../assets/audio/voices/wade3.m4a')],
   unfurl: [require('../../assets/audio/voices/unfurl.m4a')],
   chain: [require('../../assets/audio/voices/chain.m4a')],
   ringthrow: [require('../../assets/audio/voices/ringthrow.m4a')],

@@ -99,6 +99,10 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   `snowway.ts` (timetables and poses), how its bones follow in `snowkin.ts`, its props in `props24.ts`, and the script
   in `whiteout.ts`. The snow lying about is `Sim.snow`, drawn by `snow.ts`: any new material that stands outdoors gets
   it by calling `snowy(shader)` in its `onBeforeCompile` (those made with `paint` and `plastic` have it already).
+- Tidewyrm leaves water lying (`Sim.flood`) for as long as that snow lies: where, how deep, how long and what wading does
+  are in `src/world/floodwater.ts` (no drawing, tested); how it looks, and the wakes, rings, spray and floating, are in
+  `flood.ts`. Foes are slowed by how far up them it comes and stay wet (so lightning goes from one to the next); you and
+  your own side aren't slowed. Anything new that moves a foe about on foot should go at `wades(sim, u)` of its pace.
 - The magical pets: what there are is in `src/engine/pets.ts`, how they look in `src/world/petlook.ts` (`makePet`): the
   light in each is found by the colours it's painted in, so it goes on working once they've bones. Their models carry
   three numbers a point (red: thin, green: wing, blue: sky seen) put there by `scripts/prep-pets.py`. Nobody's given one
@@ -159,7 +163,8 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
 - A cutaway's camera is lifted (`CutStage.aim`) until its line to what it's on clears the ground between, so low
   shots on rolling ground aren't all hillside. Flat `floor` cards still get buried in dips: for anything wide on the
   ground use the `pool` prop (it follows `terrain.at`, set each frame in `cutscene.ts`) or many small cards. A `bolt`
-  seen end-on is a white rectangle: shoot along-the-beam moments from the side.
+  is one ribbon turned to the eye, mitred at its bends (`Bolts` in `vfx.ts`): still, shoot along-the-beam moments from
+  the side.
 - Giant props are in `src/world/props3.ts`: `giant` (a spirit warrior, the knight model in a ghost shader; `.h` picks
   its deed: 0 stand, 1 draw, 2 loose, 3 raise, 4 chop, 5 thrust), `eye` (`.h` 0 shut to 1 open), `behemoth` (`.h` fans
   its tails), `serpent` (a dragon along a Bezier from the prop's start to its head; the head is about 7 × r long, so

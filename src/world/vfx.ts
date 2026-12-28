@@ -244,94 +244,106 @@ class ParticleSet {
   }
 }
 
-/** Lightning: a forked channel of soft glowing tubes between two points. The main channel is midpoint-displaced
-    sideways (never along its length), so it reads as one crooked line, not a scribble; two or three thinner forks
-    split off it and die out. Each piece is an instance of two tubes, a thin white-hot core and a wide soft glow whose
-    edges fade with the view angle, so a sky full of lightning is still two draw calls. */
-const WHITE = new THREE.Color('#ffffff');
+/** Lightning: a forked channel between two points. The main channel is midpoint-displaced sideways (never along its
+    length), so it reads as one crooked line, not a scribble; two or three thinner forks split off it and die out. Each
+    channel is one ribbon turned to the eye, white-hot down the middle and its glow dying away to nothing on either side.
+    Its lengths are mitred into each other where it bends (so each is told where the ones before and after it go): there's
+    no end of one to be seen, nor two of them laid over each other. A sky full of it is a single draw call. */
+/** How far out its glow goes, in half-widths of the bright part of it. */
+const HALO = 7;
+/** Numbers to a length of it. */
+const ROW = 17;
 const BOLT_VERT = `
-varying vec3 vColor;
-varying float vEdge;
+attribute vec3 aBefore, aFrom, aTo, aAfter, aGlow;
+attribute vec2 aWide;
+varying vec3 vGlow;
+varying float vOff;
 void main() {
-  vec4 p = vec4(position, 1.0);
-  vec3 nr = normal;
-  #ifdef USE_INSTANCING
-  p = instanceMatrix * p;
-  nr = mat3(instanceMatrix) * nr;
-  #endif
-  vColor = vec3(1.0);
-  #ifdef USE_INSTANCING_COLOR
-  vColor = instanceColor;
-  #endif
-  vec4 mv = modelViewMatrix * p;
-  vec3 n = normalize(normalMatrix * nr);
-  vEdge = abs(dot(n, normalize(-mv.xyz)));
-  gl_Position = projectionMatrix * mv;
+  vec3 p0 = (modelViewMatrix * vec4(aBefore, 1.0)).xyz, p1 = (modelViewMatrix * vec4(aFrom, 1.0)).xyz;
+  vec3 p2 = (modelViewMatrix * vec4(aTo, 1.0)).xyz, p3 = (modelViewMatrix * vec4(aAfter, 1.0)).xyz;
+  bool end = position.y > 0.5;
+  vec3 at = end ? p2 : p1;
+  vec3 own = cross(p2 - p1, at), next = end ? cross(p3 - p2, at) : cross(p1 - p0, at);
+  own = length(own) > 1e-6 ? normalize(own) : vec3(1.0, 0.0, 0.0);
+  next = length(next) > 1e-6 ? normalize(next) : own;
+  // (Round a hairpin it isn't let run out to a spike.)
+  vec3 mid = own + next;
+  mid = length(mid) > 0.3 ? normalize(mid) : own;
+  float out1 = min(1.7, 1.0 / max(0.1, dot(mid, own)));
+  // (Never finer than can be drawn, or far off it breaks up into dashes.)
+  float w = end ? aWide.y : aWide.x;
+  float wide = max(w, 0.0017 * -at.z / projectionMatrix[1][1]);
+  vOff = position.x;
+  vGlow = aGlow;
+  gl_Position = projectionMatrix * vec4(at + mid * out1 * position.x * wide * ${HALO.toFixed(1)}, 1.0);
 }`;
 const BOLT_FRAG = `
-uniform float uPow;
-varying vec3 vColor;
-varying float vEdge;
+varying vec3 vGlow;
+varying float vOff;
 void main() {
-  gl_FragColor = vec4(vColor * pow(vEdge, uPow), 1.0);
+  float y = abs(vOff) * ${HALO.toFixed(1)};
+  float core = 1.0 - smoothstep(0.45, 1.25, y);
+  float out1 = 1.0 - abs(vOff);
+  float strong = max(vGlow.r, max(vGlow.g, vGlow.b));
+  vec3 c = vGlow * (0.95 * out1 * out1 * out1 + 0.5 * exp(-y * 1.1)) + mix(vGlow, vec3(strong), 0.75) * 1.3 * core;
+  gl_FragColor = vec4(c, 1.0);
 }`;
 
 export class Bolts {
   readonly group = new THREE.Group();
-  private core: THREE.InstancedMesh;
-  private halo: THREE.InstancedMesh;
+  private mesh: THREE.Mesh;
   private used = 0;
-  private size: number;
-  private geo = new THREE.CylinderGeometry(0.5, 0.5, 1, 6, 1, true).rotateX(Math.PI / 2);
-  private coreMat = new THREE.ShaderMaterial({ vertexShader: BOLT_VERT, fragmentShader: BOLT_FRAG, uniforms: { uPow: { value: 0.6 } }, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-  private haloMat = new THREE.ShaderMaterial({ vertexShader: BOLT_VERT, fragmentShader: BOLT_FRAG, uniforms: { uPow: { value: 2.2 } }, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-  private a = new THREE.Vector3();
-  private b = new THREE.Vector3();
-  private at = new THREE.Object3D();
-  private tint = new THREE.Color();
+  private geo = new THREE.InstancedBufferGeometry();
+  private mat = new THREE.ShaderMaterial({ vertexShader: BOLT_VERT, fragmentShader: BOLT_FRAG, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  /** For each length of it: where the one before starts, its own two ends, where the one after stops; how wide at either end; its colour. */
+  private data: THREE.InstancedInterleavedBuffer;
   private tints = new Map<string, THREE.Color>();
   private pts: number[] = [];
   private tmp: number[] = [];
 
-  constructor(size = 1400) {
-    this.size = size;
-    const make = (mat: THREE.Material) => {
-      const m = new THREE.InstancedMesh(this.geo, mat, size);
-      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      m.frustumCulled = false;
-      m.renderOrder = 4;
-      m.count = 0;
-      m.setColorAt(0, this.tint.set('#ffffff'));
-      m.instanceColor!.setUsage(THREE.DynamicDrawUsage);
-      return m;
-    };
-    this.core = make(this.coreMat);
-    this.halo = make(this.haloMat);
-    this.group.add(this.halo, this.core);
+  constructor(private size = 1400) {
+    const { geo } = this;
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3));
+    geo.setIndex([0, 1, 2, 0, 2, 3]);
+    this.data = new THREE.InstancedInterleavedBuffer(new Float32Array(size * ROW), ROW, 1);
+    this.data.setUsage(THREE.DynamicDrawUsage);
+    let at = 0;
+    for (const [name, n] of [['aBefore', 3], ['aFrom', 3], ['aTo', 3], ['aAfter', 3], ['aWide', 2], ['aGlow', 3]] as const) {
+      geo.setAttribute(name, new THREE.InterleavedBufferAttribute(this.data, n, at));
+      at += n;
+    }
+    geo.instanceCount = 0;
+    this.mesh = new THREE.Mesh(geo, this.mat);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 4;
+    this.mesh.visible = false;
+    this.group.add(this.mesh);
   }
 
   begin() {
     this.used = 0;
   }
 
-  private seg(ax: number, ay: number, az: number, bx: number, by: number, bz: number, w: number, glow: THREE.Color, f: number) {
-    if (this.used >= this.size) return;
-    const n = this.used++;
-    this.a.set(ax, ay, az);
-    this.b.set(bx, by, bz);
-    const d = this.a.distanceTo(this.b);
-    const at = this.at;
-    at.position.copy(this.a).add(this.b).multiplyScalar(0.5);
-    at.lookAt(this.b);
-    at.scale.set(w, w, d + w * 0.3);
-    at.updateMatrix();
-    this.core.setMatrixAt(n, at.matrix);
-    // The core is white-hot with a breath of the colour.
-    this.core.setColorAt(n, this.tint.copy(glow).lerp(WHITE, 0.75).multiplyScalar(1.3 * f));
-    at.scale.set(w * 7, w * 7, d + w * 3);
-    at.updateMatrix();
-    this.halo.setMatrixAt(n, at.matrix);
-    this.halo.setColorAt(n, this.tint.copy(glow).multiplyScalar(0.7 * f));
+  /** The whole of a channel, point by point: drawn out fine where it ends (`from` and `to`: how wide it is at either end of it, a share of `w`). */
+  private ribbon(p: number[], w: number, from: number, to: number, glow: THREE.Color, f: number, dim: number) {
+    const n = p.length / 3 - 1;
+    const a = this.data.array as Float32Array;
+    // (Up to its full width over the first of it, and down again over the last.)
+    const wide = (i: number) => w * (from + (to - from) * (i / n)) * (i === 0 ? 0.55 : i === n ? 0.3 : 1);
+    for (let i = 0; i < n && this.used < this.size; i++) {
+      let o = this.used++ * ROW;
+      for (const k of [i > 0 ? i - 1 : 0, i, i + 1, i + 2 > n ? n : i + 2]) {
+        a[o++] = p[k * 3];
+        a[o++] = p[k * 3 + 1];
+        a[o++] = p[k * 3 + 2];
+      }
+      a[o++] = wide(i);
+      a[o++] = wide(i + 1);
+      const bright = f * (1 - dim * (i / n));
+      a[o++] = glow.r * bright;
+      a[o++] = glow.g * bright;
+      a[o++] = glow.b * bright;
+    }
   }
 
   /** Fill this.pts with a crooked path from a to b: midpoint displacement, sideways only, halving each level. */
@@ -381,7 +393,7 @@ export class Bolts {
     const levels = len > 6 ? 4 : len > 2 ? 3 : 2;
     const main = this.path(x, y, z, x2, y2, z2, levels, 0.16, rnd).slice();
     const count = main.length / 3;
-    for (let i = 0; i + 3 < main.length; i += 3) this.seg(main[i], main[i + 1], main[i + 2], main[i + 3], main[i + 4], main[i + 5], w, glow, f);
+    this.ribbon(main, w * 0.5, 1, 1, glow, f, 0);
     // Forks: off a point on the main channel, out at an angle, a third to half as long, thinner and dimmer.
     if (len < 1.5) return;
     const forks = 1 + Math.floor((rnd() * 0.5 + 0.5) * 2.5);
@@ -392,29 +404,21 @@ export class Bolts {
       const dirx = (x2 - x) / len + rnd() * 0.9, diry = (y2 - y) / len + rnd() * 0.9, dirz = (z2 - z) / len + rnd() * 0.9;
       const dl = Math.hypot(dirx, diry, dirz) || 1;
       const br = this.path(ox, oy, oz, ox + (dirx / dl) * fl, oy + (diry / dl) * fl, oz + (dirz / dl) * fl, 3, 0.2, rnd);
-      const nb = br.length / 3 - 1;
-      for (let i = 0, j = 0; i + 3 < br.length; i += 3, j++) {
-        const taper = 1 - j / nb;
-        this.seg(br[i], br[i + 1], br[i + 2], br[i + 3], br[i + 4], br[i + 5], w * (0.25 + 0.4 * taper), glow, f * (0.35 + 0.4 * taper));
-      }
+      this.ribbon(br, w * 0.5, 0.65, 0.2, glow, f * 0.75, 0.55);
     }
   }
 
   end() {
-    for (const m of [this.core, this.halo]) {
-      m.count = this.used;
-      m.visible = this.used > 0;
-      if (!this.used) continue;
-      m.instanceMatrix.needsUpdate = true;
-      m.instanceColor!.needsUpdate = true;
-    }
+    this.mesh.visible = this.used > 0;
+    this.geo.instanceCount = this.used;
+    if (!this.used) return;
+    this.data.clearUpdateRanges();
+    this.data.addUpdateRange(0, this.used * ROW);
+    this.data.needsUpdate = true;
   }
 
   dispose() {
     this.geo.dispose();
-    this.coreMat.dispose();
-    this.haloMat.dispose();
-    this.core.dispose();
-    this.halo.dispose();
+    this.mat.dispose();
   }
 }

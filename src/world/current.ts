@@ -46,17 +46,19 @@ void main() {
   y /= max(wide, 0.02);
   float s = x * uL + uSeed * 31.0;
   float jump = mix(floor(uT * 22.0) * 3.0, uT * 5.0, uOwn) + uSeed * 17.0; // (a thread sways; lightning jumps)
+  // (Its strands come together at either end of it: so that one length of a path meets the next in a point.)
+  float pin = mix(smoothstep(0.0, 1.0, min(x, 1.0 - x) * uL * 0.7), 1.0, uHead);
   float core = 0.0, glow = 0.0;
   for (int i = 0; i < 3; i++) {
     float f = float(i);
-    float c = (n1(s * (0.8 + f * 0.5), jump + f * 13.0) + 0.45 * n1(s * (3.5 + f), jump + f * 29.0)) * uAmp * (0.7 + f * 0.6);
+    float c = pin * (n1(s * (0.8 + f * 0.5), jump + f * 13.0) + 0.45 * n1(s * (3.5 + f), jump + f * 29.0)) * uAmp * (0.7 + f * 0.6);
     float d = abs(y - c);
     float thin = 0.1 - f * 0.025;
     core += (1.0 - smoothstep(thin * 0.4, thin, d)) * (1.0 - f * 0.22);
     glow += exp(-d * 5.5) * (0.6 - f * 0.12);
   }
   float torn = noise(vec2(s * 1.4 - uT * 16.0, y * 3.0 + 20.0), 4096.0);
-  float body = uFill * (1.0 - smoothstep(0.3, 0.85, abs(y) + 0.55 * (torn - 0.35)));
+  float body = uFill * (1.0 - smoothstep(0.3, 0.85, abs(y) / (0.35 + 0.65 * pin) + 0.55 * (torn - 0.35)));
   float ends = smoothstep(0.0, 0.015, x) * (1.0 - smoothstep(0.985, 1.0, x));
   float edge = (1.0 - smoothstep(0.7, 1.0, abs(y))) * mix(ends, 1.0, uHead * step(0.5, x));
   float hot = clamp(core + body * 1.3, 0.0, 1.0);

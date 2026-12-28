@@ -537,8 +537,10 @@ export class CutStage {
       const y2 = q.y + (q.y2 - q.y) * on;
       const z2 = q.z + (q.z2 - q.z) * on;
       const w = q.width * (1 - k) * (1 - k);
-      span(s.outer, q.x, q.y, q.z, x2, y2, z2, w * 2.4);
-      span(s.inner, q.x, q.y, q.z, x2, y2, z2, w * 0.7);
+      // (Never finer than can be drawn, or it breaks up into dots.)
+      const least = (camera.position.distanceTo(this.tmp.set((q.x + x2) / 2, (q.y + y2) / 2, (q.z + z2) / 2)) * Math.tan((camera.fov * Math.PI) / 360)) / 300;
+      span(s.outer, q.x, q.y, q.z, x2, y2, z2, Math.max(w * 2.4, least * 2));
+      span(s.inner, q.x, q.y, q.z, x2, y2, z2, Math.max(w * 0.7, least));
       setSoft(s.outer.material as THREE.ShaderMaterial, q.color, 1 - k);
       (s.inner.material as THREE.MeshBasicMaterial).opacity = 1 - k * k;
     }

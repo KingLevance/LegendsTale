@@ -69,6 +69,7 @@ import './moves7';
 import './tidewyrm';
 import './whiteout';
 import './stillwind';
+import { drain, type Flood, floodAt, SOAKS, waded } from './floodwater';
 import { lord, melt, type Snow } from './snowfield';
 import './spellcuts4';
 import './pyrebeast';
@@ -778,8 +779,9 @@ export interface Sim {
   /** The Pet Room: all the others, and what they're up to (see petroom.ts). */
   den?: Den;
   meet?: Mate | null;
-  /** Snow lying on the field (snowfield.ts). */
+  /** Snow lying on the field (snowfield.ts); and water (floodwater.ts). */
   snow?: Snow;
+  flood?: Flood;
   /** What there is to fish with, off the end of the Sky Dock; and the cast that's out, if one is (see fishing.ts). */
   tackle?: { rod: RodId; lure: number } | null;
   fish?: Fish | null;
@@ -5432,6 +5434,11 @@ function dodgeMissiles(sim: Sim, u: Unit) {
   }
 }
 
+/** How deep the water that's been left on the field is where someone is; and what's left of their pace in it. (It's your water:
+    it's no hindrance to you, nor to whoever's with you.) */
+const inFlood = (sim: Sim, u: Unit) => (sim.flood ? floodAt(sim.flood, sim.arena, u.x, u.z) : 0);
+const wades = (sim: Sim, u: Unit) => (sim.flood && u.team === 1 ? waded(inFlood(sim, u), u.def.scale) : 1);
+
 /** Walk towards a spot (going round cover), stopping short of it. Returns whether it moved. */
 function walk(sim: Sim, u: Unit, gx: number, gz: number, stopAt: number, pace: number, dt: number): boolean {
   const dx = gx - u.x;
@@ -5452,7 +5459,7 @@ function walk(sim: Sim, u: Unit, gx: number, gz: number, stopAt: number, pace: n
     if (u.way) (hx = u.way.x - u.x), (hz = u.way.z - u.z);
   }
   // (Wading is slow.)
-  const wet = sim.nav && sim.arena.heightAt(u.x, u.z) < -0.3 ? 0.6 : 1;
+  const wet = sim.nav && sim.arena.heightAt(u.x, u.z) < -0.3 ? 0.6 : wades(sim, u);
   const quick = u.roused ? 1.2 : 1;
   // (With no foe to mind, at the double: it's a long field.)
   const free = sim.battle && !u.target ? STRIDE : 1;
@@ -5899,7 +5906,7 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
   if (u.frozen) u.frozen = Math.max(0, u.frozen - dt);
   if (u.kept !== undefined && u.state !== 'dead') u.kept = undefined;
   // (Wading soaks it.)
-  if (sim.nav && u.air === 0 && !u.perch && sim.arena.heightAt(u.x, u.z) < -0.3) u.wet = WET_TIME;
+  if (u.air === 0 && !u.perch && ((sim.nav && sim.arena.heightAt(u.x, u.z) < -0.3) || inFlood(sim, u) > SOAKS)) u.wet = WET_TIME;
   else if (u.wet) u.wet = Math.max(0, u.wet - dt);
   if (u.roused) u.roused = Math.max(0, u.roused - dt);
   if (u.pester) u.pester = u.state === 'dead' ? 0 : Math.max(0, u.pester - dt);
@@ -5947,7 +5954,10 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
       return;
     }
     const kit: RookKit = {
-      move: (who, dx, dz) => void moveBody(sim.arena, who, dx * (who.slow > 0 ? 0.6 : 1), dz * (who.slow > 0 ? 0.6 : 1), 0.45),
+      move(who, dx, dz) {
+        const k = (who.slow > 0 ? 0.6 : 1) * wades(sim, who);
+        moveBody(sim.arena, who, dx * k, dz * k, 0.45);
+      },
       hurt: (share, by) => damagePlayer(sim, sting(stats, sim.battle!.contract.tier, share), stats, by, by),
       act: (id, element, o) => void startAct(sim, id, element, o),
       foes: () => sim.units.filter((o) => o.team === 1 && o.state !== 'dead' && !o.home),
@@ -7017,6 +7027,7 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
   if (sim.cut) return stepCut(sim, input, stats, dt);
   if (sim.due) return dropDown(sim, input, stats, loadout, dt);
   if (sim.snow && !melt(sim.snow, dt)) sim.snow = undefined;
+  if (sim.flood && !drain(sim.flood, dt)) sim.flood = undefined;
   // The courier's papers: nothing moves till you've read them.
   const reading = sim.battle?.siege;
   if ((reading?.stage === 'reading' && !reading.read) || sim.battle?.night?.page) return [];

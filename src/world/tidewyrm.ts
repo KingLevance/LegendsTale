@@ -2,6 +2,7 @@
    spellcuts.ts for how a cut reads; wyrmway.ts for the way it goes; props23.ts for the sea and what's in it.) */
 import * as THREE from 'three';
 import { act, apart, bareHands, beats, camAt, chip, crater, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, impact, key, lerp, lines, on, pose, prop, punch, rnd, seg, shake, showAll, slow, sm, sound, sparks, st, stand, up } from './cutaway';
+import { freshFlood } from './floodwater';
 import { defineMove, gy } from './moves';
 import { HUNG } from './moves8';
 import { type Beat, flow, REST as EASE, type Stance } from './stance';
@@ -57,7 +58,7 @@ const head = new THREE.Vector3();
 const spray = (x: number, y: number, z: number, n: number, speed: number, size = 0.3, spread = 1) => sparks(x, y, z, n, speed, { life: 1.1, size, color: FOAM, fadeTo: WATER, gravity: 13, drag: 0.4, spread });
 
 function tidewyrm() {
-  const { c, t, p } = st;
+  const { c, t, p, sim } = st;
   const g = gy();
   c.color = WATER;
   c.core = FOAM;
@@ -242,6 +243,9 @@ function tidewyrm() {
     [v.h, v.k, v.m, v.nx] = [(14 - 7 * k) * Math.min(1, struck / 0.2), 5, 0.75, 0];
   }
   if (on(TW.ebb)) sound('cast_ice', fx, fz, 130, 1);
+  // (It takes the snow with it, if there's any; and when it goes, it leaves some of itself lying.)
+  if (on(TW.still)) sim.snow = undefined;
+  if (on(TW.ebb + 0.4)) sim.flood = freshFlood(sim.arena, fx, fz);
   // What went up comes down.
   const rain = seg(TW.slam + 0.4, TW.slam + 1) * (1 - seg(TW.gone + 0.5, TW.end));
   if (rain > 0) prop(6, 'downpour', px, g, pz, 1, rain, FOAM);

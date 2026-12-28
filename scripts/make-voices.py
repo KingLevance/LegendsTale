@@ -76,6 +76,11 @@ EVERYDAY = {
     'rootcreak': (1.1, lambda: mix((flutter(rec(TIMBER, 0.55, 0, 1.0) * fall(1.0, 1.6), 17, 11, 0.5), 1), (rec(ROCKS, 1.3, 1.9, 0.6), 0.35), (sub(0.5, 100, 48), 0.6))),
     'drum': (1.3, lambda: mix((rec('bfh1_hit_02', 0.55), 1), (sub(0.9, 110, 46), 0.9), (rec('slam_02', 0.6), 0.4))),
     'dive': (1.3, lambda: mix((wind(1.2, 500, 3200, 0.5) * swell(1.2, 1.2), 0.9), (rec('sfx100v2_air_02', 0.9), 0.4), (chord(notes(12, 0, 7), 1.2, (300, 2500), up=0.5) * swell(1.2), 0.3))),
+    # (In the water Tidewyrm leaves: a leg through it, three ways; and somebody coming down in it.)
+    'wade1': (0.45, lambda: mix((rec('splash_10', 0.85), 1), (rec('splash_09', 0.6) * 0.5, 0.5, 0.05))),
+    'wade2': (0.45, lambda: mix((rec('splash_09', 0.8), 1), (rec('splash_10', 0.65) * 0.5, 0.5, 0.04))),
+    'wade3': (0.5, lambda: mix((rec('splash_15', 0.95), 0.9), (rec('splash_10', 1.1), 0.4))),
+    'splash': (1.2, lambda: mix((rec('splash_04', 0.85), 1), (rec('splash_02', 0.7), 0.6, 0.03), (sub(0.35, 120, 55), 0.5))),
     # (The judge of Scales of Truth, stopping dead over the ground: one blow, everything in it at once, and a bell left ringing.)
     'arrive': (2.8, lambda: mix((rec('bfh1_hit_02', 0.5), 1), (sub(1.6, 105, 30, 3.5), 1), (boom(2.0, 900, 3.5), 0.7), (bell(hz(14), 2.8, 0.8, 0.03) * fall(2.8, 1.6), 0.5), (bell(hz(21), 2.4, 0.6) * fall(2.4, 2), 0.22), (choir(notes(14, 0, 7, 12), 2.8) * fall(2.8, 2), 0.3))),
     # (And its wings, opening: a great deal of air, and light. No blow in it, or it'd have come down twice.)

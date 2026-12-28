@@ -83,6 +83,8 @@ import type { CutProp, CutVictim, PropKind } from './cutaway';
 import { CutStage, warmCutMaterials } from './cutscene';
 import { Bolts, Particles } from './vfx';
 import { Snowfall } from './snow';
+import { FloodView } from './flood';
+import { floodAt } from './floodwater';
 import { LatticeView } from './latticeview';
 
 /** What the scene needs to know that the sim doesn't: colours. */
@@ -700,6 +702,8 @@ interface UnitView {
   fall?: { way: FallWay; t: number } | null;
   /** How far into swatting at locusts it is (0..1). */
   swat?: number;
+  /** How far he's floating (0..1): see `afloat`. */
+  float?: number;
   /** How far locked up he is, with lightning going through him (0..1). */
   volts?: number;
   /** How far down on one knee (0..1). */
@@ -1008,6 +1012,7 @@ export class WorldScene {
   private wardMat: THREE.ShaderMaterial;
   private lattice = new LatticeView();
   private snowfall = new Snowfall();
+  private flood = new FloodView();
   private units = new Map<number, UnitView>();
   /** Figures nobody is using just now, by kind and side. */
   private spare = new Map<string, UnitView[]>();
@@ -2618,7 +2623,7 @@ export class WorldScene {
     const side = (sim.battle?.stalk || sim.battle?.night?.kind === 'records' ? Math.min(2.5, d * 0.27) : Math.min(1.4, d * 0.14)) * (1 - this.dropView) * (1 - up);
     const cx = f.x + sy * Math.cos(pitch) * d + cy * side;
     const cz = f.z + cy * Math.cos(pitch) * d - sy * side;
-    const camY = Math.max(f.y + 1.7 + Math.sin(pitch) * d, sim.arena.heightAt(cx, cz) + 0.8);
+    const camY = Math.max(f.y + 1.7 + Math.sin(pitch) * d, sim.arena.heightAt(cx, cz) + 0.8 + 0.5 * floodAt(sim.flood, sim.arena, cx, cz));
     cam.position.set(cx, camY, cz);
     const ahead = 6 * (1 - up) * (1 - sv);
     cam.lookAt(f.x + cy * side - sy * ahead, f.y + 1.7 + (1 + 5 * this.upLook) * up - 0.5 * sv, f.z - sy * side - cy * ahead);
@@ -2768,7 +2773,7 @@ export class WorldScene {
       if (v) {
         // In a cutaway the world all but stops; those caught in it move as it says.
         const caught = cut?.victims.find((c) => c.u === u);
-        this.drawUnit(u, v, p, cut && !caught ? dt * cut.scale : dt * pace, caught, !!cut);
+        this.drawUnit(sim, u, v, p, cut && !caught ? dt * cut.scale : dt * pace, caught, !!cut);
         if (caught?.look && !dead) {
           const head = v.body.root.getObjectByName('head');
           if (head) head.rotation.y += caught.look;
@@ -3012,6 +3017,7 @@ export class WorldScene {
     this.life?.update(dt, this.clock, sim, cam.position, this.size[1] / (2 * Math.tan((cam.fov * Math.PI) / 360)), this.stage.darkness().k);
     const dug = sim.arena.dug;
     if (dug?.length) {
+      this.flood.dug();
       for (const d of dug) {
         if (d.tiers) this.layTiers(sim.arena, d);
         if (!d.flat) this.redig(sim.arena, d);
@@ -3116,6 +3122,8 @@ export class WorldScene {
     if (this.den) glows.push(this.den.glow);
     glows.push(...cutGlows);
     this.snowfall.update(sim.snow, dt);
+    if (sim.flood && !this.flood.mesh.parent) this.scene.add(this.flood.mesh);
+    this.flood.update(sim, dt, this.clock, this.focus, this.particles, this.hooks.sound);
     const night = this.stage.darkness();
     // (Up the King's Stair the day goes, a step at a time: into violet, and then it's midnight, and stays that way.)
     const { climb } = sim.battle ?? {};
@@ -3297,7 +3305,7 @@ export class WorldScene {
       const y = h.root.rotation.y;
       h.root.rotation.set(fell.tilt, y + fell.turn, 0, 'YXZ');
       h.root.position.x += Math.sin(y) * fell.along;
-      h.root.position.y += fell.up;
+      h.root.position.y += fell.up + this.flood.lift(sim, p.x, p.z, 1, 0) * Math.min(1, hs.fell * 1.5);
       h.root.position.z += Math.cos(y) * fell.along;
     }
     const ch = h.ch;
@@ -3714,7 +3722,7 @@ export class WorldScene {
 
   /** Kicked up from under a foot driven into the ground: `k` as hard as that gets, the way he was going. */
   private dust(sim: Sim, k: number, x: number, y: number, z: number, vx: number, vz: number) {
-    if (y - sim.arena.heightAt(x, z) > 0.3) return;
+    if (y - sim.arena.heightAt(x, z) > 0.3 || floodAt(sim.flood, sim.arena, x, z) > 0.04) return;
     const n = Math.round(2 + 5 * k);
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + Math.random();
@@ -4120,7 +4128,13 @@ export class WorldScene {
 
   /** How many of the names on the King's sword are lit, if he's here. */
   private nines: number | undefined = undefined;
-  private drawUnit(u: Unit, v: UnitView, p: Sim['player'], dt: number, caught?: CutVictim, cutting = false) {
+  /** How far up off the ground the water has him: all the way when he's lying in it (`on`), and let down as he gets his feet under him. */
+  private afloat(sim: Sim, u: Unit, v: UnitView, on: number, dt: number): number {
+    if (!sim.flood) return (v.float = 0);
+    const f = (v.float = (v.float ?? 0) + (on - (v.float ?? 0)) * (1 - Math.exp(-(on ? 5 : 9) * dt)));
+    return f < 0.01 ? 0 : f * this.flood.lift(sim, u.x, u.z, u.def.scale, u.uid);
+  }
+  private drawUnit(sim: Sim, u: Unit, v: UnitView, p: Sim['player'], dt: number, caught?: CutVictim, cutting = false) {
     const cam = this.camera;
     const alive = u.state !== 'dead';
     const dist = Math.hypot(u.x - p.x, u.z - p.z);
@@ -4164,7 +4178,8 @@ export class WorldScene {
           v.floored = Math.min(1, v.floored);
         }
         // (Thrown by a special move, they fly before they lie.)
-        body.root.position.set(u.x, u.y - (u.sunk ?? 0) - Math.max(0, v.deadFor - 2.2) * 1.2 * u.def.scale, u.z);
+        // (In water, they float; till they go under.)
+        body.root.position.set(u.x, u.y - (u.sunk ?? 0) - Math.max(0, v.deadFor - 2.2) * 1.2 * u.def.scale + (u.air > 0 || caught ? 0 : this.afloat(sim, u, v, 1, dt)), u.z);
         body.root.rotation.x = u.air > 0 ? -Math.min(1.2, u.air * 0.25) : 0;
         body.root.scale.setScalar(v.size);
         // (Felled while a special move still holds them: they stay as it has them till it lets go.)
@@ -4181,7 +4196,7 @@ export class WorldScene {
       return;
     }
     body.root.visible = true;
-    body.root.position.set(u.x, u.y - (u.sunk ?? 0), u.z);
+    body.root.position.set(u.x, u.y - (u.sunk ?? 0) + (caught ? 0 : this.afloat(sim, u, v, v.floored === 1 && u.air <= 0 ? 1 : 0, dt)), u.z);
     const was = Number.isNaN(v.yaw) ? u.yaw : v.yaw;
     // (Turning takes a moment, not a frame; caught up in a special move, it faces as the script says.)
     if (caught || cutting || v.fresh || Number.isNaN(v.yaw)) v.yaw = u.yaw;
@@ -4666,6 +4681,7 @@ export class WorldScene {
   prewarm(renderer: THREE.WebGLRenderer, battle: boolean, sim?: Sim, props: [PropKind, number][] = []) {
     if (sim) this.stock(sim);
     if (props.some(([k]) => k === 'lightstair')) this.rings.stock();
+    if (props.some(([k]) => k === 'sea')) this.scene.add(this.flood.mesh);
     this.stage.ready(props, this.camera);
     // (The figures in stock aren't in the scene: in for a moment, every one, so their meshes and bones are ready too.)
     const stocked: THREE.Object3D[] = [];
@@ -4898,6 +4914,7 @@ export class WorldScene {
     this.deck?.dispose();
     this.bolts.dispose();
     this.snowfall.dispose();
+    this.flood.dispose();
     this.guide.dispose();
     this.plates.dispose();
     geos.forEach((g) => g.dispose());

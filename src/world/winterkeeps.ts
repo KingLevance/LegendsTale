@@ -115,6 +115,7 @@ function winterkeeps() {
     const k = easeOut(seg(WK.out, WK.white));
     snow.reach = 3 + 86 * k;
     snow.deep = sm(seg(WK.out, WK.white + 0.3));
+    if (sim.flood) sim.flood.deep = Math.min(sim.flood.deep, 1 - snow.deep);
     snow.fall = seg(WK.out, WK.white) * (1 - 0.72 * sm(seg(WK.hush - 0.2, WK.hush + 0.6))) * (1 - 0.4 * seg(WK.end - 1, WK.end));
     snow.heap = snow.deep;
     const gust = 11 * (1 - sm(seg(WK.eyes, WK.come))) + 9 * seg(WK.go - 0.1, WK.go + 0.3) * (1 - seg(WK.hush - 0.4, WK.hush)) + 1.2;

@@ -168,6 +168,8 @@ function whiteout() {
     const k = easeOut(seg(OP.blow, OP.lies + 0.4));
     snow.reach = 6 + 84 * k;
     snow.deep = sm(seg(OP.blow, OP.lies + 0.9));
+    // (Any water that's lying there is gone under it.)
+    if (sim.flood) sim.flood.deep = Math.min(sim.flood.deep, 1 - snow.deep);
     snow.fall = seg(OP.blow, OP.lies) * (1 - 0.35 * seg(c.dur - 2, c.dur));
     snow.heap = snow.deep;
     const gust = 3 + 9 * (1 - seg(OP.blow, OP.count + 0.6)) + 1.5 * Math.sin(t * 0.9);
