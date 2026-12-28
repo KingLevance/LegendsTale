@@ -55,7 +55,7 @@ export const VOICED: Record<string, { blow: number; rise: number; still?: number
   quietharvest: { blow: 10.17, rise: 0.4, still: 5 },
   stormcage: { blow: 6.92, rise: 2.8 },
   longsecond: { blow: 9.92, rise: 0.26, still: 0.4 },
-  starsnow: { blow: 9.44, rise: 0.8, still: 7.3 },
+  starsnow: { blow: 11.02, rise: 0.8 },
   blackhalo: { blow: 8.82, rise: 2.4 },
   moonpitch: { blow: 7.9, rise: 1.4 },
   heavenbreak: { blow: 9.4, rise: 2.4 },

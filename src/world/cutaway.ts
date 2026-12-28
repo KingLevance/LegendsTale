@@ -202,8 +202,11 @@ export type PropKind =
   // (0..1, from its foot up both sides), `k` the black in it; and at its foot a gem of light, as bright as `ty` is over `y`.
   | 'corona'
   // Flakes hung over a whole field from (x,y,z) up `h`, `r` out: lit by `m` (0..1), one after another out from (tx,tz), each a star; fallen
-  // by `k` metres; and `nx` seconds on their way back up.
+  // by `k` metres; and `nx` seconds on their way back up, `ny` of the way (0..1) in to one place: (tx,ty,tz), then.
   | 'starflakes'
+  // One star, made of all of those: its middle at (x,y,z), `r` from there to its points; `h` of it made (0..1); `k`: how hot; turned by `m`;
+  // its tail streaming off it toward (tx,ty,tz), if `nx`.
+  | 'greatstar'
   // A giant heaped up out of the field, between its feet (x,y,z), `r` tall, facing (nx,nz): `h` into its timetable (giantway.ts), `k` of it
   // got up (0..1), `m` of it gone back (0..1); the light of something burning at (tx,ty,tz) on it; `ny`, over 1: what's alight in it.
   | 'fieldgiant'

@@ -10,7 +10,7 @@ import { NOISE } from './noise';
 import type { Look } from './props2';
 import { chance, LAID, screen, UP } from './props7';
 
-export const lookFor35 = (kind: PropKind): Look | null => (kind === 'stillbolt' ? stillbolt() : kind === 'corona' ? corona() : kind === 'starflakes' ? starflakes() : kind === 'fieldgiant' ? fieldgiant() : null);
+export const lookFor35 = (kind: PropKind): Look | null => (kind === 'stillbolt' ? stillbolt() : kind === 'corona' ? corona() : kind === 'starflakes' ? starflakes() : kind === 'greatstar' ? greatstar() : kind === 'fieldgiant' ? fieldgiant() : null);
 
 const v1 = new THREE.Vector3();
 const v2 = new THREE.Vector3();
@@ -230,7 +230,7 @@ void main() {
 const FLAKES = 1500;
 /** Flakes over a whole field, hung; each a star, once it's lit; let fall, all of them at once; and sent back up. */
 function starflakes(): Look {
-  const own = { uT: { value: 0 }, uA: { value: 1 }, uMid: { value: new THREE.Vector3() }, uR: { value: 1 }, uTall: { value: 1 }, uFell: { value: 0 }, uLit: { value: 0 }, uUp: { value: 0 }, uFrom: { value: new THREE.Vector2() } };
+  const own = { uT: { value: 0 }, uA: { value: 1 }, uMid: { value: new THREE.Vector3() }, uR: { value: 1 }, uTall: { value: 1 }, uFell: { value: 0 }, uLit: { value: 0 }, uUp: { value: 0 }, uIn: { value: 0 }, uTo: { value: new THREE.Vector3() }, uFrom: { value: new THREE.Vector2() } };
   const mat = new THREE.ShaderMaterial({
     fog: false,
     transparent: true,
@@ -241,9 +241,9 @@ function starflakes(): Look {
     uniforms: own,
     vertexShader: `
 attribute vec4 aAt;
-uniform vec3 uMid;
+uniform vec3 uMid, uTo;
 uniform vec2 uFrom;
-uniform float uT, uR, uTall, uFell, uLit, uUp;
+uniform float uT, uR, uTall, uFell, uLit, uUp, uIn;
 varying vec2 vQ;
 varying float vLit, vOwn, vA;
 void main() {
@@ -270,6 +270,16 @@ void main() {
   }
   p.y += h;
   p.xz += vec2(sin(uFell * 0.7 + own * 40.0), cos(uFell * 0.6 + own * 70.0)) * 0.35;
+  if (uIn > 0.0) {
+    // (Round, and in: the nearest of them first.)
+    float in1 = clamp(uIn * 1.6 - 0.6 * own, 0.0, 1.0);
+    vec3 to = uTo;
+    vec3 off = (p - to) * (1.0 - in1 * in1);
+    float w = 3.4 * in1 * in1;
+    off.xz = vec2(off.x * cos(w) - off.z * sin(w), off.x * sin(w) + off.z * cos(w));
+    p = to + off;
+    vA *= 1.0 - smoothstep(0.93, 1.0, in1);
+  }
   vec4 mv = viewMatrix * vec4(p, 1.0);
   float z = -mv.z;
   float wink = 0.72 + 0.28 * sin(uT * (2.0 + 4.0 * own) + own * 50.0);
@@ -318,6 +328,122 @@ void main() {
       own.uFell.value = pr.k;
       own.uLit.value = pr.m;
       own.uUp.value = pr.nx;
+      own.uIn.value = pr.ny;
+      if (pr.ny > 0) own.uTo.value.set(pr.tx, pr.ty, pr.tz);
+    },
+  };
+}
+
+/** The one they make between them: points like a flake's, each a blade of light, and a white heart. */
+function greatstar(): Look {
+  const own = { uT: { value: 0 }, uA: { value: 1 }, uAt: { value: new THREE.Vector3() }, uR: { value: 1 }, uMade: { value: 1 }, uHot: { value: 0 }, uTurn: { value: 0 }, uBack: { value: new THREE.Vector3() }, uTail: { value: 0 } };
+  const g = new THREE.Group();
+  const shared = { fog: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: own } as const;
+  const flat = new THREE.PlaneGeometry(2, 2);
+  const star = new THREE.Mesh(
+    flat,
+    new THREE.ShaderMaterial({
+      ...shared,
+      vertexShader: `
+uniform vec3 uAt;
+uniform float uR;
+varying vec2 vQ;
+void main() {
+  vQ = position.xy * 2.0;
+  vec4 mv = viewMatrix * vec4(uAt, 1.0);
+  mv.xy += vQ * uR;
+  gl_Position = projectionMatrix * mv;
+}`,
+      fragmentShader: `
+varying vec2 vQ;
+uniform float uT, uA, uMade, uHot, uTurn;
+vec2 turned(vec2 p, float a) { return vec2(p.x * cos(a) - p.y * sin(a), p.x * sin(a) + p.y * cos(a)); }
+// (A blade of it along x: long, and drawn in to nothing.)
+float blade(vec2 p, float l, float w) {
+  float s = clamp(1.0 - abs(p.x) / l, 0.0, 1.0);
+  return smoothstep(1.0, 0.0, abs(p.y) / max(0.0005, w * s * s)) * step(0.001, s);
+}
+void main() {
+  float r = length(vQ);
+  float grow = uMade;
+  vec2 p = turned(vQ, uTurn);
+  float lines1 = 0.0, wide = 0.0;
+  for (int i = 0; i < 3; i++) {
+    vec2 q = turned(p, float(i) * 1.0471976);
+    lines1 = max(lines1, blade(q, 1.35 * grow, 0.075 * grow));
+    wide = max(wide, blade(q, 1.6 * grow, 0.2 * grow));
+    // The barbs of a flake, off each point of it.
+    float side = abs(q.x);
+    vec2 b1 = turned(vec2(side - 0.42 * grow, abs(q.y)), -1.0471976);
+    vec2 b2 = turned(vec2(side - 0.64 * grow, abs(q.y)), -1.0471976);
+    lines1 = max(lines1, blade(b1, 0.24 * grow, 0.045 * grow) * step(0.0, b1.x) * 0.9);
+    lines1 = max(lines1, blade(b2, 0.15 * grow, 0.035 * grow) * step(0.0, b2.x) * 0.9);
+  }
+  vec2 cr = turned(p, 0.5235988);
+  for (int i = 0; i < 3; i++) lines1 = max(lines1, 0.55 * blade(turned(cr, float(i) * 1.0471976), 0.46 * grow, 0.07 * grow));
+  // Its heart, and rings of light going out from it.
+  float heart = exp(-pow(r / (0.085 * grow + 0.001), 2.0));
+  float glow = exp(-r * 4.2 / max(0.05, grow)) * (0.4 + 0.25 * uHot) + 0.06 * exp(-r * 1.3);
+  float ring = exp(-pow((r - 0.7 * grow) * 26.0, 2.0)) * 0.35 + exp(-pow((r - (0.3 + 0.9 * fract(uT * 0.7))) * 16.0, 2.0)) * 0.22 * (1.0 - fract(uT * 0.7));
+  float a = atan(p.y, p.x);
+  vec3 tint = mix(vec3(1.0, 0.82, 0.46), vec3(0.58, 0.8, 1.0), 0.5 + 0.5 * sin(a * 6.0 + r * 5.0 - uT * 2.0));
+  tint = mix(tint, vec3(1.0, 0.66, 0.86), 0.35 * (0.5 + 0.5 * sin(a * 3.0 + uT * 1.3)));
+  float edge = 1.0 - smoothstep(1.5, 1.95, r);
+  vec3 c = tint * (glow + wide * 0.25 + ring * 0.8) + mix(tint, vec3(1.0), 0.75) * lines1 * 1.0 + vec3(1.0) * heart * 1.2;
+  gl_FragColor = vec4(c * edge * uA, 1.0);
+}`,
+    }),
+  );
+  const tail = new THREE.Mesh(
+    new THREE.PlaneGeometry(2, 1, 1, 24),
+    new THREE.ShaderMaterial({
+      ...shared,
+      vertexShader: `
+uniform vec3 uAt, uBack;
+uniform float uR, uTail;
+varying vec2 vQ;
+void main() {
+  vQ = vec2(position.x, position.y + 0.5);
+  vec3 a = (viewMatrix * vec4(uAt, 1.0)).xyz;
+  vec3 way = mat3(viewMatrix) * (uBack - uAt) * uTail;
+  vec3 at = a + way * vQ.y;
+  vec3 side = normalize(cross(way + vec3(0.0001, 0.0, 0.0), at));
+  at += side * vQ.x * uR * (0.75 - 0.55 * vQ.y);
+  gl_Position = projectionMatrix * vec4(at, 1.0);
+}`,
+      fragmentShader: `
+varying vec2 vQ;
+uniform float uT, uA, uTail;
+${NOISE}
+void main() {
+  float x = abs(vQ.x), y = vQ.y;
+  float s = noise(vec2(vQ.x * 7.0 + 20.0, y * 2.2 + uT * 5.0), 4096.0);
+  float body = pow(1.0 - x, 1.8) * pow(1.0 - y, 1.4);
+  float core = exp(-x * x * 28.0) * pow(1.0 - y, 2.0);
+  vec3 tint = mix(vec3(1.0, 0.82, 0.46), vec3(0.58, 0.8, 1.0), smoothstep(0.1, 0.9, x + 0.4 * y));
+  gl_FragColor = vec4((tint * body * (0.35 + 1.0 * smoothstep(0.35, 0.8, s)) + vec3(1.0) * core * 0.9) * uA * step(0.01, uTail), 1.0);
+}`,
+    }),
+  );
+  for (const [i, m] of [tail, star].entries()) {
+    m.frustumCulled = false;
+    m.renderOrder = 7 + i;
+    g.add(m);
+  }
+  return {
+    obj: g,
+    pose(pr, t) {
+      g.visible = pr.a > 0.01;
+      tail.visible = pr.nx > 0.01;
+      own.uT.value = t;
+      own.uA.value = pr.a;
+      own.uAt.value.set(pr.x, pr.y, pr.z);
+      own.uBack.value.set(pr.tx, pr.ty, pr.tz);
+      own.uTail.value = pr.nx;
+      own.uR.value = pr.r;
+      own.uMade.value = pr.h;
+      own.uHot.value = pr.k;
+      own.uTurn.value = pr.m;
     },
   };
 }
