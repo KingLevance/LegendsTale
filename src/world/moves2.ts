@@ -650,22 +650,25 @@ const SB = {
   hush: 2.35,
   fire: 2.75,
   hit: 2.9,
-  stop: 4.0, // far off and high up, it stops
+  stop: 4.0, // high over where it hit them, it stops
   burst: 4.6,
-  wind: 5.0, // and is felt, here
+  wind: 4.85, // and is felt, here
   rain: 5.55, // what's left of them comes down
   end: 7.1,
 };
 const GOLD = '#ffce5a';
 const AETHER = '#7fc4ff';
+/** From behind the one who sent it, them and the star and the ground under it all in the one picture: how far back, how far over, how high up,
+ *  and how high it looks. (Bottomless takes over from this very shot.) */
+export const BENEATH = { back: 8.7, side: -4.5, high: 3.4, look: 8, fov: 12 };
+/** How far over the ground it stops. */
+export const STAR_UP = 18.4;
 
 function starbreaker() {
   const { c, t, PX, PZ, g0, eye, from, n, tick } = stage();
   c.color = GOLD;
   c.core = '#fff3cf';
   const RINGS = 6;
-  const FAR = 40;
-  const HIGH = 27;
   dark(t < SB.fire ? 0.8 * sm(seg(0.2, SB.rings)) : 0.8 * (1 - 0.55 * seg(SB.burst, SB.burst + 0.2)) * (1 - sm(seg(SB.rain, SB.end - 0.4))), '#060a1c');
   if (t < SB.end - 0.06) apart();
   showAll();
@@ -736,15 +739,21 @@ function starbreaker() {
 
   // ---- The star, and those on the front of it.
   const run = seg(SB.hit, SB.stop);
-  const star: P3 = t < SB.hit ? { x: lerp(mx, c.ax, seg(SB.fire, SB.hit)), y: lerp(my, g0 + 1.4, seg(SB.fire, SB.hit)), z: lerp(mz, c.az, seg(SB.fire, SB.hit)) } : { x: PX(FAR * easeOut(run)), y: g0 + 1.4 + HIGH * sm(run), z: PZ(FAR * easeOut(run)) };
+  // (Out over the fields, and round and up, till it's right over where it started: what goes up from there comes down there.)
+  const flies = (k: number): P3 => {
+    const u = lerp(k, easeOut(k), 0.6);
+    const d = 15 * Math.sin(Math.PI * u);
+    return { x: PX(d), y: g0 + 1.4 + (STAR_UP - 1.4) * sm(u), z: PZ(d) };
+  };
+  const star: P3 = t < SB.hit ? { x: lerp(mx, c.ax, seg(SB.fire, SB.hit)), y: lerp(my, g0 + 1.4, seg(SB.fire, SB.hit)), z: lerp(mz, c.az, seg(SB.fire, SB.hit)) } : flies(run);
   const size = t < SB.hit ? 1.4 : t < SB.stop ? lerp(1.8, 3.4, run) : lerp(3.4, 0.5, easeIn(seg(SB.stop + 0.1, SB.burst)));
   if (t >= SB.fire && t < SB.burst) {
     const s = prop(9, 'newstar', star.x, star.y, star.z, size, 1, GOLD);
     s.h = 1;
     s.k = 0;
     if (t < SB.stop) {
-      const b = lerp(FAR * easeOut(run), 0, 0.5);
-      propTo(10, 'beam', t < SB.hit + 0.25 ? mx : PX(b * 0.7), t < SB.hit + 0.25 ? my : star.y * 0.7 + g0 * 0.3, t < SB.hit + 0.25 ? mz : PZ(b * 0.7), star.x, star.y, star.z, size * 0.45, 0.6 * (1 - 0.6 * run), GOLD);
+      const b = t < SB.hit + 0.18 ? { x: mx, y: my, z: mz } : flies(Math.max(0, run - 0.2));
+      propTo(10, 'beam', b.x, b.y, b.z, star.x, star.y, star.z, size * 0.45, 0.6 * (1 - 0.6 * run), GOLD);
       if (tick(24)) sparks(star.x, star.y, star.z, 6, 5, { life: 0.9, size: 0.34, color: '#ffffff', fadeTo: n % 2 ? GOLD : AETHER, gravity: 2, drag: 1 });
       lines(0.8 * (1 - run));
     }
@@ -775,7 +784,7 @@ function starbreaker() {
       const tz = c.az + Math.cos(a) * r;
       const x = lerp(star.x, tx, k);
       const z = lerp(star.z, tz, k);
-      hold(v, x, Math.max(0, lerp(star.y - ground(x, z), 0, easeIn(k)) + 7 * Math.sin(Math.PI * k)), z, true, t * 11 + i, v.big ? 0.6 : 1);
+      hold(v, x, Math.max(0, lerp(star.y - ground(x, z), 0, easeIn(k)) + 2 * Math.sin(Math.PI * k)), z, true, t * 11 + i, v.big ? 0.6 : 1);
       if (tick(30)) {
         card({ tile: 'light', x, y: v.y + 1, z, size: 1.8, life: 0.4, hot: 0.8, color: GOLD });
         sparks(x, v.y + 1, z, 2, 1, { life: 0.6, size: 0.24, color: '#ffffff', fadeTo: GOLD, gravity: 1 });
@@ -840,11 +849,17 @@ function starbreaker() {
     light(star.x, star.y, star.z, 18, 90, 0.9, '#fff3cf');
   }
   if (t >= SB.burst && t < SB.end - 0.1) {
-    const f = prop(11, 'nova', star.x, star.y, star.z, 25, 1 - seg(SB.end - 1, SB.end - 0.1), GOLD);
+    const f = prop(11, 'nova', star.x, star.y, star.z, 17, 1 - seg(SB.end - 1, SB.end - 0.1), GOLD);
     f.h = 0.8 * Math.pow(seg(SB.burst, SB.end), 0.45);
     f.nx = 0.3;
     f.ny = 0.9;
     f.nz = 0.3;
+  }
+  // (And the heart of it, straight down, on whoever was too big to be taken up.)
+  if (t > SB.burst + 0.12 && t < SB.rain) {
+    const y = lerp(star.y, g0 + 0.6, easeIn(seg(SB.burst + 0.12, SB.rain)));
+    propTo(12, 'comet', c.ax, y, c.az, c.ax, g0, c.az, 1.3, 1, GOLD);
+    if (tick(24)) sparks(c.ax, y, c.az, 6, 4, { life: 0.7, size: 0.34, color: '#ffffff', fadeTo: GOLD, gravity: 2, drag: 1 });
   }
   if (on(SB.wind)) {
     sound('cast_wind', p.x, p.z);
@@ -907,23 +922,20 @@ function starbreaker() {
     const o = eye(from - 6 - slid * 0.6, -2.4, 2.4, 1.2);
     camAt(o.x, o.y, o.z, PX(-1), g0 + 1.6, PZ(-1), 10, 0.02);
     key(3, '#fff0d0', 14);
-  } else if (t < SB.stop) {
-    // After it.
-    const k = easeOut(run);
-    const d = FAR * k;
-    camAt(PX(d - lerp(11, 15, run), lerp(-3, 5, run)), star.y + lerp(2.2, -2.5, run), PZ(d - lerp(11, 15, run), lerp(-3, 5, run)), star.x, star.y, star.z, 14, 0.1 * Math.sin(run * 5));
-    key(2.4, '#fff0d0', 20);
-  } else if (t < SB.wind + 0.35) {
-    // From behind the one who sent it: up there, small, and then not.
-    const k = sm(seg(SB.stop, SB.burst));
-    const o = eye(from - slid - lerp(5.6, 4.6, k), lerp(-1.7, -1.4, k), 1.2, 0.8);
-    camAt(o.x, o.y, o.z, lerp(p.x, star.x, 0.5), g0 + 12.4, lerp(p.z, star.z, 0.5), 10, 0.01);
-    key(2.8, '#fff0d0', 9);
   } else if (t < SB.rain + 0.55) {
-    const k = seg(SB.wind + 0.35, SB.rain);
-    const o = eye(lerp(-16, -14.5, k), lerp(-7, -6, k), 2.8, 1.4);
-    camAt(o.x, o.y, o.z, c.ax, g0 + lerp(5.4, 2.2, sm(k)), c.az, 10, -0.03);
-    key(3, '#fff0d0', 24);
+    // After it, till it's got away from you; and there it is, over all of them, over you; and down it comes. All the one look.
+    const e = seg(SB.stop, SB.burst);
+    const f = sm(seg(SB.burst + 0.1, SB.rain));
+    const far = eye(from - slid - lerp(lerp(BENEATH.back + 0.8, BENEATH.back, sm(e)), 1.5, f), lerp(BENEATH.side, -5.6, f), lerp(BENEATH.high, 2.6, f), 1.2);
+    const u = (t - SB.hit - 0.12) / (SB.stop - SB.hit - 0.12);
+    const k = sm(Math.min(1, Math.max(0, (u - 0.3) / 0.7)));
+    const d = (star.x - c.ax) * low.x + (star.z - c.az) * low.z;
+    const near = { x: PX(d * 0.5 - 11.5, -3), y: Math.max(g0 + 2.4, star.y * 0.55 + g0 * 0.45 + 1.4), z: PZ(d * 0.5 - 11.5, -3) };
+    const q = u < 1 ? { x: lerp(near.x, far.x, k), y: lerp(near.y, far.y, k), z: lerp(near.z, far.z, k) } : far;
+    camAt(q.x, q.y, q.z, lerp(star.x, PX(-1), k), lerp(star.y, g0 + lerp(BENEATH.look, 3, f), k), lerp(star.z, PZ(-1), k), 12, 0.05 * Math.sin(Math.PI * Math.min(1, u)));
+    key(2.6, '#fff0d0', 20);
+    // (And some of it on the one who's looking.)
+    if (t > SB.stop - 0.25 && t < SB.burst) light(p.x - low.x * 1.4, up(1.5), p.z - low.z * 1.4, 4.5, 8, 0.08, '#ffe2b0');
   } else {
     const k = sm(seg(SB.rain + 0.55, SB.end));
     const o = eye(from - slid + lerp(3.8, 3.1, k), lerp(-1.6, -1, k), 0.95, 0.7);

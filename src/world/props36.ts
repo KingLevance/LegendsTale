@@ -8,7 +8,7 @@ import { ground, type PropKind } from './cutaway';
 import { NOISE } from './noise';
 import type { Look } from './props2';
 import { chance, LAID, screen } from './props7';
-import { HANDS, SNAKES, snakesAt, WINGS, wingsAt } from './shadowhands';
+import { CROSS, HANDS, loosed, puppetAt, PUPPETS, SNAKES, snakesAt, WINGS, wingsAt } from './shadowhands';
 
 export function lookFor36(kind: PropKind): Look | null {
   if (kind === 'paperdragon') return paperdragon();
@@ -575,6 +575,8 @@ function shadowscreen(): Look {
     uS2: { value: Array.from({ length: SNAKES }, () => new THREE.Vector4()) },
     uW: { value: Array.from({ length: WINGS }, () => new THREE.Vector4()) },
     uBird: { value: 0 },
+    uHung: { value: Array.from({ length: PUPPETS }, () => new THREE.Vector3()) },
+    uLoose: { value: 1 },
   };
   const WIDE = 2.6; // (over how tall it is)
   const paper = new THREE.Mesh(
@@ -586,7 +588,8 @@ function shadowscreen(): Look {
       vertexShader: `varying vec2 vQ; void main() { vQ = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: `
 varying vec2 vQ;
-uniform float uT, uOut, uRip, uLamp, uBird;
+uniform float uT, uOut, uRip, uLamp, uBird, uLoose;
+uniform vec3 uHung[${PUPPETS}];
 uniform vec4 uS1[${SNAKES}], uS2[${SNAKES}], uW[${WINGS}];
 ${NOISE}
 ${HANDS}
@@ -612,6 +615,16 @@ void main() {
   col = mix(col, vec3(1.0, 0.93, 0.7), smoothstep(0.8, 1.45, lit));
   col *= (0.3 + 0.8 * min(1.0, lit)) * (0.86 + 0.16 * fibre + 0.08 * blot) * (1.0 - 0.22 * seam);
   float dark1 = hands(vQ, d);
+  // The strings, from the crosses to each pair of hands: and drawn up, let go.
+  if (uLoose < 1.0) {
+    float s = 9.0;
+    for (int i = 0; i < ${PUPPETS}; i++) if (uHung[i].z > 0.0) for (int k = 0; k < 2; k++) {
+      float way = k > 0 ? 1.0 : -1.0;
+      vec2 a = vec2(way * ${CROSS.x} + uHung[i].x * 0.2, ${CROSS.y} + uLoose * 0.4);
+      s = min(s, cap(vQ, a, mix(vec2(uHung[i].x + way * 0.25 * uHung[i].z, uHung[i].y + uHung[i].z), a, uLoose), 0.0016, 0.0016));
+    }
+    dark1 = max(dark1, 0.85 * (1.0 - smoothstep(-0.0006, 0.0014, s)));
+  }
   col *= mix(vec3(1.0), vec3(0.055, 0.02, 0.012), dark1);
   col = mix(col, vec3(0.09, 0.035, 0.02), clamp(rod, 0.0, 1.0));
   if (uRip > 0.0) col = mix(vec3(1.0, 0.95, 0.8), col, smoothstep(0.0, 0.05, tear));
@@ -642,6 +655,12 @@ void main() {
       black.visible = pr.ny > 0.5;
       snakesAt(pr.k, own.uS1.value, own.uS2.value);
       own.uBird.value = wingsAt(pr.k, own.uW.value);
+      // (`tx`: how many there are on strings; `ty`: how big the first of them is.)
+      own.uLoose.value = loosed(pr.k);
+      own.uHung.value.forEach((h, i) => {
+        const q = puppetAt(i, Math.max(1, pr.tx), pr.k);
+        h.set(q.x, q.y, i < pr.tx ? 0.118 * (i ? 1 : pr.ty) : 0);
+      });
     },
   };
 }

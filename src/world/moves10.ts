@@ -1,7 +1,7 @@
 /* The grimoires' moves, one to each book: Full Stop (worn), Once Upon a Blaze (hearthfire), The Word Unbound (runebound),
    Read by Moonlight (moonlit) and The Unwritten (abyssal). Every stance is given limb by limb (see stance.ts). See
    moves.ts for how a move reads. */
-import { act, actOn, apart, bareHands, beats, bolt, camAt, card, chip, clamp01, crater, crush, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, frame, gripL, grip, ground, hold, impact, key, lerp, light, lines, midY, on, pose, prop, propTo, punch, rnd, seg, shake, showAll, slow, sm, sound, sparks, st, stand, tap, up, vx, vz } from './cutaway';
+import { act, actOn, apart, bareHands, beats, bolt, camAt, card, chip, clamp01, crater, crush, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, frame, gripL, grip, ground, hold, impact, key, lerp, light, lines, march, midY, on, pose, prop, propTo, punch, rnd, seg, shake, showAll, slow, sm, sound, sparks, st, stand, tap, up, vx, vz } from './cutaway';
 import { defineMove, hitFx, setBlast, shock } from './moves';
 import { FLAT, stage, THROWN, WARY } from './moves8';
 import { dust } from './moves9';
@@ -907,18 +907,21 @@ const SILVER = '#bcd8ff';
 const DEEP = '#050a18';
 
 const POURED: Partial<Stance> = { ...READING, lean: 0.25, l: [0.1, -0.15, 0.85], lp: 0.2, r: [-0.3, -0.35, 0.65], rp: 0.5, nod: 0.3 };
-const STEP_R: Partial<Stance> = { ...READING, drop: 0.12, rf: [-0.14, 0.04, 0.42], lf: [0.14, 0.05, -0.45], r: [-0.3, -0.88, -0.22], nod: 0.24 };
-const STEP_L: Partial<Stance> = { ...STEP_R, rf: [-0.14, 0.05, -0.45], lf: [0.14, 0.04, 0.42], r: [-0.3, -0.82, 0.3] };
+/** Reading as they go: the legs a walk's, and the free arm swinging with them. */
+const STROLLS: Partial<Stance> = { ...READING, drop: 0, lean: 0.04, nod: 0.24, walk: 1, rs: 1 };
 
 const MR = {
   pour: 0.6,
   full: 2.0,
   moon: 2.1,
   risen: 3.9,
-  write: 3.3,
-  written: 4.7,
-  walk: 4.9,
-  stop: 6.5,
+  write: 3.2,
+  written: 4.55,
+  walk: 4.3, // off, reading
+  among: 4.62, // in among them
+  past: 5.5, // and out the other side
+  far: 6.34,
+  stop: 6.6,
   shut: 7.0,
   end: 9.0,
 };
@@ -929,6 +932,8 @@ const MR = {
  * ring inside ring of it, shining; and where the words reach them they turn to silver, just as they stand. The caster
  * walks out across it, through the middle of them, reading, a ring going out from every step. They get to the end. They
  * shut the book.
+ * (It's seventeen metres, and they're in no hurry: what's seen of it is a few steps on the near side, a few on the far side, and the last.
+ * All of it in the time it's got, and they'd be going at a sprint with their nose in a book.)
  */
 function moonread() {
   const { c, t, PX, PZ, g0, eye, own, from, n, tick } = stage();
@@ -940,23 +945,25 @@ function moonread() {
   const R = 18;
   dark(t < MR.shut ? 0.68 * sm(seg(0, 0.6)) + 0.2 * seg(MR.moon, MR.risen) : 0.88 * (1 - sm(seg(MR.shut + 0.9, MR.end - 0.35))), DEEP);
   if (t < MR.end - 0.06) apart();
-  showAll();
+  // (Those stood right in front of the walk are out of the picture for it.)
+  if (t < MR.among || t > MR.far) showAll();
   slow(t < MR.shut ? 0.03 : lerp(0.35, 0.8, seg(MR.shut + 0.3, MR.shut + 0.9)));
   if (on(0)) act('Idle', MR.end, true);
 
   // ---- The caster: out over it, a step at a time.
   const OUT = 7.4;
-  const STEPS = 6;
-  const pace = (MR.stop - MR.walk) / STEPS;
-  const mine: Beat[] = [[0, READING], [0.35, READING], [MR.pour, POURED], [MR.full - 0.5, POURED], [MR.full, READING], [MR.walk - 0.1, READING]];
-  for (let i = 0; i < STEPS; i++) mine.push([MR.walk + pace * (i + 0.5), i % 2 ? STEP_L : STEP_R]);
-  mine.push([MR.stop + 0.1, { ...READING, nod: 0.3 }], [MR.shut - 0.16, { ...READING, nod: 0.3 }], [MR.shut, SHUTS], [MR.end, { ...SHUTS, nod: -0.05 }]);
-  pose(flow(t, mine));
-  const walk = seg(MR.walk, MR.stop);
-  const d0 = t < MR.walk ? lerp(from, AT, sm(seg(MR.pour, MR.full))) : lerp(AT, OUT, walk);
+  const PACE = 1.5; // (metres a second)
+  const gone = PACE * (Math.max(0, Math.min(t, MR.stop) - MR.walk) - 0.5 * 0.2 * seg(MR.stop - 0.2, MR.stop) ** 2);
+  const at1 = (at: number) => PACE * (at - MR.walk);
+  // (Where they are, by the shot they're in. Each takes them up where the lens can have them to itself.)
+  const d1 = t < MR.among ? AT + gone : t < MR.past ? -5.6 + gone - at1(MR.among) : OUT - PACE * (MR.stop - MR.walk - 0.1) + gone;
+  const walking = t > MR.walk && t < MR.stop;
+  pose(flow(t, [[0, READING], [0.35, READING], [MR.pour, POURED], [MR.full - 0.5, POURED], [MR.full, READING], [MR.walk, READING], [MR.walk + 0.22, STROLLS], [MR.stop - 0.16, STROLLS], [MR.stop + 0.08, { ...READING, nod: 0.3 }], [MR.shut - 0.16, { ...READING, nod: 0.3 }], [MR.shut, SHUTS], [MR.end, { ...SHUTS, nod: -0.05 }]]));
+  if (walking) march(gone);
+  const d0 = t < MR.walk ? lerp(from, AT, sm(seg(MR.pour, MR.full))) : d1;
   stand(PX(d0), PZ(d0));
   const p = st.p;
-  const b = inHand(26, own, 3 + (t > MR.walk && t < MR.stop ? turning(t - MR.walk, 1 / (pace * 2)) : 0), easeOut(seg(0, 0.25)) - easeIn(seg(MR.shut - 0.1, MR.shut)), 0.8 * (1 - 0.7 * seg(MR.shut, MR.end)), SILVER);
+  const b = inHand(26, own, 3 + (walking ? turning(t - MR.walk, 1.1) : 0), easeOut(seg(0, 0.25)) - easeIn(seg(MR.shut - 0.1, MR.shut)), 0.8 * (1 - 0.7 * seg(MR.shut, MR.end)), SILVER);
 
   // ---- The ink.
   if (t > MR.pour - 0.1 && t < MR.full - 0.4) {
@@ -981,8 +988,14 @@ function moonread() {
     sound('shimmer', p.x, p.z);
     sound('poof', p.x, p.z);
   }
-  const taken = Math.floor(walk * STEPS);
-  const last = MR.walk + pace * taken;
+  // (Each foot as it comes down.)
+  const STEP = 0.62;
+  const steps = Math.floor(gone / STEP + 0.5);
+  if (walking && steps > (c.mem[20] ?? 0)) {
+    [c.mem[20], c.mem[21], c.mem[22]] = [steps, t, d0 + 0.3];
+    sound('tap', p.x, p.z, 60, 0.8);
+    sound('shimmer', p.x, p.z, 60, 0.35);
+  }
   const moonAt = { d: 34, y: g0 + lerp(-11, 13, sm(seg(MR.moon, MR.risen))) };
   const lakeX = PX(lerp(AT + 1.5, MID, sm(seg(MR.pour, MR.full))));
   const lakeZ = PZ(lerp(AT + 1.5, MID, sm(seg(MR.pour, MR.full))));
@@ -994,14 +1007,10 @@ function moonread() {
     w.tz = PZ(moonAt.d);
     w.m = seg(MR.moon + 0.4, MR.risen) * (1 - 0.8 * seg(MR.shut + 0.2, MR.end - 0.8));
     // (The ring from each step; and from the shutting of the book, a great one.)
-    const step = t >= MR.shut ? { at: MR.shut, d: OUT } : { at: last, d: lerp(AT, OUT, taken / STEPS) };
+    const step = t >= MR.shut ? { at: MR.shut, d: OUT } : { at: c.mem[21] ?? MR.walk, d: c.mem[22] ?? AT };
     w.nx = PX(step.d);
     w.nz = PZ(step.d);
     w.ny = t > MR.walk ? Math.min(1, (t - step.at) * (t >= MR.shut ? 0.75 : 0.55) + 0.01) : 0;
-  }
-  for (let i = 0; i <= STEPS; i++) if (on(MR.walk + pace * i)) {
-    sound('tap', p.x, p.z, 60, 0.8);
-    sound('shimmer', p.x, p.z, 60, 0.35);
   }
 
   // ---- The moon.
@@ -1089,23 +1098,31 @@ function moonread() {
     const o = eye(lerp(AT - 4, -17, k), lerp(-3, -6, k), lerp(4, 9, k), 3);
     camAt(o.x, o.y, o.z, PX(-2), g0 + 0.4, PZ(-2), 12, 0.02);
     key(2.4, '#dfeaff', 26);
-  } else if (t < MR.walk - 0.05) {
+  } else if (t < MR.among) {
     // Low over it, to the moon coming up behind them.
-    const k = sm(seg(MR.moon + 0.15, MR.walk));
+    const k = sm(seg(MR.moon + 0.15, MR.among));
     const o = eye(lerp(-13.5, -12.6, k), lerp(3, 2.6, k), lerp(1.4, 2.1, k), 0.85);
     camAt(o.x, o.y, o.z, PX(6), g0 + lerp(2.4, 4.4, k), PZ(6), 10, 0);
     key(2.2, '#dfeaff', 12);
-  } else if (t < MR.stop - 0.05) {
-    // Beside them, as they go through.
-    const k = seg(MR.walk, MR.stop);
-    const o = eye(lerp(-9.5, 1.6, sm(k)), lerp(-6.4, -6.2, k), 1.5, 0.85);
-    camAt(o.x, o.y, o.z, PX(d0 * 0.75 + 0.6), g0 + 1.5, PZ(d0 * 0.75 + 0.6), 4, -0.02);
-    key(2.6, '#dfeaff', 10);
+  } else if (t < MR.past) {
+    // Over their shoulder, in among them: the light, and what's written, and the rings going out.
+    const k = seg(MR.among, MR.past);
+    const o = eye(d0 - 3.1, lerp(-2.2, -1.9, k), p.y - g0 + 1.25, 0.7);
+    camAt(o.x, o.y, o.z, PX(d0 + 1.1, 0.35), up(0.42), PZ(d0 + 1.1, 0.35), 4, 0.01);
+    key(2.6, '#dfeaff', 9);
+  } else if (t < MR.far) {
+    // And from in front: they've left them all behind, and haven't looked up.
+    const k = seg(MR.past, MR.far);
+    const o = eye(d0 + lerp(3.9, 3.6, k), lerp(1.7, 1.5, k), p.y - g0 + 1.2, 0.7);
+    camAt(o.x, o.y, o.z, PX(d0 - 0.6, -0.4), up(0.5), PZ(d0 - 0.6, -0.4), 2, -0.01);
+    key(2.8, '#dfeaff', 10);
   } else {
     // From behind them all: the caster, small, against the moon.
-    const k = sm(seg(MR.stop - 0.05, MR.shut));
+    const k = sm(seg(MR.far, MR.shut));
     const f = easeOut(seg(MR.shut, MR.end));
-    const o = eye(lerp(-7.4, -6.6, k) - 2.6 * f, lerp(0.7, 0.4, k), lerp(1.7, 1.8, k) + 0.7 * f, 0.95);
+    // (Past the great, if there's one stood in the way.)
+    const by = c.victims.length < 4 && c.victims.some((v) => v.big) ? 5 : 0;
+    const o = eye(lerp(-7.4, -6.6, k) - 2.6 * f, lerp(0.7, 0.4, k) + by, lerp(1.7, 1.8, k) + 0.7 * f, 0.95);
     camAt(o.x, o.y, o.z, PX(12), g0 + lerp(4.2, 4.6, k), PZ(12), 6 + 5 * f, 0);
     key(2.2, '#dfeaff', 9);
   }
