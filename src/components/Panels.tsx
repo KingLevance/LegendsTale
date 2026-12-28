@@ -14,10 +14,11 @@ import { trackedGoal } from '../engine/goal';
 import { battleStats, contractLock, rankGift, rankOf, resonanceNote, spellLock, topLevel } from '../engine/game';
 import { GRADE_COLOR, GRADE_WORD } from '../engine/grade';
 import { bimSays, lessonFor } from '../engine/forms';
+import { canEnchant, enchantCost, enchanted, enchantOf, type Essence, formOf } from '../engine/enchant';
 import { ENOUGH, FEATHER_NOTE, pellWaiting } from '../engine/feather';
 import { busyWith, nextStep, petMeeting, stepsDone, underWay, type Who, wordWith } from '../engine/quests';
 import { PellPanel } from './Feather';
-import { MAGIC } from '../engine/schools';
+import { ELEMENTS, MAGIC } from '../engine/schools';
 import { type Adviser, AFTER_HER, ASK, HEIR, PLAN, SUSPECTS } from '../engine/heir';
 import { PERMISSION, selwynSays, TOWER, type TowerLine, WAR } from '../engine/tower';
 import { HOSTED, hostSays } from '../engine/lodge';
@@ -32,7 +33,7 @@ import { fonts, INK, onPaper, paper, radius, spacing, type } from '../ui/theme';
 import { whoAt, type Station } from '../world/arena';
 import type { ClimbView } from '../world/climb';
 import { SPEAKER } from '../world/exam';
-import { FoeMarks } from './Elements';
+import { FoeMarks, Mark } from './Elements';
 import { type Filter, Filters, passes } from './Filters';
 import { outfitDetail } from './Inventory';
 import { GiftStrip, gotHere, Ladder, LadderPages, nextGiftLine, pageFor, StepGift, Summit, WonGifts } from './Stair';
@@ -84,10 +85,51 @@ function Row({ icon, name, detail, foes, description, children, active }: { icon
         <Text style={leaf.name}>{name}</Text>
         <Text style={leaf.link}>{detail}</Text>
         {foes}
-        <Text style={leaf.soft}>{description}</Text>
+        {description ? <Text style={leaf.soft}>{description}</Text> : null}
       </View>
       <View style={styles.rowActions}>{children}</View>
     </View>
+  );
+}
+
+/** What they've got of each essence. */
+const Essences = ({ of, size = 17 }: { of: Essence; size?: number }) => (
+  <View style={styles.essences}>
+    {ELEMENTS.filter((e) => of[e]).map((e) => (
+      <View key={e} style={styles.essence} accessibilityLabel={`${of[e]} ${e} essence`}>
+        <Mark of={e} size={size} />
+        <Text style={leaf.link}>{of[e]}</Text>
+      </View>
+    ))}
+  </View>
+);
+/** Every form Bim can put some of it in: what it'd do, and what it takes. */
+function EnchantPage({ hero, onEnchant }: { hero: Hero; onEnchant: (id: OutfitId, to: number) => void }) {
+  const free = !!hero.kept;
+  const mine = hero.outfits.filter(canEnchant).sort((a, b) => Number(b === hero.loadout.outfit) - Number(a === hero.loadout.outfit) || OUTFITS[b].rank - OUTFITS[a].rank);
+  return (
+    <>
+      <Text style={leaf.soft}>Bosses leave essence behind, and so do an army’s champions: it’s whatever they were made of. A form takes its own kind, three times over. Each time it’s stronger, and it glows more.</Text>
+      {hero.essence && Object.values(hero.essence).some(Boolean) ? <Essences of={hero.essence} size={22} /> : <Text style={leaf.link}>You haven’t got any essence yet.</Text>}
+      {mine.map((id) => {
+        const d = OUTFITS[id];
+        const n = enchantOf(hero, id);
+        const cost = enchantCost(hero, id);
+        const had = cost ? (hero.essence?.[cost.of] ?? 0) : 0;
+        const [now, then] = [enchanted(d, n), enchanted(d, n + 1)];
+        const gains = outfitDetail({ ...then, element: undefined, hp: then.hp - now.hp, defense: then.defense - now.defense, power: then.power - now.power, mana: then.mana - now.mana, regen: Math.round((then.regen - now.regen) * 10) / 10, speed: then.speed - now.speed, haste: then.haste - now.haste, leech: 0, thorns: 0 });
+        return (
+          <Row key={id} icon={OUTFIT_ICON(id)} name={n ? `${d.name}  ${'✦'.repeat(n)}` : d.name} detail={cost ? gains : 'That’s all it’ll take'} foes={cost && (
+            <View style={styles.essence}>
+              <Mark of={cost.of} size={16} />
+              <Text style={[leaf.soft, !free && had < cost.essence && { color: paper.bad }]}>{cost.essence} {cost.of} essence{free ? '' : ` (you’ve got ${had})`}</Text>
+            </View>
+          )} description={id === hero.loadout.outfit ? 'You’re holding this one.' : ''} active={id === hero.loadout.outfit}>
+            {cost ? <Btn label={free ? 'Enchant · free' : `Enchant · ${num(cost.gold)}g`} kind="primary" disabled={!free && (had < cost.essence || hero.gold < cost.gold)} onPress={() => onEnchant(id, n + 1)} /> : <Btn label="Done" kind="on" />}
+          </Row>
+        );
+      })}
+    </>
   );
 }
 
@@ -142,6 +184,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
   const [page, setPage] = useState<BoardTab>(() => boardTab(hero));
   const [ladder, setLadder] = useState(false);
   const [only, setOnly] = useState<Filter>('all');
+  const [work, setWork] = useState<'forms' | 'enchant'>('forms');
   if (word && (!word.offer || listening) && !(station.school === 'shadow' && sallowWaiting(hero)) && !(station.school === 'arcane' && pellWaiting(hero)))
     return (
       <QuestTalk
@@ -232,13 +275,21 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
       dispatch(a);
       onClose();
     };
+    const works = <Tabs of={[{ id: 'forms', label: 'Forms' }, { id: 'enchant', label: 'Enchanting' }]} on={work} onPick={setWork} />;
+    if (work === 'enchant')
+      return (
+        <Window title={title} icon={badge} subtitle={`${station.keeper}: “${hero.essence ? 'Hold still. It tickles, and then it doesn’t.' : 'Bring me what comes out of somebody very hard to beat, and I’ll sew it in.'}”`} right={gold} tabs={works} page="enchant" onClose={onClose}>
+          <EnchantPage hero={hero} onEnchant={(id, to) => (id === hero.loadout.outfit ? change : dispatch)({ type: 'enchant', id, to })} />
+        </Window>
+      );
     return (
-      <Window title={title} icon={badge} subtitle={`${station.keeper}: “${bimSays(hero)}”`} right={gold} tabs={<Filters on={only} onPick={setOnly} />} page={only} onClose={onClose}>
+      <Window title={title} icon={badge} subtitle={`${station.keeper}: “${bimSays(hero)}”`} right={gold} tabs={works} page={only} onClose={onClose}>
+        <Filters on={only} onPick={setOnly} />
         {Object.values(OUTFITS).filter((r) => ((r.from === 'shop' && (FREE_GEAR || rankOf(hero.renown) >= r.rank)) || hero.outfits.includes(r.id)) && passes(only, hero.outfits.includes(r.id))).map((r) => {
           const owned = hero.outfits.includes(r.id);
           const equipped = hero.loadout.outfit === r.id;
           return (
-            <Row key={r.id} icon={OUTFIT_ICON(r.id)} name={r.name} detail={outfitDetail(r)} description={r.description} active={equipped}>
+            <Row key={r.id} icon={OUTFIT_ICON(r.id)} name={enchantOf(hero, r.id) ? `${r.name}  ${'✦'.repeat(enchantOf(hero, r.id))}` : r.name} detail={outfitDetail(formOf(hero, r.id))} description={r.description} active={equipped}>
               {equipped ? <Btn label="Holding" kind="on" /> : owned ? <Btn label="Take form" onPress={() => change({ type: 'equipOutfit', id: r.id })} /> : <BuyButton hero={hero} price={r.price} rank={r.rank} verb="Learn" onBuy={() => change({ type: 'buyOutfit', id: r.id })} />}
             </Row>
           );
@@ -1086,6 +1137,14 @@ const news = !!(payout.clue || payout.revealed || payout.quests || payout.feathe
                   <Paid of="fame" n={payout.renown} what="renown" delay={800} />
                   <Paid of="gem" n={payout.xp} what="XP" delay={950} />
                 </View>
+                {payout.essence && (
+                  <Enter delay={1050}>
+                    <Plate inner={styles.paidEssence}>
+                      <Essences of={payout.essence} size={20} />
+                      <Text style={styles.paidOf}>essence, for Bim</Text>
+                    </Plate>
+                  </Enter>
+                )}
                 {news && wins.length > 0 && (
                   <View style={styles.pay}>
                     {wins.map((w, n) => <Won key={w.over} small {...w} delay={1000 + n * 150} />)}
@@ -1210,6 +1269,9 @@ const styles = StyleSheet.create({
   figureOf: { ...type.small, fontSize: 11, lineHeight: 13.5, color: paper.soft },
   pay: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
   paid: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 5, paddingRight: 8, paddingVertical: 2 },
+  paidEssence: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 5 },
+  essences: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
+  essence: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   paidN: { fontFamily: fonts.title, fontSize: 18, lineHeight: 22, color: '#ffe27a' },
   paidOf: { ...type.small, fontFamily: fonts.heavy, fontSize: 12, color: '#fff9e8' },
   won: { flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: paper.cardOn, borderColor: '#e08a00', borderWidth: 2, borderRadius: radius.md, paddingHorizontal: 9, paddingVertical: 3 },

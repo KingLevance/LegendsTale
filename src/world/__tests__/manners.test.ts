@@ -133,7 +133,7 @@ describe('the dashes', () => {
       step();
       expect(all.taken.hidden).toBe(false);
       for (let i = 0; i < 120; i++) step();
-      expect(all.taken).toEqual({ hidden: false, lift: 0, tilt: 0, roll: 0 });
+      expect(all.taken).toEqual({ hidden: false, lift: 0, tilt: 0, roll: 0, turn: 0 });
       expect(all.group.children.filter((o) => o.visible)).toEqual([]);
       // (Nothing of the one before is left hanging about when the form's changed.)
       if (id === 'poof') expect(seen).toBe(0);

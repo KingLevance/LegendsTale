@@ -50,6 +50,8 @@ export type SpellId = 'firebolt' | 'fireball' | 'meteor' | 'flamewave' | 'frosts
 
 /** What the mage wears: how they look, and what it does for them (see outfits.ts). */
 export type OutfitId = 'wizard' | 'knight' | 'ranger' | 'wildheart' | 'lich' | 'dread' | 'duelist' | 'wayfarer' | 'paladin' | 'blackiron' | 'gravecrown' | 'warchief' | 'witch' | 'ninja' | 'cleric' | 'regalia' | 'toysoldier' | 'druid' | 'vampire' | 'thornling' | 'skywarden' | 'hellkin'
+  // Put together out of more than one figure, or another's colors (scripts/mix-models.mjs).
+  | 'forgehand' | 'lorekeeper' | 'stitched' | 'firstfire' | 'thicket' | 'magpie' | 'morningstar' | 'thunderguard' | 'galerunner' | 'bearlord' | 'frostwolf'
   // Won on the King's Stair (stairgifts.ts).
   | 'coldwarden' | 'karrow' | 'oldking' | 'starself' | 'kingsfear';
 /** What can be won on the King's Stair to leave behind you, and to be called (see stairgifts.ts). */
@@ -351,8 +353,12 @@ export interface Hero {
   fishing?: Tackle;
   /** They'd sooner find the Sky Dock than whatever else they're following. */
   todock?: boolean;
+  /** What's come out of whoever they've beaten, by what it's of; and how many times each form's been enchanted with it (see
+      enchant.ts). */
+  essence?: Partial<Record<Element, number>>;
+  enchanted?: Partial<Record<OutfitId, 1 | 2 | 3>>;
   /** Playtesting with everything there is (see testing.ts): what they really have, and had on. */
-  kept?: Pick<Hero, 'staffs' | 'outfits' | 'spells' | 'pets' | 'pet' | 'snacks' | 'loadout' | 'sets' | 'set'> & {
+  kept?: Pick<Hero, 'staffs' | 'outfits' | 'spells' | 'pets' | 'pet' | 'snacks' | 'loadout' | 'sets' | 'set' | 'enchanted'> & {
     /** ...but as strong as they really are, and no stronger. */
     own?: boolean;
   };
@@ -389,6 +395,8 @@ export interface Appearance {
   /** The hair, and its colour (null, or missing from older saves: as the figure comes). */
   hair?: HairId | null;
   hairColor?: string | null;
+  /** An enchanted form's glow, if it's not wanted (missing: it shows). */
+  glow?: boolean;
   /** Another outfit's look over the one that's worn (null: none). */
   outfit: OutfitId | null;
   /** Which hat, when one is shown (missing from older saves: the outfit's own). */
@@ -467,6 +475,8 @@ export interface Payout {
   dropId?: StaffId | OutfitId;
   /** A spell learned from a scroll that turned up in the fighting. */
   scroll?: SpellId;
+  /** Essence, by what it's of (see enchant.ts). */
+  essence?: Partial<Record<Element, number>>;
   /** What the Concord took on top of it, from whoever hired you (missing from older saves). */
   tithe?: number;
   levelsGained: number;
@@ -555,6 +565,8 @@ export type Action =
   | { type: 'pick'; id: string }
   | { type: 'equipStaff'; id: StaffId }
   | { type: 'equipOutfit'; id: OutfitId }
+  /** Bim works some essence into a form (`to`: which time it is, so a second tap can't pay twice). */
+  | { type: 'enchant'; id: OutfitId; to: number }
   | { type: 'useSet'; n: number }
   // (`step`: which one of the quest's it is, so a second tap can't take two.)
   | { type: 'quest'; id: QuestId; step: number }

@@ -19,7 +19,8 @@ import { blank, type Stance, type Three } from './stance';
 export type DashId =
   | 'poof' | 'lunge' | 'tumble' | 'broom' | 'charge' | 'afterimage' | 'halos' | 'wings' | 'coins' | 'shade' | 'windup'
   | 'bearcrawl' | 'leaves' | 'bats' | 'burrow' | 'swoop' | 'stampede' | 'bones' | 'husk' | 'throne' | 'leap' | 'rift'
-  | 'shatter' | 'jaws' | 'carpet' | 'comet' | 'nearer';
+  | 'shatter' | 'jaws' | 'carpet' | 'comet' | 'nearer'
+  | 'rocket' | 'pages' | 'needle' | 'wheel' | 'bush' | 'kite' | 'twirl' | 'bolt' | 'gale' | 'bearform' | 'pack';
 
 export interface DashDef {
   /** Its colours: what glows, and the hot middle of it. */
@@ -34,6 +35,8 @@ export interface DashDef {
   tilt?: number;
   hop?: number;
   bound?: boolean;
+  /** Round and round as it goes (radians, over the whole of it). */
+  spin?: number;
   /** Goes any way at all without turning to face it: it isn't using its legs. */
   glides?: boolean;
   /** Comes up out of the ground at the other end, from this far down. */
@@ -92,6 +95,28 @@ export const DASHES: Record<DashId, DashDef> = {
   leap: { ...of('fire'), pose: { drop: 0.1, lean: 0.25, nod: -0.1, r: [-0.35, 0.8, 0.3], l: [0.4, 0.75, 0.35], rt: [-0.4, 0.6, -0.6], rf: [-0.28, -0.6, 0.35], lf: [0.28, -0.75, -0.35], hang: 1 }, hop: 0.95, bound: true, sound: [['swing_heavy', 0.7]] },
   // In at one tear and out at another.
   rift: { ...of('shadow'), color: '#ff2a3c', core: '#ffb0a0', gone: true, sound: [['cast_dark', 0.6]] },
+  // What's in the pack is fireworks, and one of them's a big one.
+  rocket: { ...of('fire'), pose: { drop: 0.1, lean: -0.32, nod: 0.3, r: [-0.62, 0.35, 0.5], l: [0.62, 0.42, 0.44], rt: [-0.4, 0.7, 0.4], rf: [-0.18, -0.42, 0.78], lf: [0.18, -0.52, 0.66], hang: 1 }, hop: 0.34, sound: [['blast_fire', 0.35], ['cast_whoosh', 0.5]] },
+  // Shut up in a book at one end, and let out of it at the other.
+  pages: { ...of('arcane'), color: '#8a6cff', core: '#fff6dc', gone: true, sound: [['page', 1], ['blink', 0.25]] },
+  // The needle goes on ahead, and he's on the end of the thread.
+  needle: { ...of('storm'), color: '#ffe14a', core: '#ffffff', pose: { drop: 0, lean: 1.15, nod: -0.9, r: [-0.16, 0.16, 0.98], l: [0.16, 0.16, 0.98], rt: [-0.3, 0.9, 0.2], rf: [-0.2, 0.05, -0.95], lf: [0.2, -0.12, -0.9], hang: 1 }, hop: 0.5, sound: [['swing', 0.5], ['cast_lightning', 0.3]] },
+  // Nobody here but us bushes.
+  bush: { ...of('earth'), color: '#6fa53a', core: '#e9ffb0', gone: true, sound: [['cast_wind', 0.35], ['swing', 0.4]] },
+  // She found it. It's a perfectly good kite.
+  kite: { ...of('wind'), pose: { drop: 0, lean: 0.62, nod: -0.55, r: [-0.4, 0.88, 0.2], l: [0.4, 0.88, 0.2], rt: [-0.2, 0.4, -0.9], rf: [-0.12, -0.42, -0.82], lf: [0.14, -0.2, -0.9], hang: 1 }, hop: 0.85, sound: [['cast_wind', 0.5], ['swing', 0.4]] },
+  // He's got the wheel as well. He hasn't worked out that you don't stand on it.
+  wheel: { ...of('fire'), pose: { drop: 0.16, lean: -0.08, nod: 0.05, r: [-0.86, 0.3, -0.1], l: [0.86, 0.36, 0.14], rt: [-0.5, 0.8, 0.2], rf: [-0.2, 0.06, 0.24], lf: [0.2, 0.02, -0.2] }, hop: 1.2, sound: [['rumble', 0.5], ['blast_fire', 0.3]] },
+  // Twice round on one toe, and there.
+  twirl: { ...of('light'), color: '#ff9ec6', core: '#fff3c4', glides: true, spin: Math.PI * 4, pose: { drop: -0.02, lean: -0.05, nod: -0.12, r: [-0.7, 0.36, 0.1], l: [0.14, 0.94, 0.1], rt: [-0.8, 0.5, 0], rf: [-0.05, -0.1, 0.02], lf: [0.2, 0.34, -0.3], hang: 1 }, hop: 0.16, sound: [['shimmer', 0.6], ['cast_light', 0.3]] },
+  // Up one bolt of lightning, and down another.
+  bolt: { ...of('storm'), color: '#7fb2ff', core: '#ffffff', gone: true, sound: [['cast_lightning', 0.6]] },
+  // So fast that it winds the air up behind.
+  gale: { ...of('wind'), pose: { drop: 0.12, lean: 0.78, nod: -0.6, r: [-0.5, -0.3, -0.8], l: [0.5, -0.3, -0.8], rt: [-0.3, 0, -0.95], rf: [-0.12, 0.05, 0.9], lf: [0.13, 0.22, -0.9] }, sound: [['cast_wind', 0.5], ['swing', 0.4]] },
+  // There's a bear, for a moment. It's made of field.
+  bearform: { ...of('earth'), gone: true, sound: [['rumble', 0.55], ['swing_heavy', 0.6]] },
+  // He doesn't run by himself.
+  pack: { ...of('frost'), pose: { drop: 0.36, lean: 1.05, nod: -0.95, r: [-0.2, -0.2, 0.98], l: [0.2, -0.28, 0.94], rt: [-0.6, 0.5, 0.2], rf: [-0.22, 0.24, -0.82], lf: [0.22, 0.14, -0.7], hang: 1 }, hop: 0.42, bound: true, sound: [['cast_ice', 0.35], ['swing', 0.6]] },
   // A statue, for a moment; then a great deal of ice, going the same way.
   shatter: { ...of('frost'), gone: true, ghosts: 1, sound: [['cast_ice', 0.7]] },
   // It opens, and you're in there; and then it opens somewhere else.
@@ -291,6 +316,90 @@ export const MANNERS: Record<OutfitId, Manner> = {
     carry: 'low',
     run: { lean: 0.32, nod: -0.32, sink: 0.08, twist: 0.08, arm: { back: [0.52, -0.16, -0.8], mid: [0.58, -0.26, -0.7], front: [0.52, -0.38, -0.58] } },
     idle: { pose: { hip: -0.26, tip: 0.06, lean: 0.08, nod: -0.03, look: 0.24, drop: 0.06, l: [0.5, -0.6, 0.34], lf: [0.32, 0, 0.2], rf: [-0.24, 0, -0.14], walk: 0 }, breath: 0.025, rate: 0.3, sway: 0.02 },
+  },
+  forgehand: {
+    dash: 'rocket',
+    carry: 'shoulder',
+    // (Short steps, elbows out, and the pack bouncing after him.)
+    run: { lean: 0.06, bob: 0.09, sway: 0.11, twist: 0.12, step: 0.06, arm: { back: [0.5, -0.5, -0.42], mid: [0.54, -0.66, 0.06], front: [0.36, -0.36, 0.56] } },
+    // Fist on the hip, looking over the job.
+    idle: { pose: { lean: -0.06, tip: -0.05, hip: 0.14, nod: 0.06, look: -0.12, l: [0.32, -0.5, 0.06], rf: [-0.3, 0, 0.12], lf: [0.32, 0, -0.04], walk: 0 }, breath: 0.03, rate: 0.35 },
+  },
+  lorekeeper: {
+    dash: 'pages',
+    carry: 'sceptre',
+    // (He hasn't run since he was sixty. It's more of a hurry, holding his robe up.)
+    run: { lean: 0.2, nod: -0.14, step: 0.12, bob: 0.05, sway: 0.06, twist: 0.06, arm: { back: [0.3, -0.7, 0.1], mid: [0.28, -0.68, 0.2], front: [0.24, -0.64, 0.3] } },
+    // A hand in his beard, thinking.
+    idle: { pose: { lean: 0.16, nod: 0.16, tip: 0.05, look: 0.12, l: [-0.16, 0.02, 0.46], rf: [-0.14, 0, 0.06], lf: [0.16, 0, 0], walk: 0 }, breath: 0.015, rate: 0.2, sway: 0.015 },
+  },
+  stitched: {
+    dash: 'needle',
+    carry: 'low',
+    // (One leg's longer than the other, and the arms don't come into it: they just hang out in front.)
+    run: { lean: 0.02, nod: 0.12, sink: 0.05, bob: 0.07, sway: 0.2, twist: 0.04, arm: { back: [0.3, -0.24, 0.84], mid: [0.32, -0.12, 0.92], front: [0.3, 0, 0.96] } },
+    // Head on one side, trying to remember what he came in for.
+    idle: { pose: { drop: 0.06, lean: 0.14, nod: 0.1, tip: 0.17, look: 0.16, l: [0.4, -0.84, 0.24], ...WIDE }, breath: 0.03, rate: 0.16, sway: 0.045 },
+  },
+  firstfire: {
+    dash: 'wheel',
+    carry: 'shoulder',
+    // (Low, and on whatever's nearest the ground.)
+    run: { lean: 0.42, nod: -0.4, sink: 0.12, bob: 0.13, sway: 0.1, twist: 0.16, arm: { back: [0.46, -0.6, -0.5], mid: [0.44, -0.8, 0.1], front: [0.34, -0.5, 0.66] } },
+    // Scratching his head.
+    idle: { pose: { drop: 0.12, lean: 0.22, nod: -0.12, tip: -0.08, l: [0.2, 0.62, 0.16], ...WIDE }, breath: 0.03, rate: 0.5, look: 'bird' },
+  },
+  thicket: {
+    dash: 'bush',
+    carry: 'low',
+    // (Knees bent, head down, and no arms to speak of: they're under the leaves.)
+    run: { lean: 0.46, nod: -0.42, sink: 0.14, bob: 0.02, sway: 0.03, twist: 0.05, arm: { back: [0.24, -0.72, -0.3], mid: [0.24, -0.74, -0.06], front: [0.22, -0.7, 0.24] } },
+    // Down on its heels, looking out from under the hood.
+    idle: { pose: { drop: 0.2, lean: 0.3, nod: -0.26, l: [0.2, -0.56, 0.5], rf: [-0.2, 0, 0.16], lf: [0.22, 0, -0.18], walk: 0 }, breath: 0.015, rate: 0.22, look: 'bird' },
+  },
+  magpie: {
+    dash: 'kite',
+    carry: 'shoulder',
+    // (Up on her toes, with a hand on her pockets.)
+    run: { lean: 0.22, nod: -0.2, bob: 0.12, step: 0.14, twist: 0.12, arm: { back: [0.3, -0.72, -0.16], mid: [0.3, -0.72, 0.04], front: [0.26, -0.66, 0.26] } },
+    // Something in her hand that wasn't there before. Turning it over.
+    idle: { pose: { hip: -0.16, tip: 0.08, lean: 0.04, nod: 0.2, look: 0.22, l: [0.16, -0.12, 0.6], lp: 0.5, rf: [-0.2, 0, 0.1], lf: [0.2, 0, -0.06], walk: 0 }, breath: 0.02, rate: 0.5, sway: 0.02 },
+  },
+  morningstar: {
+    dash: 'twirl',
+    // (Up on her toes, one arm out behind like the tail of a kite.)
+    run: { lean: -0.12, nod: 0.02, step: 0.26, bob: 0.02, twist: 0.1, sway: 0.04, arm: { back: [0.66, -0.2, -0.62], mid: [0.74, -0.3, -0.36], front: [0.7, -0.36, 0] } },
+    idle: { pose: { hip: -0.2, tip: -0.08, lean: -0.06, nod: -0.04, look: 0.16, l: [0.62, -0.4, 0.3], lf: [0.14, 0, 0.26], rf: [-0.1, 0, -0.04], walk: 0 }, breath: 0.02, rate: 0.5, sway: 0.03 },
+  },
+  thunderguard: {
+    dash: 'bolt',
+    carry: 'sceptre',
+    // (Chest out, and the fist driven.)
+    run: { lean: 0.02, nod: -0.02, bob: 0.05, sway: 0.05, twist: 0.2, step: 0.08, arm: { back: [0.4, -0.5, -0.66], mid: [0.42, -0.74, 0.02], front: [0.2, -0.16, 0.86] } },
+    // On a hill, whether there's a hill or not.
+    idle: { pose: { lean: -0.14, nod: 0.02, look: 0.2, hip: 0.16, l: [0.36, -0.46, -0.04], rf: [-0.24, 0, -0.1], lf: [0.26, 0, 0.26], walk: 0 }, breath: 0.022, rate: 0.24 },
+  },
+  galerunner: {
+    dash: 'gale',
+    carry: 'low',
+    // (Long and low, and hardly touching.)
+    run: { lean: 0.34, nod: -0.32, step: 0.16, bob: -0.05, twist: 0.16, arm: { back: [0.26, -0.36, -0.86], mid: [0.26, -0.72, -0.1], front: [0.1, -0.3, 0.8] } },
+    // Never quite stopped: up on the balls of the feet, ready to be told where.
+    idle: { pose: { drop: 0.05, lean: 0.14, nod: -0.1, hip: 0.3, twist: -0.12, look: -0.1, l: [0.3, -0.62, -0.24], rf: [-0.14, 0, 0.36], lf: [0.18, 0.03, -0.32], walk: 0 }, breath: 0.03, rate: 0.9, sway: 0.02 },
+  },
+  bearlord: {
+    dash: 'bearform',
+    carry: 'shoulder',
+    run: { lean: 0.24, nod: -0.16, sink: 0.08, bob: 0.1, sway: 0.18, twist: 0.16, arm: { back: [0.56, -0.66, -0.4], mid: [0.62, -0.78, 0.1], front: [0.46, -0.6, 0.62] } },
+    // Up on its back legs, more or less, and scenting the air.
+    idle: { pose: { drop: 0.04, lean: 0.02, nod: -0.12, l: [0.56, -0.66, 0.34], ...WIDE }, breath: 0.05, rate: 0.2, sway: 0.05, look: 'search' },
+  },
+  frostwolf: {
+    dash: 'pack',
+    carry: 'low',
+    run: { lean: 0.5, nod: -0.48, sink: 0.14, step: 0.12, bob: -0.04, twist: 0.12, arm: { back: [0.34, -0.5, -0.66], mid: [0.36, -0.86, 0.1], front: [0.22, -0.34, 0.9] } },
+    // Weight on the front foot, ears up.
+    idle: { pose: { drop: 0.14, sink: 0.1, lean: 0.34, nod: -0.32, hip: 0.18, l: [0.4, -0.66, 0.42], rf: [-0.26, 0, 0.3], lf: [0.3, 0, -0.22], walk: 0 }, breath: 0.045, rate: 0.55, look: 'search' },
   },
   coldwarden: {
     dash: 'shatter',

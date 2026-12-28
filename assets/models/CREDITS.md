@@ -15,6 +15,11 @@ The hero's outfits and the quests' golems are from the same collection, CC0 1.0:
 Plant Warrior, Avian and Toy Soldier (`a_ninja.glb` … `a_toy_soldier.glb`) from **KayKit Mystery Monthly**, the Druid
 (`a_druid.glb`) from **Adventurers 2.0**, and the golems (`a_bone_golem.glb`, `a_frost_golem.glb`) from **Skeletons 1.1**.
 
+The forms put together out of more than one character, or in other colors (`a_thunderguard.glb`, `a_galerunner.glb`,
+`a_bearlord.glb`, `a_forgehand.glb`, `a_frostwolf.glb`, `a_lorekeeper.glb`, `a_firstfire.glb`, `a_morningstar.glb`,
+`a_stitched.glb`, `a_thicket.glb`, `a_magpie.glb`) are made by `scripts/mix-models.mjs`, which says whose parts each is,
+from characters in the same collection by Kay Lousberg, CC0 1.0.
+
 The animations (`anims.glb`, one library shared by every character) are from the same Adventurers pack and from
 **KayKit Character Animations** by Kay Lousberg, CC0 1.0. The hero's weapons (`w_weapons.glb`: scythe, gauntlets, bow,
 arrow, spear, halberd, daggers, hammers) are from **KayKit Fantasy Weapons Bits** by Kay Lousberg, CC0 1.0 (part of

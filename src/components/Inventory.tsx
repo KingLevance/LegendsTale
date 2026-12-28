@@ -11,6 +11,7 @@ import { type Filter, Filters, passes } from './Filters';
 import { WeaponIcon } from './Stair';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DYES, ELEMENT_COLOR, HAIR, HAIR_COLORS, HAIRED, HATS, OUTFITS, RANKS, SKIN_TONES, SPELLS, spellWords, STAFFS } from '../engine/content';
+import { canEnchant, enchantOf, essenceFor, FULL } from '../engine/enchant';
 import { appearanceOf, BattleStats, battleStats, outfitSeen, rankOf, resonanceNote, resonanceOf, spellLock, topLevel } from '../engine/game';
 import { formNote } from '../engine/affinity';
 import { bagDue, type BagPart } from '../engine/bag';
@@ -123,12 +124,13 @@ function Stats({ now, then }: { now: BattleStats; then: BattleStats }) {
 
 const RIM: Record<OutfitDef['from'], string> = { shop: '#a8895a', found: '#2f9fe0', quest: '#f0a81a', won: '#e8562a', stair: '#9a5cf0' };
 
-function Tile({ icon, name, rim, dot, on, picked, crown, glow, onPress }: { crown?: boolean; /** It's the one you're being asked to touch. */ glow?: boolean; icon: string; name: string; rim: string; dot?: string; on: boolean; picked: boolean; onPress: () => void }) {
+function Tile({ icon, name, rim, dot, on, picked, crown, stars = 0, glow, onPress }: { crown?: boolean; /** How many times it's been enchanted. */ stars?: number; /** It's the one you're being asked to touch. */ glow?: boolean; icon: string; name: string; rim: string; dot?: string; on: boolean; picked: boolean; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} style={[styles.tile, { borderColor: rim }, picked && styles.tileOn]} accessibilityRole="button" accessibilityLabel={`${name}${on ? ', equipped' : ''}`} accessibilityState={{ selected: picked }}>
       {glow && <Glow />}
       <WeaponIcon icon={icon} size={46} forged={crown} />
       {dot && <View style={[styles.dot, { backgroundColor: dot }]} />}
+      {stars > 0 && <Text style={styles.enchanted}>{'✦'.repeat(stars)}</Text>}
       {on ? <Text style={styles.worn}>✓</Text> : null}
     </Pressable>
   );
@@ -323,7 +325,7 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
           <ScrollView key={tab + only} style={{ flex: 1.2 }} contentContainerStyle={styles.tiles}>
             {tab === 'weapon'
               ? tiles(Object.values(STAFFS), hero.staffs, (w) => <Tile key={w.id} icon={weaponIcon(w)} name={w.name} rim={RIM[w.from ?? 'shop']} dot={ELEMENT_COLOR[w.element]} on={loadout.staff === w.id} picked={!asked && staff.id === w.id} glow={part === 'staff' && !swapped && !holding && w.id === other} crown={isForged(hero, w.id)} onPress={() => wear(w.id === loadout.staff ? null : { staff: w.id })} />)
-              : tiles(Object.values(OUTFITS), hero.outfits, (o) => <Tile key={o.id} icon={OUTFIT_ICON(o.id)} name={o.name} rim={RIM[o.from]} dot={o.element && ELEMENT_COLOR[o.element]} on={loadout.outfit === o.id} picked={!asked && outfit.id === o.id} onPress={() => wear(o.id === loadout.outfit ? null : { outfit: o.id })} />)}
+              : tiles(Object.values(OUTFITS), hero.outfits, (o) => <Tile key={o.id} icon={OUTFIT_ICON(o.id)} name={o.name} rim={RIM[o.from]} dot={o.element && ELEMENT_COLOR[o.element]} stars={enchantOf(hero, o.id)} on={loadout.outfit === o.id} picked={!asked && outfit.id === o.id} onPress={() => wear(o.id === loadout.outfit ? null : { outfit: o.id })} />)}
           </ScrollView>
           <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.about}>
             {lost ? (
@@ -349,6 +351,7 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
             )}
             {tab === 'weapon' && hero.storied?.includes(staff.id) && <Text style={[page.link, { color: paper.gold, fontFamily: fonts.heavy }]}>✦ Storied: +{Math.round(STORIED * 100)}% power</Text>}
             {tab === 'weapon' && (isForged(hero, staff.id) ? <Text style={[page.link, { color: paper.gold, fontFamily: fonts.heavy }]}>♛ Kingforged: made over in gold, as strong as the best</Text> : hero.stair ? <Text style={page.link}>It can be kingforged: King’s Stair, step {forgedAt(staff.id)}</Text> : null)}
+            {tab === 'outfit' && canEnchant(outfit.id) && (enchantOf(hero, outfit.id) ? <Text style={[page.link, { color: onPaper(ELEMENT_COLOR[essenceFor(outfit.id)]), fontFamily: fonts.heavy }]}>{'✦'.repeat(enchantOf(hero, outfit.id))} Enchanted: {enchantOf(hero, outfit.id)} of {FULL}</Text> : hero.essence ? <Text style={page.link}>Bim can enchant it with {essenceFor(outfit.id)} essence</Text> : null)}
             <Stats now={now} then={then} />
             {tab === 'outfit' && <Text style={page.soft}>{formNote(outfit.element)}</Text>}
             {RANKS.slice(0, rankOf(hero.renown) + 1).map((r) => r.perk && <Text key={r.name} style={page.soft}><Text style={{ color: paper.gold, fontFamily: fonts.heavy }}>{r.name}:</Text> {r.perk}</Text>)}
@@ -464,6 +467,7 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
             {!seen.hats && <Text style={page.soft}>This form’s headgear is part of it: other hats go on the ones with a bare head underneath.</Text>}
             <Text style={styles.section}>Show</Text>
             <Toggle label="Cape" on={look.cape} onChange={(cape) => style({ cape })} />
+            {Object.keys(hero.enchanted ?? {}).length > 0 && <Toggle label="Enchanted glow" on={look.glow !== false} onChange={(glow) => style({ glow })} />}
             <Toggle label="Weapon" yes="Always" no="When used" on={look.weapon} onChange={(weapon) => style({ weapon })} />
             {trails.length > 0 && (
               <>
@@ -521,6 +525,7 @@ const styles = StyleSheet.create({
   tile: { width: 56, height: 56, borderRadius: 13, borderWidth: 2.5, backgroundColor: paper.card, alignItems: 'center', justifyContent: 'center' },
   tileOn: { backgroundColor: '#ffd95e', borderColor: INK, borderWidth: 3 },
   dot: { position: 'absolute', left: 3, top: 3, width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: INK },
+  enchanted: { position: 'absolute', bottom: -1, left: 0, right: 0, textAlign: 'center', color: '#fff2b0', fontSize: 12, lineHeight: 14, textShadowColor: '#3a1c00', textShadowRadius: 3 },
   worn: { ...shade, position: 'absolute', right: 3, bottom: 0, color: '#7dff8a', fontSize: 16, fontWeight: '900' },
   unknown: { borderColor: paper.line, backgroundColor: 'rgba(120,90,50,0.16)' },
   mystery: { fontFamily: fonts.title, fontSize: 30, lineHeight: 36, color: paper.soft },

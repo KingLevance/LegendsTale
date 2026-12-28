@@ -397,6 +397,58 @@ float starAt(vec2 p, float size) {
   mat.customProgramCacheKey = () => `${key}-starlit`;
   mat.needsUpdate = true;
 }
+/** What an enchanted form has on it (see engine/enchant.ts): how much, and of what color. */
+export interface Enchantment {
+  color: string;
+  n: 1 | 2 | 3;
+}
+/** Light round the edge of whoever's enchanted, in the color of what's in them; and by the third time there's some of it
+    running up through them as well. (One program for all of them: which color, and how much, is told it.) */
+export const enchantPaint = ({ color, n }: Enchantment) => (mat: THREE.Material) => {
+  if (mat.userData.enchant) return;
+  mat.userData.enchant = true;
+  const was = mat.onBeforeCompile;
+  const key = mat.customProgramCacheKey();
+  const uGlow = { value: new THREE.Color(color) };
+  const uHow = { value: new THREE.Vector3([0.68, 0.86, 1][n - 1], [2.8, 2.4, 2.1][n - 1], [0, 0.16, 0.42][n - 1]) };
+  mat.onBeforeCompile = (shader, renderer) => {
+    was.call(mat, shader, renderer);
+    Object.assign(shader.uniforms, { uStars: STARS_TIME, uGlow, uHow });
+    shader.vertexShader = 'varying vec3 vMade;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vMade = position;');
+    shader.fragmentShader = 'uniform float uStars;\nuniform vec3 uGlow;\nuniform vec3 uHow;\nvarying vec3 vMade;\n' + shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `{
+  float edge = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), uHow.y) * uHow.x * (0.88 + 0.12 * sin(uStars * 2.2));
+  vec3 p = vMade * 3.1;
+  float run = sin(p.y * 1.6 - uStars * 1.7 + 1.4 * sin(p.x * 1.3 + uStars * 0.4) + 1.1 * sin(p.z * 1.7));
+  float band = smoothstep(0.86, 1.0, run) * uHow.z;
+  float on = clamp(edge * 1.25 + band, 0.0, 1.0);
+  outgoingLight = mix(outgoingLight, uGlow * 1.15, on * 0.8) + uGlow * on * 0.35;
+}
+#include <opaque_fragment>`,
+    );
+  };
+  mat.customProgramCacheKey = () => `${key}-enchant`;
+  mat.needsUpdate = true;
+};
+/** ...and what comes off them, a frame's worth. */
+export function shedGlow({ color, n }: Enchantment, f: AuraFrame, P: Particles) {
+  if (!f.shown || f.dt <= 0) return;
+  const some = f.cut ? 0.3 : 1;
+  const { x, y, z } = f.root.position;
+  for (let i = due([5, 10, 17][n - 1] * some, f.dt); i > 0; i--) {
+    const a = Math.random() * Math.PI * 2;
+    const r = 0.45 + Math.random() * 0.4;
+    P.emit({ x: x + Math.sin(a) * r, y: y + 0.15 + Math.random() * 1.5, z: z + Math.cos(a) * r, vy: 0.6 + Math.random() * 0.5, spread: 0.18, life: 1.1, size: 0.13 + 0.03 * n, color: i % 3 ? color : '#ffffff', fadeTo: color });
+  }
+  if (n > 1) for (let i = due((n > 2 ? 7 : 3) * some, f.dt); i > 0; i--) P.emit({ x: x + (Math.random() - 0.5) * 0.7, y: y + 0.4 + Math.random() * 1.2, z: z + (Math.random() - 0.5) * 0.7, vy: 0.35, spread: 0.1, life: 0.8, size: 0.85, grow: 1.4, color, fadeTo: color, alpha: 0.13 });
+}
+/** Just done: for whoever's stood in front of Bim. */
+export function enchantBurst({ color, n }: Enchantment, x: number, y: number, z: number, P: Particles) {
+  P.emit({ x, y: y + 1, z, life: 0.3, size: 3 + n, grow: 0.3, color: '#ffffff', fadeTo: color, alpha: 0.7 });
+  for (let i = 0; i < n; i++) P.ring(x, y + 0.15 + i * 0.7, z, 20, 3 + i, { life: 0.7, size: 0.26, color: '#ffffff', fadeTo: color, drag: 2.4 });
+  P.burst(x, y + 1, z, 16 + 8 * n, 4.5, { life: 0.8, size: 0.24, color: '#ffffff', fadeTo: color, gravity: -1.5, drag: 2.5 });
+}
 /** Make a figure's paint into what the King used to see: as black as the inside of a chimney, with fire showing through the
     cracks in it. The cracks stay where they are on the body (they go by how it was made, before it's posed), and the fire
     runs up through them. */

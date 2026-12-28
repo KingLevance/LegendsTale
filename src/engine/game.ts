@@ -11,6 +11,7 @@ import { ENOUGH, hangsAt, PELL_GOLD, pellScroll, pellWaiting, PLACES } from './f
 import { CAUSE, CHOICE, choosing, climbing, comparing, following, GATE, LANTERN_ID, heirWaiting, letterFor, isCause, nightNow, picking, RISING, sallowScroll, sallowWaiting, SETTLED_GOLD, storyGoal, storyOf, SUNDERING, vennWaiting } from './story';
 import { setTesting, testing, whileTesting } from './testing';
 import { keeps, payFor, STAIR, STEPS, TOP_GOLD } from './climb';
+import { canEnchant, enchantCost, enchantOf, essenceClimbed, essenceWon, formOf, FULL, plusEssence } from './enchant';
 import { forgedBy, gainsOf, giftAt, giftGold, giftWords, MARK_POWER, marksOf, owedGifts, type Perks, perksOf, powerOf, purseOf, TOP } from './stairgifts';
 import { noticed, shown } from './bag';
 import { CONTRACT_BY_ID, CONTRACTS, DASH_BACK, DASH_EASE, DASHES, FREE_GEAR, MAX_LEVEL, OUTFITS, PERKS, RANKS, SCHOOLS, SPELL_LEVEL, SPELLS, STAFFS, STIPEND, TITHE } from './content';
@@ -139,10 +140,10 @@ const BEST = {
     there'd be no steering them). */
 export const RANK_SPEED = 0.05;
 
-export function battleStats(who: Pick<Hero, 'level' | 'loadout'> & Partial<Pick<Hero, 'renown' | 'storied' | 'story' | 'gifts' | 'forged' | 'kept'>>): BattleStats {
+export function battleStats(who: Pick<Hero, 'level' | 'loadout'> & Partial<Pick<Hero, 'renown' | 'storied' | 'story' | 'gifts' | 'forged' | 'kept' | 'enchanted'>>): BattleStats {
   const hero = who.kept && !who.kept.own ? { ...who, ...BEST } : who;
   const staff = STAFFS[hero.loadout.staff];
-  const worn = OUTFITS[hero.loadout.outfit];
+  const worn = formOf(hero, hero.loadout.outfit);
   const n = hero.level - 1;
   const resonance = resonanceOf(hero);
   const rank = rankOf(hero.renown ?? 0);
@@ -369,8 +370,12 @@ function settle(state: GameState, c: ContractDef, victory: boolean, kills: numbe
       }
     }
   }
+  // (Out of whoever was hardest to beat: see enchant.ts.)
+  const essence = climb ? essenceClimbed(climb.from, climb.to) : victory ? essenceWon(c) : {};
+  const some = Object.keys(essence).length > 0;
+  if (some) hero = { ...hero, essence: plusEssence(hero.essence, essence) };
   const rankAfter = rankOf(hero.renown);
-  const payout: Payout = { contract: c.id, victory, gold, renown, xp, kills, drop, ...(dropId && { dropId }), tithe, levelsGained, rankUp: rankAfter > rankBefore ? RANKS[rankAfter].name : null, ...(climb && { climb: { ...climb, ...(climb.to >= climb.from && { snacks: snacksFrom(climb.from, climb.to) }), best: Math.max(best, climb.to), ...(topped && { topped }), ...(gifts.length && { gifts }) }, newBest: climb.to > best, report }) };
+  const payout: Payout = { contract: c.id, victory, gold, renown, xp, kills, drop, ...(dropId && { dropId }), ...(some && { essence }), tithe, levelsGained, rankUp: rankAfter > rankBefore ? RANKS[rankAfter].name : null, ...(climb && { climb: { ...climb, ...(climb.to >= climb.from && { snacks: snacksFrom(climb.from, climb.to) }), best: Math.max(best, climb.to), ...(topped && { topped }), ...(gifts.length && { gifts }) }, newBest: climb.to > best, report }) };
   // The grade: for how you fought with what you went in with.
   if (report && !climb) {
     const g = gradeOf(c, report, victory, battleStats(state.hero).maxHp);
@@ -414,7 +419,7 @@ function tell(hero: Hero, contract: string, victory: boolean, { rival, papers: r
 /** The spells they can carry, in the order they're listed. */
 export const spellsKnown = (hero: Hero): SpellId[] => Object.values(SPELLS).filter((s) => !s.archived && hero.spells.includes(s.id)).map((s) => s.id);
 
-const WEARING = new Set<Action['type']>(['equipStaff', 'equipOutfit', 'toggleSpell', 'carryAll', 'useSet', 'testing', 'testingOwn', 'pet', 'feed', 'petAge']);
+const WEARING = new Set<Action['type']>(['equipStaff', 'equipOutfit', 'toggleSpell', 'carryAll', 'useSet', 'testing', 'testingOwn', 'pet', 'feed', 'petAge', 'enchant']);
 
 export function reduce(state: GameState, action: Action): GameState {
   if (!testing(state.hero) || WEARING.has(action.type)) return step(state, action);
@@ -440,6 +445,18 @@ function act(state: GameState, action: Action): GameState {
       const def = SPELLS[action.id];
       if (def.archived || def.secret || hero.spells.includes(def.id) || hero.gold < def.price || spellLock(hero, def.id)) return state;
       return withLog({ ...state, hero: learn({ ...hero, gold: hero.gold - def.price }, def.id) }, `Learned ${def.name}.`);
+    }
+    case 'enchant': {
+      // (For nothing, while they're testing.)
+      const { id, to } = action;
+      const cost = enchantCost(hero, id);
+      if (!cost || to !== enchantOf(hero, id) + 1 || !hero.outfits.includes(id) || !canEnchant(id)) return state;
+      const had = hero.essence?.[cost.of] ?? 0;
+      const free = testing(hero);
+      if (!free && (had < cost.essence || hero.gold < cost.gold)) return state;
+      const paid = free ? hero : { ...hero, gold: hero.gold - cost.gold, essence: { ...hero.essence, [cost.of]: had - cost.essence } };
+      const next = { ...paid, enchanted: { ...hero.enchanted, [id]: to as 1 | 2 | 3 } };
+      return withLog({ ...state, hero: next }, `Enchanted ${OUTFITS[id].name}${to === FULL ? ', as far as it goes' : ''}.`);
     }
     case 'foundScroll':
       // (Theirs from that moment, however the contract goes.)

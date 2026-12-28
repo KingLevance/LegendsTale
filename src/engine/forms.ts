@@ -59,6 +59,8 @@ export function bimSays(hero: Hero): string {
     if (hero.outfits.length % 2) return 'You didn’t get that last one from me! I’ve no idea how it’s done. I walked all the way round you and couldn’t find a seam. I’ve had to sit down.';
   } else if (ending && (hero.stair ?? hero.outfits.length) % 2) return 'They’re giving out shapes on the King’s Stair, did you hear? Better than any of mine. I’d go up and get one myself, but the first fellow you meet is an orc with a hammer.';
   if (free(ending)) return 'Nine kings, and it was him every time! I offered to do shapes for the palace once, and he wouldn’t let me past the door. I thought it was my shoes.';
+  // (Something to try, for whoever's got it on them and hasn't.)
+  if (hero.essence && !Object.keys(hero.enchanted ?? {}).length) return 'You’re humming. No, not you, your pocket! That’s essence, that is. Look under Enchanting, and I’ll show you what it’s for.';
   const lines = [
     'Stand still a second and let me look at you. They’re all good for something, so think about how you fight.',
     'Do you know who I’ve never done? The King of Aurelia. I’ve written twice. He’s got somebody at the door who says he’s very happy as he is.',

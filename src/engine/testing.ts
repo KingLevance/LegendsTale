@@ -29,10 +29,11 @@ export const testing = (h: Pick<Hero, 'kept'>) => !!h.kept;
 /** On, or off again. */
 export function setTesting(h: Hero, on: boolean): Hero {
   if (on === testing(h)) return h;
-  if (on) return { ...h, ...all(h), kept: { ...own(h), loadout: h.loadout, sets: h.sets, set: h.set } };
+  if (on) return { ...h, ...all(h), kept: { ...own(h), loadout: h.loadout, sets: h.sets, set: h.set, enchanted: h.enchanted ?? {} } };
   const { kept, ...rest } = h;
   const { own: _, ...was } = kept!;
-  return { ...rest, ...was, ...given(was) };
+  // (Forms are enchanted for nothing while it's on, so those go back as well.)
+  return { ...rest, ...was, ...given(was), enchanted: was.enchanted ?? {} };
 }
 /** What the mage really has, with what they're carrying now: for whatever adds to it. */
 const real = (h: Hero): Hero => ({ ...h, ...given(h.kept!) });

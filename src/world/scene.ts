@@ -54,7 +54,7 @@ import { Book, BLADE_LENGTH, makeBook, PAGE_GEOMETRY, pageMaterial, SwingTrail }
 import { Portal, type Vista } from './portals';
 import { isComing } from './arrivals';
 import { CAMERA_DISTANCE } from './input';
-import { Aura, AURA_SIZE, dreaded, hasAura, starlit, STARS_TIME } from './aura';
+import { Aura, AURA_SIZE, dreaded, enchantBurst, type Enchantment, enchantPaint, hasAura, shedGlow, starlit, STARS_TIME } from './aura';
 import { gild, GOLD_TIME, leaveTrail } from './finery';
 import { Character, CharacterKind, makeCharacter, ownBody, PACKED_GLOW, rosterModel, twistOf } from './characters';
 import { stepAt } from '../engine/climb';
@@ -95,7 +95,7 @@ import { LatticeView } from './latticeview';
 const MORPH = [0.42, 1.15] as const;
 
 /** Which figure each outfit puts on the hero. */
-const OUTFIT_MODEL: Record<OutfitId, ModelName> = { wizard: 'mage', knight: 'knight', ranger: 'rogueHooded', wildheart: 'barbarian', lich: 'skeletonMage', dread: 'skeletonWarrior', duelist: 'rogue', wayfarer: 'ranger', paladin: 'paladin', blackiron: 'blackKnight', gravecrown: 'necromancer', warchief: 'orcBrute', regalia: 'mage', witch: 'witch', ninja: 'ninja', cleric: 'cleric', toysoldier: 'toySoldier', druid: 'druid', vampire: 'vampire', thornling: 'plantWarrior', skywarden: 'avian', hellkin: 'tiefling', coldwarden: 'frostGolem', karrow: 'boneGolem', oldking: 'mage', starself: 'mage', kingsfear: 'mage' };
+const OUTFIT_MODEL: Record<OutfitId, ModelName> = { wizard: 'mage', knight: 'knight', ranger: 'rogueHooded', wildheart: 'barbarian', lich: 'skeletonMage', dread: 'skeletonWarrior', duelist: 'rogue', wayfarer: 'ranger', paladin: 'paladin', blackiron: 'blackKnight', gravecrown: 'necromancer', warchief: 'orcBrute', regalia: 'mage', witch: 'witch', ninja: 'ninja', cleric: 'cleric', toysoldier: 'toySoldier', druid: 'druid', vampire: 'vampire', thornling: 'plantWarrior', skywarden: 'avian', hellkin: 'tiefling', forgehand: 'forgehand', lorekeeper: 'lorekeeper', stitched: 'stitched', firstfire: 'firstfire', thicket: 'thicket', magpie: 'magpie', morningstar: 'morningstar', thunderguard: 'thunderguard', galerunner: 'galerunner', bearlord: 'bearlord', frostwolf: 'frostwolf', coldwarden: 'frostGolem', karrow: 'boneGolem', oldking: 'mage', starself: 'mage', kingsfear: 'mage' };
 /** Whose head each hat comes off (or which is made in characters.ts); none for the outfit's own. */
 const HAT_FROM: Record<HatId, ModelName | 'crown' | 'straw' | undefined> = { own: undefined, wizard: 'mage', helm: 'knight', furs: 'barbarian', hood: 'skeletonRogue', ragged: 'skeletonMage', horned: 'skeletonWarrior', crown: 'crown', straw: 'straw' };
 /** The hat an appearance puts on, if not its outfit's own (only on an outfit whose head is bare under its hat). */
@@ -129,6 +129,8 @@ export interface Look {
   resonance?: number;
   /** It's been kingforged (see stairgifts.ts). */
   forged?: boolean;
+  /** The form's been enchanted (see enchant.ts). */
+  enchant?: Enchantment;
 }
 
 const SHOT_COLOR: Record<string, string> = { ...ELEMENT_COLOR, arrow: '#f4ead2', spit: '#9be35a' };
@@ -795,7 +797,7 @@ function beamMaterial(color: string) {
   });
 }
 
-const NOT_TAKEN = { hidden: false, lift: 0, tilt: 0, roll: 0 };
+const NOT_TAKEN = { hidden: false, lift: 0, tilt: 0, roll: 0, turn: 0 };
 const smooth01 = (k: number) => {
   const c = Math.min(1, Math.max(0, k));
   return c * c * (3 - 2 * c);
@@ -910,6 +912,7 @@ export class WorldScene {
   private landAt = (x: number, z: number) => this.arena.heightAt(x, z);
   private dashing: DashFrame = { dt: 0, clock: 0, x: 0, y: 0, z: 0, yaw: 0, dash: null, ground: this.landAt, root: this.scene };
   private forged = false;
+  private enchant: Enchantment | undefined;
   private leaving: TrailId | null = null;
   private bookGlow = new THREE.Color();
   private bookPos = new THREE.Vector3();
@@ -1353,6 +1356,12 @@ export class WorldScene {
     this.weapon = gear.kind;
     this.staffId = gear.id;
     this.forged = !!look.forged;
+    // (Bim's only just done it: the same form, and more on it than there was.)
+    if (look.enchant && this.heroDress?.form === (app?.outfit ?? 'wizard') && look.enchant.n > (this.enchant?.color === look.enchant.color ? this.enchant.n : 0) && this.hero) {
+      const { x, y, z } = this.hero.root.position;
+      enchantBurst(look.enchant, x, y, z, this.particles);
+    }
+    this.enchant = look.enchant;
     this.leaving = app?.trail ?? null;
     this.stowed = app?.weapon === false;
     this.out = this.stowed ? 0 : 1;
@@ -1362,7 +1371,7 @@ export class WorldScene {
     // (Those from the King's Stair are bigger than most, and have more about them: see aura.ts.)
     const own = app?.outfit;
     const king = own === 'oldking';
-    this.heroDress = { form: own ?? 'wizard', size: hasAura(own) ? AURA_SIZE[own] : undefined, starlit: own === 'starself' ? starlit : own === 'kingsfear' ? dreaded : undefined, gild: look.forged ? gild : undefined, dye: look.robe ?? undefined, tip: look.orb, weapon, staff: gear.id, blade: gear.color, trim: gear.trim, demon: gear.id === 'demonblade', hat: app?.hat, cape: app?.cape, hatDye: app?.hatColor ?? undefined, capeDye: app?.capeColor ?? (king ? KING_LOOK.capeDye : undefined), skin: app?.skin ?? (king ? KING_LOOK.skin : undefined), hair: (HAIRED.has(app?.outfit ?? 'wizard') && app?.hair) || (king ? KING_LOOK.hair : undefined), hairColor: app?.hairColor ?? (king ? '#3a2620' : undefined), outfit: OUTFIT_MODEL[app?.outfit ?? 'wizard'], headwear: hatOf(app) };
+    this.heroDress = { form: own ?? 'wizard', size: hasAura(own) ? AURA_SIZE[own] : undefined, starlit: own === 'starself' ? starlit : own === 'kingsfear' ? dreaded : look.enchant ? enchantPaint(look.enchant) : undefined, gild: look.forged ? gild : undefined, dye: look.robe ?? undefined, tip: look.orb, weapon, staff: gear.id, blade: gear.color, trim: gear.trim, demon: gear.id === 'demonblade', hat: app?.hat, cape: app?.cape, hatDye: app?.hatColor ?? undefined, capeDye: app?.capeColor ?? (king ? KING_LOOK.capeDye : undefined), skin: app?.skin ?? (king ? KING_LOOK.skin : undefined), hair: (HAIRED.has(app?.outfit ?? 'wizard') && app?.hair) || (king ? KING_LOOK.hair : undefined), hairColor: app?.hairColor ?? (king ? '#3a2620' : undefined), outfit: OUTFIT_MODEL[app?.outfit ?? 'wizard'], headwear: hatOf(app) };
     WEARER.hat = pointed(this.heroDress);
     this.hero = this.makeBody('mage', this.heroDress, () => wizardRig(this.geo, look.robe ?? '#5b6fd8', look.orb, app?.skin ?? undefined));
     this.dashes.dress(own ?? 'wizard', this.hero.ch);
@@ -3325,9 +3334,9 @@ export class WorldScene {
       h.root.rotation.set(this.wing.tilt, hs.yaw, this.wing.roll + (roll ? roll.side * Math.PI * 2 * (1 - (1 - u) ** 2) : 0), 'YZX');
       this.tmp.set(0, 0.95, 0).applyEuler(h.root.rotation);
       h.root.position.add(off.set(-this.tmp.x, 0.95 - this.tmp.y, -this.tmp.z));
-    } else if (gone.tilt || gone.roll) {
+    } else if (gone.tilt || gone.roll || gone.turn) {
       // Tipped over by a dash, about the middle.
-      h.root.rotation.set(gone.tilt, hs.yaw, gone.roll, 'YXZ');
+      h.root.rotation.set(gone.tilt, hs.yaw + gone.turn, gone.roll, 'YXZ');
       this.tmp.set(0, 0.95, 0).applyEuler(h.root.rotation);
       h.root.position.add(off.set(-this.tmp.x, 0.95 - this.tmp.y, -this.tmp.z));
     } else if (h.root.rotation.order !== 'XYZ') h.root.rotation.set(0, hs.yaw + (h.ch?.round ?? 0), 0, 'XYZ');
@@ -3582,7 +3591,9 @@ export class WorldScene {
     }
     if (this.book) this.drawBook(sim, shrink, dt);
     STARS_TIME.value = GOLD_TIME.value = this.clock % 1000;
-    this.aura?.update({ dt, clock: this.clock, root: h.root, yaw: hs.yaw, speed: Math.hypot(p.vx, p.vz), onGround: p.onGround, dashing: !!p.dash, shown: h.root.visible && !down && !lying && !tr && !cut?.bare && this.morph < 0, cut: !!cut }, this.particles);
+    const round = { dt, clock: this.clock, root: h.root, yaw: hs.yaw, speed: Math.hypot(p.vx, p.vz), onGround: p.onGround, dashing: !!p.dash, shown: h.root.visible && !down && !lying && !tr && !cut?.bare && this.morph < 0, cut: !!cut };
+    this.aura?.update(round, this.particles);
+    if (this.enchant && !this.aura) shedGlow(this.enchant, round, this.particles);
     const about = dt > 0 && h.root.visible && !down && !lying && !cut && this.morph < 0;
     if (this.leaving && about && !tr) leaveTrail(this.leaving, this.particles, { dt, clock: this.clock, x: h.root.position.x, y: h.root.position.y, z: h.root.position.z, speed: Math.hypot(p.vx, p.vz), vx: p.vx, vz: p.vz, dashing: !!p.dash });
     // (Gold dust off a kingforged weapon, now and then.)

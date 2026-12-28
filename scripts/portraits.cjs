@@ -15,7 +15,7 @@ const hat = (i) => new RegExp(`id: '${i}'.*?hat: '(\\w+)'`).exec(src)?.[1] ?? 'o
   p.on('pageerror', (e) => !/play\(\)/.test(e.message) && console.log('ERR', e.message));
   await p.addInitScript(() => { globalThis.__LEGENDSTALE_TEST__ = true; globalThis.__MODE = { kind: 'hub' }; });
   await p.goto(process.argv[2]);
-  await p.waitForSelector('text=LEGENDSTALE');
+  await p.waitForSelector('input');
   await p.fill('input', 'Aria');
   await p.click('text=School of Embers');
   await p.click('text=Begin');
@@ -44,7 +44,7 @@ const hat = (i) => new RegExp(`id: '${i}'.*?hat: '(\\w+)'`).exec(src)?.[1] ?? 'o
       const r = __runtime;
       r.setLook({ ...r.look, robe, weapon: 'wand', appearance: { ...r.look.appearance, outfit, headwear, weapon: false, hat: true, cape: true } });
     }, [id, color(id), hat(id)]);
-    await p.waitForTimeout(1100);
+    await p.waitForTimeout(+(process.env.WAIT ?? 2200));
     await p.screenshot({ path: `${process.argv[3]}/${id}.png` });
     // Set in a round badge like the rest.
     const S = 128;

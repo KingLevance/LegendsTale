@@ -36,6 +36,18 @@ export const MODEL_FILES = {
   avian: require('../../assets/models/a_avian.glb'),
   toySoldier: require('../../assets/models/a_toy_soldier.glb'),
   druid: require('../../assets/models/a_druid.glb'),
+  // (...and those made out of others: scripts/mix-models.mjs.)
+  forgehand: require('../../assets/models/a_forgehand.glb'),
+  lorekeeper: require('../../assets/models/a_lorekeeper.glb'),
+  stitched: require('../../assets/models/a_stitched.glb'),
+  firstfire: require('../../assets/models/a_firstfire.glb'),
+  magpie: require('../../assets/models/a_magpie.glb'),
+  thicket: require('../../assets/models/a_thicket.glb'),
+  morningstar: require('../../assets/models/a_morningstar.glb'),
+  thunderguard: require('../../assets/models/a_thunderguard.glb'),
+  galerunner: require('../../assets/models/a_galerunner.glb'),
+  bearlord: require('../../assets/models/a_bearlord.glb'),
+  frostwolf: require('../../assets/models/a_frostwolf.glb'),
   // What the quests end with.
   boneGolem: require('../../assets/models/a_bone_golem.glb'),
   frostGolem: require('../../assets/models/a_frost_golem.glb'),

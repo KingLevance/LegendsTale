@@ -75,7 +75,7 @@ export const rosterModels = (...who: (string | undefined)[]): ModelName[] => [..
 const MODEL_SCALE = 0.8;
 /** Some of the collection's characters are built on its larger skeleton (the same bones, near twice the size): brought
     down to stand among the rest. What they hold keeps its own size (see the hand slots, below). */
-const MODEL_FIT: Partial<Record<ModelName, number>> = { blackKnight: 0.56, orcBrute: 0.62, boneGolem: 0.6, frostGolem: 0.6, bNurse: 0.6, bStove: 0.6, bTailor: 0.6, bBridge: 0.6, bAdmiral: 0.6, bMoth: 0.6, bToad: 0.6, bBell: 0.6, bBoar: 0.6, bKeeper: 0.6 };
+const MODEL_FIT: Partial<Record<ModelName, number>> = { blackKnight: 0.56, bearlord: 0.56, stitched: 0.57, orcBrute: 0.62, boneGolem: 0.6, frostGolem: 0.6, bNurse: 0.6, bStove: 0.6, bTailor: 0.6, bBridge: 0.6, bAdmiral: 0.6, bMoth: 0.6, bToad: 0.6, bBell: 0.6, bBoar: 0.6, bKeeper: 0.6 };
 /** Those with fists of their own to fight with, and nothing in them. */
 const BARE = new Set<ModelName>(['bNurse', 'bStove', 'bTailor', 'bBridge', 'bAdmiral', 'bMoth', 'bToad', 'bBell', 'bBoar', 'bKeeper']);
 export const ownBody = (name: ModelName) => BARE.has(name);
@@ -87,6 +87,8 @@ const AS_MADE: Proportions = { legs: 1, torso: 1, head: 1 };
 const OWN_BUILD: Partial<Record<ModelName, Proportions>> = {
   orcBrute: { legs: 1.12, torso: 0.94, head: 1.5 },
   blackKnight: { legs: 1.25, torso: 1, head: 1.22 },
+  bearlord: { legs: 1.25, torso: 1, head: 1.3 },
+  stitched: { legs: 1.22, torso: 0.97, head: 1.3 },
   bNurse: AS_MADE, bStove: AS_MADE, bTailor: AS_MADE, bBridge: AS_MADE, bAdmiral: AS_MADE, bMoth: AS_MADE, bToad: AS_MADE, bBell: AS_MADE, bBoar: AS_MADE, bKeeper: AS_MADE,
 };
 /** ...and these have another for when it's you in there: a golem ten feet tall can be all shoulders with a head like a
@@ -155,6 +157,15 @@ const SKIN_AREAS: Partial<Record<ModelName, [number, number, number, number][]>>
   toySoldier: [[0, 0, 0.125, 0.25]],
   druid: [[0, 0, 0.125, 0.25]],
   tiefling: [[0, 0, 0.125, 0.25]],
+  forgehand: [[0, 0, 0.125, 0.25]],
+  lorekeeper: [[0, 0, 0.125, 0.25]],
+  morningstar: [[0, 0, 0.125, 0.25]],
+  firstfire: [[0, 0, 0.125, 0.25]],
+  magpie: [[0, 0, 0.125, 0.25]],
+  // (Their pictures have more than one figure's paint in them, side by side: see mix-models.mjs.)
+  galerunner: [[0, 0, 0.0625, 0.125]],
+  thicket: [[0, 0, 0.0625, 0.25], [0.5, 0, 0.5625, 0.25]],
+  bearlord: [[0, 0, 0.0625, 0.25]],
 };
 
 /** ...and the hair, in all of them. */
@@ -369,12 +380,13 @@ function plasticFrom(src: THREE.Material, dye?: string, areas?: [number, number,
   const s = src as THREE.MeshStandardMaterial;
   const glowing = /glow/i.test(s.name);
   const mat = new THREE.MeshPhongMaterial({
-    color: glowing ? '#ffffff' : s.color,
+    // (Whatever's alight inside a thing of ours is the color it's painted: the skulls' eyes come with a picture of theirs.)
+    color: glowing && s.map ? '#ffffff' : s.color,
     map: s.map,
     // A soft satin sheen, like a vinyl toy: smooth, but not wet.
     shininess: 22,
     specular: new THREE.Color('#111111'),
-    emissive: glowing ? new THREE.Color('#7df9ff') : new THREE.Color('#000000'),
+    emissive: glowing ? (s.map ? new THREE.Color('#7df9ff') : s.color.clone()) : new THREE.Color('#000000'),
     emissiveIntensity: glowing ? 1.2 : 0,
   });
   plastic(mat, true);
