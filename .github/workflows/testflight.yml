@@ -1,5 +1,6 @@
 # Puts the game on TestFlight: an iOS build on EAS (Expo's build servers), signed for the App Store and handed to App
 # Store Connect when it's done. Started by hand, one step at a time:
+#   expo     Only looks: what the Expo account has saved to sign and send the game with. Needs EXPO_TOKEN and nothing else.
 #   check    Only looks: does the key work, and what does Apple have for this app? Free.
 #   signing  Once, before the first build: registers the bundle id with Apple and gives the app its signing credentials,
 #            using the distribution certificate already on the Expo account. Kept on Expo's servers. Builds nothing.
@@ -21,7 +22,7 @@ on:
       step:
         description: What to do
         type: choice
-        options: [check, signing, build]
+        options: [expo, check, signing, build]
         default: check
       new_certificate:
         description: signing only - make a new distribution certificate if the Expo account has none
@@ -53,6 +54,7 @@ jobs:
         shell: bash
     steps:
       - name: Check for the secrets
+        if: inputs.step != 'expo'
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
@@ -75,7 +77,7 @@ jobs:
           cache: npm
 
       - name: Install node modules
-        if: inputs.step != 'check'
+        if: inputs.step == 'signing' || inputs.step == 'build'
         run: npm ci
 
       - name: Check the game
@@ -85,7 +87,14 @@ jobs:
           npx expo lint
           npm test
 
+      - name: See what Expo has
+        if: inputs.step == 'expo'
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: node scripts/testflight.mjs expo
+
       - name: Unpack the App Store Connect key
+        if: inputs.step != 'expo'
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
@@ -93,6 +102,7 @@ jobs:
           echo "EXPO_ASC_API_KEY_PATH=$RUNNER_TEMP/asc.p8" >> "$GITHUB_ENV"
 
       - name: See what Apple has
+        if: inputs.step != 'expo'
         run: node scripts/testflight.mjs ${{ inputs.step == 'build' && 'ready' || 'look' }}
 
       - name: Set up signing

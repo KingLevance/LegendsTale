@@ -6,6 +6,7 @@
      node scripts/testflight.mjs look         Says what Apple has for this app: its bundle id, its app record.
      node scripts/testflight.mjs ready        The same, but fails without an app record; then fills in eas.json, on the
                                               runner only, with the record's id and where the key is.
+     node scripts/testflight.mjs expo         Says what the Expo account has saved to sign and send this app with (EXPO_TOKEN).
      ... | node scripts/testflight.mjs tidy   Passes a command's output on without names, emails, teams or certificates.
 
    This repository is public, and so are its workflow logs: EAS CLI prints the Apple team's name (a person's own name, on
@@ -15,7 +16,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 
 const { ASC_KEY_P8 = '', ASC_KEY_ID = '', ASC_ISSUER_ID = '', EXPO_ASC_API_KEY_PATH = '' } = process.env;
-const { owner, ios } = JSON.parse(readFileSync('app.json', 'utf8')).expo;
+const { owner, slug, ios } = JSON.parse(readFileSync('app.json', 'utf8')).expo;
 const bundleId = ios.bundleIdentifier;
 
 function fail(message) {
@@ -76,6 +77,47 @@ async function look(needed) {
   writeFileSync('eas.json', JSON.stringify(eas, null, 2) + '\n');
 }
 
+async function expo(query, variables, orElse = (message) => fail(`Expo answered: ${message}`)) {
+  const res = await fetch('https://api.expo.dev/graphql', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${process.env.EXPO_TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query, variables }),
+  });
+  const { data, errors } = await res.json();
+  if (errors?.length) return orElse(errors.map((e) => e.message).join('; '));
+  return data;
+}
+
+/** What's saved on Expo's servers: how many there are of each, and whether they'd do. (Never whose, nor which.) */
+async function saved() {
+  const { account } = await expo(
+    `query ($name: String!) { account { byName(accountName: $name) {
+      appleDistributionCertificatesPaginated(first: 50) { edges { node { validityNotAfter appleTeam { id } } } }
+      appStoreConnectApiKeysPaginated(first: 50) { edges { node { id issuerIdentifier roles appleTeam { id } } } } } } }`,
+    { name: owner },
+  );
+  const certs = account.byName.appleDistributionCertificatesPaginated.edges.map((e) => e.node).filter((c) => new Date(c.validityNotAfter) > new Date());
+  const keys = account.byName.appStoreConnectApiKeysPaginated.edges.map((e) => e.node);
+  console.log(`Distribution certificates in date on the Expo account: ${certs.length}`);
+  console.log(`App Store Connect keys on the Expo account: ${keys.length}`);
+  keys.forEach((k, i) => console.log(`  key ${i + 1}: ${k.issuerIdentifier ? 'a team key' : 'an individual key (sends only, cannot sign)'}, roles ${k.roles?.join(' ') || 'not said'}, ${certs.some((c) => c.appleTeam?.id && c.appleTeam.id === k.appleTeam?.id) ? 'same team as a certificate' : 'no certificate of its team'}`));
+  const asked = await expo(
+    `query ($name: String!, $id: String!) { account { byName(accountName: $name) { appStoreConnectApiKeysPaginated(first: 50) { edges { node { remoteAppStoreConnectApps(bundleIdentifier: $id) { bundleIdentifier } } } } } } }`,
+    { name: owner, id: bundleId },
+    () => null,
+  );
+  const at = asked?.account.byName.appStoreConnectApiKeysPaginated.edges.map((e) => e.node.remoteAppStoreConnectApps.some((a) => a.bundleIdentifier === bundleId));
+  console.log(`App record in App Store Connect, asked with those keys: ${at ? (at.includes(true) ? 'there' : 'not found') : 'Apple refused a key'}`);
+  const { app } = await expo(
+    `query ($name: String!) { app { byFullName(fullName: $name) { iosAppCredentials { appleAppIdentifier { bundleIdentifier } appStoreConnectApiKeyForSubmissions { id }
+      iosAppBuildCredentialsList { iosDistributionType provisioningProfile { id } } } } } }`,
+    { name: `@${owner}/${slug}` },
+  );
+  const mine = app.byFullName.iosAppCredentials.find((c) => c.appleAppIdentifier.bundleIdentifier === bundleId);
+  console.log(`Signing saved for ${bundleId}: ${mine?.iosAppBuildCredentialsList.some((b) => b.iosDistributionType === 'APP_STORE' && b.provisioningProfile) ? 'yes' : 'no'}`);
+  console.log(`A key given to ${bundleId}: ${mine?.appStoreConnectApiKeyForSubmissions ? 'yes' : 'no'}`);
+}
+
 async function tidy() {
   let last = '';
   for await (const raw of createInterface({ input: process.stdin, crlfDelay: Infinity })) {
@@ -96,5 +138,6 @@ const [what, file] = process.argv.slice(2);
 if (what === 'key' && file) writeKey(file);
 else if (what === 'look') await look(false);
 else if (what === 'ready') await look(true);
+else if (what === 'expo') await saved();
 else if (what === 'tidy') await tidy();
-else fail('Say what to do: key <file>, look, ready or tidy.');
+else fail('Say what to do: key <file>, look, ready, expo or tidy.');
