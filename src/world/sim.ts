@@ -3175,6 +3175,8 @@ function stepTheirs(sim: Sim, stats: BattleStats, dt: number): SimEvent[] {
   // (What it has the caster do is theirs to do, and what it does to whoever's caught is yours.)
   const cues: Cue[] = [];
   const over = stepFoeCut(sim, c, kit, cues, sim.feel, dt);
+  // (However hard it throws you, there's a wall.)
+  if (sim.arena.ring) Object.assign(p, inRing(sim.arena.ring, p.x, p.z));
   for (const q of cues) {
     if (q.type !== 'anim') sim.cues.push(q);
     else if (!f.weave || q.who === 'hero') sim.cues.push({ ...q, who: q.who === 'hero' ? f.by.uid : 'hero' });
@@ -3190,6 +3192,7 @@ function stepTheirs(sim: Sim, stats: BattleStats, dt: number): SimEvent[] {
   for (const o of [p, by]) {
     if (sim.arena.ring) Object.assign(o, inRing(sim.arena.ring, o.x, o.z));
     Object.assign(o, freeSpot(sim.arena, o.x, o.z, PLAYER_RADIUS));
+    if (sim.arena.ring) Object.assign(o, inRing(sim.arena.ring, o.x, o.z));
     o.y = sim.arena.heightAt(o.x, o.z);
   }
   Object.assign(by, { state: 'recover', timer: 1.4, air: 0, vy: 0, vx: 0, vz: 0, stun: 0 });
