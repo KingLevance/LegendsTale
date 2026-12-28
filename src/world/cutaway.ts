@@ -218,6 +218,31 @@ export type PropKind =
   // One of its sleeves, from the shoulder at (x,y,z) by way of an elbow at (nx,ny,nz) to the wrist at (tx,ty,tz), for one `r` tall; `h`,
   // `k` and `m` as above.
   | 'reapersleeve'
+  // (props36.ts.) A dragon cut out of card, `r` tall, looking the way (nx,nz) lies: `h`: how far it's stood up off the page (0..1); `tx`:
+  // its jaw (0 shut .. 1); `ty`: how far its neck's stretched; `tz`: its wings beating; `m`: its head to one side (-1..1); `ny`: nodded;
+  // `k`: burnt; `a` over 1: lit from inside.
+  | 'paperdragon'
+  // Flames cut out of card, from (x,y,z) to (tx,ty,tz), `h` of the way let out, `r` as broad as made (1); `k`: burnt.
+  | 'paperfire'
+  // A letter of thick card, `r` tall, its foot at (x,y,z), facing the way (nx,nz) lies: which (`m`: 0 T, 1 H, 2 E, 3 N, 4 D); tipped
+  // forward by `h`, and to the side by `ny`; `k`: burnt.
+  | 'cardletter'
+  // A globe of snow, `r` its glass, about (x,y,z), its top the way (nx,ny,nz) lies, turned about that by `ty`: `k`: how wild the snow in
+  // it is; `tz`: how far it's come down; `m`: cracked; `h`: the light on it; `tx` 1: you're inside (no stand, no window in the glass).
+  | 'snowglobe'
+  // A paper screen, `r` tall, its foot at (x,y,z), its face the way (nx,nz) lies: `h`: how far it's let down; `a`: the lamp behind it;
+  // `k`: when it is in the show (shadowhands.ts: whose hands, where); `m`: torn; `ny` 1: whatever's in front of it is black against it.
+  | 'shadowscreen'
+  // `h` bulls of rock (1..18), the first at (x,y,z), `r` to the shoulder, going the way (nx,nz) lies, `tx` between one and the next: `k`
+  // strides gone, `ty` how hard they run; `ny`: how far they're up out of the ground (0..1); `m`: heads down; `tz`: the slope one's on.
+  // `a` over .5: `color` in the cracks of them.
+  | 'herd'
+  // A hole lying flat at (x,y,z), `r` across half of it, `color` round it: this same place again down it every `h`, for ever; `m`: how far
+  // you've gone down it; `k`: so fast it's one light.
+  | 'well'
+  // A ballroom made of storm, `r` out to its wall, `h` high: `m` how far round it's gone; `k`: 1 only a storm again; `nx`: the light in it
+  // on the beat; `ny` 1: no floor.
+  | 'ballroom'
   // Rain, `a` of it, down to `y`.
   | 'downpour'
   // A great barbed blade of crystal from its pommel at (x,y,z) to its point at (tx,ty,tz): `r` how broad for its
@@ -1369,7 +1394,9 @@ export function fell(v: CutVictim, at: number, up = 5, time = 0.95) {
   v.spin = 0;
   v.iced = false;
   const k = clamp01((T - at) / time);
-  const [x, y, z] = [lerp(v.off[0], v.hx, k), lerp(v.off[1], v.hy, k * k) + 4 * up * k * (1 - k), lerp(v.off[2], v.hz, k)];
+  // (Where the ground is now: there may be a pit where they stood.)
+  const low = Math.min(v.hy, K.ground(v.hx, v.hz));
+  const [x, y, z] = [lerp(v.off[0], v.hx, k), lerp(v.off[1], low, k * k) + 4 * up * k * (1 - k), lerp(v.off[2], v.hz, k)];
   Object.assign(v, { held: true, flat: false, x, y: Math.max(y, K.ground(x, z)), z });
   v.stance = flow(T, [[at, THROWN_UP], [at + time - 0.12, THROWN_UP], [at + time + 0.06, ON_A_KNEE], [at + time + 1.1, ON_A_KNEE], [at + time + 1.9, { drop: 0.1 }]]);
   if (T0 < at + time && T >= at + time) {

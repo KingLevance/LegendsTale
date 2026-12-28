@@ -27,6 +27,7 @@ import { lookFor33 } from './props33';
 import { lookFor34 } from './props34';
 import { lookFor35 } from './props35';
 import { lookForReaper } from './reaperprops';
+import { lookFor36 } from './props36';
 import { lookFor19 } from './props19';
 import { lookFor20 } from './props20';
 import { lookFor21 } from './props21';
@@ -120,6 +121,7 @@ export function lookFor(kind: PropKind, lent: Lent): Look | null {
   if (kind === 'tollscythe') return lookFor34(kind);
   if (kind === 'stillbolt' || kind === 'corona' || kind === 'starflakes' || kind === 'greatstar' || kind === 'fieldgiant') return lookFor35(kind);
   if (kind === 'reaper' || kind === 'reapersleeve') return lookForReaper(kind);
+  if (kind === 'paperdragon' || kind === 'paperfire' || kind === 'cardletter' || kind === 'snowglobe' || kind === 'shadowscreen' || kind === 'herd' || kind === 'well' || kind === 'ballroom') return lookFor36(kind);
   if (kind === 'sea' || kind === 'voltsea' || kind === 'icesea' || kind === 'nightsky' || kind === 'wyrm' || kind === 'surge' || kind === 'waterball' || kind === 'downpour') return lookFor23(kind);
   if (kind === 'snowkin' || kind === 'drift' || kind === 'snowball' || kind === 'snowstar' || kind === 'snowburst') return lookFor24(kind);
   if (kind === 'northlight' || kind === 'northtrail') return lookFor29(kind);

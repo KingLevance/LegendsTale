@@ -977,7 +977,7 @@ export class WorldRuntime {
         return c && on?.length ? on.map((d) => ({ key: `${c.key}${d.of.cut}`, icon: SPELL_ICON(d.of.second), name: SPELLS[d.of.second].name, slot: d.slot, seconds: Math.max(0, d.of.till - c.t), taken: d.taken })) : null;
       })(this.sim.cut),
       // (A near miss with Slipstream isn't a move: nothing's said about it. A boss's own is named for what it's made of.)
-      cut: ((c) => (c && c.id !== 'slipstream.near' ? { key: c.key, icon: c.foe && !(c.id in SPELLS) ? SPELL_ICON(c.element === 'fire' ? 'meteor' : 'dawnlances') : c.spell && (duetBy(c.id) || c.id in SPELLS) ? SPELL_ICON(duetBy(c.id)?.second ?? (c.id as SpellId)) : weaponIcon(STAFFS[this.loadout.staff]), name: c.name, note: c.note, combo: !!duetBy(c.id), spell: !!c.spell, color: c.color, dur: c.lasts ?? c.dur / (c.pace ?? cutDef(c.id)?.speed ?? 1), hits: c.hits, dealt: Math.round(c.dealt), total: c.total } : null))(this.sim.cut),
+      cut: ((c) => (c && c.id !== 'slipstream.near' ? { key: c.key, icon: c.foe && !(c.id in SPELLS) ? SPELL_ICON(c.element === 'fire' ? 'meteor' : 'dawnlances') : duetBy(c.id) || (c.spell && c.id in SPELLS) ? SPELL_ICON(duetBy(c.id)?.second ?? (c.id as SpellId)) : weaponIcon(STAFFS[this.loadout.staff]), name: c.name, note: c.note, combo: !!duetBy(c.id), spell: !!c.spell, color: c.color, dur: c.lasts ?? c.dur / (c.pace ?? cutDef(c.id)?.speed ?? 1), hits: c.hits, dealt: Math.round(c.dealt), total: c.total } : null))(this.sim.cut),
     };
   }
 }

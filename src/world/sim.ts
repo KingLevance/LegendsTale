@@ -93,6 +93,12 @@ import './longsecond';
 import './starsnow';
 import './blackhalo';
 import './moonpitch';
+import './shadowplay';
+import './runninghills';
+import './bottomless';
+import './stormwaltz';
+import './littlesnow';
+import './happilynever';
 import { type Duet, duetsOf } from './duets';
 import './heavenbreak';
 import './eclipse';
@@ -4630,7 +4636,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
       if (spell.element === 'shadow') spendSteeped(sim);
     }
     p.spellCd[i] = id === 'grudgestar' || id === 'shadowtravel' ? 0 : spell.cooldown * (1 - stats.ease);
-    if (sim.cut) sim.cut.duet = pairing(sim, sim.cut.id, loadout, stats);
+    joining(sim, loadout, stats);
     face(spell.id);
     p.charge = 0;
   }
@@ -7649,6 +7655,11 @@ export function specialFor(loadout: Loadout): string {
 const HERO_HEIGHT = 2.3;
 const MAX_CAUGHT = 12;
 
+/** What could come in on the move just begun (see duets.ts). */
+function joining(sim: Sim, loadout: Loadout, stats: BattleStats) {
+  if (sim.cut) sim.cut.duet = pairing(sim, sim.cut.id, loadout, stats);
+}
+
 /** Unleash your special move at the foe you're locked on to (or the one you're looking at, or the nearest in reach,
     or the spot ahead if there's none). */
 export function startCut(sim: Sim, stats: BattleStats, loadout: Loadout, camYaw: number): boolean {
@@ -7659,6 +7670,7 @@ export function startCut(sim: Sim, stats: BattleStats, loadout: Loadout, camYaw:
   const w = STAFFS[loadout.staff];
   const color = ELEMENT_COLOR_OF[w.element];
   beginCut(sim, id, def, w.element, w.kind === 'sword' ? (w.color ?? color) : color, stats.power * def.worth * steep(p, w.element), camYaw, false, loadout.staff);
+  joining(sim, loadout, stats);
   surface(sim, loadout, stats);
   if (w.element === 'shadow') spendSteeped(sim);
   p.surge = 0;
@@ -7849,6 +7861,7 @@ function dropDown(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout, 
     return [];
   }
   beginCut(sim, id, def, element, color, full, d.camYaw, spell, blade);
+  joining(sim, loadout, stats);
   return [];
 }
 
