@@ -1,6 +1,6 @@
 /* Sky fishing, off the dock on the southwest side of Magacia. The magic that holds the city up leaks out at its edges, and
    out over the clouds it cools and sets: into snacks, mostly, that pets love. Now and then a bottle comes up with a spell
-   scroll in it, and nobody knows why. Reed keeps the dock, gives away the first rod, and sells the rest.
+   scroll in it, and nobody knows why. The cloudfins get to it first: hook one and it drops what's in its mouth (world/cloudfish.ts). Reed keeps the dock, gives away the first rod, and sells the rest.
 
    Two things make a rod or a bait any good: lure (bites come sooner) and luck (what comes up is better). A rod's bought
    once, and kept; bait comes in tins, and one's used up with every catch. What you've got of it all is `hero.fishing`.
@@ -213,9 +213,10 @@ const you = (text: string, view: TowerLine['view'] = 'reed'): TowerLine => ({ wh
 export const MEET_REED: TowerLine[] = [
   reed('Shh. You’ll scare them off.'),
   you('Scare what off?', 'dock'),
-  reed('I don’t know. Nothing’s ever told me. I’m Reed. This is the Sky Dock.'),
+  reed('The cloudfins. I’m Reed. This is the Sky Dock.'),
   reed('The magic that holds the city up leaks out a bit, at the edges. Out here it cools down, and it sets. Like jam.', 'dock'),
-  reed('It turns into little snacks. Pets go wild for them. So I sit here, and I fish them out.'),
+  reed('It turns into little snacks. Pets go wild for them. So do the cloudfins, and they get there first.', 'dock'),
+  reed('So you hook one, and it lets go of whatever it’s got in its mouth. Then off it swims. No hard feelings.'),
   reed('Oh, and sometimes you’ll pull up a bottle, with a spell scroll in it.'),
   you('The snacks make sense. But who’s putting scrolls in bottles?', 'reedyou'),
   reed('…', 'reedclose'),
@@ -229,7 +230,7 @@ const IDLE = [
   'More lure, and they bite sooner. More luck, and it’s something good. No lure and no luck, and it’s a nice sit down.',
   'I don’t sell the good rods to just anybody. Catch a few things first. It’s only fair on the rods.',
   'I’ve been thinking about those bottles. Then I had a nap, and that fixed it.',
-  'If you see a light coming along under the cloud, get ready. If you see two, tell me. I’d like to see two.',
+  'If you see a cloudfin coming, get ready. If you see two, tell me. I’d like to see two.',
   'I asked a seagull about the bottles. It knew even less than I did.',
   'I caught a boot last week. I caught the other one today. They don’t match.',
   'What if somebody down there keeps catching our bottles, and wonders who’s up here? I don’t like that one. Forget I said it.',

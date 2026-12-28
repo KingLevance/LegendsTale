@@ -9,6 +9,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { type Catch, type JunkId, ROD_IDS, type RodId, RODS } from '../engine/fishing';
 import { paint } from './art';
 import { DOCK, DOCK_THINGS, DOCK_YAW, dockAt, type Fish, REED_AT } from './fishing';
+import { CloudFish } from './cloudfish';
 import { box, rod, tint } from './halls';
 import { bead, type Geo, GOLD, lamp, shade } from './lodge';
 import type { Particles } from './vfx';
@@ -194,35 +195,19 @@ const SHAPES: Record<Shape, () => Geo[]> = {
 };
 const shapeOf = (c: Catch): Shape => (c.kind === 'snack' ? c.snack : c.kind === 'scroll' || (c.kind === 'gold' && c.bottle) ? 'bottle' : c.kind === 'gold' ? 'coins' : c.junk);
 
-/** The light of something under the cloud, coming along with its wake behind it; and the rings round a float. Laid flat on
-    the cloud, and dark at its edge as well as bright in its middle: a glow alone can't be seen on white. */
-function lightPaint(rings: boolean): THREE.ShaderMaterial {
+/** The rings round a float, laid flat on the cloud. (Dark ones: a glow can't be seen on white.) */
+function ringPaint(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    uniforms: { uK: { value: 0 }, uT: { value: 0 }, uHot: { value: new THREE.Color('#ffd84a') }, uEdge: { value: new THREE.Color('#5230dc') } },
+    uniforms: { uK: { value: 0 }, uT: { value: 0 }, uEdge: { value: new THREE.Color('#5230dc') } },
     vertexShader: 'varying vec2 vAt; void main() { vAt = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: rings
-      ? `uniform float uK, uT; uniform vec3 uHot, uEdge; varying vec2 vAt;
+    fragmentShader: `uniform float uK, uT; uniform vec3 uEdge; varying vec2 vAt;
 void main() {
   float d = length(vAt);
   float a = 0.0;
   for (int i = 0; i < 2; i++) { float r = fract(uT * 0.45 + float(i) * 0.5); a += (1.0 - r) * (1.0 - smoothstep(0.0, 0.05, abs(d - r * 0.95))); }
   gl_FragColor = vec4(uEdge, a * uK * 0.5 * (1.0 - smoothstep(0.8, 1.0, d)));
-  #include <colorspace_fragment>
-}`
-      : `uniform float uK, uT; uniform vec3 uHot, uEdge; varying vec2 vAt;
-void main() {
-  // (It's going toward +y: a round light, and a long tail either side of where it's been.)
-  vec2 p = vAt - vec2(0.0, 0.45);
-  float d = length(p * vec2(1.0, p.y > 0.0 ? 1.0 : 0.8));
-  float back = max(0.0, -p.y);
-  float arm = abs(abs(p.x) - back * 0.42);
-  float tail = (1.0 - smoothstep(0.02, 0.05 + 0.07 * back, arm)) * smoothstep(0.05, 0.2, back) * (1.0 - smoothstep(0.7, 1.35, back));
-  float shimmer = 0.85 + 0.15 * sin(uT * 13.0 + p.y * 22.0);
-  float halo = 1.0 - smoothstep(0.08, 0.5, d), core = 1.0 - smoothstep(0.04, 0.24, d);
-  vec3 c = mix(uEdge, uHot, max(core, tail * 0.35) * shimmer);
-  gl_FragColor = vec4(c, clamp(halo * 0.85 + tail * 0.75, 0.0, 1.0) * uK);
   #include <colorspace_fragment>
 }`,
   });
@@ -321,7 +306,8 @@ export class DockView {
   private rod: THREE.Mesh;
   private float: THREE.Mesh;
   private prize: THREE.Mesh;
-  private wake: THREE.Mesh<Geo, THREE.ShaderMaterial>;
+  /** What comes for it. */
+  private fin = new CloudFish();
   private rings: THREE.Mesh<Geo, THREE.ShaderMaterial>;
   /** Over the float, when it's time to pull. */
   private now: THREE.Mesh;
@@ -360,16 +346,15 @@ export class DockView {
       o.renderOrder = order;
       return o;
     };
-    this.wake = flat(5.4, lightPaint(false), 2);
     const bang = [new THREE.CylinderGeometry(0.17, 0.09, 0.62, 10).translate(0, 0.62, 0), new THREE.SphereGeometry(0.12, 10, 7).translate(0, 0.12, 0)];
     this.now = new THREE.Mesh(mergeGeometries([...bang.map((g) => tint(g.clone(), '#ffb81c')), ...bang.map((g) => tint(inside(g), '#3a1606'))]), new THREE.MeshBasicMaterial({ vertexColors: true }));
-    this.rings = flat(3.4, lightPaint(true), 1);
+    this.rings = flat(3.4, ringPaint(), 1);
     this.theirs = mesh(rodGeometry('#8a6a48', false));
     this.theirs.rotation.order = 'YXZ';
     this.bob = mesh(floatGeometry('#5fd0a8'));
-    this.group.add(buildDock(floor), this.rod, this.float, this.prize, this.wake, this.rings, this.lines.mesh, this.theirs, this.bob, this.now);
+    this.group.add(buildDock(floor), this.rod, this.float, this.prize, this.fin.group, this.rings, this.lines.mesh, this.theirs, this.bob, this.now);
     this.reedBob.set(...this.over(62, -7.5));
-    for (const o of [this.rod, this.float, this.prize, this.wake, this.rings, this.now]) o.visible = false;
+    for (const o of [this.rod, this.float, this.prize, this.rings, this.now]) o.visible = false;
   }
   private over(along: number, side: number): [number, number, number] {
     const [x, z] = dockAt(along, side);
@@ -394,7 +379,7 @@ export class DockView {
   /** (`hand`: where your right one is, with the rod in it; none, and it's put away. `left`: where what you catch goes.) */
   update(f: Fish | null, id: RodId | null, hand: THREE.Vector3 | null, left: THREE.Vector3 | null, yaw: number, dt: number, cam: THREE.Vector3, particles: Particles, say: Say) {
     this.clock += dt;
-    const { rod, float, wake, rings, prize } = this;
+    const { rod, float, fin, rings, prize } = this;
     const out = !!hand && !!id;
     rod.visible = out;
     float.visible = out;
@@ -483,23 +468,7 @@ export class DockView {
     }
 
     // What's coming.
-    const u = wake.material.uniforms;
-    const coming = f?.stage === 'wake';
-    const near = !!f && (coming || f.stage === 'bite');
-    u.uK.value += ((near ? 1 : 0) - u.uK.value) * (1 - Math.exp(-(near ? 3.5 : 6) * dt));
-    u.uT.value = this.clock;
-    wake.visible = u.uK.value > 0.01;
-    if (f && near) {
-      const [dx, dz] = [f.wx - wake.position.x, f.wz - wake.position.z];
-      if (this.shown !== f.n || !coming) wake.rotation.y = Math.atan2(f.x - f.wx, f.z - f.wz) || wake.rotation.y;
-      else if (Math.hypot(dx, dz) > 0.002) {
-        const turn = Math.atan2(dx, dz) - wake.rotation.y;
-        wake.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-7 * dt));
-      }
-      this.shown = f.n;
-      wake.position.set(f.wx, 0.09, f.wz);
-      if (dt > 0 && Math.random() < dt * 16) particles.emit({ x: f.wx, y: 0.2, z: f.wz, vy: 0.9, spread: 0.35, life: 0.7, size: 0.14, color: '#fff4b8', fadeTo: '#8a6aff', drag: 1 });
-    }
+    fin.update(f, dt, particles, (x, z) => say('land', x, z));
     const r = rings.material.uniforms;
     r.uK.value += ((lies ? (f.stage === 'bite' ? 1.8 : 0.8) : 0) - r.uK.value) * (1 - Math.exp(-5 * dt));
     r.uT.value = this.clock * (this.stage === 'bite' ? 3 : 1);
@@ -549,6 +518,5 @@ export class DockView {
   }
   private landed = false;
   private flown = 0;
-  private shown = 0;
   private kind: Catch | null = null;
 }
