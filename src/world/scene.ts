@@ -4465,6 +4465,7 @@ export class WorldScene {
     // (A change of coat washes over him; one just brought out has it on already.)
     const wash = v.coat === undefined ? 1 : 1 - Math.exp(-7 * dt);
     const plain = !u.rook && !u.look && !u.sworn && !u.warden && !u.figure && u.def.kind !== 'boss';
+    const figure = (u.figure ?? (u.def.kind === 'boss' ? this.contract?.hunt : undefined))?.model;
     v.coat = coat;
     for (const m of body.flash) {
       if (plain && m.userData.dye) (m.userData.dye as { value: THREE.Color }).value.lerp(this.teamColors[coat], wash);
@@ -4486,9 +4487,13 @@ export class WorldScene {
       else if (u.strung) m.emissive.set('#ff5d8f');
       else if (u.rook) m.emissive.set(u.rook.king === 'lorne' ? '#fff0c8' : u.rook.arb || u.rook.king ? '#ffb84a' : '#7a4cff');
       // (One with a body of its own is seen in its own colours: there's nobody it could be taken for.)
-      else if (u.figure && ownBody(u.figure.model)) {
+      else if (figure && ownBody(figure)) {
         m.emissive.set('#241d2c');
         m.color.setScalar(1.45);
+      } else if (figure === 'karrow') {
+        // (Dark, in dark places: lit enough to see what it is, and less of the red, that hid its bones and its gold.)
+        m.emissive.set('#8c2050');
+        m.color.setScalar(2.3);
       }
       else m.emissive.copy(this.teamHue[coat]); // (a wash of the same colour: blue for yours, red for theirs)
       // (A blow landing is a quick pale flash that dies away, not a body gone red.)
