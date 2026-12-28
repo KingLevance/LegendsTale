@@ -121,8 +121,8 @@ defineAct('pet.thump', 1.9, () => {
   if (on(T)) {
     st.kit.blast(c.ax, c.ay + 0.4, c.az, r, pow(), 0, true);
     for (const u of st.kit.foes(c.ax, c.az, r)) st.kit.freeze(u, c.count || 1.6);
-    ringOut(c.ax, c.az, 0.8, r * 2.1, 0.45, { color: '#cdf2ff' });
-    floor('ripples', c.ax, c.az, r, 0.8, { grow: 1.9, color: '#8fdcff' });
+    // (And the ground cracks, right out to the edge of it: that's hers, in petfrost.ts.)
+    ringOut(c.ax, c.az, 0.8, r * 2.1, 0.45, { color: '#cdf2ff', alpha: 0.55 });
     sparks(c.ax, c.ay + 0.4, c.az, 22, 6, { life: 0.8, size: 0.2, color: '#ffffff', fadeTo: '#8fdcff', gravity: 9 }, true);
     shake(0.25 * felt(c.ax, c.az));
     sound('cast_ice', c.ax, c.az, 60, 0.8);

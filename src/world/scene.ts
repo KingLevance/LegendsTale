@@ -74,6 +74,7 @@ import { type CutName, CUTS, isCut } from './cuts';
 import { type Mate, petSize } from './pet';
 import { PetRoom } from './petden';
 import { PETS_R, TUCK_AT } from './petroom';
+import type { PetFrost } from './petfrost';
 import { makePet, petModel, type PetView } from './petlook';
 import { ACTS } from './petway';
 import { deedOf, type DeedId, Doing, FIDGETS, glanceAt, LISTENS, over, regard, withRod } from './deeds';
@@ -3641,6 +3642,7 @@ export class WorldScene {
       }
       if (v.view) {
         this.scene.remove(v.view.obj);
+        if (v.view.frost) this.scene.remove(v.view.frost.mesh);
         v.view.dispose();
         if (this.den) forgetModel(petModel(m.kind, m.age));
       }
@@ -3664,6 +3666,7 @@ export class WorldScene {
     if (this.pets.get(m) !== fresh) return view.dispose();
     fresh.view = view;
     this.scene.add(view.obj);
+    if (view.frost) this.scene.add(view.frost.mesh);
   }
   /** Everybody who's in the Pet Room, there before the door's opened. */
   async callPets(sim: Sim) {
@@ -3676,6 +3679,7 @@ export class WorldScene {
   private setPet(sim: Sim, m: Mate, view: PetView, v: { acts: number }, dt: number, hide: boolean) {
     const s = view.obj.scale.x;
     view.obj.visible = !m.hidden && !hide;
+    if (view.frost) this.freezeUnder(sim, m, view.frost, view.body.moves.phase, dt, hide);
     if (!view.obj.visible) return;
     const air = m.body?.air ?? 0;
     view.obj.position.set(m.x, m.y + m.high + air, m.z);
@@ -3698,6 +3702,13 @@ export class WorldScene {
     // (Frozen, or knocked silly: it's as it was.)
     view.update(body && ((body.frozen ?? 0) > 0 || body.stun > 0) ? 0 : dt, { speed: m.speed, turning: m.turning, aloft: Math.min(1, m.high / 0.5), look: m.look, nod: m.nod }, body ? Math.max(0, body.flash / 0.26) : 0);
     this.crowd.blob(m.x, m.y, m.z, (view.kind === 'skyray' ? 0.8 : 0.9) * s * Math.max(0.35, 1 - (m.high + air) * 0.18), sim.arena.slopeAt?.(m.x, m.z, this.slope));
+  }
+
+  /** The ice the hare leaves, wherever she comes down on dry land. */
+  private freezeUnder(sim: Sim, m: Mate, frost: PetFrost, phase: number, dt: number, hide: boolean) {
+    const { heightAt } = sim.arena;
+    const off = m.hidden || m.high + (m.body?.air ?? 0) > 0.05 || m.y < SEA_LEVEL || floodAt(sim.flood, sim.arena, m.x, m.z) > 0.04;
+    frost.update(dt, hide ? null : { x: m.x, z: m.z, speed: m.speed, phase, great: m.great, off }, heightAt);
   }
 
   private busyHands(sim: Sim, ch: Character, yaw: number, dt: number, free: boolean) {
