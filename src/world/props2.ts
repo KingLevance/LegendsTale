@@ -120,7 +120,7 @@ export function lookFor(kind: PropKind, lent: Lent): Look | null {
   if (kind === 'icebreak' || kind === 'pyrespire' || kind === 'cutsky') return lookFor33(kind);
   if (kind === 'tollscythe') return lookFor34(kind);
   if (kind === 'stillbolt' || kind === 'corona' || kind === 'starflakes' || kind === 'greatstar' || kind === 'fieldgiant') return lookFor35(kind);
-  if (kind === 'reaper' || kind === 'reapersleeve') return lookForReaper(kind);
+  if (kind === 'reaper') return lookForReaper(kind);
   if (kind === 'paperdragon' || kind === 'paperfire' || kind === 'cardletter' || kind === 'snowglobe' || kind === 'shadowscreen' || kind === 'herd' || kind === 'well' || kind === 'ballroom') return lookFor36(kind);
   if (kind === 'sea' || kind === 'voltsea' || kind === 'icesea' || kind === 'nightsky' || kind === 'wyrm' || kind === 'surge' || kind === 'waterball' || kind === 'downpour') return lookFor23(kind);
   if (kind === 'snowkin' || kind === 'drift' || kind === 'snowball' || kind === 'snowstar' || kind === 'snowburst') return lookFor24(kind);

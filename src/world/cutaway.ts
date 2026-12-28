@@ -213,11 +213,8 @@ export type PropKind =
   | 'fieldgiant'
   // (reaperprops.ts.) Who carries it: hooded, the middle of it on the ground at (x,y,z), facing (nx,nz), `r` tall, bent over by `ny`
   // (0 upright), standing in water at the height `h`; `k`: what's in the hood lit; `m`: how wet it is;
-  // `tx`: how far open its jaw is; `ty`: 1 if it's not in that red place.
+  // `tx`: how far open its jaw is; `ty`: 1 if it's not in that red place. (What it's got hold of's in quietharvest.ts: REACH.)
   | 'reaper'
-  // One of its sleeves, from the shoulder at (x,y,z) by way of an elbow at (nx,ny,nz) to the wrist at (tx,ty,tz), for one `r` tall; `h`,
-  // `k` and `m` as above.
-  | 'reapersleeve'
   // (props36.ts.) A dragon cut out of card, `r` tall, looking the way (nx,nz) lies: `h`: how far it's stood up off the page (0..1); `tx`:
   // its jaw (0 shut .. 1); `ty`: how far its neck's stretched; `tz`: its wings beating; `m`: its head to one side (-1..1); `ny`: nodded;
   // `k`: burnt; `a` over 1: lit from inside.

@@ -10,6 +10,7 @@ import { warmFxQuietly } from './fxkit';
 import { makePet, petModel } from './petlook';
 import { CHARACTER_MODELS, rosterModels, TOWN_MODELS, YARD_MODELS } from './characters';
 import { stairModels } from './climb';
+import { duetsIn } from './duets';
 import { type ModelName, modelNow, preloadModels, SUMMONED } from './models';
 import { type Box, pixelsOf, shrunk, TURNING, upright } from './picture';
 import { hurry } from './quick';
@@ -27,7 +28,7 @@ const DRAW_SCALE = Platform.OS === 'web' ? 1 : shrunk(PixelRatio.get());
 let lastQuality = 0;
 
 /** Who comes when these spells are cast, and when this weapon's special move is used. */
-const summonsOf = (l: Loadout): ModelName[] => [...l.spells, specialFor(l)].flatMap((id) => (id && SUMMONED[id]) || []);
+const summonsOf = (l: Loadout): ModelName[] => [...l.spells, specialFor(l), ...duetsIn(l.spells, l.staff)].flatMap((id) => (id && SUMMONED[id]) || []);
 /** Everybody in a fight. */
 const musterOf = (c: ContractDef, l: Loadout): ModelName[] => [...CHARACTER_MODELS, ...rosterModels(c.employer, c.enemy, c.like ?? c.id), ...(c.hunt ? [c.hunt.model] : []), ...summonsOf(l)];
 /** You're off to a fight: whoever's in it and isn't here yet is begun on now, while the portal's taking you. */

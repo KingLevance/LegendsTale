@@ -45,6 +45,9 @@ const H = 44; // how tall it stands
 const L = 29; // and what it carries
 const FAR = 39; // how far off it is, over there: so that what it swings comes round through the middle of them
 const TAU = Math.PI * 2;
+/** Its right and its left; and what each of those has hold of, this moment, and which way that goes. */
+const SIDE = [-1, 1];
+export const REACH: { at: [number, number, number][]; way: [number, number, number] } = { at: [[0, 0, 0], [0, 0, 0]], way: [0, 1, 0] };
 
 /** How it holds what it carries, by its own lights (a share of its height: to its left, up, and out in front of it): the middle of where
  *  its hands are; which way the haft goes (round it, 0 straight out in front and to its left from there; and up); how far that's turned over
@@ -162,27 +165,9 @@ function quietharvest() {
     const s = propTo(2, 'tollscythe', ...foot, ...head, L, solid, SOUL);
     [s.nx, s.ny, s.nz] = toward(edgeWay[0], edgeWay[1], edgeWay[2]);
     Object.assign(s, { h: water, k: 0.35 * eyes + (swinging >= 0 ? 0.65 : 0), m: wet * 0.35 });
-    // Its arms: a hand high on the haft, and one low, whichever's nearer to which.
-    [-1, 1].forEach((side, j) => {
-      const grips = [along(0.2), along(-0.2)];
-      const rightHigh = haft[0] * side > 0 ? 0 : 1;
-      const wrist0 = grips[rightHigh];
-      const shoulder = at(side * 0.165, 0.7, 0.02, true);
-      const gap = Math.hypot(wrist0[0] - shoulder[0], wrist0[1] - shoulder[1], wrist0[2] - shoulder[2]);
-      const elbow: [number, number, number] = [0, 1, 2].map((k) => (shoulder[k] + wrist0[k]) / 2) as [number, number, number];
-      const bent = Math.max(0, 0.42 * H - gap) * 0.55 + 0.03 * H;
-      const outward = toward(side * 0.7, -0.75, -0.1);
-      for (let k = 0; k < 3; k++) elbow[k] += outward[k] * bent;
-      // (The wrist's short of the haft: it's the hand that's on it.)
-      const back = [0, 1, 2].map((k) => elbow[k] - wrist0[k]);
-      const len = Math.hypot(back[0], back[1], back[2]) || 1;
-      const wrist = [0, 1, 2].map((k) => wrist0[k] + (back[k] / len) * 2.2) as [number, number, number];
-      const cuff = propTo(3 + j, 'reapersleeve', ...shoulder, ...wrist, H, solid, SOUL);
-      Object.assign(cuff, { nx: elbow[0], ny: elbow[1], nz: elbow[2], h: water, k: eyes, m: wet });
-      const hand = propTo(5 + j, 'titanhand', ...elbow, ...wrist, 4.6, solid, SOUL);
-      const palm = toward(edgeWay[0], edgeWay[1], edgeWay[2]);
-      Object.assign(hand, { nx: palm[0], ny: palm[1], nz: palm[2], h: 0.86, k: 0.15 + 0.4 * eyes, m: side });
-    });
+    // Its hands: one high on the haft and one low, whichever's nearer to which. (Its arms come after them: reaperprops.ts.)
+    SIDE.forEach((side, j) => (REACH.at[j] = along(haft[0] * side > 0 ? 0.2 : -0.2)));
+    REACH.way = toward(...haft);
     // The sheet of light it leaves behind it.
     if (swinging >= 0 && t < swings[swinging][1] + 0.1) for (const [j, [inner, outer]] of [[0.42, 0.62], [0.62, 0.72]].entries()) {
       const [a, b] = [along(inner, 0.7 - 0.4 * j), along(outer, 0.1)];

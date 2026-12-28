@@ -168,7 +168,7 @@ GitHub Actions (Actions tab, "Run workflow"):
 
 Characters, animations and weapons: KayKit Character Packs (Adventurers, Skeletons), KayKit Mystery Monthly characters (Paladin, Black Knight, Orc Brute, and the outfits: Ninja, Vampire, Witch, Tiefling, Cleric, Plant Warrior, Avian, Toy Soldier), KayKit Character Animations and KayKit Fantasy Weapons Bits by Kay Lousberg, CC0. What stands on the battlefields: KayKit Medieval Hexagon Pack, Forest Nature Pack, Dungeon Remastered and Halloween Bits, also by Kay Lousberg, CC0. See `assets/models/CREDITS.md`.
 
-The great summons (colossus, storm drake, water wyrm, archer of light, phoenix, winged judge, snowman, snow wolf, yeti, mammoth, Krampus), and ten of those on the King's Stair: original to this game, made with Meshy AI and finished in Blender. See `assets/models/CREDITS.md`.
+The great summons (colossus, storm drake, water wyrm, archer of light, phoenix, winged judge, reaper, snowman, snow wolf, yeti, mammoth, Krampus), and ten of those on the King's Stair: original to this game, made with Meshy AI and finished in Blender. See `assets/models/CREDITS.md`.
 
 The animals (cats, sheep, hares, frogs, horses, crows, doves, gulls, vultures and bats): made the same way.
 

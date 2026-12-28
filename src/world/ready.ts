@@ -35,7 +35,7 @@ const BY_DUET: Record<string, Needs> = {
   crownofmoons: { cosmos: 1, galaxy: 1, moon: 1, silvermoon: 2, world: 6, newstar: 1, nova: 5 },
   skyshear: { cutsky: 1, panes: 3, adrift: 2, slash: 6 },
   titanfold: { rend: 1, titanhand: 8, wire: 9, gale: 2 },
-  quietharvest: { rend: 1, reaper: 1, reapersleeve: 2, titanhand: 2, tollscythe: 1, wake: 2, soul: 6, slash: 2 },
+  quietharvest: { rend: 1, reaper: 1, tollscythe: 1, wake: 2, soul: 6, slash: 2 },
   stormcage: { wire: 2, cloud: 3, circle: 1, orb: 1 },
   longsecond: { serpent: 2, stillbolt: 17, shackles: 8, island: 3, clock: 1, cloud: 1, dome: 1 },
   starsnow: { starflakes: 1, greatstar: 1, snowstar: 2, snowburst: 2, wire: 30 },
