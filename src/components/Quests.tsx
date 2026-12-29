@@ -15,7 +15,7 @@ import { storyGoal, storySoFar } from '../engine/story';
 import type { Action, ContractDef, Element, Hero, OutfitId } from '../engine/types';
 import { Icon } from '../ui/Icon';
 import { gearRarity } from '../engine/rarity';
-import { ELEMENT_ICON, formArt, OUTFIT_ICON, weaponArt, weaponIcon } from '../ui/icons';
+import { ELEMENT_ICON, formArt, weaponArt } from '../ui/icons';
 import { Art, Button, Enter, page, Plate, Rule, Scrim, Sheet, Speech } from '../ui/kit';
 import { colors, fonts, INK, paper, spacing, type } from '../ui/theme';
 import { Card } from './Card';
@@ -121,7 +121,7 @@ export function LessonTalk({ hero, onPick, onDone, onClose }: { hero: Hero; onPi
             const o = OUTFITS[id];
             return (
               <Pressable key={id} onPress={() => onPick(id)} style={styles.shape} accessibilityRole="button" accessibilityLabel={`Take the shape of the ${o.name}`}>
-                <Icon name={OUTFIT_ICON(id)} size={66} />
+                <Card {...formArt(o)} rarity={gearRarity(o)} size={66} />
                 <Text style={[styles.giftName, { textAlign: 'center' }]}>{o.name}</Text>
                 <Text style={[styles.giftText, { textAlign: 'center', fontFamily: fonts.heavy }]}>{o.good}</Text>
                 <Text style={[page.soft, { textAlign: 'center' }]}>{outfitDetail(o)}</Text>
@@ -232,7 +232,7 @@ export function SideQuests({ hero, dispatch, onAccept }: { hero: Hero; dispatch:
             {'contract' in step && <Text style={page.soft}>{workOf(hero, CONTRACT_BY_ID[step.contract])}</Text>}
             {'contract' in step && <FoeMarks c={CONTRACT_BY_ID[step.contract]} />}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Icon name={q.staff ? weaponIcon(STAFFS[q.staff]) : 'pets'} size={26} />
+              {q.staff ? <Card {...weaponArt(STAFFS[q.staff])} rarity={gearRarity(STAFFS[q.staff])} size={40} /> : <Icon name="pets" size={26} />}
               <Text style={[page.soft, { flex: 1 }]}>
                 At the end of it: <Text style={{ color: paper.head, fontFamily: fonts.heavy }}>{q.staff ? STAFFS[q.staff].name : 'a friend'}</Text>{q.staff ? ', which nobody sells' : ', to come along with you'}
               </Text>

@@ -3,40 +3,29 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ROUNDS, STEPS } from '../engine/climb';
-import { STAFFS } from '../engine/content';
+import { OUTFITS, SPELLS, STAFFS } from '../engine/content';
+import { gearRarity, rarityOf } from '../engine/rarity';
 import { forgedBy, giftAfter, giftAt, type GainId, type GiftKind, giftWords, isBig, nextAndBig, owedGifts, type PerkId, reached, type StairGift, TITLES, TOP, whoOn } from '../engine/stairgifts';
-import type { Hero, OutfitId, SpellId, StaffId, WeaponKind } from '../engine/types';
-import { Icon } from '../ui/Icon';
-import { OUTFIT_ICON, SPELL_ICON, weaponIcon } from '../ui/icons';
+import type { Hero, OutfitId, SpellId, StaffId } from '../engine/types';
+import { formArt, SPELL_ICON, weaponArt } from '../ui/icons';
 import { page as leaf, Rays, Tabs } from '../ui/kit';
 import { Shown } from '../ui/Press';
 import { fonts, paper, radius, spacing, type } from '../ui/theme';
+import { Card } from './Card';
 
 const GAIN_ICON: Record<GainId, string> = { heart: 'mend', might: 'heavy', mana: 'drop', spring: 'vacuumblades', ease: 'chronolock', fury: 'special', guard: 'ward', quick: 'blink', feet: 'shoe' };
 const PERK_ICON: Record<PerkId, string> = { head: 'jump', again: 'dice', wide: 'bag', life: 'phoenix', rest: 'bed', key: 'key' };
-function iconOf(g: StairGift): string {
-  if (g.kind === 'form') return OUTFIT_ICON(g.id as OutfitId);
-  if (g.kind === 'staff') return weaponIcon(STAFFS[g.id as StaffId]);
-  if (g.kind === 'scroll') return SPELL_ICON(g.id as SpellId);
-  if (g.kind === 'forge') return g.id === 'all' ? 'hammer' : weaponIcon(STAFFS[forgedBy(g)[0]]);
-  if (g.kind === 'gain') return GAIN_ICON[g.id as GainId];
-  if (g.kind === 'perk') return PERK_ICON[g.id as PerkId];
-  return g.kind === 'purse' ? 'purse' : g.kind === 'mark' ? 'kingsmark' : g.kind;
+/** What's on the card for one: the thing itself, if it's a thing; or else its badge, in a plain frame. */
+function cardOf(g: StairGift): Omit<Parameters<typeof Card>[0], 'size'> {
+  if (g.kind === 'form') return { ...formArt(OUTFITS[g.id as OutfitId]), rarity: gearRarity(OUTFITS[g.id as OutfitId]) };
+  if (g.kind === 'scroll') return { art: SPELL_ICON(g.id as SpellId), badge: true, element: SPELLS[g.id as SpellId].element, rarity: rarityOf(SPELLS[g.id as SpellId]) };
+  const staff = g.kind === 'staff' ? STAFFS[g.id as StaffId] : g.kind === 'forge' && g.id !== 'all' ? STAFFS[forgedBy(g)[0]] : null;
+  if (staff) return { ...weaponArt(staff), rarity: gearRarity(staff), crown: g.kind === 'forge' };
+  const art = g.kind === 'forge' ? 'hammer' : g.kind === 'gain' ? GAIN_ICON[g.id as GainId] : g.kind === 'perk' ? PERK_ICON[g.id as PerkId] : g.kind === 'purse' ? 'purse' : g.kind === 'mark' ? 'kingsmark' : g.kind;
+  return { art, badge: true, crown: g.kind === 'forge' };
 }
-/** A weapon's badge, with a small crown on it once it's been kingforged. */
-export function WeaponIcon({ icon, size, forged }: { icon: string; size: number; forged?: boolean }) {
-  return (
-    <View>
-      <Icon name={icon} size={size} />
-      {forged && (
-        <View style={{ position: 'absolute', right: -size * 0.1, top: -size * 0.12 }}>
-          <Icon name="kingsmark" size={Math.round(size * 0.46)} />
-        </View>
-      )}
-    </View>
-  );
-}
-const Badge = ({ g, size }: { g: StairGift; size: number }) => <WeaponIcon icon={iconOf(g)} size={size} forged={g.kind === 'forge'} />;
+const Prize = ({ g, size }: { g: StairGift; size: number }) => <Card {...cardOf(g)} size={size} />;
+const FEAR = cardOf({ step: TOP, kind: 'form', id: 'kingsfear' });
 
 const gold = (n: number) => `${n.toLocaleString('en-US')} gold`;
 /** What it is, or that they've got it and what they'll have in its place. */
@@ -68,7 +57,7 @@ function Gift({ g, first, over, dim }: { g: StairGift; first?: boolean; over?: s
   return (
     <View style={[leaf.card, styles.gift, first && leaf.cardOn]} accessible accessibilityLabel={`${over ? `${over}. ` : ''}Step ${g.step}. ${kind}: ${name}. ${about(g)}`}>
       <View style={(!!g.instead || dim) && { opacity: 0.45 }}>
-        <Badge g={g} size={40} />
+        <Prize g={g} size={54} />
       </View>
       <View style={{ flex: 1 }}>
         <Text style={styles.step}>{over ? `${over.toUpperCase()} · ` : ''}STEP {g.step} · {kind.toUpperCase()}</Text>
@@ -86,7 +75,7 @@ export function AtTheTop({ hero }: { hero: Hero }) {
   return (
     <View style={styles.top} accessible accessibilityLabel={`At the top, step ${TOP}: ${name}. The best thing on the Stair.`}>
       <View style={{ opacity: 0.5 }}>
-        <Icon name={OUTFIT_ICON('kingsfear')} size={26} />
+        <Card {...FEAR} size={36} />
       </View>
       <Text style={[styles.line, { flex: 1, marginTop: 0, color: '#f3dcc4' }]}>
         <Text style={styles.topName}>Step {TOP}: {name}.</Text> The best form there is, and the last thing between here and the roof.
@@ -104,7 +93,7 @@ export function GiftStrip({ hero, take, children }: { hero: Hero; take: React.Re
     <View style={styles.strip}>
       {owed.length > 0 ? (
         <View style={styles.bar}>
-          <Icon name="purse" size={34} />
+          <Card art="purse" badge size={44} />
           <View style={{ flex: 1 }}>
             <Text style={styles.name}>{owed.length === 1 ? 'There’s something here for you already' : `There are ${owed.length} things here for you already`}</Text>
             <Text style={styles.line}>For steps you’ve won: {tally(hero, owed)}</Text>
@@ -178,9 +167,9 @@ function Rung({ hero, step, next }: { hero: Hero; step: number; next: boolean })
   const who = whoOn(step);
   return (
     <View style={[styles.row, big && styles.big, top && styles.crown, next && leaf.cardOn, had && styles.had]} accessible accessibilityLabel={`Step ${step}, ${who}. ${kind}: ${name}. ${had ? 'Won.' : owed ? 'Waiting for you on the board.' : ''} ${about(g, had)}`}>
-      <Text style={[styles.number, !big && { fontSize: 16 }, top && { color: '#ffd24a' }, had && { color: paper.good }]}>{step}</Text>
+      <Text style={[styles.number, !big && { fontSize: 16 }, top && { color: '#ffd24a', fontSize: 19 }, had && { color: paper.good }]} numberOfLines={1}>{step}</Text>
       <View style={!had && !!g.instead && { opacity: 0.45 }}>
-        <Badge g={g} size={top ? 58 : big ? 42 : 30} />
+        <Prize g={g} size={top ? 68 : big ? 56 : 44} />
       </View>
       <View style={{ flex: 1 }}>
         <Text style={[styles.name, !big && { fontSize: 14 }, top && { fontSize: 19, lineHeight: 23, color: '#ffd24a' }]}>
@@ -211,7 +200,7 @@ export function StepGift({ hero, at, got, children }: { hero: Hero; at: number; 
     <View style={{ width: '100%', gap: 6 }}>
       {lead && (
         <View style={styles.won} accessible accessibilityLabel={`${words ? `You’ve won ${words.name}. ${about(won!, true)}` : ''}${rest.length ? ` And for steps you’d won before: ${tally(hero, rest)}` : ''}`}>
-          <Badge g={lead} size={54} />
+          <Prize g={lead} size={54} />
           <View style={{ flex: 1 }}>
             <Text style={styles.wonOver}>{won ? `YOURS, FOR STEP ${at} · ${words!.kind.toUpperCase()}` : 'YOURS, FROM BEFORE'}</Text>
             {words && (
@@ -227,7 +216,7 @@ export function StepGift({ hero, at, got, children }: { hero: Hero; at: number; 
       <View style={styles.next}>
         {[next, big].map((g, i) => (
           <View key={g.step} style={styles.coming} accessible accessibilityLabel={`${i ? 'Next big one' : 'Next'}, step ${g.step}: ${nameOf(g)}. ${about(g)}`}>
-            <Badge g={g} size={26} />
+            <Prize g={g} size={28} />
             <View style={{ flex: 1 }}>
               <Text style={styles.step}>{i ? 'NEXT BIG ONE' : 'NEXT'} · STEP {g.step}</Text>
               <Text style={[styles.name, { fontSize: 14, lineHeight: 17 }]} numberOfLines={1}>{nameOf(g)}</Text>
@@ -248,9 +237,9 @@ export function Summit({ hero, children }: { hero: Hero; children: React.ReactNo
     <View style={styles.summit}>
       <Text style={styles.summitOver}>STEP {TOP} · THE TOP OF THE KING’S STAIR</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.lg }}>
-        <View style={styles.halo}>
+        <View>
           <Rays size={210} color="#ff9a2e" style={styles.haloRays} />
-          <Icon name={OUTFIT_ICON('kingsfear')} size={118} />
+          <Card {...FEAR} size={126} />
         </View>
         <View style={{ flexShrink: 1, gap: 5 }}>
           <Text style={styles.summitName}>{name}</Text>
@@ -273,7 +262,7 @@ export function WonGifts({ hero, gifts }: { hero: Hero; gifts: number[] }) {
       <Text style={styles.wonOver}>WON ON THE STAIR</Text>
       {shown.map((g) => (
         <View key={g.step} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Badge g={g} size={rest.length ? 28 : 34} />
+          <Prize g={g} size={rest.length ? 36 : 44} />
           <View style={{ flex: 1 }}>
             <Text style={[styles.wonName, { fontSize: 15, lineHeight: 18 }]}>{nameOf(g)}</Text>
             <Text style={styles.wonLine}>Step {g.step} · {g.instead ? `you’d already got ${giftWords(g).name}` : giftWords(g).kind.toLowerCase()}</Text>
@@ -322,6 +311,5 @@ const styles = StyleSheet.create({
   summitName: { fontFamily: fonts.title, color: '#ffe9b0', fontSize: 29, lineHeight: 34 },
   summitLine: { ...type.body, fontSize: 14, lineHeight: 18.5, color: '#f3dcc4' },
   summitTitle: { fontFamily: fonts.slant, color: '#ffb52e', fontSize: 17, lineHeight: 21 },
-  halo: { borderRadius: 70, borderWidth: 4, borderColor: '#ff9a2e', padding: 4, backgroundColor: '#3a1410' },
-  haloRays: { position: 'absolute', left: -46, top: -46, opacity: 0.5 },
+  haloRays: { position: 'absolute', left: -42, top: -42, opacity: 0.5 },
 });

@@ -27,7 +27,7 @@ import { playSfx } from '../audio/sound';
 import { CAUSED, CHOICE, choosing, LANTERN_ID, CLUES, climbing, type Clue, comparing, GATE, gateReady, NOTES, type Path, picking, plazaTalk, REVEAL, RISING, type Said, type Voice, SALLOW, sallowScroll, sallowWaiting, SETTLED_GOLD, storyGoal, storyOf, SUNDERING, heirWaiting, vennHas, vennSays, vennWaiting } from '../engine/story';
 import type { Action, ContractDef, Element, GameState, Hero, OutfitId, Payout, SpellDef, StaffId, StairRun } from '../engine/types';
 import { Icon, Signed } from '../ui/Icon';
-import { formArt, OUTFIT_ICON, SPELL_ICON, stationIcon, weaponArt, weaponIcon } from '../ui/icons';
+import { formArt, SPELL_ICON, stationIcon, weaponArt } from '../ui/icons';
 import { Amount, Art, Book, Button, type ButtonKind, CountUp, Enter, page as leaf, Plate, Rays, Ribbon, Rule, Scrim, Sheet, Speech, Tabs } from '../ui/kit';
 import { fonts, INK, onPaper, paper, radius, spacing, type } from '../ui/theme';
 import { whoAt, type Station } from '../world/arena';
@@ -609,24 +609,24 @@ const ReportCard = memo(function ReportCard({ payout, calm }: { payout: Payout; 
 /** Something that came of it, with its picture: on a card, or (`small`) in a line. */
 interface Win {
   picture?: 'level' | 'fame';
-  icon?: string;
+  card?: Omit<React.ComponentProps<typeof Card>, 'size'>;
   over: string;
   name: string;
   text?: string;
   n?: number;
 }
-const Won = ({ picture, icon, over, name, text, n, delay, small }: Win & { delay: number; small?: boolean }) => {
+const Won = ({ picture, card, over, name, text, n, delay, small }: Win & { delay: number; small?: boolean }) => {
   const size = small ? 24 : 38;
   return (
-    <Enter delay={delay}>
+    <Enter delay={delay} style={{ maxWidth: '100%' }}>
       <View style={[styles.won, small && styles.wonSmall]} accessible accessibilityLabel={`${over.toLowerCase()}: ${name} ${text ?? ''}`}>
-        {icon ? <Icon name={icon} size={size} /> : (
+        {card ? <Card {...card} size={small ? 40 : 54} /> : (
           <View style={styles.wonArt}>
             <Art of={picture!} w={size} h={picture === 'level' ? size * 1.06 : size} />
             {n !== undefined && <Text style={[styles.wonN, small && { fontSize: 11, lineHeight: 14 }]}>{n}</Text>}
           </View>
         )}
-        <View style={!small && { flex: 1 }}>
+        <View style={small ? { flexShrink: 1 } : { flex: 1 }}>
           <Text style={[leaf.over, small && styles.wonOver]}>{over}</Text>
           <Text style={[styles.wonName, small && { fontSize: 14, lineHeight: 17 }]}>{name}</Text>
           {text ? <Text style={leaf.soft}>{text}</Text> : null}
@@ -1138,8 +1138,8 @@ const news = !!(payout.clue || payout.revealed || payout.quests || payout.feathe
   const wins: Win[] = [
     payout.levelsGained > 0 && { picture: 'level' as const, n: hero.level, over: 'LEVEL UP', name: `You’re level ${hero.level}!`, text: topLevel(hero) ? 'That’s as high as it goes.' : undefined },
     payout.rankUp && { picture: 'fame' as const, over: 'THE GUILD NAMES YOU', name: `${payout.rankUp}!`, text: rankGift(RANKS.findIndex((r) => r.name === payout.rankUp)) },
-    payout.scroll && { icon: SPELL_ICON(payout.scroll), over: 'LEARNED FROM A SCROLL', name: `${SPELLS[payout.scroll].name}!`, text: 'It’s on your spell buttons.' },
-    payout.drop && { icon: form ? OUTFIT_ICON(drop as OutfitId) : drop && drop in STAFFS ? weaponIcon(STAFFS[drop as StaffId]) : 'purse', over: form ? 'THE PATTERN OF A NEW FORM' : 'FOUND IN THE SPOILS', name: `${payout.drop}!`, text: form ? `${KNACKS[drop as OutfitId].does} It’s in your Inventory, back in Magacia.` : drop ? 'It’s in your Inventory, back in Magacia.' : 'It’s on your spell buttons.' },
+    payout.scroll && { card: { art: SPELL_ICON(payout.scroll), badge: true, element: SPELLS[payout.scroll].element, rarity: rarityOf(SPELLS[payout.scroll]) }, over: 'LEARNED FROM A SCROLL', name: `${SPELLS[payout.scroll].name}!`, text: 'It’s on your spell buttons.' },
+    payout.drop && { card: form ? { ...formArt(OUTFITS[drop as OutfitId]), rarity: gearRarity(OUTFITS[drop as OutfitId]) } : drop && drop in STAFFS ? { ...weaponArt(STAFFS[drop as StaffId]), rarity: gearRarity(STAFFS[drop as StaffId]) } : { art: 'purse', badge: true }, over: form ? 'THE PATTERN OF A NEW FORM' : 'FOUND IN THE SPOILS', name: `${payout.drop}!`, text: form ? `${KNACKS[drop as OutfitId].does} It’s in your Inventory, back in Magacia.` : drop ? 'It’s in your Inventory, back in Magacia.' : 'It’s on your spell buttons.' },
   ].filter((w) => !!w);
   // (If there's something to be read, that has the side of it, and what you've won goes small under what you're paid.)
   const beside = news || wins.length > 0;
@@ -1246,11 +1246,11 @@ const styles = StyleSheet.create({
   askText: { ...type.body, fontSize: 14, lineHeight: 18.5, color: paper.text, textAlign: 'center', maxWidth: 500 },
   answers: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
   answer: { width: '100%', backgroundColor: paper.card, borderColor: INK, borderWidth: 2, borderBottomWidth: 4, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 14, gap: 1 },
-  boon: { flex: 1, width: undefined, alignItems: 'center' },
+  boon: { flex: 1, width: undefined, alignItems: 'center', paddingVertical: 5 },
   answerName: { ...type.name, fontSize: 17, lineHeight: 21, color: paper.head },
   answerText: { ...type.body, color: paper.text },
   step: { width: '100%', maxWidth: 660, maxHeight: '100%' },
-  stepIn: { alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 12 },
+  stepIn: { alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingVertical: 8 },
   // Something to be read.
   letter: { maxWidth: 460, width: '100%' },
   letterIn: { alignItems: 'center', gap: 5, paddingHorizontal: 24 },
