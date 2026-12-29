@@ -4,7 +4,7 @@ import { JOBS } from '../../engine/after';
 import { CONTRACT_BY_ID } from '../../engine/content';
 import { battleStats, contractLock, newGame, reduce } from '../../engine/game';
 import { trackedGoal } from '../../engine/goal';
-import { HOSTED, hostSays, knock, letter, tansySays, tour } from '../../engine/lodge';
+import { deskNote, HOSTED, hostSays, knock, letter, tansySays, tour } from '../../engine/lodge';
 import { CAUSE, CLUES, letterFor, storyOf, type Story, storyGoal, vennSays, vennWaiting } from '../../engine/story';
 import { deserialize, serialize } from '../../engine/saveFormat';
 import type { GameState } from '../../engine/types';
@@ -68,6 +68,17 @@ describe('Lantern House', () => {
     expect(ways(start(story))).toEqual(['lodge', 'study', 'leave', 'venn']);
     // (All that's said out there is where to go.)
     expect(vennSays(hero)).toMatch('my room');
+    expect(vennSays(hero, true)).toMatch('my room');
+  });
+  it('never has Venn in it and at the board at once', () => {
+    // (Where he's drawn, and so where he is: see the keepers in scene.ts.)
+    for (const s of [start(), start({}), start({ ...done, choice: 'overthrow' }), start({ ...done, choice: 'overthrow', heard: true })]) {
+      const home = vennWaiting(s.hero);
+      const at = [makeHubSim(stats, false, undefined, 1, false, home), makeStudySim(stats, 1, home)].map((sim) => sim.arena.stations.find((q) => q.id === 'contracts' || q.id === 'venn')!);
+      expect(at.filter((q) => !q.away).map((q) => q.id)).toEqual([home ? 'venn' : 'contracts']);
+      expect(at.filter((q) => !q.away && q.keeper !== 'Grandmaster Venn')).toEqual([]);
+    }
+    expect(deskNote(start().hero)).toMatch('Contract Board');
   });
   it('is somewhere Venn’s only surprised you once', () => {
     const s = reduce(start(), { type: 'hosted' });

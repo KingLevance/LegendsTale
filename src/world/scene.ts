@@ -1254,7 +1254,7 @@ export class WorldScene {
       this.gatherFolk(arena);
       // A keeper stands at each station, facing the plaza.
       arena.stations.forEach((s, i) => {
-        if (UNKEPT.has(s.id)) return;
+        if (UNKEPT.has(s.id) || s.away) return;
         const body = this.makeBody('mage', s.id === 'rook' ? ROOK_LOOK : s.id === 'arbiter' ? ARBITER_LOOK : s.id === 'tuck' ? TUCK_LOOK : s.id === 'reed' ? REED_LOOK : { dye: s.color, tip: s.school ? ELEMENT_COLOR[s.school] : '#ffe27a', seed: i * 0.37, ...PEOPLE[s.school ?? (s.id === 'venn' ? 'contracts' : s.id)] }, () => wizardRig(this.geo, s.color, '#ffe27a', ['#ffd9b5', '#c98d5e', '#f1c08f', '#8d5a3b'][i % 4]));
         const [x, z] = s.stand ?? [s.x * 1.08, s.z * 1.08];
         body.root.position.set(x, arena.heightAt(x, z) + (s.id === 'teacher' ? 0.1 : 0), z);

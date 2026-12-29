@@ -337,9 +337,11 @@ const VENN = ['These are the jobs that came in this week. Have a look and tell m
 const VENN_AFTER = ['You’re back. I’m glad, I really am. I know you’ve seen my handwriting. Please don’t ask me about it today.', 'I know what you want to ask me. I’m not ready to talk about it yet. I’m sorry.', 'You look tired. Are you eating? Take whichever job you like.'];
 /** (With a secret to tell you, they won't do it there: it's up in their room. See lodge.ts.) */
 const VENN_AWAY = 'Not out here. Anybody could be listening. Meet me in my room, in Lantern House, and I’ll tell you there.';
-export const vennSays = (hero: Hero) => {
+/** (He's gone on ahead, and this is pinned up where he'd be.) */
+const VENN_NOTE = 'I’m in my room, in Lantern House. Come and see me. I can’t say why on a board that everybody reads!';
+export const vennSays = (hero: Hero, away = false) => {
   const over = storyOf(hero).ending;
-  if (vennWaiting(hero)) return over ? VENN_FOUND[free(over) ? 'free' : 'sit'] : VENN_AWAY;
+  if (vennWaiting(hero)) return over ? VENN_FOUND[free(over) ? 'free' : 'sit'] : away ? VENN_NOTE : VENN_AWAY;
   if (cellarWaiting(hero)) return VENN_FOUND.told;
   const n = Object.values(hero.completed).reduce((a, k) => a + k, 0);
   const { choice, revealed, ending } = storyOf(hero);

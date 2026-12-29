@@ -393,7 +393,7 @@ export const PERRIN_AFTER: Record<Ending, string[]> = {
 /** Venn at the board, with something for you to come and hear about (see cellar.ts); and then waiting to hear about it. */
 export const VENN_FOUND: Record<'free' | 'sit' | 'told', string> = {
   free: 'I’ve found something in the Concord’s tower, and I want to show you. Come to my room, in Lantern House.',
-  sit: 'There’s a note here that says you should come to my room, in Lantern House. It’s in my handwriting. I don’t know what it’s about.',
+  sit: 'I found a note that says you should come to my room, in Lantern House. It’s in my handwriting. I don’t know what it’s about.',
   told: 'Have you been down the stairs yet? They’re under the big chair, up in the tower. Take a lamp!',
 };
 /** Venn, once you've opened it, till you've been up the Stair. */

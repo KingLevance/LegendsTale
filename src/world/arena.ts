@@ -118,6 +118,8 @@ export interface Station {
   stand?: [number, number];
   /** Which pet it is, if it's one of those. */
   pet?: PetKind;
+  /** Whoever's it is isn't there just now. */
+  away?: boolean;
 }
 
 /** Who you'd be talking to there, as the quests know them. */
@@ -246,14 +248,14 @@ const CORNERS: [number, number, number][] = [
 /** Magacia: the plaza, with the castle at its head, the guild's board and portal beside the way up to it, the eight schools and the two shops round it,
     and the training yard out through the arch. (`rook`: Perrin Rook's in town, by the fountain; `from`: you've just come
     out of that school.) */
-export function makeHub(rook = false, from?: Element | 'tower' | 'lodge', hob = false): Arena {
+export function makeHub(rook = false, from?: Element | 'tower' | 'lodge', hob = false, vennHome = false): Arena {
   const land = makeBattlefield({ ...EXAM, id: 'magacia', name: 'Magacia' }, 7);
   const spot = (h: number, out: number) => {
     const [x, z] = atHour(h, out);
     return { x, z, rot: (-h / 12) * Math.PI * 2 };
   };
   const stations: Station[] = [
-    { id: 'contracts', name: 'Contract Board', keeper: 'Grandmaster Venn', x: BOARD[0], z: BOARD[1] + 5, rot: 0, color: '#e9c46a' },
+    { id: 'contracts', name: 'Contract Board', keeper: 'Grandmaster Venn', x: BOARD[0], z: BOARD[1] + 5, rot: 0, color: '#e9c46a', away: vennHome },
     { id: 'staffs', name: 'Orla’s Arcane Arms', keeper: 'Orla', ...spot(3, 32.6), color: '#d8433a' },
     { id: 'robes', name: 'The Changing Room', keeper: 'Shaper Bim', ...spot(9, 32.6), color: '#d13fa8' },
   ];
@@ -400,13 +402,14 @@ export function makeRoom(): Arena {
   const obstacles = [thing(-0.6, DESK_Z, 0.65, 1), thing(0.6, DESK_Z, 0.65, 1), thing(-6.8, -1.4, 1.2, 0.8), thing(-6.8, 0.6, 1.2, 0.8), thing(7.4, -2.6, 1, 2), thing(7.6, 1.6, 0.8, 2), thing(5, 5, 0.9, 1)];
   return { kind: 'hub', biome: 'city', halfX: ROOM_R, halfZ: ROOM_R, round: true, walk: ROOM_R, lodge: { place: 'room', perrin: false }, contract: 'hall-room', seed: 11, heightAt: () => 0, obstacles, spawns: [{ x: 0, z: 4.4 }, { x: 0, z: 4.4 }], points: [], stations };
 }
-/** ...and Venn's, which is a good deal bigger. */
-export function makeStudy(): Arena {
+/** ...and Venn's, which is a good deal bigger. (He's only in it when he's something to tell you: the rest of the time he's at
+    the board, and there's a note on the desk that says so.) */
+export function makeStudy(home = true): Arena {
   const stations: Station[] = [
-    { id: 'venn', name: 'Grandmaster Venn', keeper: 'Grandmaster Venn', x: 1.6, z: VENN_AT[1] + 1.8, stand: VENN_AT, rot: 0, color: '#e9c46a' },
+    !home ? { id: 'venn', name: 'Venn’s Desk', keeper: '', x: 0, z: VENN_DESK + 2.4, rot: 0, color: '#e9c46a', away: true } : { id: 'venn', name: 'Grandmaster Venn', keeper: 'Grandmaster Venn', x: 1.6, z: VENN_AT[1] + 1.8, stand: VENN_AT, rot: 0, color: '#e9c46a' },
     { id: 'leave', name: 'Lantern House', keeper: '', x: 0, z: STUDY_R - 1.6, rot: Math.PI, color: '#ffc46a' },
   ];
-  const obstacles = [thing(VENN_AT[0], VENN_AT[1], 0.5, 1.8)];
+  const obstacles = home ? [thing(VENN_AT[0], VENN_AT[1], 0.5, 1.8)] : [];
   // The desk; the chairs by the fire, and the table between them; the bed, and the cupboard.
   for (const x of [-1.5, 0, 1.5]) obstacles.push(thing(x, VENN_DESK, 0.85, 1));
   obstacles.push(thing(9.6, -1.9, 0.9, 1), thing(9.6, 1.9, 0.9, 1), thing(9.9, 0, 0.5, 1), thing(-9.6, -6.6, 1.6, 1), thing(-8.6, -5.4, 1.3, 1), thing(9.8, -9, 1.1, 2));

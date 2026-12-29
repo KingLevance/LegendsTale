@@ -159,8 +159,8 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
     if (next.kind === 'lodge' && !state.hero.housed) setPanel(w.runtime.sim.arena.stations.find((s) => s.id === 'tansy')!);
     // (Nor would Mr. Tuck let you past him the first time without a word.)
     if (next.kind === 'pets' && !state.hero.petroom) setPanel(w.runtime.sim.arena.stations.find((s) => s.id === 'tuck')!);
-    // (And Venn's got something to say to you, or you've never been in there before.)
-    if (next.kind === 'study' && (!state.hero.hosted || vennWaiting(state.hero))) setPanel(w.runtime.sim.arena.stations.find((s) => s.id === 'venn')!);
+    // (And Venn's only ever in there if he's got something to say to you.)
+    if (next.kind === 'study' && vennWaiting(state.hero)) setPanel(w.runtime.sim.arena.stations.find((s) => s.id === 'venn')!);
     setWorld(w);
     setHud(w.runtime.hud());
     veil.setValue(1);
@@ -429,7 +429,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       {panel?.id === 'rook' && <RookPanel hero={state.hero} dispatch={dispatch} onDone={() => setPanel(null)} />}
       {panel?.id === 'seal' && <CellarPanel hero={state.hero} onView={(c) => runtime.attend(c)} dispatch={dispatch} onAccept={accept} onClose={() => setPanel(null)} />}
       {panel?.id === 'arbiter' && <TowerPanel hero={state.hero} onView={(c) => runtime.attend(c)} dispatch={dispatch} onDone={() => setPanel(null)} />}
-      {panel?.id === 'venn' && <StudyPanel hero={state.hero} onView={(c) => runtime.attend(c)} dispatch={dispatch} onDone={() => setPanel(null)} />}
+      {panel?.id === 'venn' && <StudyPanel hero={state.hero} away={panel.away} onView={(c) => runtime.attend(c)} dispatch={dispatch} onDone={() => setPanel(null)} />}
       {panel && LODGE_PANEL.has(panel.id) && <LodgePanel key={panel.id} at={panel.id as 'tansy'} hero={state.hero} onView={(c) => runtime.attend(c)} dispatch={dispatch} onDone={() => setPanel(null)} />}
       {panel && panel.id !== 'pet' && panel.id !== 'rook' && panel.id !== 'arbiter' && panel.id !== 'venn' && panel.id !== 'tuck' && panel.id !== 'seal' && panel.id !== 'reed' && !LODGE_PANEL.has(panel.id) && <StationPanel station={panel} state={state} dispatch={dispatch} onClose={() => setPanel(null)} onAccept={accept} onExam={() => go(examMode())} onTry={(id) => (setTrial({ staff: id }), setPanel(null))} />}
       {asking && !panel && <RunPanel run={state.hero.run!} onGo={() => accept(CONTRACT_BY_ID[STAIR], false, state.hero.run!.from, state.hero.run)} onLater={() => setBack(false)} />}

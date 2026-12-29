@@ -1036,8 +1036,8 @@ const petStation = ({ kind }: Mate) => {
 
 /** Magacia: nobody to fight, four stations to visit. (`seed`: a new one each visit, or its luck runs the same way every time: the same blood drawn, in the same
     order, whenever you go to the yard.) */
-export function makeHubSim(stats: BattleStats, rook = false, from?: Element | 'tower' | 'lodge', seed = 1, hob = false): Sim {
-  return visit(makeHub(rook, from, hob), stats, seed);
+export function makeHubSim(stats: BattleStats, rook = false, from?: Element | 'tower' | 'lodge', seed = 1, hob = false, vennHome = false): Sim {
+  return visit(makeHub(rook, from, hob, vennHome), stats, seed);
 }
 /** Inside one of its schools. */
 export function makeSchoolSim(stats: BattleStats, school: Element, seed = 1): Sim {
@@ -1058,7 +1058,7 @@ export function unseal(sim: Sim) {
 /** In Lantern House: its hall, your own room, Venn's, or the pets'. */
 export const makeLodgeSim = (stats: BattleStats, perrin: boolean, from?: 'room' | 'study' | 'pets', seed = 1): Sim => visit(makeLodge(perrin, from), stats, seed);
 export const makeRoomSim = (stats: BattleStats, seed = 1): Sim => visit(makeRoom(), stats, seed);
-export const makeStudySim = (stats: BattleStats, seed = 1): Sim => visit(makeStudy(), stats, seed);
+export const makeStudySim = (stats: BattleStats, seed = 1, home = true): Sim => visit(makeStudy(home), stats, seed);
 export const makePetroomSim = (stats: BattleStats, seed = 1): Sim => visit(makePetroom(), stats, seed);
 function visit(arena: Arena, stats: BattleStats, seed: number): Sim {
   const gate: Gate | null = arena.portal ? { ...arena.portal, sky: false, power: 0, closing: false } : null;

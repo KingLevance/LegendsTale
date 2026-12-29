@@ -23,7 +23,7 @@ import { PellPanel } from './Feather';
 import { ELEMENTS, MAGIC } from '../engine/schools';
 import { type Adviser, AFTER_HER, ASK, HEIR, PLAN, SUSPECTS } from '../engine/heir';
 import { PERMISSION, selwynSays, TOWER, type TowerLine, WAR } from '../engine/tower';
-import { HOSTED, hostSays } from '../engine/lodge';
+import { deskNote, HOSTED, hostSays } from '../engine/lodge';
 import { FOUND, HAND, MATCHED, NIGHT_IDS, nightKind, pagesFor, RECORDS, STONES } from '../engine/records';
 import { playSfx } from '../audio/sound';
 import { CAUSED, CHOICE, choosing, LANTERN_ID, CLUES, climbing, type Clue, comparing, GATE, gateReady, NOTES, type Path, picking, plazaTalk, REVEAL, RISING, type Said, type Voice, SALLOW, sallowScroll, sallowWaiting, SETTLED_GOLD, storyGoal, storyOf, SUNDERING, heirWaiting, vennHas, vennSays, vennWaiting } from '../engine/story';
@@ -351,7 +351,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
     { id: 'contracts', label: 'Contracts' },
   ];
   return (
-    <Window title={title} icon={badge} subtitle={`${station.keeper}: “${vennSays(hero)}”`} right={<Amount of="fame" size={22} text={{ fontSize: 14 }}>{`${RANKS[rankOf(hero.renown)].name} · ${hero.renown}`}</Amount>} tabs={<Tabs of={pages} on={page} onPick={setPage} />} page={page} onClose={onClose}>
+    <Window title={title} icon={badge} subtitle={`${station.away ? 'A note from Venn' : station.keeper}: “${vennSays(hero, station.away)}”`} right={<Amount of="fame" size={22} text={{ fontSize: 14 }}>{`${RANKS[rankOf(hero.renown)].name} · ${hero.renown}`}</Amount>} tabs={<Tabs of={pages} on={page} onPick={setPage} />} page={page} onClose={onClose}>
       {page === 'main' && (
         <>
           <MainQuest hero={hero} dispatch={dispatch} onJobs={() => setPage('contracts')} />
@@ -835,16 +835,24 @@ function SallowPanel({ hero, onTake }: { hero: Hero; onTake: () => void }) {
 }
 
 /** Up in Venn's room: the first time you've seen it, and then whatever it is that couldn't be said at the board. */
-export function StudyPanel({ hero, onView, dispatch, onDone }: { hero: Hero; onView: (c: { n: number; who: string; view: TowerLine['view'] } | null) => void; dispatch: (a: Action) => void; onDone: () => void }) {
+export function StudyPanel({ hero, away, onView, dispatch, onDone }: { hero: Hero; away?: boolean; onView: (c: { n: number; who: string; view: TowerLine['view'] } | null) => void; dispatch: (a: Action) => void; onDone: () => void }) {
   const [asked] = useState(() => (!vennWaiting(hero) ? null : heirWaiting(hero) ? 'heir' : 'venn'));
   const [lines] = useState<TowerLine[]>(() => (!hero.hosted ? HOSTED : asked ? [] : [{ who: 'venn', view: 'venn', text: hostSays(hero) }]));
   const [i, setI] = useState(0);
   const line: TowerLine | undefined = lines[i];
   const view = useEffectEvent(onView);
   useEffect(() => {
-    if (lines[i]) view({ n: i, who: lines[i].who, view: lines[i].view });
-  }, [i, lines]);
+    if (lines[i] && !away) view({ n: i, who: lines[i].who, view: lines[i].view });
+  }, [i, lines, away]);
   useEffect(() => () => view(null), []);
+  if (away)
+    return (
+      <Letter over="A NOTE ON THE DESK" title="Gone to Work">
+        <Text style={styles.letterText}>{deskNote(hero)}</Text>
+        <Text style={styles.sign}>Venn</Text>
+        <Btn label="Put it back" kind="primary" size={38} onPress={onDone} />
+      </Letter>
+    );
   const say = (n: number, who: string) => onView({ n: n + 100, who, view: who === 'you' ? 'guest' : 'venn' });
   if (line)
     return (

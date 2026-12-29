@@ -87,6 +87,12 @@ export function hostSays(hero: Hero): string {
   return 'Borrow any book you like. But please don’t touch the pens on the desk, or the papers on the string. They’re for work.';
 }
 
+/** ...and on his desk, when he's at the board. */
+export const deskNote = (hero: Hero) => {
+  const { ending } = storyOf(hero);
+  return ending && !free(ending) ? 'I’m at the Contract Board. If this is your room, I’m sorry about the slippers.' : 'I’m at the Contract Board. Borrow any book you like, but please don’t touch the pens. If there’s ever something I can’t say out there, I’ll be in here waiting for you.';
+};
+
 /** Somebody new to the city is sent to see their room before anything else. */
 export const houseGoal = (hero: Hero): Goal | null =>
   hero.licensed !== false && !hero.housed && !hero.shaping && !hero.story && !Object.keys(hero.completed).length && !underWay(hero).length
