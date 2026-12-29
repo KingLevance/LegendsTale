@@ -21,13 +21,13 @@ const DEEP: Record<SnowKind, number> = { snowman: 0.42, snowwolf: 1, yeti: 0.86,
 const ICY: Record<SnowKind, [number, number]> = { snowman: [0.12, 0.3], snowwolf: [0.03, 0.16], yeti: [0.24, 0.46], mammoth: [0.2, 0.42], krampus: [0.03, 0.16] };
 /** How much light comes round the edges of it: all of it, for snow. (On a black coat, it's a wet shine.) */
 const RIM: Record<SnowKind, number> = { snowman: 0.55, snowwolf: 0.55, yeti: 0.55, mammoth: 0.55, krampus: 0.07 };
-const HANGS: Record<SnowKind, number> = { snowman: 3, snowwolf: 0, yeti: 1, mammoth: 2, krampus: 0 };
+const HANGS: Record<SnowKind, number> = { snowman: 3, snowwolf: 0, yeti: 1, mammoth: 2, krampus: 4 };
 /** How each length of a back is hung on the one before: how hard it's pulled to where it should be, and how soon it's still. */
 const HUNG_ON: Partial<Record<SnowKind, Record<string, [number, number]>>> = {
   snowman: { chest: [190, 8.5], head: [150, 6.2] },
   yeti: { spine: [260, 17], chest: [210, 13], head: [120, 7.8] },
   mammoth: { spine: [130, 12], chest: [95, 9.5], head: [62, 6.2] },
-  krampus: { hips: [420, 27], spine: [360, 21], chest: [300, 16], head: [150, 9] },
+  krampus: { hips: [400, 23], spine: [330, 17.5], chest: [270, 13], head: [135, 7.4] },
 };
 /** The points of Old Winter's tusks, at rest. */
 const TIPS = [new THREE.Vector3(0.1, 0.51, 0.81), new THREE.Vector3(-0.1, 0.51, 0.81)];
@@ -159,6 +159,13 @@ export class Kin {
       soft = 0.7 * smoothstep(0.2, 0.32, p.y) * smoothstep(0.62, 0.52, p.y) * smoothstep(0.42, 0.34, p.z);
       float ear = smoothstep(0.135, 0.21, ax) * smoothstep(0.56, 0.62, p.y) * smoothstep(0.78, 0.72, p.y) * smoothstep(0.32, 0.36, p.z) * smoothstep(0.52, 0.46, p.z);
       transformed += ear * vec3(sign(p.x) * uFlap * 0.1, 0.04 * uSway.y, -0.1 * uFlap + 0.08 * uSway.z);
+    } else if (uHangs > 3.5) {
+      // Krampus: the ruff round his neck and down his front, his beard, and the fur at his shoulders and his elbows.
+      float ruff = smoothstep(0.7, 0.79, p.y) * smoothstep(0.86, 0.8, p.y) * smoothstep(0.03, 0.1, length(p.xz * vec2(0.8, 1.0))) * smoothstep(0.2, 0.1, ax);
+      float beard = smoothstep(0.05, 0.01, ax) * smoothstep(0.82, 0.75, p.y) * smoothstep(0.7, 0.735, p.y) * smoothstep(0.06, 0.11, p.z);
+      float tuft = smoothstep(0.17, 0.27, ax) * smoothstep(0.5, 0.58, p.y) * smoothstep(0.76, 0.66, p.y) * smoothstep(0.0, -0.06, p.z);
+      hang = max(0.034 * ruff, max(0.09 * beard, 0.045 * tuft));
+      soft = 0.0;
     } else {
       transformed.xz += uSway.xz * p.y * p.y * 0.3;
       transformed.xz *= 1.0 - 0.14 * uSway.y * sin(p.y * 8.5 - 1.2);
@@ -348,10 +355,11 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
     const l = this.limbs[name];
     const { a, b, c } = l;
     a.p.copy(a.off);
-    if (this.kind === 'snowwolf') {
-      // (A shoulder's not hung on a peg: it goes some way with the paw.)
-      a.p.z += slid;
-      a.bone.position.copy(l.hung).add(v1.set(0, 0, slid / l.unit).applyQuaternion(a.under));
+    // (A shoulder's not hung on a peg: it goes some way with the paw.)
+    if (this.kind === 'snowwolf') shrug.set(0, 0, slid);
+    if (this.kind === 'snowwolf' || (this.kind === 'krampus' && name[0] === 'a')) {
+      a.p.add(shrug);
+      a.bone.position.copy(l.hung).add(v1.copy(shrug).divideScalar(l.unit).applyQuaternion(a.under));
     }
     a.p.applyQuaternion(a.up!.d).add(a.up!.p);
     const u = v1.subVectors(to, a.p);
@@ -429,7 +437,12 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
     if (him && this.slip > 0.9) this.was.dt = -1;
     // He's never quite still: his weight goes from hoof to hoof, and his shoulders go round after it. And he walks with all of him.
     const easy = him ? 1 - 0.7 * Math.min(1, run) : 0;
-    const roll = Math.sin(clock * 1.45);
+    // (On one, and then quite quickly on the other; the higher up him, the later it gets there.)
+    const lean = (late: number) => {
+      const k = 2.4 * Math.sin((clock - late) * 1.75) + 0.5 * Math.sin((clock - late) * 0.83);
+      return k / Math.sqrt(1 + k * k);
+    };
+    const [roll, roll1, roll2] = him ? [lean(0), lean(0.16), lean(0.34)] : [0, 0, 0];
     const gait = him ? 1.9 : 1;
     this.tip.rotation.set(o('tip', 0) + gallop * 0.1 * Math.sin(turn + 0.6), o('tip', 1), o('tip', 2) + walk * 0.035 * gait * Math.sin(turn) - bend * 0.3);
     // (A tip's about its middle; on its feet, a beast that rears does it about its hind ones.)
@@ -444,16 +457,16 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
     const trod = turn * 2 - 0.94;
     const plod = him ? -walk * 0.026 * Math.cos(trod - 0.35 * (1 - Math.cos(trod))) : walk * 0.012 * gait * Math.sin(turn * 2);
     const y = g('y') + gallop * 0.06 * Math.sin(turn * 1 + 2.2) + plod + (0.003 + 0.004 * easy) * breath - (tread?.sink ?? 0);
-    const [aside, ahead] = him ? this.spring('go', o('go', 0) + 0.011 * easy * roll + 0.016 * walk * Math.sin(turn), o('go', 1) - rush * 0.03, 0, 260, 17) : NOWHERE;
+    const [aside, ahead] = him ? this.spring('go', o('go', 0) + 0.03 * easy * roll + 0.016 * walk * Math.sin(turn), o('go', 1) - rush * 0.03, 0, 260, 17) : NOWHERE;
     hips.p.copy(hips.at);
     hips.p.add(v1.set(aside, y, ahead));
     // (Handed to the bone through whatever its rig is laid in.)
     hips.bone.position.copy(hips.bone.userData.at ?? (hips.bone.userData.at = hips.bone.position.clone())).add(v1.set(aside, y, ahead).applyQuaternion(hips.under).divideScalar(hips.bone.userData.unit ?? (hips.bone.userData.unit = hips.bone.parent!.getWorldScale(v2).x / this.obj.getWorldScale(v3).x || 1)));
-    this.follow('hips', o('hips', 0) - gallop * 0.34 * Math.sin(turn + 1.4), o('hips', 1) + walk * 0.05 * gait * Math.sin(turn) - bend * 0.5, o('hips', 2) + (0.05 * easy * roll) + shaking(t, 0.13) * 0.14);
-    this.follow('spine', o('spine', 0) + gallop * 0.5 * Math.sin(turn + 1.4) + sink * 0.25 - rush * 0.16, o('spine', 1) + bend * 0.4, o('spine', 2) - 0.045 * easy * Math.sin(clock * 1.45 - 0.35) + shaking(t, 0.08) * 0.2);
-    this.follow('chest', o('chest', 0) + gallop * 0.16 * Math.sin(turn + 0.8) + (0.012 + 0.02 * easy) * breath - cry * 0.07 * Math.sin(clock * 3.1), o('chest', 1) + cry * 0.05 * Math.sin(clock * 2.2) - walk * 0.08 * gait * Math.sin(turn) + bend * 0.35 + 0.05 * easy * Math.sin(clock * 1.1 + 0.8), o('chest', 2) - 0.035 * easy * Math.sin(clock * 1.45 - 0.7) + shaking(t, 0.04) * 0.26);
+    this.follow('hips', o('hips', 0) - gallop * 0.34 * Math.sin(turn + 1.4), o('hips', 1) + 0.09 * easy * roll + walk * 0.05 * gait * Math.sin(turn) - bend * 0.5, o('hips', 2) + 0.085 * easy * roll + shaking(t, 0.13) * 0.14);
+    this.follow('spine', o('spine', 0) + gallop * 0.5 * Math.sin(turn + 1.4) + sink * 0.25 - rush * 0.16, o('spine', 1) - 0.09 * easy * roll1 + bend * 0.4, o('spine', 2) - easy * (0.085 * roll + 0.05 * roll1) + shaking(t, 0.08) * 0.2);
+    this.follow('chest', o('chest', 0) + gallop * 0.16 * Math.sin(turn + 0.8) + (0.012 + 0.02 * easy) * breath - cry * 0.07 * Math.sin(clock * 3.1), o('chest', 1) + cry * 0.05 * Math.sin(clock * 2.2) - walk * 0.08 * gait * Math.sin(turn) + bend * 0.35 - 0.06 * easy * roll1, o('chest', 2) - 0.045 * easy * roll1 + shaking(t, 0.04) * 0.26);
     this.turn('neck', o('neck', 0) - gallop * 0.34 * Math.sin(turn + 0.95) + sink * 0.35 - rush * 0.22 + cry * (0.07 * Math.sin(clock * 3.1 - 0.9) + 0.018 * Math.sin(clock * 27)), o('neck', 1) + bend * 0.45 + cry * 0.08 * Math.sin(clock * 2.2 - 0.6), o('neck', 2) - shaking(t, 0.02) * 0.4);
-    this.follow('head', o('head', 0) - gallop * 0.1 * Math.sin(turn + 0.5) + walk * 0.05 * Math.sin(turn * 2 + 1) - 0.01 * breath - rush * 0.12 - 0.02 * easy * Math.sin(clock * 2.1 - 0.9) + cry * 0.05 * Math.sin(clock * 3.1 - 1.7), o('head', 1) + walk * 0.03 * Math.sin(turn) + bend * 0.25, o('head', 2) + 0.05 * easy * Math.sin(clock * 1.45 - 1.2) - shaking(t) * 0.55);
+    this.follow('head', o('head', 0) - gallop * 0.1 * Math.sin(turn + 0.5) + walk * 0.05 * Math.sin(turn * 2 + 1) - 0.01 * breath - rush * 0.12 - 0.02 * easy * Math.sin(clock * 2.1 - 0.9) + cry * 0.05 * Math.sin(clock * 3.1 - 1.7), o('head', 1) + walk * 0.03 * Math.sin(turn) + bend * 0.25 + 0.08 * easy * roll2, o('head', 2) + 0.07 * easy * roll2 - shaking(t) * 0.55);
     this.turn('jaw', g('jaw'), 0, 0);
 
     // What trails: a tail, a trunk, each length of it a little after the last.
@@ -490,6 +503,7 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
         const lt = side === 'L';
         const l = this.limbs['arm' + side];
         const L = l.la + l.lb;
+        let drags = 0;
         const at = v3.copy(l.a.off).applyQuaternion(l.a.up!.d).add(l.a.up!.p);
         const n = lt ? 'l' : 'r';
         // (Krampus's go with his legs, but for the one that's holding his sack.)
@@ -497,8 +511,12 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
         to1.set(k * o(n, 0), o(n, 1) + 0.12 * Math.abs(swing), o(n, 2) + 0.42 * swing);
         if (him) {
           // (His arms come after the rest of him: up as he drops, back as he goes, and past where they were thrown.)
-          const A = this.spring(side, to1.x + k * 0.02 * easy * Math.sin(clock * 2.1 - 0.7), to1.y - sink * 0.55 + 0.03 * easy * Math.sin(clock * 2.1 - 0.5), to1.z - rush * 0.35 + 0.03 * easy * Math.sin(clock * 1.45 - k), 560, 27);
+          const A = this.spring(side, to1.x + k * 0.02 * easy * Math.sin(clock * 2.1 - 0.7), to1.y - sink * 0.55 + 0.03 * easy * Math.sin(clock * 2.1 - 0.5), to1.z - rush * 0.35 + 0.05 * easy * (Math.sin(clock * 2.1 - 1.1) - k * roll2), 470, 20);
           to1.set(A[0], A[1], A[2]);
+          // (Up and round with the arm, a shoulder; and his hand drags after his wrist.)
+          const up = Math.max(0, Math.min(1, (A[1] + 0.65) / 1.5));
+          shrug.set(k * 0.012 * up, 0.042 * up * up * (3 - 2 * up) + 0.006 * easy * breath - 0.012 * easy * k * roll1, Math.max(-0.006, Math.min(0.03, 0.03 * A[2]))).applyQuaternion(l.a.up!.d);
+          drags = this.spring('wrist' + side, Math.max(-0.6, Math.min(0.6, 0.045 * (A[5] * Math.max(0, -A[1]) + A[4] * Math.max(0, A[2])))), 0, 0, 260, 12)[0];
         }
         const to = to1.multiplyScalar(L).applyQuaternion(l.a.up!.d).add(at);
         if (him && !lt) to.y += this.aim;
@@ -511,7 +529,7 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
         if (him && !lt) pole.addScaledVector(v1.set(-o('er', 0), o('er', 1), o('er', 2)).applyQuaternion(l.a.up!.d), 4);
         this.reach('arm' + side, to, pole);
         const h = lt ? 'hl' : 'hr';
-        this.turn('hand' + side, o(h, 0), o(h, 1), o(h, 2));
+        this.turn('hand' + side, o(h, 0) + drags, o(h, 1), o(h, 2));
       }
     if (HUNG_ON[kind] && !him) this.trail(t, turn, walk, clock, o('tip', 0), g('y'));
     if (kind === 'snowman') this.offHead(t, g('off'), head, spin);
@@ -611,6 +629,10 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
       }
       this.turn(name, C[0], 0, C[1]);
     }
+    // (The fur on him goes after his shoulders, and past them.)
+    const [c, h] = [this.hung.chest ?? STILL, this.hung.head ?? STILL];
+    const S = this.spring('sway', -0.16 * (c[4] + 0.5 * h[4]) + 0.13 * c[5] - w.bend, -1.5 * w.sink + 0.05 * Math.abs(c[4]), -w.rush - 0.16 * c[3] - 0.3 * Math.max(0, Math.min(2, w.pace)), 88, 5.2);
+    this.own.uSway.value.set(S[0], S[1], S[2]).clampScalar(-1, 1);
     const J = this.joints;
     this.obj.updateMatrixWorld(true);
     const { l, r } = HIS;
@@ -681,8 +703,11 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
 const ease = (k: number) => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k));
 const SIDES = [['L', 1], ['R', -1]] as const;
 const to1 = new THREE.Vector3();
+/** Where a shoulder's gone, from where it is at rest. */
+const shrug = new THREE.Vector3();
 const pole1 = new THREE.Vector3();
 const NOWHERE: [number, number] = [0, 0];
+const STILL = [0, 0, 0, 0, 0, 0];
 
 /** The wolf shaking the snow off its back: it starts at its nose, and gets to the rest of it `late`. */
 function shaking(t: number, late = 0): number {

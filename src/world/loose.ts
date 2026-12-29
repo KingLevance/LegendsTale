@@ -1,18 +1,26 @@
 /* What the clips leave out. The shared clips are made pose to pose, and played as they are every figure moves like a
    puppet: it turns on the spot in a frame, leans into nothing, its arms snap from one pose to the next, it breathes not
    at all, and a blow that lands on it is only another clip. Here, after the clips have set the bones each frame:
-   - the arms, the chest and the head trail a little behind where the clip has them, so a turn or a swing drags them
-     after it and they settle (follow-through, for nothing);
+   - the arms, the chest and the head trail a little behind where the clip has them, so a swing drags them after it;
+   - and they've a weight of their own, whatever the clip says: setting off leaves the arms behind, pulling up throws them
+     on ahead, a turn flings them out, a landing drops them; the forearm goes after the upper arm, and past where it was
+     going, and settles. The head's the first round a turn, and the shoulders are the last;
    - the whole figure leans: forward as it runs and as it speeds up, back as it pulls up, and into a turn;
    - a spring in the spine takes knocks: rocked back by a blow, drawn back before a swing of its own and thrown forward
      through it, jolted by a cast going off; it overshoots and settles;
-   - standing, it breathes, and its weight sways a little, never two the same. */
+   - standing, it breathes, and it's always on one leg or the other: the hips go over, the free knee gives, the spine comes
+     back the other way over them, and the head after that. Never two the same. */
 import * as THREE from 'three';
+import type { Three } from './stance';
 
 const q1 = new THREE.Quaternion();
 const q2 = new THREE.Quaternion();
 const q3 = new THREE.Quaternion();
 const e1 = new THREE.Euler();
+const v1 = new THREE.Vector3();
+const v2 = new THREE.Vector3();
+const v3 = new THREE.Vector3();
+const v4 = new THREE.Vector3();
 
 interface Trail {
   bone: THREE.Object3D;
@@ -45,9 +53,16 @@ export class Loose {
   private spine?: THREE.Object3D;
   private chest?: THREE.Object3D;
   private head?: THREE.Object3D;
-  /** What the clip had each of those three at, and what was left there: if no clip has moved one since, it's put back
-      before it's turned again (or the turns would pile up). */
-  private kept: { bone: THREE.Object3D; clip: THREE.Quaternion; left: THREE.Quaternion }[] = [];
+  private hips?: THREE.Object3D;
+  private arms: { up: THREE.Object3D; fore: THREE.Object3D; side: number }[] = [];
+  private legs: { up: THREE.Object3D; low: THREE.Object3D; foot: THREE.Object3D; at: THREE.Vector3; lay: THREE.Quaternion }[] = [];
+  /** How long a leg is (as the hips' own place is measured). */
+  private long = 0;
+  /** What the clip had each bone that's turned here at: put back before the clips next run (one that hasn't changed writes
+      nothing, and the turns would pile up). */
+  private kept: { bone: THREE.Object3D; clip: THREE.Quaternion }[] = [];
+  private hipsAt = new THREE.Vector3();
+  private on = false;
   private t: number;
   private seed: number;
   // How it's moving (from where its root goes), smoothed.
@@ -65,6 +80,18 @@ export class Loose {
   private sway = new Spring(60, 8);
   /** The trunk turning about its own upright: wound up against a slice, then whipped through it. */
   private twist = new Spring(55, 7.5);
+  /** The arms' own weight: thrown ahead (+) or left behind (-), to its left (+), up (+), and round with a turn (its left arm
+      ahead, +); and the forearms, after them. */
+  private ahead = new Spring(62, 6.2);
+  private across = new Spring(58, 6);
+  private rise = new Spring(70, 6.8);
+  private round = new Spring(52, 5.6);
+  private after = new Spring(95, 7.5);
+  private afterRound = new Spring(85, 7);
+  /** The same for a hand that's been put somewhere (see poser.ts), in arm's lengths: left, up, ahead; the right, the left. */
+  readonly flung: [Three, Three] = [[0, 0, 0], [0, 0, 0]];
+  private vy = 0;
+  private stood = 0;
   /** 1 while a blow or a cast plays (the limbs then go where the clip has them at once: trailing, a quick swing would
       never get out to its full reach), easing back to 0 after. */
   private acting = 0;
@@ -79,7 +106,15 @@ export class Loose {
     this.spine = b('spine');
     this.chest = b('chest');
     this.head = b('head');
-    for (const bone of [this.spine, this.chest, this.head]) if (bone) this.kept.push({ bone, clip: bone.quaternion.clone(), left: bone.quaternion.clone() });
+    this.hips = b('hips');
+    for (const [s, side] of [['r', -1], ['l', 1]] as const) {
+      const [up, fore] = [b(`upperarm${s}`), b(`lowerarm${s}`)];
+      if (up && fore) this.arms.push({ up, fore, side });
+      const [thigh, low, foot] = [b(`upperleg${s}`), b(`lowerleg${s}`), b(`foot${s}`)];
+      if (thigh && low && foot) this.legs.push({ up: thigh, low, foot, at: new THREE.Vector3(), lay: new THREE.Quaternion() });
+    }
+    if (this.legs[0]) this.long = this.legs[0].low.position.length() + this.legs[0].foot.position.length();
+    for (const bone of [this.hips, this.spine, this.chest, this.head, ...this.arms.flatMap((a) => [a.up, a.fore]), ...this.legs.flatMap((l) => [l.up, l.low, l.foot])]) if (bone) this.kept.push({ bone, clip: bone.quaternion.clone() });
     this.seed = seed;
     this.t = (seed * 7.31) % 50;
     // (The far end of a limb trails more than the near: a shoulder follows quickly, the forearm and hand lag.)
@@ -115,15 +150,23 @@ export class Loose {
     this.known = false;
   }
 
+  /** Before the clips next run: back as they left it. */
+  undo() {
+    if (!this.on) return;
+    this.on = false;
+    for (const kp of this.kept) kp.bone.quaternion.copy(kp.clip);
+    this.hips?.position.copy(this.hipsAt);
+  }
+
   /** After the clips have posed it. `root`: what carries the figure about (its place and facing); `still`: held in a
-      pose (lying down, a scripted hold), when it shouldn't lean or breathe. */
-  update(dt: number, root: THREE.Object3D, still = false, busy = false) {
+      pose (lying down, a scripted hold), when it shouldn't lean or breathe; `stands`: it's on its own two feet; `both`:
+      both its hands are on the one thing, and mustn't come off it. */
+  update(dt: number, root: THREE.Object3D, still = false, busy = false, stands = true, both = false) {
     if (dt <= 0) return;
     this.t += dt;
-    for (const kp of this.kept) {
-      if (kp.bone.quaternion.equals(kp.left)) kp.bone.quaternion.copy(kp.clip);
-      else kp.clip.copy(kp.bone.quaternion);
-    }
+    this.on = true;
+    for (const kp of this.kept) kp.clip.copy(kp.bone.quaternion);
+    if (this.hips) this.hipsAt.copy(this.hips.position);
     const scale = root.scale.y || 1;
     // How it's moving.
     const yaw = root.rotation.y;
@@ -137,6 +180,7 @@ export class Loose {
     const dz = (root.position.z - this.last.z) / scale;
     let dyaw = yaw - this.lastYaw;
     dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
+    const dy = (root.position.y - this.last.y) / scale;
     this.last.copy(root.position);
     this.lastYaw = yaw;
     // (A jump to somewhere else altogether, or a snap round, isn't movement.)
@@ -148,12 +192,21 @@ export class Loose {
       const sin = Math.sin(yaw);
       const cos = Math.cos(yaw);
       const before = this.vx * sin + this.vz * cos;
+      const [wasX, wasZ, wasTurn, wasY] = [this.vx, this.vz, this.turn, this.vy];
       this.vx += (nvx - this.vx) * k;
       this.vz += (nvz - this.vz) * k;
       const fwd = this.vx * sin + this.vz * cos;
       this.fwdAcc += ((fwd - before) / dt - this.fwdAcc) * k;
       this.turn += (dyaw / dt - this.turn) * k;
-    }
+      this.vy += (clamp(dy / dt, -14, 14) - this.vy) * (1 - Math.exp(-22 * dt));
+      // Whatever its speed's changed by, the arms haven't heard of it yet.
+      const [gx, gz] = [this.vx - wasX, this.vz - wasZ];
+      this.ahead.v -= (gx * sin + gz * cos) * 0.62;
+      this.across.v -= (gx * cos - gz * sin) * 0.5;
+      this.round.v += (this.turn - wasTurn) * 0.62;
+      this.rise.v -= (this.vy - wasY) * 0.4;
+      this.twist.v -= (this.turn - wasTurn) * 0.22;
+    } else this.vy = 0;
     const sin = Math.sin(yaw);
     const cos = Math.cos(yaw);
     const fwd = this.vx * sin + this.vz * cos;
@@ -184,6 +237,15 @@ export class Loose {
     this.twist.step(dt);
     this.twist.x = clamp(this.twist.x, -0.7, 0.7);
     this.acting += ((busy ? 1 : 0) - this.acting) * (1 - Math.exp(-(busy ? 30 : 3) * dt));
+    for (const s of [this.ahead, this.across, this.rise, this.round]) {
+      s.step(dt);
+      s.x = clamp(s.x, -0.85, 0.85);
+    }
+    // (The forearms are hung on the upper arms, and go after them.)
+    this.after.v += this.ahead.v * 7 * dt;
+    this.afterRound.v += this.round.v * 7 * dt;
+    this.after.step(dt);
+    this.afterRound.step(dt);
     this.bend.x = clamp(this.bend.x, -0.5, 0.5);
     this.sway.x = clamp(this.sway.x, -0.4, 0.4);
 
@@ -201,22 +263,95 @@ export class Loose {
     // The spring and the breath, on top: bent at the spine and again at the chest, in the body's own terms.
     const idle = still ? 0 : Math.max(0, 1 - speed / 2);
     const breath = Math.sin(this.t * (1.9 + 0.3 * frac(this.seed * 0.37)));
-    const shift = Math.sin(this.t * 0.55 + this.seed);
-    if (this.spine) turnIn(this.body, this.spine, this.bend.x * 0.55, 0.05 * shift * idle * 0.3 + this.twist.x * 0.55, this.sway.x * 0.5 + 0.025 * shift * idle);
-    if (this.chest) turnIn(this.body, this.chest, this.bend.x * 0.45 + 0.03 * breath * idle, this.twist.x * 0.45, this.sway.x * 0.4);
-    // (The head keeps level against the lean and the knock, as heads do.)
-    if (this.head) turnIn(this.body, this.head, -this.bend.x * 0.4 - this.pitch * 0.6 - 0.015 * breath * idle, 0.04 * Math.sin(this.t * 0.37 + this.seed * 3) * idle, -this.roll * 0.5);
-    for (const kp of this.kept) kp.left.copy(kp.bone.quaternion);
+    // (Its weight's on one leg a while, and then quite quickly on the other. The hips go first.)
+    this.stood += ((stands && !still && speed < 0.35 && Math.abs(this.vy) < 0.6 ? 1 : 0) - this.stood) * (1 - Math.exp(-(busy ? 9 : 4) * dt));
+    const st = this.stood * (1 - 0.7 * this.acting);
+    const [w0, w1, w2] = [this.weight(0), this.weight(0.2), this.weight(0.42)];
+    if (this.hips && st > 0.01) this.settleOn(w0 * st);
+    const { spine, chest, head, body } = this;
+    if (spine) turnIn(body, spine, this.bend.x * 0.55, this.twist.x * 0.55 - 0.11 * w1 * st, this.sway.x * 0.5 - (0.115 * w0 + 0.055 * w1) * st);
+    if (chest) turnIn(body, chest, this.bend.x * 0.45 + 0.035 * breath * idle, this.twist.x * 0.45 - 0.07 * w2 * st, this.sway.x * 0.4 - 0.04 * w2 * st);
+    // (The head keeps level against the lean and the knock, as heads do; and goes round a turn ahead of the rest.)
+    const leads = still ? 0 : clamp(this.turn * 0.055, -0.34, 0.34) * (1 - 0.6 * this.acting);
+    if (head) turnIn(body, head, -this.bend.x * 0.4 - this.pitch * 0.6 - 0.015 * breath * idle - this.ahead.x * 0.12, 0.09 * Math.sin(this.t * 0.37 + this.seed * 3) * idle + leads + 0.1 * w2 * st, -this.roll * 0.5 + 0.075 * w2 * st);
+
+    // The arms, by their own weight.
+    const free = still ? 0 : (1 - 0.75 * this.acting) * (both ? 0.3 : 1);
+    const wide = Math.min(0.4, Math.abs(this.round.x) * 0.45 + Math.max(0, this.rise.x) * 0.7) * free;
+    const breathes = 0.03 * breath * idle * free;
+    for (const { up, fore, side } of this.arms) {
+      const on = (this.ahead.x + (both ? 0 : side * this.round.x) - side * 0.05 * w1 * st) * free;
+      const aside = this.across.x * free + side * (wide + breathes);
+      // (It hangs, so what turns the trunk forward turns it back.)
+      turnIn(body, up, -on, 0, aside);
+      // (An elbow only goes the one way.)
+      const bent = Math.max(-0.12, (this.after.x + (both ? 0 : side * this.afterRound.x)) * free * 1.1 + 0.45 * wide);
+      turnIn(body, fore, -bent, 0, 0);
+      const f = this.flung[side < 0 ? 0 : 1];
+      f[0] = aside * 0.6;
+      f[1] = clamp(this.rise.x, -0.3, 0.4) * 0.45 * free + breathes * 0.5;
+      f[2] = (on + 0.5 * bent) * 0.55;
+    }
   }
+
+  /** Which leg it's on (+: its left), `late` ago. */
+  private weight(late: number) {
+    const s = Math.sin((this.t - late) * (0.78 + 0.22 * frac(this.seed * 0.71)) + this.seed * 1.7);
+    // (Nothing like as evenly as a pendulum.)
+    const k = s * 2.6 + 0.5 * Math.sin((this.t - late) * 0.43 + this.seed);
+    return k / Math.sqrt(1 + k * k);
+  }
+
+  /** The hips over on to one leg, the feet staying exactly where they are: the legs lean with them, and the knee it's not on
+      bends as that hip drops. (All of it as the hips' own parent has it.) */
+  private settleOn(w: number) {
+    const { hips, body, long } = this;
+    if (!hips || !long || this.legs.length < 2) return;
+    for (const l of this.legs) {
+      l.lay.copy(hips.quaternion).multiply(l.up.quaternion);
+      l.at.copy(l.up.position).applyQuaternion(hips.quaternion).add(hips.position);
+      l.at.add(v1.copy(l.low.position).applyQuaternion(l.lay));
+      l.lay.multiply(l.low.quaternion);
+      l.at.add(v1.copy(l.foot.position).applyQuaternion(l.lay));
+      l.lay.multiply(l.foot.quaternion);
+    }
+    const over = 0.17 * w;
+    inParent(body, hips);
+    hips.position.add(v1.set(Math.sin(over) * long, -(1 - Math.cos(over) + 0.03 * Math.abs(w)) * long, 0).applyQuaternion(q1.invert()));
+    turnIn(body, hips, 0, 0.11 * w, 0.115 * w);
+    for (const { up, low, foot, at, lay } of this.legs) {
+      // To the foot, from where the hip is now; and how far that is the way the leg lies.
+      const to = v1.copy(up.position).applyQuaternion(hips.quaternion).add(hips.position).sub(at).negate();
+      const [thigh, shin] = [low.position, v2.copy(foot.position).applyQuaternion(low.quaternion)];
+      const [a, b] = [thigh.length(), shin.length()];
+      const far = clamp(to.length(), Math.abs(a - b) * 1.02, (a + b) * 0.999);
+      const was = Math.acos(clamp(thigh.dot(shin) / (a * b), -1, 1));
+      const want = Math.acos(clamp((far * far - a * a - b * b) / (2 * a * b), -1, 1));
+      // (The knee bends the way it's bent; or forward, if it isn't.)
+      const axis = v3.crossVectors(thigh, shin);
+      if (was < 0.06) axis.copy(v4.set(1, 0, 0).applyQuaternion(q2.copy(hips.quaternion).multiply(up.quaternion).invert()));
+      low.quaternion.premultiply(q3.setFromAxisAngle(axis.normalize(), want - was));
+      // The whole leg, swung to it.
+      const lies = v2.copy(foot.position).applyQuaternion(low.quaternion).add(thigh).applyQuaternion(q2.copy(hips.quaternion).multiply(up.quaternion)).normalize();
+      q3.setFromUnitVectors(lies, to.normalize());
+      up.quaternion.copy(q1.copy(hips.quaternion).invert().multiply(q3).multiply(q2));
+      // And the foot as flat as it was.
+      foot.quaternion.copy(q1.copy(hips.quaternion).multiply(up.quaternion).multiply(low.quaternion).invert().multiply(lay));
+    }
+  }
+}
+
+/** How the thing a bone hangs from lies, as the body sees it (into q1). */
+function inParent(body: THREE.Object3D, bone: THREE.Object3D) {
+  q1.identity();
+  for (let o = bone.parent; o && o !== body; o = o.parent) q1.premultiply(o.quaternion);
 }
 
 /** Turn a bone by these angles (pitch forward about the body's x, yaw about its y, roll about its z), as the body sees
     them, whatever way the bone itself happens to lie. */
 function turnIn(body: THREE.Object3D, bone: THREE.Object3D, pitch: number, yaw: number, roll: number) {
   if (Math.abs(pitch) + Math.abs(yaw) + Math.abs(roll) < 1e-4) return;
-  // The bone's parent as the body sees it.
-  q1.identity();
-  for (let o = bone.parent; o && o !== body; o = o.parent) q1.premultiply(o.quaternion);
+  inParent(body, bone);
   q2.setFromEuler(e1.set(pitch, yaw, roll, 'YXZ'));
   // parent⁻¹ · turn · parent · local
   bone.quaternion.premultiply(q3.copy(q1).invert().multiply(q2).multiply(q1));

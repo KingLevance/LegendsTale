@@ -788,6 +788,8 @@ const JOGS = 1.9;
 const RUNS = 4.1;
 /** The ways of going forward: from one to another, the legs go on from the same place in the stride. */
 const STRIDES = new Set(['Walking_A', 'Jogging', 'Running_A']);
+/** Those that are stood on two feet, with the weight on one and then the other. */
+const STANDS = new Set(['Idle', 'Unarmed_Idle', '2H_Melee_Idle']);
 const nearer = (k: number, to: number, rate: number, dt: number) => k + (to - k) * (1 - Math.exp(-rate * dt));
 const soft = (k: number) => k * k * (3 - 2 * k);
 /** Whatever's held in the right hand alone, and leaves the left with nothing to do. */
@@ -1407,6 +1409,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     update(dt) {
       poser?.undo();
       rest?.undo();
+      loose.undo();
       upper.busy -= dt;
       lower.busy -= dt;
       if (next && upper.busy <= 0 && !lower.held) {
@@ -1437,7 +1440,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       marching = !!ch.gait;
       tick(dt);
       if (opts.child) head?.scale.setScalar(1.2);
-      loose.update(dt, root, lower.held, upper.busy > 0 || lower.busy > 0);
+      loose.update(dt, root, lower.held, upper.busy > 0 || lower.busy > 0 || !!cutting, STANDS.has(lower.curName) && !afloat, !!kept && !ch.empty && !ONE_HANDED.has(kept));
       if (bowHold) {
         // (Turned upright in the hand as it comes up to shoot, and level again as it's lowered.)
         const up = upper.curName.startsWith('Ranged_Bow') && (upper.busy > 0 || lower.held);
@@ -1636,7 +1639,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       if (ch.stance) into = 0;
       if (shape && into > 0.004) under = toward(dashed, under ?? JOG, shape, soft(into));
       // (Where the cloak's about to have every part of him worked out for itself, once is enough.)
-      if (under) (poser ??= new Poser(root, body)).apply(under, !!cloak && !gun && dt > 0 && (!ch.far || (idleFrames + 1) % 3 === 0));
+      if (under) (poser ??= new Poser(root, body)).apply(under, !!cloak && !gun && dt > 0 && (!ch.far || (idleFrames + 1) % 3 === 0), ch.stance || cutting ? undefined : loose.flung);
       // (On the shoulder: wherever all that has put it.)
       gun?.update(dt, free && !ch.empty);
       if (cloak) {

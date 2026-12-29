@@ -215,8 +215,9 @@ export class Poser {
     }
   }
 
-  /** `follows`: whoever's next will be working out where everything on the figure is, so it needn't be done here. */
-  apply(s: Stance, follows = false) {
+  /** `follows`: whoever's next will be working out where everything on the figure is, so it needn't be done here.
+      `flung`: how far each hand's been carried from where it's put by its own weight (the right, the left; arm's lengths). */
+  apply(s: Stance, follows = false, flung?: [Three, Three]) {
     if (!this.hips || !this.spine || this.legs.length < 2 || this.arms.length < 2) return;
     for (let i = 0; i < this.bones.length; i++) {
       this.kept[i].q.copy(this.bones[i].o.quaternion);
@@ -289,6 +290,7 @@ export class Poser {
       const tucked = Math.min(1, s.back) * (1 - swing) * (l.side > 0 ? 1 : Math.min(1, Math.max(0, -w[2] * 4 - 0.6)) * Math.min(1, Math.max(0, w[0] * 4 + 1)));
       const arm = at(l.top, a).distanceTo(at(l.mid, b)) + b.distanceTo(at(l.end, c));
       this.from(a, w, arm, g);
+      if (flung) g.add(this.from(d.set(0, 0, 0), flung[l.side < 0 ? 0 : 1], arm * (1 - tucked), e));
       // (Behind the back: set against the back itself, that it goes wherever that does. By the way the feet are, the
       // run turned his back away from under it, and he'd his arm in it to the elbow.)
       if (tucked > 0) g.lerp(e.copy(a).addScaledVector(TA, w[0] * arm).addScaledVector(TU, w[1] * arm).addScaledVector(TF, w[2] * arm), tucked);
