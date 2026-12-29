@@ -67,6 +67,7 @@ export const STAIR_PAGES: StairPage[] = [
     body: [
       'The one on the tenth step has a face now. It happened on the day you got your license. A little of your magic came to me that night, like everybody’s does, and I knew it was you.',
       'It’s been you the whole time. I’ve been scared of you for three hundred years, and you’d only just learned how to hit a barrel.',
+      'Rime’s on the step below yours now. If I gave her my place, she’d never stop. That scares me too.',
       'If you’re reading this, you’ve already gone higher than I ever did. Say hello to yourself for me.',
     ],
     sign: 'Anselm, King of Aurelia. My real name’s Emeric.',

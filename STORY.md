@@ -204,6 +204,8 @@ Each time round is how the King told it afterwards. The first is **As It Happene
 
 **His pages** (`src/engine/stairpages.ts`). He never got past the tenth step, so he left his pages at the bottom and the tower took them up. There's one on the first step, one every twenty after that, and the last on the hundredth. The handwriting is always the same, and each is signed by whichever king he was then, in the order of the tombs. They give away, a bit at a time, that he wasn't practicing for the echoes at all: he was practicing for you. Whoever's been a long way up already finds them one to a step.
 
+**His other choice.** He was choosing between you and Speaker Rime, and he was scared of both, for opposite reasons: you might have stopped him, and she never would. So she's on the step before yours from the fifty-ninth on (59, 79 and 99), with the Clans' guards standing in front of her, and his last page says so.
+
 **The ninetieth step** has the last thing he knew that nobody else does (**Subjugate**). He never had to fight most of the people he fought. He looked at them, and that was that. The ones who stayed on their feet are the ones he built the Stair for.
 
 **The hundredth step** is you, the way he dreamed about you: black as the inside of a chimney, fire in the cracks, and all nine of his crowns broken and going round behind you. He never had a word for it. Beat that and the crowns come over to you, one at a time. It's the best shape there is and it's the one that was always yours (**What Scared the King**), and you can go by “Who Scared the King” if you like. Bim asks you to stand a bit further off. Past that there's nothing new up there, only more of it, for whoever wants it.

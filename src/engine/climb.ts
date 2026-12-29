@@ -12,6 +12,9 @@ export const STAIR = 'stair';
 type Figure = Pick<HuntDef, 'name' | 'element' | 'model' | 'as' | 'scale' | 'floats'>;
 export interface StairStep extends HuntDef {
   you?: boolean;
+  /** They look like somebody out of the story, and which time round they're first met on (the second, if not said). */
+  person?: 'rime';
+  from?: number;
   with?: Figure[];
   /** Who the King said they were, once he'd told it a few times: nobody he was scared of was ever only a captain. */
   grand: string;
@@ -90,8 +93,15 @@ export const LEFT_OUT: StairStep[] = [
     again: ['He shot me once. I kept the arrow.', 'You run well. I like that.', 'The apple’s a joke. He didn’t laugh.'] }),
   STEPS[STEPS.length - 1],
 ];
+/** The one he only thought of late: his other choice, on the step before yours from the sixth time round. (You might have
+    stopped him, and she never would: he was scared of both.) */
+export const RIME = on({ name: 'Speaker Rime', grand: 'Everybody’s Speaker', element: 'frost', model: 'necromancer', as: 'boneMage', scale: 1.6, hp: 88, person: 'rime', from: 5, moves: ['marks', 'toll', 'grasp', 'lines'],
+  guards: { name: 'Clan Guard', say: 'Come along, dears. Stand in front of me.', tell: 'The guards take your hits for Rime! Hit hard enough and it goes right through.' },
+  hello: ['He was choosing between the two of us, dear.', 'He was scared of you, because you might stop him. He was scared of me, because I never would.'], half: ['I’m sorry about this, dear. I always am.'], end: ['He always liked you best. Go on, you’re up next.'],
+  again: ['I named all the echoes, dear. Somebody had to.', 'It’s down to the two of us again.', 'You’ll catch a cold up here, dear.'] });
+const LATER = [...LEFT_OUT.slice(0, -2), RIME, LEFT_OUT[LEFT_OUT.length - 1]];
 /** Who's on it that time round. */
-export const castOn = (lap: number) => (lap % 2 ? LEFT_OUT : STEPS);
+export const castOn = (lap: number) => (lap % 2 ? (lap >= RIME.from! ? LATER : LEFT_OUT) : STEPS);
 
 /** Ten times round, and it isn't the same twice: each time it's how the King remembered them later, and he never told it
     the same way or made anybody smaller. (`as`: what that does to whoever's name it is; the second time you meet them, it's their `grand` one. `extra`: how many of the things
@@ -139,6 +149,7 @@ export function stepAt(n: number): StairStep {
   const base = castOn(lap)[i];
   const r = ROUNDS[Math.min(ROUNDS.length - 1, lap)];
   const last = n === SUMMIT;
+  const met = !base.you && lap === (base.from ?? 1);
   // (Whoever's a few steps down comes too: never you, and never the same one twice.)
   const others = [...STEPS, ...LEFT_OUT].filter((s) => !s.you && s.name !== base.name && s.model !== base.model && !base.with?.some((w) => w.model === s.model));
   const friends: Figure[] = Array.from({ length: last ? 0 : r.friends }, (_, k) => others[(i + lap + k * 3) % others.length]).map((s) => ({ name: s.name, element: r.dark ? 'shadow' : s.element, model: s.model, as: s.as, scale: s.scale * 0.85 }));
@@ -146,13 +157,13 @@ export function stepAt(n: number): StairStep {
   const step: StairStep = {
     ...base,
     // (Whoever it is's only just been met: it's their own name. The next time, it's what he'd made of them by then.)
-    name: base.you && lap === 1 ? base.grand : lap === 1 ? base.name : lap < 4 && !base.you ? base.grand : `${base.name} ${r.as}`,
+    name: base.you && lap === 1 ? base.grand : met ? base.name : lap < 4 && !base.you ? base.grand : `${base.name} ${r.as}`,
     scale: Math.round(base.scale * size * 100) / 100,
     element: r.dark ? 'shadow' : base.element,
     moves: [...base.moves, ...learnt(i + lap).filter((m) => !base.moves.includes(m))].slice(0, base.moves.length + r.extra),
     ...((base.with || friends.length) && { with: [...(base.with ?? []), ...friends].slice(0, 2) }),
     ...(r.guards && !base.guards && { guards: last ? { ...GUARDS, name: 'Broken Crown', say: 'He gave me all of these. Get up.', tell: 'The crowns take your hits! Hit hard enough and it goes right through.' } : GUARDS }),
-    hello: last ? ['This is the one he couldn’t sleep after.', 'He didn’t dream about you as you are. He dreamed about this.'] : lap === 1 && !base.you ? base.hello : [base.again[((lap >> 1) + (base.you ? lap : 0)) % base.again.length]],
+    hello: last ? ['This is the one he couldn’t sleep after.', 'He didn’t dream about you as you are. He dreamed about this.'] : met ? base.hello : [base.again[((lap >> 1) + (base.you ? lap : 0)) % base.again.length]],
     ...(last && { half: ['You’re not scared? He was.'], end: ['Then you’d better have it. It was always you.'] }),
   };
   made.set(n, step);

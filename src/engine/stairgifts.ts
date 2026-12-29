@@ -64,6 +64,11 @@ export const TITLES: Record<TitleId, { after: string; line: string }> = {
   nearly: { after: 'Who Is Nearly There', line: 'Three more. Don’t look down.' },
   scared: { after: 'Who Scared the King', line: 'It’s true, too.' },
 };
+/** What they go by, on a line of its own (null: nothing yet). */
+export const goesBy = (hero: Pick<Hero, 'appearance'>) => {
+  const after = hero.appearance?.title && TITLES[hero.appearance.title]?.after;
+  return after ? after[0].toUpperCase() + after.slice(1) : null;
+};
 /** A name, and what they go by. */
 export const titled = (hero: Pick<Hero, 'name' | 'appearance'>) => (hero.appearance?.title && TITLES[hero.appearance.title] ? `${hero.name} ${TITLES[hero.appearance.title].after}` : hero.name);
 

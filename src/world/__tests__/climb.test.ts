@@ -1,6 +1,6 @@
 /* The King's Stair: who's on it, what it gives you, and going up it. */
 import { describe, expect, it } from '@jest/globals';
-import { BOONS, type BoonId, dealt, offerOf, owedAt, payFor, PICKS, ROUNDS, castOn, lapOf, LEFT_OUT, startFrom, STAIR, stepAt, STEPS, SUMMIT, TOP_GOLD, upAgain } from '../../engine/climb';
+import { RIME, BOONS, type BoonId, dealt, offerOf, owedAt, payFor, PICKS, ROUNDS, castOn, lapOf, LEFT_OUT, startFrom, STAIR, stepAt, STEPS, SUMMIT, TOP_GOLD, upAgain } from '../../engine/climb';
 import { STAIRS } from '../../engine/content';
 import { boardTabs } from '../../engine/board';
 import { battleStats, contractLock, newGame, reduce } from '../../engine/game';
@@ -253,8 +253,8 @@ describe('the King’s Stair', () => {
       const [was, now] = [castOn(lapOf(n))[(n - 1) % STEPS.length], stepAt(n)];
       expect(now.scale).toBeGreaterThan(was.scale);
       expect(now.scale).toBeLessThanOrEqual(3.6);
-      // (Those he left out are only just being met, the second time round.)
-      if (lapOf(n) > 1 || now.you) expect(now.hello).not.toEqual(was.hello);
+      // (Those he left out are only just being met, the second time round; and Rime, the sixth.)
+      if (lapOf(n) > (was.from ?? 1) || now.you) expect(now.hello).not.toEqual(was.hello);
       // (Something besides their size: more of what they do, or somebody with them, or a guard to call.)
       expect([n, now.moves.length > was.moves.length || (now.with?.length ?? 0) > (was.with?.length ?? 0) || !!now.guards !== !!was.guards || !!was.with || now.name.includes('Friend')]).toEqual([n, true]);
       for (const w of now.with ?? []) expect(w.name).not.toBe('You');
@@ -268,6 +268,10 @@ describe('the King’s Stair', () => {
     for (const s of [...STEPS, ...LEFT_OUT]) expect([s.name, ...s.hello, ...(s.half ?? []), ...(s.end ?? [])].join(' ')).not.toMatch(/one step left|last step|the top/);
     expect(names.filter((n) => / Again$/.test(n))).toEqual([]);
     expect([stepAt(100).name, stepAt(100).you, stepAt(100).guards?.name]).toEqual(['You at Last', true, 'Broken Crown']);
+    // (His other choice comes right before you, once he's thought of her; says who she is the first time; and is seen as herself.)
+    expect(Array.from({ length: SUMMIT }, (_, i) => i + 1).filter((n) => stepAt(n).person)).toEqual([59, 79, 99]);
+    expect([stepAt(59).name, stepAt(59).hello, stepAt(60).you]).toEqual(['Speaker Rime', RIME.hello, true]);
+    expect(new Set([59, 79, 99].map((n) => stepAt(n).hello.join())).size).toBe(3);
     // (And past that it just goes on.)
     expect(stepAt(131).name).toBe(stepAt(91).name);
   });

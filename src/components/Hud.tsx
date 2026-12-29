@@ -12,7 +12,7 @@ import { trackedGoal } from '../engine/goal';
 import { MAGIC } from '../engine/schools';
 import { letterFor, storyOf, towerOpen } from '../engine/story';
 import { outfitSeen, rankOf, RESONANCE_NAME, RESONANCE_POWER, topLevel, xpToNext } from '../engine/game';
-import { titled } from '../engine/stairgifts';
+import { goesBy } from '../engine/stairgifts';
 import type { Action, ContractDef, Element, GameState, Hero, SpellId } from '../engine/types';
 import { usePadKind } from '../pad/usePad';
 import { Glow } from '../ui/Glow';
@@ -123,6 +123,9 @@ export function HubHud({ state, dispatch, hud, onTalk, onMenu, onWardrobe, onNot
   const { hero } = state;
   const rank = rankOf(hero.renown);
   const next = RANKS[rank + 1];
+  const called = goesBy(hero);
+  const renown = hero.renown.toLocaleString('en-US');
+  const gold = <Amount of="coin" size={16} text={{ fontSize: 13.5 }}>{hero.gold.toLocaleString('en-US')}</Amount>;
   const packing = trackedGoal(hero)?.who === 'bag' && bagDue(hero).length > 0;
   const pad = usePadKind();
   // (A pet's nearly always by you, so it's a slip in the corner, with the quest, and not a sign.)
@@ -136,12 +139,16 @@ export function HubHud({ state, dispatch, hud, onTalk, onMenu, onWardrobe, onNot
             <Face hero={hero} size={58} />
           </View>
           <Plate inner={styles.youIn}>
-            <Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{titled(hero)}</Text>
-            <View style={styles.youTop}>
-              <Text style={styles.rank} numberOfLines={1}>{RANKS[rank].name}{topLevel(hero) ? ' · highest level' : ''}</Text>
-              <Amount of="coin" size={16} text={{ fontSize: 13.5 }}>{hero.gold.toLocaleString('en-US')}</Amount>
+            {/* (What they go by has a line to itself: the gold goes up by the name for it, and the rank on to the bar.) */}
+            <View style={styles.youName}>
+              <Text style={[styles.name, { flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={called ? 0.65 : 0.8}>{hero.name}</Text>
+              {called ? gold : null}
             </View>
-            <Bar of="gold" value={hero.renown - RANKS[rank].renown} max={next ? next.renown - RANKS[rank].renown : 1} height={14} label={next ? `${hero.renown.toLocaleString('en-US')} / ${next.renown.toLocaleString('en-US')} to ${next.name}` : `Renown ${hero.renown.toLocaleString('en-US')}`} />
+            <View style={styles.youTop}>
+              <Text style={styles.rank} numberOfLines={1}>{called ?? `${RANKS[rank].name}${topLevel(hero) ? ' · highest level' : ''}`}</Text>
+              {called ? null : gold}
+            </View>
+            <Bar of="gold" value={hero.renown - RANKS[rank].renown} max={next ? next.renown - RANKS[rank].renown : 1} height={14} label={called ? `${RANKS[rank].name} · ${next ? `${renown} / ${next.renown.toLocaleString('en-US')}` : `Renown ${renown}`}` : next ? `${renown} / ${next.renown.toLocaleString('en-US')} to ${next.name}` : `Renown ${renown}`} />
             <Bar of="xp" value={topLevel(hero) ? 1 : hero.xp} max={topLevel(hero) ? 1 : xpToNext(hero.level)} height={8} />
           </Plate>
         </View>
@@ -455,6 +462,7 @@ const styles = StyleSheet.create({
   you: { flexDirection: 'row', alignItems: 'center', width: 248 },
   youFace: { zIndex: 1, marginRight: -17 },
   youIn: { width: 200, paddingLeft: 21, paddingRight: 7, paddingVertical: 4, gap: 2 },
+  youName: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   youTop: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: -2 },
   level: { position: 'absolute', left: -3, bottom: 0, width: 25, height: 26.5, alignItems: 'center', justifyContent: 'center' },
   levelText: { ...shade, fontFamily: fonts.title, fontSize: 11.5, lineHeight: 15, color: '#ffffff', marginBottom: 2, textShadowRadius: 1 },

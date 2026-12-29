@@ -2081,7 +2081,7 @@ export class WorldScene {
     this.readied = n;
     this.waited = 0;
     void preloadModels(stairModels(n + 1, 3), undefined, true);
-    for (const f of [...(def.you ? [] : [def]), ...(def.with ?? [])]) {
+    for (const f of [...(def.you || def.person ? [] : [def]), ...(def.with ?? [])]) {
       const key = `${f.model}:${f.as}:${f.scale}`;
       if (!this.spare.get(key)?.length) this.spare.set(key, [this.buildView('boss', 1, f.scale, 7, false, undefined, false, f)]);
     }
@@ -2167,7 +2167,7 @@ export class WorldScene {
   private buildView(kind: UnitKind, side: Team, scale: number, seed: number, sworn = false, rook?: RookLook, warden = false, figure: Unit['figure'] = kind === 'boss' ? this.contract?.hunt : undefined): UnitView {
     const monster = kind === 'fiend' || kind === 'spitter' || kind === 'boss';
     const team = '#' + this.teamColors[side].getHexString();
-    const body = rook ? this.makeBody('mage', 'child' in rook || 'starlit' in rook ? ({ ...rook, scale } as Parameters<typeof makeCharacter>[1]) : rook, () => soldierRig(this.geo, kind, rook.dye, seed)) : this.makeBody(figure?.as ?? CHARACTER_OF[kind], { dye: sworn ? '#f2c14e' : warden ? '#f1e8d6' : (figure?.dye ?? (monster ? undefined : team)), staff: figure?.holds, floats: figure?.floats, scale, seed: seed * 0.618, outfit: (sworn || (warden && kind !== 'mage')) && modelNow('paladin') ? 'paladin' : (figure?.model ?? this.modelOf(kind, side)) }, () =>
+    const body = rook ? this.makeBody('mage', 'child' in rook || 'starlit' in rook || (rook === RIME_LOOK && kind === 'boss') ? ({ ...rook, scale } as Parameters<typeof makeCharacter>[1]) : rook, () => soldierRig(this.geo, kind, rook.dye, seed)) : this.makeBody(figure?.as ?? CHARACTER_OF[kind], { dye: sworn ? '#f2c14e' : warden ? '#f1e8d6' : (figure?.dye ?? (monster ? undefined : team)), staff: figure?.holds, floats: figure?.floats, scale, seed: seed * 0.618, outfit: (sworn || (warden && kind !== 'mage')) && modelNow('paladin') ? 'paladin' : (figure?.model ?? this.modelOf(kind, side)) }, () =>
       monster ? monsterRig(this.geo, kind) : soldierRig(this.geo, kind, team, seed),
     );
     if (body.rig) body.root.scale.setScalar(scale);
@@ -4368,7 +4368,7 @@ export class WorldScene {
       v.volts = Math.min(1, Math.max(0, (v.volts ?? 0) + (u.shocked && !v.floored ? dt * 14 : -dt * 5)));
       v.knelt = Math.min(1, Math.max(0, (v.knelt ?? 0) + (u.tends ? 1 : u.rook?.kneel ? dt : u.cowed ? dt * 3 : -dt) / 0.9));
       const pour = u.rook?.pour;
-      const arms: WeaponKind = u.look === 'you' ? this.weapon : u.rook?.king ? 'sword' : u.rook?.arb ? 'staff' : 'spear';
+      const arms: WeaponKind = u.look === 'you' ? this.weapon : u.rook?.king ? 'sword' : u.rook?.arb || u.look === 'rime' ? 'staff' : 'spear';
       const grip = pour ? holdOf(arms, u.look === 'you' ? this.staffId : undefined) : 'palms';
       if (pour) {
         v.poured ??= { k: 1, s: blank(), off: blank() };

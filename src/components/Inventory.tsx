@@ -20,7 +20,7 @@ import { usePadKind } from '../pad/usePad';
 import { PET_ELEMENT, PET_AGES, PET_KINDS, petAge, type PetKind, PETS, petsOf } from '../engine/pets';
 import { giver, questFor, QUESTS, STORIED } from '../engine/quests';
 import { gearRarity, inFormOf, inOrder, type Rarity, rarityOf, type SpellOrder } from '../engine/rarity';
-import { forgedAt, isForged, stepOf, titled, TITLES, titlesOf, TRAILS, trailsOf } from '../engine/stairgifts';
+import { forgedAt, goesBy, isForged, stepOf, TITLES, titlesOf, TRAILS, trailsOf } from '../engine/stairgifts';
 import { MAGIC } from '../engine/schools';
 import { storyOf } from '../engine/story';
 import type { Action, Appearance, Element, GameState, OutfitDef, OutfitId, SpellId, StaffDef, StaffId, WeaponKind } from '../engine/types';
@@ -316,8 +316,8 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
     <View style={[styles.panel, { width: wide, top: insets.top + 8, bottom: insets.bottom + 8, right: insets.right + 10 }]} {...{ dataSet: { panel: '1' } }}>
       <Book
         style={{ flex: 1 }}
-        title={titled(hero)}
-        subtitle={`${RANKS[rankOf(hero.renown)].name} · level ${hero.level}${topLevel(hero) ? ' (max)' : ''}${small ? ` · ${hero.gold.toLocaleString('en-US')}g` : ''}`}
+        title={hero.name}
+        subtitle={`${goesBy(hero) ?? RANKS[rankOf(hero.renown)].name} · level ${hero.level}${topLevel(hero) ? ' (max)' : ''}${small ? ` · ${hero.gold.toLocaleString('en-US')}g` : ''}`}
         tabs={<Tabs of={tabs} on={tab} onPick={show} />}
         head={
           <>

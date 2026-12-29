@@ -20,7 +20,7 @@ import { OUTFIT_ICON, SPELL_ICON } from '../ui/icons';
 import { LoadingScreen } from '../ui/LoadingScreen';
 import { Art, Book, Button, page } from '../ui/kit';
 import { colors, deep, deeper, fonts, grad, INK, onPaper, paper, shade, type } from '../ui/theme';
-import { isForged, titled } from '../engine/stairgifts';
+import { goesBy, isForged } from '../engine/stairgifts';
 import { GameCanvas } from '../world/GameCanvas';
 import type { Look } from '../world/scene';
 import { ShowcaseRuntime } from '../world/showcase';
@@ -161,8 +161,9 @@ function Title({ held, onLoad, onOpen }: { held: boolean; onLoad: (k: number, no
                 <View style={{ flex: 1 }}>
                   <Text style={page.over}>WELCOME BACK</Text>
                   <Text style={styles.heroName} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
-                    {titled(hero)}
+                    {hero.name}
                   </Text>
+                  {goesBy(hero) && <Text style={styles.heroTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{goesBy(hero)}</Text>}
                   <Text style={[styles.heroRank, { color: onPaper(SCHOOLS[hero.school].color) }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
                     {RANKS[rankOf(hero.renown)].name} of the {SCHOOLS[hero.school].name}
                   </Text>
@@ -371,6 +372,7 @@ const styles = StyleSheet.create({
   schoolName: { ...type.name, fontSize: 14.5, lineHeight: 17, textAlign: 'center' },
   welcome: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   heroName: { fontFamily: fonts.title, color: paper.head, fontSize: 28, lineHeight: 33 },
+  heroTitle: { fontFamily: fonts.heavy, fontSize: 13.5, lineHeight: 17, color: paper.gold },
   heroRank: { ...type.name, fontSize: 14, lineHeight: 18 },
   stats: { flexDirection: 'row', gap: 6 },
   stat: { flex: 1, backgroundColor: 'rgba(255,250,232,0.86)', borderWidth: 1.5, borderColor: paper.edge, borderRadius: 10, paddingVertical: 4, paddingHorizontal: 3, alignItems: 'center' },
