@@ -398,10 +398,10 @@ export const VENN_FOUND: Record<'free' | 'sit' | 'told', string> = {
 };
 /** Venn, once you've opened it, till you've been up the Stair. */
 export const VENN_STAIR: Record<'free' | 'told' | 'sit', string> = {
-  free: 'A secret portal, all this time, right under our feet! I’ve put the King’s Stair at the top of the Contracts, so you don’t have to go down there every time.',
+  free: 'A secret portal, all this time, right under our feet! I’ve given the King’s Stair a page of its own on the board, so you don’t have to go down there every time.',
   // (To whoever's heard about it from Pell.)
-  told: 'So that’s why Pell’s feather pointed up! I’ve put the King’s Stair at the top of the Contracts, so you don’t have to go down to the cellar every time.',
-  sit: 'There’s a new one at the top of the Contracts. The King’s Stair. I’m sure I’d remember if I’d put it there.',
+  told: 'So that’s why Pell’s feather pointed up! I’ve given the King’s Stair a page of its own on the board, so you don’t have to go down to the cellar every time.',
+  sit: 'There’s a new page on the board. It’s called the King’s Stair. I’m sure I’d remember if I’d put it there.',
 };
 /** Venn, the rest of the time. */
 export const VENN_AFTER_ALL: Record<'free' | 'sit', string[]> = {

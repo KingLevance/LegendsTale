@@ -2,7 +2,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { BOONS, type BoonId, dealt, offerOf, owedAt, payFor, PICKS, ROUNDS, castOn, lapOf, LEFT_OUT, startFrom, STAIR, stepAt, STEPS, SUMMIT, TOP_GOLD, upAgain } from '../../engine/climb';
 import { STAIRS } from '../../engine/content';
-import { openContracts } from '../../engine/board';
+import { boardTabs } from '../../engine/board';
 import { battleStats, contractLock, newGame, reduce } from '../../engine/game';
 import type { GameState, Hero } from '../../engine/types';
 import { parOf, through } from '../../engine/levels';
@@ -37,9 +37,9 @@ describe('the King’s Stair', () => {
   it('isn’t there till it’s all over, and then it’s the first thing on the board', () => {
     const before = { ...hero(), story: undefined } as Hero;
     expect(contractLock(before, STAIRS)).toBeTruthy();
-    expect(openContracts(before)).not.toContain(STAIRS);
+    expect(boardTabs(before)).not.toContain('stair');
     expect(contractLock(hero(), STAIRS)).toBeNull();
-    expect(openContracts(hero())[0]).toBe(STAIRS);
+    expect(boardTabs(hero())).toContain('stair');
   });
 
   it('goes on from where you left off, if the game was shut half way', () => {

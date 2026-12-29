@@ -1,7 +1,7 @@
 /* The weapons nobody sells: every one has a quest, and every quest can be got to the end of. */
 import { describe, expect, it } from '@jest/globals';
 import { epilogue } from '../after';
-import { boardTab, openContracts } from '../board';
+import { boardTab, boardTabs, openContracts } from '../board';
 import { CONTRACT_BY_ID, HUNTS, OUTFITS, STAFFS } from '../content';
 import { battleStats, contractLock, newGame, rankOf, reduce } from '../game';
 import { following, trackedGoal } from '../goal';
@@ -172,8 +172,10 @@ describe('after the story', () => {
     const all = Object.fromEntries(QUEST_LIST.filter((q) => !q.pet).map((q) => [q.id, q.steps.length]));
     const first = trackedGoal(done())!;
     expect([first.title, first.who, first.side]).toEqual(['The King’s Stair', 'arbiter', undefined]);
-    expect(boardTab(done())).toBe('contracts');
-    expect(openContracts(done())[0].id).toBe('stair');
+    // (On a page of its own, and not in among the contracts.)
+    expect(boardTab(done())).toBe('stair');
+    expect(boardTabs(done())).toContain('stair');
+    expect(openContracts(done()).map((c) => c.id)).not.toContain('stair');
     expect(vennSays(done())).toContain('King’s Stair');
     const next = trackedGoal(done({ stair: 1, quests: all }))!;
     expect([next.title, next.who, next.side]).toEqual(['Strange Animals', 'fire', undefined]);

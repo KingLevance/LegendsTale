@@ -2,18 +2,17 @@
    contract. */
 import React, { memo, useEffect, useEffectEvent, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Press as Pressable, Scroll as ScrollView, Shown } from '../ui/Press';
-import { CONTRACT_BY_ID, EXAM, FREE_GEAR, NATIONS, OUTFITS, RANKS, SPELLS, spellWords, STAFFS, STAIRS, STIPEND } from '../engine/content';
-import { atLevel, rungsOf } from '../engine/harder';
+import { Press as Pressable, Scroll as ScrollView } from '../ui/Press';
+import { CONTRACT_BY_ID, FREE_GEAR, NATIONS, OUTFITS, RANKS, SPELLS, spellWords, STAFFS, STIPEND } from '../engine/content';
 import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, PICKING, STAMP, SUMMONS, WHOLE } from '../engine/after';
-import { clueOn, boardTab, type BoardTab, nextUp, oldHunts, openContracts, storyContracts } from '../engine/board';
-import { type BoonId, BOONS, payFor, STAIR, startFrom, SUMMIT, TOP_GOLD, upAgain } from '../engine/climb';
+import { boardTab, type BoardTab, boardTabs } from '../engine/board';
+import { type BoonId, BOONS, payFor, SUMMIT, TOP_GOLD } from '../engine/climb';
 import { gearRarity, inFormOf, rarityOf } from '../engine/rarity';
 import { STAIR_PAGES } from '../engine/stairpages';
 import { BREAKING, CELLAR_NOTE, RULES, SO_THATS } from '../engine/cellar';
-import { isForged, perksOf, powerOf } from '../engine/stairgifts';
+import { isForged, owedGifts, powerOf } from '../engine/stairgifts';
 import { trackedGoal } from '../engine/goal';
-import { battleStats, contractLock, rankGift, rankOf, resonanceNote, spellLock, topLevel } from '../engine/game';
+import { battleStats, rankGift, rankOf, resonanceNote, spellLock, topLevel } from '../engine/game';
 import { GRADE_COLOR, GRADE_WORD } from '../engine/grade';
 import { bimSays, lessonFor } from '../engine/forms';
 import { canEnchant, enchantCost, enchanted, enchantOf, type Essence, formOf } from '../engine/enchant';
@@ -24,9 +23,9 @@ import { ELEMENTS, MAGIC } from '../engine/schools';
 import { type Adviser, AFTER_HER, ASK, HEIR, PLAN, SUSPECTS } from '../engine/heir';
 import { PERMISSION, selwynSays, TOWER, type TowerLine, WAR } from '../engine/tower';
 import { deskNote, HOSTED, hostSays } from '../engine/lodge';
-import { FOUND, HAND, MATCHED, NIGHT_IDS, nightKind, pagesFor, RECORDS, STONES } from '../engine/records';
+import { FOUND, HAND, MATCHED, pagesFor, STONES } from '../engine/records';
 import { playSfx } from '../audio/sound';
-import { CAUSED, CHOICE, choosing, LANTERN_ID, CLUES, climbing, type Clue, comparing, GATE, gateReady, NOTES, type Path, picking, plazaTalk, REVEAL, RISING, type Said, type Voice, SALLOW, sallowScroll, sallowWaiting, SETTLED_GOLD, storyGoal, storyOf, SUNDERING, heirWaiting, vennHas, vennSays, vennWaiting } from '../engine/story';
+import { CAUSED, CHOICE, choosing, CLUES, climbing, type Clue, comparing, NOTES, type Path, picking, plazaTalk, REVEAL, RISING, type Said, type Voice, SALLOW, sallowScroll, sallowWaiting, SETTLED_GOLD, storyOf, heirWaiting, vennHas, vennSays, vennWaiting } from '../engine/story';
 import type { Action, ContractDef, Element, GameState, Hero, OutfitId, Payout, SpellDef, StaffId, StairRun } from '../engine/types';
 import { Icon, Signed } from '../ui/Icon';
 import { formArt, SPELL_ICON, stationIcon, weaponArt } from '../ui/icons';
@@ -36,13 +35,14 @@ import { whoAt, type Station } from '../world/arena';
 import type { ClimbView } from '../world/climb';
 import { SPEAKER } from '../world/exam';
 import { Card } from './Card';
-import { FoeMarks, Mark } from './Elements';
+import { Mark } from './Elements';
 import { type Filter, Filters, passes } from './Filters';
 import { outfitDetail } from './Inventory';
-import { GiftStrip, gotHere, Ladder, LadderPages, nextGiftLine, pageFor, StepGift, Summit, WonGifts } from './Stair';
+import { gotHere, Ladder, LadderPages, nextGiftLine, pageFor, StepGift, Summit, WonGifts } from './Stair';
 import { PetsPage, SnackRow } from './Pets';
 import { petsOf, snackWords } from '../engine/pets';
-import { LessonTalk, MainQuest, QuestNews, QuestTalk, SideQuests } from './Quests';
+import { type Accept, AgainPage, ContractsPage, QuestsPage, StairPage, StoryPage } from './Board';
+import { LessonTalk, QuestNews, QuestTalk } from './Quests';
 import { KNACKS } from '../engine/knacks';
 import { KnackLine } from './KnackLine';
 import { pill, SoundSwitches } from './SoundSwitches';
@@ -53,11 +53,11 @@ export const Btn = ({ label, onPress, kind = 'plain', disabled, size }: { label:
 const sideLabel = (hero: Hero) => `Side quests${underWay(hero).length ? ` (${underWay(hero).length})` : ''}`;
 
 /** A window: a book lying open. (`page`: which is showing, for it to begin at the top of.) */
-function Window({ title, icon, subtitle, right, tabs, page, onClose, children }: { title: string; icon?: string; subtitle: string; right?: React.ReactNode; tabs?: React.ReactNode; page?: string; onClose: () => void; children: React.ReactNode }) {
+function Window({ title, icon, subtitle, right, tabs, page, flat, onClose, children }: { /** It does its own scrolling. */ flat?: boolean; title: string; icon?: string; subtitle: string; right?: React.ReactNode; tabs?: React.ReactNode; page?: string; onClose: () => void; children: React.ReactNode }) {
   return (
     <Scrim style={{ alignItems: 'center' }}>
       <Book title={title} icon={icon} subtitle={subtitle} tabs={tabs} onClose={onClose} style={styles.window} head={right}>
-        <ScrollView key={page} contentContainerStyle={leaf.roll}>{children}</ScrollView>
+        {flat ? children : <ScrollView key={page} contentContainerStyle={leaf.roll}>{children}</ScrollView>}
       </Book>
     </Scrim>
   );
@@ -334,56 +334,15 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
   }
 
   if (ladder) return <LadderWindow hero={hero} onClose={() => setLadder(false)} />;
-  const story = storyOf(hero);
-  // (Nobody's at war any more. The armies still turn out for a mage who wants the practice, though.)
-  const peace = (story.settled && story.choice === 'overthrow') || free(story.ending);
-  const list = (cs: ContractDef[]) => cs.map((c) => <ContractRow key={c.id} hero={hero} c={c} peace={peace} onAccept={onAccept} />);
-  const again = oldHunts(hero);
-  const up = nextUp(hero);
-  const exam = (
-    <Row icon="exam" name={EXAM.name} detail={hero.licensed === false ? 'Required before any contract' : 'You hold a license · sit it again for practice'} description={EXAM.description}>
-      <Btn label={hero.licensed === false ? 'Begin' : 'Practice'} kind={hero.licensed === false ? 'primary' : 'plain'} onPress={onExam} />
-    </Row>
-  );
-  const pages: { id: BoardTab; label: string }[] = [
-    { id: 'main', label: 'Main quest' },
-    { id: 'side', label: sideLabel(hero) },
-    { id: 'contracts', label: 'Contracts' },
-  ];
+  const labels: Record<BoardTab, string> = { main: 'Story', contracts: 'Contracts', side: sideLabel(hero), stair: `King’s Stair${owedGifts(hero).length ? ' !' : ''}`, again: 'Play again' };
+  const pages = boardTabs(hero).map((id) => ({ id, label: labels[id] }));
   return (
-    <Window title={title} icon={badge} subtitle={`${station.away ? 'A note from Venn' : station.keeper}: “${vennSays(hero, station.away)}”`} right={<Amount of="fame" size={22} text={{ fontSize: 14 }}>{`${RANKS[rankOf(hero.renown)].name} · ${hero.renown}`}</Amount>} tabs={<Tabs of={pages} on={page} onPick={setPage} />} page={page} onClose={onClose}>
-      {page === 'main' && (
-        <>
-          <MainQuest hero={hero} dispatch={dispatch} onJobs={() => setPage('contracts')} />
-          {hero.licensed === false && exam}
-          {list(storyContracts(hero))}
-        </>
-      )}
-      {page === 'side' && (
-        <>
-          <SideQuests hero={hero} dispatch={dispatch} onAccept={onAccept} />
-          {again.length > 0 && <Text style={[leaf.soft, { marginTop: 6 }]}>Hunts you’ve finished, if you’d like another go:</Text>}
-          {list(again)}
-        </>
-      )}
-      {page === 'contracts' && (
-        <>
-          <Text style={leaf.soft}>{peace ? 'Nobody’s at war just now. The old fronts are still up for practice: both armies turn out with blunted swords, and there’s a lunch afterwards.' : 'Paid work for any mage with a license. Win a job and the next one opens under it. You can take the old ones again, for gold and renown. Renown raises your rank, and a higher rank can buy and learn more.'}</Text>
-          {openContracts(hero).map((c) => (
-            <React.Fragment key={c.id}>
-              <Shown on={c === up} after={0.3}>
-                <ContractRow hero={hero} c={c} next={c === up} peace={peace} onAccept={onAccept} />
-              </Shown>
-              {c.id === STAIR && (
-                <GiftStrip hero={hero} take={<Btn label="Take them" kind="primary" onPress={() => (playSfx('victory'), dispatch({ type: 'claimStair' }))} />}>
-                  <Btn label="See all the rewards" onPress={() => setLadder(true)} />
-                </GiftStrip>
-              )}
-            </React.Fragment>
-          ))}
-          {hero.licensed !== false && exam}
-        </>
-      )}
+    <Window flat title={title} icon={badge} subtitle={`${station.away ? 'A note from Venn' : station.keeper}: “${vennSays(hero, station.away)}”`} right={<Amount of="fame" size={22} text={{ fontSize: 14 }}>{`${RANKS[rankOf(hero.renown)].name} · ${hero.renown}`}</Amount>} tabs={<Tabs of={pages} on={page} onPick={setPage} />} onClose={onClose}>
+      {page === 'main' && <StoryPage hero={hero} dispatch={dispatch} onAccept={onAccept} onJobs={() => setPage('contracts')} onExam={onExam} />}
+      {page === 'contracts' && <ContractsPage hero={hero} onAccept={onAccept} />}
+      {page === 'side' && <QuestsPage hero={hero} dispatch={dispatch} onAccept={onAccept} onWay={onClose} />}
+      {page === 'stair' && <StairPage hero={hero} onAccept={onAccept} onTake={() => (playSfx('victory'), dispatch({ type: 'claimStair' }))} onLadder={() => setLadder(true)} />}
+      {page === 'again' && <AgainPage hero={hero} onAccept={onAccept} onExam={onExam} />}
     </Window>
   );
 }
@@ -395,55 +354,6 @@ function LadderWindow({ hero, onClose }: { hero: Hero; onClose: () => void }) {
     <Window title="The King’s Stair" icon="kingsmark" subtitle="Win a step and what’s on it is yours to keep, even if you fall on the next one. Every fifth step you win is one you can start from." tabs={<LadderPages hero={hero} page={page} onPick={setPage} />} page={`${page}`} onClose={onClose}>
       <Ladder hero={hero} page={page} />
     </Window>
-  );
-}
-
-type Accept = (c: ContractDef, other?: boolean, from?: number, run?: StairRun, level?: number) => void;
-/** One contract on the board. */
-function ContractRow({ hero, c: posted, next = false, peace, onAccept }: { hero: Hero; c: ContractDef; next?: boolean; peace: boolean; onAccept: (c: ContractDef, other?: boolean, from?: number, run?: StairRun, level?: number) => void }) {
-  const story = storyOf(hero);
-  // (At its own level, or one of the harder ones once it's been won: see harder.ts.)
-  const rungs = rungsOf(hero, posted.id);
-  const [level, setLevel] = useState<number>();
-  const c = atLevel(posted, level);
-  const picked = !story.helped && jobOf(story.choice, story.pick);
-  const lock = contractLock(hero, c);
-  const clue = clueOn(hero, c);
-  const wins = hero.completed[c.id] ?? 0;
-  const best = hero.grades?.[c.id];
-  const night = NIGHT_IDS.includes(c.id);
-  const stair = c.id === STAIR;
-  const { run, rest } = stair ? hero : {};
-  const top = Math.max(hero.stair ?? 0, rest?.to ?? 0, run?.to ?? 0);
-  // (From the highest that's kept, with what they had there. Before any were kept, it's with things dealt out for it.)
-  const from = Math.max(perksOf(hero).key ? (hero.stair ?? 0) + 1 : startFrom(hero.stair ?? 0), (rest?.to ?? 0) + 1);
-  const kept = rest && rest.to + 1 >= from ? upAgain(rest) : undefined;
-  const who = c.from ?? (c.enemy ? `${NATIONS[c.employer].name} vs ${NATIONS[c.enemy].name}` : `For the ${NATIONS[c.employer].name}`);
-  return (
-    <Row
-      active={next || c.id === storyGoal(hero)?.contract}
-      icon={(c.hunt && !night) || stair ? 'hunt' : c.id === LANTERN_ID || c.id === RECORDS ? 'lantern' : c.kind === 'front' ? 'front' : 'raid'}
-      name={stair || c.id === LANTERN_ID || c.id === RECORDS ? c.name : `${c.name} · Level ${c.level}`}
-      detail={stair ? `One after another, on your own · ${top ? `best: step ${top}` : 'nobody’s tried it yet'}` : night ? nightKind(c.id, storyOf(hero).choice) : c.id === LANTERN_ID ? 'Nobody’s hired you for this one · no fighting' : `${c.hunt ? 'Hunt, on your own' : c.kind === 'front' ? (peace ? 'War game' : 'Army front') : 'Raid'} · ${who} · ${c.pay ? `${c.pay}g` : 'no fee'} · ${c.renown} renown${wins ? ` · won ×${wins}` : ''}${best ? ` · best grade ${best}` : ''}${c.id === GATE && gateReady(hero) ? ' · Perrin’s waiting for you there' : ''}`}
-      foes={
-        <>
-          <FoeMarks c={c} />
-          {clue && !lock && <Text style={[leaf.soft, { fontFamily: fonts.heavy, color: clue.todo ? paper.gold : paper.good }]}>{clue.text}</Text>}
-          {!stair && !lock && c.level > hero.level + 4 && <Text style={[leaf.soft, { fontFamily: fonts.heavy, color: paper.gold }]}>{`You’re level ${hero.level}. Everybody here is level ${c.level}, so this will hurt.`}</Text>}
-          {rungs.length > 0 && !lock && (
-            <View style={styles.rungs}>
-              {[undefined, ...rungs].map((l) => <Btn key={l ?? 0} label={`${l === undefined ? 'Level ' : ''}${l ?? posted.level}${l && l <= (hero.harder?.[c.id] ?? 0) ? ' ✓' : ''}`} kind={l === level ? 'on' : 'plain'} size={30} onPress={() => setLevel(l)} />)}
-            </View>
-          )}
-        </>
-      }
-      description={picked && c.id === picked.id ? picked.means : c.id !== SUNDERING || !story.revealed ? c.description : story.settled ? CHOICE[story.choice!].settled.text : story.caused ? CHOICE[story.choice!].posted : 'This went up this morning, for a war nobody’s started yet. You’ve seen the other copy.'}
-    >
-      {c.id === SUNDERING && story.settled && <Btn label="The other road" onPress={() => onAccept(c, true, undefined, undefined, level)} />}
-      {lock ? <Signed name="lock" style={styles.locked}>{lock}</Signed> : <Btn label={stair ? (from > 1 || run ? 'From step 1' : 'Go up') : wins && c.hunt ? 'Go again' : 'Accept'} kind="primary" onPress={() => onAccept(c, false, undefined, undefined, level)} />}
-      {stair && !lock && from > 1 && <Btn label={`From step ${from}`} kind={run ? undefined : 'primary'} onPress={() => onAccept(c, false, from, kept)} />}
-      {run && !lock && <Btn label={`Pick up at step ${run.to + 1}`} kind="primary" onPress={() => onAccept(c, false, run.from, run)} />}
-    </Row>
   );
 }
 
@@ -660,20 +570,19 @@ export function PetsPanel({ hero, dispatch, onClose, onFuss, tabs }: { hero: Her
 }
 
 export function NotebookPanel({ hero, dispatch, onAccept, onClose }: { hero: Hero; dispatch: (a: Action) => void; onAccept?: (c: ContractDef) => void; onClose: () => void }) {
-  const [page, setPage] = useState<'main' | 'side' | 'pets' | 'clues'>(() => (trackedGoal(hero)?.side ? 'side' : 'main'));
+  const [page, setPage] = useState<'main' | 'side' | 'pets' | 'clues'>(() => (trackedGoal(hero)?.side || trackedGoal(hero)?.ask ? 'side' : 'main'));
   const pages: { id: typeof page; label: string }[] = [
-    { id: 'main', label: 'Main quest' },
+    { id: 'main', label: 'Story' },
     { id: 'side', label: sideLabel(hero) },
     ...(petsOf(hero).length ? [{ id: 'pets' as const, label: 'Pets' }] : []),
     ...(hero.story?.clues.length ? [{ id: 'clues' as const, label: 'Things that don’t add up' }] : []),
   ];
   const tabs = <Tabs of={pages} on={page} onPick={setPage} />;
   if (page === 'pets') return <PetsPanel hero={hero} dispatch={dispatch} tabs={tabs} onClose={onClose} />;
-  const Page = page === 'side' ? SideQuests : MainQuest;
   if (page !== 'clues')
     return (
-      <Window title="Notebook" icon="grimoire" subtitle="What you’ve said you’d do, and who for." tabs={tabs} page={page} onClose={onClose}>
-        <Page hero={hero} dispatch={dispatch} onAccept={onAccept} />
+      <Window title="Notebook" icon="grimoire" subtitle="What you’ve said you’d do, and who for." tabs={tabs} flat onClose={onClose}>
+        {page === 'side' ? <QuestsPage hero={hero} dispatch={dispatch} onAccept={onAccept} onWay={onClose} /> : <StoryPage hero={hero} dispatch={dispatch} onAccept={onAccept} />}
       </Window>
     );
   return <Clues hero={hero} tabs={tabs} onClose={onClose} />;
@@ -1000,11 +909,8 @@ export function CellarPanel({ hero, onView, dispatch, onAccept, onClose }: { her
   if (ladder) return <LadderWindow hero={hero} onClose={() => setLadder(false)} />;
   if (!sealed)
     return (
-      <Window title="The King’s Portal" icon="kingsmark" subtitle="It goes to his palace in Aurelia, and the stairs on the left." page="stair" onClose={onClose}>
-        <ContractRow hero={hero} c={STAIRS} peace={false} onAccept={onAccept} />
-        <GiftStrip hero={hero} take={<Btn label="Take them" kind="primary" onPress={() => (playSfx('victory'), dispatch({ type: 'claimStair' }))} />}>
-          <Btn label="See all the rewards" onPress={() => setLadder(true)} />
-        </GiftStrip>
+      <Window title="The King’s Portal" icon="kingsmark" subtitle="It goes to his palace in Aurelia, and the stairs on the left." flat onClose={onClose}>
+        <StairPage hero={hero} onAccept={onAccept} onTake={() => (playSfx('victory'), dispatch({ type: 'claimStair' }))} onLadder={() => setLadder(true)} />
       </Window>
     );
   const next = () => setI(i + 1);

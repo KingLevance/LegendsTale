@@ -230,6 +230,8 @@ export type ContractKind =
 /** What a hunted thing can do besides fight (see world/hunt.ts). */
 export type HuntMove = 'marks' | 'ring' | 'lines' | 'grasp' | 'rush' | 'leap' | 'bars' | 'toll';
 /** The side quests: the eight teachers' own, three more of theirs, and the one that leads to each of the pets. */
+/** Whoever'd have something to say about a quest: a teacher, by their school, or somebody else in the city. */
+export type Who = Element | 'orla' | 'bim' | 'venn' | 'hob';
 export type QuestId = Element | 'clans' | 'gate' | 'league' | `pet-${Element}`;
 
 /** What a contract's out to put down, when it's one of its own (see HUNTS in quests.ts). */
@@ -321,6 +323,8 @@ export interface Hero {
   /** How many steps of each quest are done, by whose it is; and the one being followed. */
   quests?: Partial<Record<QuestId, number>>;
   tracked?: QuestId;
+  /** ...or who they're on their way to, to hear what they've to ask. */
+  asking?: Who;
   /** Whether that's been picked over the story (or the story over it), if you've said. */
   aside?: boolean;
   /** They'd sooner not have the arrow on the ground that shows the way. */
@@ -581,6 +585,7 @@ export type Action =
   // (`step`: which one of the quest's it is, so a second tap can't take two.)
   | { type: 'quest'; id: QuestId; step: number }
   | { type: 'track'; id: QuestId | 'story' | 'dock' }
+  | { type: 'ask'; who: Who }
   /** The next bit of Bim's lesson: `pick` is the shape to start with. */
   | { type: 'lesson'; pick?: OutfitId }
   /** The arrow on the ground, put away or got out again. */

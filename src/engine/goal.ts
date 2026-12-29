@@ -8,7 +8,7 @@ import { contractLock, rankOf } from './game';
 import { houseGoal } from './lodge';
 import { petsOf } from './pets';
 import { newIn, tuckGoal } from './petroom';
-import { animalAbout, asker, giver, nextStep, QUEST_LIST, type QuestId, underWay, type Who } from './quests';
+import { animalAbout, asker, giver, nextStep, offersOf, QUEST_LIST, type QuestId, teller, underWay, whereIs, type Who } from './quests';
 import { choosing, comparing, letterFor, storyGoal, storyOf, towerWaiting, vennWaiting } from './story';
 import type { Hero } from './types';
 
@@ -24,6 +24,8 @@ export interface Goal {
   side?: boolean;
   /** ...and what's next on it is on a contract that hasn't opened yet. */
   shut?: boolean;
+  /** It's only that somebody's got something to ask. */
+  ask?: boolean;
 }
 const STORY = '#b79cff';
 
@@ -49,6 +51,8 @@ export function following(hero: Hero): { ids: (QuestId | 'story' | 'dock')[]; at
   if (!now || houseGoal(hero) || bagGoal(hero) || lessonGoal(hero) || tuckGoal(hero) || firstPet(hero)) return { ids: [], at: 0 };
   const on = underWay(hero);
   const ids = [...(mainGoal(hero) ? ['story' as const] : []), ...QUEST_LIST.filter((q) => on.includes(q)).map((q) => q.id), ...(dockGoal(hero) ? ['dock' as const] : [])];
+  // (It isn't one of them: they'd be going back to the first.)
+  if (now.ask) return { ids, at: -1 };
   if (now.who === 'reed') return { ids, at: ids.length - 1 };
   return { ids, at: Math.max(0, ids.indexOf(now.side && on[0] ? on[0].id : 'story')) };
 }
@@ -57,6 +61,9 @@ export function trackedGoal(hero: Hero): Goal | null {
   // (Somebody new to the city: where they live, what they've got, and an animal to look for. Then it's the story.)
   const lesson = houseGoal(hero) ?? bagGoal(hero) ?? lessonGoal(hero) ?? tuckGoal(hero) ?? firstPet(hero);
   if (lesson) return lesson;
+  // (Somebody they've asked the way to.)
+  const word = hero.asking && offersOf(hero, rankOf(hero.renown)).find((o) => o.who === hero.asking);
+  if (word) return { title: word.quest.name, goal: `${teller(word.who)} has something to ask you, ${whereIs(word.quest)}.`, color: ELEMENT_COLOR[giver(word.quest)], who: word.who, ask: true };
   // (The Sky Dock waits till there's nothing else to follow, or you've said you'd rather go there first.)
   if (hero.todock && dockGoal(hero)) return dockGoal(hero);
   const main = mainGoal(hero);

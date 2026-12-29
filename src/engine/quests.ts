@@ -10,10 +10,10 @@ import { pellWaiting } from './feather';
 import { MAGIC } from './schools';
 import { plusSnacks, type PetKind, type SnackId } from './pets';
 import { PET_HUNTS, PET_QUESTS } from './petquests';
-import type { ContractDef, Element, Hero, HuntDef, OutfitId, QuestId, StaffId } from './types';
+import type { ContractDef, Element, Hero, HuntDef, OutfitId, QuestId, StaffId, Who } from './types';
 
 /** Who can be talked to: a teacher, or somebody with a stall; or Hob Merriweather, once he's down off the roof. */
-export type Who = Element | 'orla' | 'bim' | 'venn' | 'hob';
+export type { Who } from './types';
 export type { QuestId };
 export interface Gift {
   staff?: StaffId;
@@ -588,6 +588,17 @@ export function wordWith(hero: Hero, rank: number, who: Who): { quest: QuestDef;
   if (quest) return { quest, step: quest.steps[0] as Step & { kind: 'talk' }, offer: true };
   return null;
 }
+/** Whoever's got something to ask you, and the first thing they'd ask: one to a person, as that's what you'd hear. */
+export const offersOf = (hero: Hero, rank: number): { who: Who; quest: QuestDef }[] =>
+  [...new Set(QUEST_LIST.map(asker))].flatMap((who) => {
+    const w = wordWith(hero, rank, who);
+    return w?.offer ? [{ who, quest: w.quest }] : [];
+  });
+const NAME: Partial<Record<Who, string>> = { orla: 'Orla', bim: 'Shaper Bim', venn: 'Grandmaster Venn', hob: 'Hob Merriweather' };
+/** What they're called. */
+export const teller = (who: Who) => NAME[who] ?? MAGIC[who as Element].teacher;
+/** Where they'd be. */
+export const whereIs = (q: QuestDef) => `${q.by ? 'outside' : 'at'} ${MAGIC[giver(q)].hall.replace(/^The/, 'the')}`;
 /** The quest somebody's asked of you that you're still on, when they've nothing else to say: it's what they'll talk about. */
 export function busyWith(hero: Hero, rank: number, who: Who): QuestDef | null {
   if (hero.licensed === false || wordWith(hero, rank, who)) return null;

@@ -5,7 +5,7 @@ import { feed, growsAt, petAge, PETS, plusSnacks, snackAt, snacksFrom } from './
 import { formLine } from './affinity';
 import { ENDED_GOLD, ENDING, free, isKing, jobOf, KING, KINGS_SPELL, KINGS_SWORD, WHOLE } from './after';
 import { lessonFor, STARTERS } from './forms';
-import { huntOpen, questsWon, stepOn, stepsDone, STORIED } from './quests';
+import { asker, QUESTS, huntOpen, questsWon, stepOn, stepsDone, STORIED } from './quests';
 import { BELL, EMBERS, FOUND, NIGHT_IDS, RECORDS } from './records';
 import { ENOUGH, hangsAt, PELL_GOLD, pellScroll, pellWaiting, PLACES } from './feather';
 import { CAUSE, cellarWaiting, CHOICE, choosing, climbing, comparing, following, GATE, LANTERN_ID, heirWaiting, letterFor, isCause, nightNow, picking, RISING, sallowScroll, sallowWaiting, SETTLED_GOLD, storyGoal, storyOf, SUNDERING, vennWaiting } from './story';
@@ -587,7 +587,10 @@ function act(state: GameState, action: Action): GameState {
     case 'equipOutfit':
       return hero.outfits.includes(action.id) ? { ...state, hero: { ...hero, loadout: { ...hero.loadout, outfit: action.id } } } : state;
     case 'quest':
-      return stepsDone(hero, action.id) === action.step ? { ...state, hero: stepOn(hero, action.id) } : state;
+      if (stepsDone(hero, action.id) !== action.step) return state;
+      // (Somebody you went to on purpose: it's what they asked of you that you'll be following.)
+      if (!action.step && hero.asking === asker(QUESTS[action.id])) return { ...state, hero: { ...stepOn({ ...hero, tracked: undefined, asking: undefined }, action.id), aside: true } };
+      return { ...state, hero: stepOn(hero, action.id) };
     case 'lesson': {
       const { pick } = action;
       if (lessonFor(hero) === 'first') {
@@ -599,9 +602,11 @@ function act(state: GameState, action: Action): GameState {
       if (hero.shaping === 1) return { ...state, hero: { ...hero, shaping: 2 } };
       return hero.shaping === 2 ? withLog({ ...state, hero: { ...hero, shaping: 3 } }, 'Learned to hold one shape under the look of another.') : state;
     }
+    case 'ask':
+      return { ...state, hero: { ...hero, asking: action.who, todock: undefined } };
     case 'track':
-      if (action.id === 'dock') return { ...state, hero: { ...hero, todock: true } };
-      return { ...state, hero: { ...(action.id === 'story' ? { ...hero, aside: false } : { ...hero, tracked: action.id, aside: true }), todock: undefined } };
+      if (action.id === 'dock') return { ...state, hero: { ...hero, todock: true, asking: undefined } };
+      return { ...state, hero: { ...hero, ...(action.id === 'story' ? { aside: false } : { tracked: action.id, aside: true }), todock: undefined, asking: undefined } };
     case 'testing':
       return { ...state, hero: setTesting(hero, action.on) };
     case 'testingOwn':

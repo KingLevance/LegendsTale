@@ -1,7 +1,7 @@
 /* Under the tower, after it all: being told about it, going down there, and what it opens. */
 import { describe, expect, it } from '@jest/globals';
 import { ENDING, LORNE, type Ending } from '../after';
-import { openContracts } from '../board';
+import { boardTabs } from '../board';
 import { BREAKING, RULES, SO_THATS, vennFound } from '../cellar';
 import { STAIRS } from '../content';
 import { contractLock, newGame, reduce } from '../game';
@@ -28,11 +28,11 @@ describe('the cellar under the tower', () => {
       // (There's no breaking it before you've been told.)
       expect(reduce(s, { type: 'unsealed' })).toBe(s);
       s = reduce(s, { type: 'heard' });
-      expect([storyOf(s.hero).cellar, vennWaiting(s.hero), towerOpen(s.hero), openContracts(s.hero).includes(STAIRS), seated(s.hero)]).toEqual(['told', false, true, false, []]);
+      expect([storyOf(s.hero).cellar, vennWaiting(s.hero), towerOpen(s.hero), boardTabs(s.hero).includes('stair'), seated(s.hero)]).toEqual(['told', false, true, false, []]);
       expect(trackedGoal(s.hero)).toMatchObject({ who: 'arbiter', goal: expect.stringMatching(/stairs under the chair/) });
       expect(reduce(s, { type: 'heard' })).toBe(s);
       s = reduce(s, { type: 'unsealed' });
-      expect([storyOf(s.hero).cellar, contractLock(s.hero, STAIRS), openContracts(s.hero)[0], towerOpen(s.hero)]).toEqual(['open', null, STAIRS, true]);
+      expect([storyOf(s.hero).cellar, contractLock(s.hero, STAIRS), boardTabs(s.hero).includes('stair'), towerOpen(s.hero)]).toEqual(['open', null, true, true]);
       expect(trackedGoal(s.hero)).toMatchObject({ title: STAIRS.name, who: 'arbiter' });
       expect(trackedGoal({ ...s.hero, stair: 1 })?.title).not.toBe(STAIRS.name);
     }

@@ -1,9 +1,9 @@
 import { describe, expect, it } from '@jest/globals';
-import { boardTab, clueOn, nextUp, oldHunts, openContracts, storyContracts } from '../board';
+import { againContracts, boardTab, boardTabs, clueOn, nextUp, oldHunts, openContracts, storyContracts } from '../board';
 import { CONTRACT_BY_ID, CONTRACTS, RANKS } from '../content';
 import { contractLock, newGame, reduce } from '../game';
 import { following, trackedGoal } from '../goal';
-import { nextStep, QUEST_LIST } from '../quests';
+import { asker, nextStep, offersOf, QUEST_LIST, waiting } from '../quests';
 import { GATE, storyGoal, SUNDERING } from '../story';
 import type { Hero } from '../types';
 
@@ -100,6 +100,36 @@ describe('the Contract Board', () => {
     expect(s.hero.unnoted).toBe(true);
     expect(trackedGoal(s.hero)!.title).toBe(seen[0]);
     expect(reduce(s, { type: 'note' }).hero.unnoted).toBe(false);
+  });
+  it('has only the exam on it to begin with, and never opens at a page that isn’t there', () => {
+    expect(boardTabs(hero({ licensed: false }))).toEqual(['main']);
+    expect(boardTabs(hero())).toEqual(['main', 'contracts', 'side']);
+    for (const h of [hero(), hero({ licensed: false }), hero({ completed: { bog: 1 } }), hero({ story }), hero({ story, run: { to: 3 } as never }), hero({ quests: { earth: 2 }, tracked: 'earth', aside: true, shaping: 3 })]) {
+      expect(boardTabs(h)).toContain(boardTab(h));
+      // (What's to be done now is on the story's page, and isn't something to play again.)
+      expect(ids(againContracts(h))).not.toContain(storyGoal(h)?.contract);
+    }
+  });
+  it('shows you the way to anybody with something to ask, and then to what they asked', () => {
+    const at = hero({ renown: 99999, shaping: 3, housed: true, completed: { bog: 1 }, story });
+    const offers = offersOf(at, RANKS.length - 1);
+    expect(offers.length).toBeGreaterThan(4);
+    // (One to a person, and everybody who's got an ! over them in the city. Scribe Pell's got something else to say first.)
+    expect(new Set(offers.map((o) => o.who)).size).toBe(offers.length);
+    const marked = Object.entries(waiting(at, RANKS.length - 1)).filter(([, v]) => v === 'offer').map(([k]) => k);
+    expect(offers.map((o) => o.who as string).filter((w) => !marked.includes(w))).toEqual(['arcane']);
+    expect(marked.filter((w) => !offers.some((o) => o.who === w))).toEqual([]);
+    for (const { who, quest } of offers) {
+      let s = { ...newGame(1, 'Aria', 'fire'), hero: at };
+      s = reduce(s, { type: 'ask', who });
+      expect(trackedGoal(s.hero)).toMatchObject({ who: asker(quest), title: quest.name, ask: true });
+      expect(boardTab(s.hero)).toBe('side');
+      expect(following(s.hero).at).toBe(-1);
+      expect(trackedGoal(reduce(s, { type: 'track', id: 'story' }).hero)!.ask).toBeUndefined();
+      s = reduce(s, { type: 'quest', id: quest.id, step: 0 });
+      expect(trackedGoal(s.hero)).toMatchObject({ title: quest.name, side: true });
+      expect(s.hero.asking).toBeUndefined();
+    }
   });
   it('says what every side quest is about', () => {
     for (const q of QUEST_LIST) expect(q.about.length).toBeGreaterThan(60);

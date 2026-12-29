@@ -2,29 +2,22 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Press as Pressable } from '../ui/Press';
-import { CONTRACT_BY_ID, ELEMENT_COLOR, OUTFITS, RANKS, STAFFS } from '../engine/content';
-import { contractLock, rankOf } from '../engine/game';
-import { LESSON, lessonFor, lessonGoal, STARTERS } from '../engine/forms';
+import { ELEMENT_COLOR, OUTFITS, STAFFS } from '../engine/content';
+import { LESSON, lessonFor, STARTERS } from '../engine/forms';
 import { following, trackedGoal } from '../engine/goal';
-import { asker, giver, held, nextStep, QUEST_LIST, questDone, QUESTS, stepsDone, STORIED, underWay, type Gift, type QuestDef, type QuestId, type Step } from '../engine/quests';
-import { dockGoal } from '../engine/fishing';
+import { teller, giver, QUESTS, stepsDone, STORIED, type Gift, type QuestDef, type QuestId, type Step } from '../engine/quests';
 import { type PetKind, PETS, snackWords } from '../engine/pets';
-import { tuckGoal } from '../engine/petroom';
-import { MAGIC } from '../engine/schools';
-import { storyGoal, storySoFar } from '../engine/story';
-import type { Action, ContractDef, Element, Hero, OutfitId } from '../engine/types';
+import type { Action, Hero, OutfitId } from '../engine/types';
 import { Icon } from '../ui/Icon';
 import { gearRarity } from '../engine/rarity';
-import { ELEMENT_ICON, formArt, weaponArt } from '../ui/icons';
+import { formArt, weaponArt } from '../ui/icons';
 import { Art, Button, Enter, page, Plate, Rule, Scrim, Sheet, Speech } from '../ui/kit';
-import { colors, fonts, INK, paper, spacing, type } from '../ui/theme';
+import { colors, fonts, INK, paper, type } from '../ui/theme';
 import { Card } from './Card';
-import { FoeMarks } from './Elements';
 import { outfitDetail } from './Inventory';
 import { KnackLine } from './KnackLine';
 
-const NAME: Record<string, string> = { orla: 'Orla', bim: 'Shaper Bim', venn: 'Grandmaster Venn', hob: 'Hob Merriweather' };
-export const nameOf = (who: string) => NAME[who] ?? MAGIC[who as Element].teacher;
+export const nameOf = teller;
 
 /** What comes with a step: the weapon, the clothes, the gold. */
 export function Gifts({ gives, had }: { gives: Gift; had?: boolean }) {
@@ -112,7 +105,7 @@ export function LessonTalk({ hero, onPick, onDone, onClose }: { hero: Hero; onPi
   const [part] = useState(() => lessonFor(hero) ?? 'second');
   const lines = LESSON[part];
   if (i < lines.length)
-    return <Speech who={NAME.bim} color={SHAPE} text={lines[i]} more={`Tap to go on · ${i + 1} of ${lines.length}`} onPress={() => setI(i + 1)} />;
+    return <Speech who={nameOf('bim')} color={SHAPE} text={lines[i]} more={`Tap to go on · ${i + 1} of ${lines.length}`} onPress={() => setI(i + 1)} />;
   if (part === 'first')
     return (
       <Handed over="YOUR FIRST SHAPE" wide>
@@ -139,135 +132,6 @@ export function LessonTalk({ hero, onPick, onDone, onClose }: { hero: Hero; onPi
       <Text style={[styles.giftText, { textAlign: 'center' }]}>Beat things out on contracts to get the patterns of new forms.</Text>
       <Button label="Thank you" kind="primary" size={40} onPress={onDone} />
     </Handed>
-  );
-}
-
-/** The arrow and the note on the screen are for this one, from now on. */
-const FollowButton = ({ name, onPress }: { name: string; onPress: () => void }) => <Button label="Follow" says={`Follow ${name}`} onPress={onPress} />;
-const SetOut = ({ c, onPress }: { c: ContractDef; onPress: () => void }) => <Button label="Set out" says={`Set out for ${c.name}`} kind="primary" onPress={onPress} />;
-
-/** What sort of a fight it is, where, and what it pays. */
-function workOf(hero: Hero, c: ContractDef): string {
-  const lock = contractLock(hero, c);
-  const kind = c.hunt ? 'On your own, against whatever’s there' : c.kind === 'front' ? 'With an army' : 'With a small warband';
-  return `${c.name} · Level ${c.level} · ${kind} · ${c.pay}g · ${c.renown} renown${lock ? ` · ${lock}` : ''}`;
-}
-
-/** The story, and what it wants of you now. */
-export function MainQuest({ hero, dispatch, onAccept, onJobs }: { hero: Hero; dispatch: (a: Action) => void; onAccept?: (c: ContractDef) => void; onJobs?: () => void }) {
-  const main = storyGoal(hero);
-  const lesson = lessonGoal(hero) ?? tuckGoal(hero);
-  return (
-    <>
-      {lesson && (
-        <View style={[page.card, styles.on]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Text style={[page.name, { flex: 1 }]}>{lesson.title}</Text>
-          </View>
-          <Text style={styles.now}>◆ {lesson.goal}</Text>
-        </View>
-      )}
-      <View style={[page.card, { gap: 5 }]}>
-        <Text style={page.name}>The story so far</Text>
-        {storySoFar(hero).map((line) => (
-          <Text key={line} style={page.body}>{line}</Text>
-        ))}
-      </View>
-      {main ? (
-        <View style={[page.card, styles.on]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Text style={[page.name, { flex: 1 }]}>{main.title}</Text>
-            {trackedGoal(hero)?.side && <FollowButton name={main.title} onPress={() => dispatch({ type: 'track', id: 'story' })} />}
-            {main.job && onJobs && <Button label="Contracts tab" says="Go to the Contracts tab" kind="primary" onPress={onJobs} />}
-            {main.contract && onAccept && !contractLock(hero, CONTRACT_BY_ID[main.contract]) && (
-              <SetOut c={CONTRACT_BY_ID[main.contract!]} onPress={() => onAccept(CONTRACT_BY_ID[main.contract!])} />
-            )}
-          </View>
-          <Text style={styles.now}>◆ {main.goal}</Text>
-        </View>
-      ) : (
-        <Text style={page.soft}>You’ve seen the story through to the end. Its last fights are still up on the Contract Board, if you’d like another go at them.{hero.stair ? '' : ' So is something new: the King’s Stair, at the top of the Contracts tab.'}</Text>
-      )}
-    </>
-  );
-}
-
-/** The side quests: what each is about, what's next on it and what it's worth; and who else has something to ask. */
-export function SideQuests({ hero, dispatch, onAccept }: { hero: Hero; dispatch: (a: Action) => void; onAccept?: (c: ContractDef) => void }) {
-  const active = underWay(hero);
-  const followed = trackedGoal(hero)?.side ? (active[0]?.id ?? null) : null;
-  const rank = rankOf(hero.renown);
-  const open = QUEST_LIST.filter((q) => stepsDone(hero, q.id) === 0 && (!q.after || questDone(hero, q.after)) && (!q.pet || (rank >= q.rank && !held(hero, q)))).sort((a, b) => a.rank - b.rank);
-  const done = QUEST_LIST.filter((q) => questDone(hero, q.id));
-  const dock = dockGoal(hero);
-  return (
-    <>
-      {dock && (
-        <View style={[page.card, styles.on, trackedGoal(hero)?.who === dock.who && { backgroundColor: paper.cardOn }]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Text style={[page.name, { flex: 1 }]}>{dock.title}</Text>
-            {trackedGoal(hero)?.who !== dock.who && !lessonGoal(hero) && !tuckGoal(hero) && <FollowButton name={dock.title} onPress={() => dispatch({ type: 'track', id: 'dock' })} />}
-          </View>
-          <Text style={styles.now}>◆ {dock.goal}</Text>
-        </View>
-      )}
-      {active.map((q) => {
-        const n = stepsDone(hero, q.id);
-        const step = nextStep(hero, q.id)!;
-        return (
-          <View key={q.id} style={[page.card, styles.on, followed === q.id && { backgroundColor: paper.cardOn }]}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Icon name={ELEMENT_ICON[giver(q)]} size={32} />
-              <View style={{ flex: 1 }}>
-                <Text style={page.name}>{q.name}</Text>
-                <Text style={page.soft}>For {nameOf(asker(q))}{followed === q.id ? ' · Following' : ''}</Text>
-              </View>
-              {followed !== q.id && !lessonGoal(hero) && !tuckGoal(hero) && <FollowButton name={q.name} onPress={() => dispatch({ type: 'track', id: q.id })} />}
-              {'contract' in step && onAccept && !contractLock(hero, CONTRACT_BY_ID[step.contract]) && (
-                <SetOut c={CONTRACT_BY_ID[step.contract]} onPress={() => onAccept(CONTRACT_BY_ID[step.contract])} />
-              )}
-            </View>
-            <Text style={page.body}>{q.about}</Text>
-            <Text style={styles.now}>◆ {step.goal}</Text>
-            {'contract' in step && <Text style={page.soft}>{workOf(hero, CONTRACT_BY_ID[step.contract])}</Text>}
-            {'contract' in step && <FoeMarks c={CONTRACT_BY_ID[step.contract]} />}
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              {q.staff ? <Card {...weaponArt(STAFFS[q.staff])} rarity={gearRarity(STAFFS[q.staff])} size={40} /> : <Icon name="pets" size={26} />}
-              <Text style={[page.soft, { flex: 1 }]}>
-                At the end of it: <Text style={{ color: paper.head, fontFamily: fonts.heavy }}>{q.staff ? STAFFS[q.staff].name : 'a friend'}</Text>{q.staff ? ', which nobody sells' : ', to come along with you'}
-              </Text>
-            </View>
-            {q.steps.slice(1, n).map((s) => (
-              <Text key={s.goal} style={styles.past}>
-                ✓ {s.goal}
-              </Text>
-            ))}
-          </View>
-        );
-      })}
-      {!active.length && <Text style={page.soft}>You haven’t got a side quest on just now. The weapons nobody sells, and the strange animals, are mostly known about by one of the eight teachers.</Text>}
-      {open.map((q) => (
-        <Text key={q.id} style={[page.soft, { paddingHorizontal: spacing.md }]}>
-          {held(hero, q) ? (
-            <>{MAGIC[giver(q)].teacher} might have something for you later on in the story.</>
-          ) : rank >= q.rank ? (
-            <>
-              <Text style={{ color: paper.link, fontFamily: fonts.title, fontSize: 15 }}>! </Text>
-              {nameOf(asker(q))} has something to ask you, {q.by ? 'outside' : 'at'} {MAGIC[giver(q)].hall.replace(/^The/, 'the')}.
-            </>
-          ) : (
-            <>
-              {MAGIC[giver(q)].teacher} might have something for a mage of the rank of {RANKS[q.rank].name}.
-            </>
-          )}
-        </Text>
-      ))}
-      {done.map((q) => (
-        <Text key={q.id} style={[styles.past, { paddingHorizontal: spacing.md }]}>
-          ✓ {q.name} · {q.staff ? STAFFS[q.staff].name : PETS[q.pet!].name}
-        </Text>
-      ))}
-    </>
   );
 }
 
@@ -319,10 +183,10 @@ export function Tracker({ hero, dispatch, pet }: { hero: Hero; dispatch: (a: Act
                 {g.title}
               </Text>
               <Art of="next" w={10} h={8} style={open && { transform: [{ rotate: '180deg' }] }} />
-              {open && ids.length > 1 && (
-                <Pressable onPress={() => dispatch({ type: 'track', id: ids[(at + 1) % ids.length] })} hitSlop={{ top: 10, right: 12, bottom: 12, left: 14 }} style={styles.trackNext} accessibilityRole="button" accessibilityLabel={`Next quest: following ${at + 1} of ${ids.length}`}>
+              {open && ids.length > (at < 0 ? 0 : 1) && (
+                <Pressable onPress={() => dispatch({ type: 'track', id: ids[(at + 1) % ids.length] })} hitSlop={{ top: 10, right: 12, bottom: 12, left: 14 }} style={styles.trackNext} accessibilityRole="button" accessibilityLabel={at < 0 ? 'Next quest' : `Next quest: following ${at + 1} of ${ids.length}`}>
                   <Text style={styles.trackCount}>
-                    {at + 1} of {ids.length}
+                    {at < 0 ? 'Next' : `${at + 1} of ${ids.length}`}
                   </Text>
                   <Art of="next" w={9} h={7} style={{ transform: [{ rotate: '-90deg' }] }} />
                 </Pressable>
@@ -382,9 +246,6 @@ const styles = StyleSheet.create({
   gift: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   giftName: { ...type.name, fontSize: 17, lineHeight: 21, color: paper.head },
   giftText: { ...type.body, color: paper.text },
-  on: { gap: 3 },
-  now: { ...type.body, fontFamily: fonts.heavy, color: paper.gold, fontSize: 13.5, lineHeight: 18 },
-  past: { ...type.small, fontSize: 12, color: paper.good },
   corner: { marginTop: 4, marginLeft: 6, width: 240, gap: 4, alignItems: 'flex-start' },
   // A small plate of the same enamel as the one it's under.
   slip: { paddingHorizontal: 9, paddingVertical: 3 },
