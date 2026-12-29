@@ -69,6 +69,9 @@ export function rankOf(renown: number): number {
 /** What a rank brings, in words. */
 export const rankGift = (rank: number) => [RANKS[rank].perk, DASHES[rank] > (DASHES[rank - 1] ?? 1) ? `You can dash ${DASHES[rank]} times in a row now.` : 'Your dash comes back sooner.'].filter(Boolean).join(' ');
 
+/** The most of your health one blow can drink back. */
+export const LEECH_MOST = 0.1;
+
 export interface BattleStats {
   maxHp: number;
   maxMana: number;

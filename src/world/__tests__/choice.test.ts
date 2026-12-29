@@ -10,6 +10,7 @@ import { trackedGoal } from '../../engine/goal';
 import type { GameState, Hero } from '../../engine/types';
 import { GEAR, play } from './botPlay';
 import { SPEAKER } from '../exam';
+import { damageUnit } from '../sim';
 
 const base = newGame(1, 'Bot', 'fire').hero;
 const asked = { ...base, ...GEAR[5], licensed: true, renown: 9000, story: { clues: [...CLUES], met: 7, beaten: 3, revealed: true } } as Hero;
@@ -177,5 +178,34 @@ describe('the Sundering', () => {
     const all = SUNDER[path];
     for (const k of ['read', 'arrive', 'yield', 'end'] as const) for (const line of words(all[k])) expect(said).toContain(line);
     expect(words(POSTS[path].flatMap((q) => q.done)).filter((line) => said.includes(line)).length).toBeGreaterThan(1);
+  });
+
+  it.each([['all of it', 1, null], ['nearly all', 0.85, 0.65]] as const)('lets one great blow take Perrin as far as it takes them: %s', (_, share, lead) => {
+    const hero = won(chosen('overthrow'), CAUSE.overthrow, 'met').hero;
+    let struck = false;
+    let began: number | null = null;
+    const r = play('sundering', hero, 5, rivalFor(hero, 'sundering', 5), (sim, __, events) => {
+      const s = sim.battle!.sunder!;
+      const p = sim.player;
+      if (s.stage === 'posts' && !p.travel && p.down === 0 && p.onGround) {
+        const next = s.posts.find((q) => !q.done);
+        if (next && (next.beaten || Math.hypot(p.x - next.x, p.z - next.z) > 14)) Object.assign(p, { x: next.x + (next.beaten ? 1 : 7), z: next.z });
+      }
+      const u = sim.battle!.rival!.rook;
+      if (s.stage === 'duel' && !struck && u && u.rook!.role === 'duel') {
+        struck = true;
+        damageUnit(sim, u, u.maxHp * share, true, 'arcane', true);
+        expect(u.hp / u.maxHp).toBeLessThan(0.2);
+        expect(u.state).not.toBe('dead');
+      }
+      if (s.clash) {
+        began ??= s.clash.k;
+        s.tapped = true;
+      }
+      for (const e of events) if (e.type === 'finished') expect(e.result).toMatchObject({ rival: 'beaten', victory: true });
+    });
+    expect([struck, r.result]).toEqual([true, 'victory']);
+    if (lead === null) expect(began).toBeNull();
+    else expect(began).toBeGreaterThan(lead);
   });
 });

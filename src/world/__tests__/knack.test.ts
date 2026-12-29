@@ -1,6 +1,6 @@
 /* What each form's knack does in a fight: every one of them is set off here, and seen to do what it says. */
 import { describe, expect, it } from '@jest/globals';
-import { battleStats } from '../../engine/game';
+import { battleStats, LEECH_MOST } from '../../engine/game';
 import { KNACKS } from '../../engine/knacks';
 import { OUTFITS } from '../../engine/content';
 import type { Loadout, OutfitId, SpellId, StaffId } from '../../engine/types';
@@ -322,6 +322,21 @@ describe('knacks', () => {
     const x = i.foe(0, -6);
     i.hit(x, 'frost');
     expect(x.burn).toBeGreaterThan(0);
+  });
+
+  it('drinks a great blow back up to a tenth of your health, and a small one whole', () => {
+    const f = ready('karrow');
+    const u = f.foe(0, 4, 1e9);
+    const drunk = (amount: number) => {
+      const had = u.hp;
+      f.p.hp = 1;
+      damageUnit(f.sim, u, amount, true, 'arcane');
+      return [(f.p.hp - 1) / f.stats.maxHp, ((had - u.hp) * f.stats.leech!) / f.stats.maxHp];
+    };
+    const [some, due] = drunk(f.stats.maxHp * 0.5);
+    expect(some).toBeGreaterThan(0.02);
+    expect(some).toBeCloseTo(due, 3);
+    expect(drunk(f.stats.maxHp * 50)[0]).toBeCloseTo(LEECH_MOST, 3);
   });
 
   it('druid, vampire, paleking and gravecrown: what comes of beating somebody', () => {

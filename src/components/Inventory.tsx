@@ -12,7 +12,7 @@ import { WeaponIcon } from './Stair';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CONTRACTS, DYES, ELEMENT_COLOR, HAIR, HAIR_COLORS, HAIRED, HATS, OUTFITS, RANKS, SKIN_TONES, SPELLS, spellWords, STAFFS } from '../engine/content';
 import { canEnchant, enchantOf, essenceFor, FULL } from '../engine/enchant';
-import { appearanceOf, BattleStats, battleStats, outfitSeen, rankOf, resonanceNote, resonanceOf, spellLock, topLevel } from '../engine/game';
+import { appearanceOf, BattleStats, battleStats, LEECH_MOST, outfitSeen, rankOf, resonanceNote, resonanceOf, spellLock, topLevel } from '../engine/game';
 import { formNote } from '../engine/affinity';
 import { bagDue, type BagPart } from '../engine/bag';
 import { canLayer } from '../engine/forms';
@@ -366,6 +366,7 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
             <Stats now={now} then={then} moved />
             <Text style={page.soft}>{def.description}</Text>
             <Stats now={now} then={then} />
+            {tab === 'outfit' && !!then.leech && <Text style={page.soft}>Life drain heals you for {Math.round(then.leech * 100)}% of the damage you do, up to {Math.round(LEECH_MOST * 100)}% of your health a hit.</Text>}
             {tab === 'outfit' && <Text style={page.soft}>{formNote(outfit.element)}</Text>}
             {RANKS.slice(0, rankOf(hero.renown) + 1).map((r) => r.perk && <Text key={r.name} style={page.soft}><Text style={{ color: paper.gold, fontFamily: fonts.heavy }}>{r.name}:</Text> {r.perk}</Text>)}
             {tab === 'weapon' && <Text style={page.soft}>Special move: <Text style={{ color: paper.text, fontFamily: fonts.heavy }}>{cutDef(specialFor({ ...loadout, staff: staff.id }))?.name}</Text></Text>}

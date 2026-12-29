@@ -107,8 +107,8 @@ const HOLD = 1.3;
 /** Whoever's keeping a post stays about it. */
 const TIED = 9;
 const WAVES = 2;
-/** Perrin's new trick comes at this share of their health; the last of it at this, and they can't be put past it; and
-    this is what's left after. */
+/** Perrin's new trick comes at this share of their health; the last of it at this (the further past it a blow of yours has
+    put them, the better you start); and this is what's left after. Put there by the blow itself, there's no last of it. */
 const HALF = 0.62;
 const LAST = 0.26;
 const DONE = 0.05;
@@ -146,7 +146,7 @@ export const makeSunder = (path: Path, points: { x: number; z: number }[]): Sund
   away: false,
 });
 
-export const floorOfRook = (s: Sunder, u: Unit) => u.maxHp * (s.stage === 'duel' ? LAST : DONE);
+export const floorOfRook = (_: Sunder, u: Unit) => u.maxHp * DONE;
 const quiet = (r: Rival) => !r.line && !r.queue.length;
 /** Nobody's fighting: the last post's done, or it's the two of you talking. */
 export const calmSunder = (s: Sunder) => (s.stage === 'posts' ? s.posts.every((q) => q.done) : s.stage !== 'waves' && s.stage !== 'duel' && s.stage !== 'clash');
@@ -375,6 +375,24 @@ export function stepSunder(s: Sunder, r: Rival, sim: Sim, dt: number, kit: Sunde
     to(s, 'duel');
     return null;
   }
+  /** They've had enough, however it came to that. */
+  const beaten = () => {
+    kit.act('sunder.blast', u.x, u.z);
+    u.hp = u.maxHp * DONE;
+    u.team = 0;
+    Object.assign(u, { state: 'move', timer: 0, down: 0 });
+    r.outcome = 'beaten';
+    r.stage = 'yield';
+    sim.lock = null;
+    say(r, [...said.won, ...said.yield]);
+    to(s, 'yield');
+    // (Those who'll set it all going again are the ones both armies take their orders from.)
+    if (up) for (const [name, side] of [[SPEAKER.vale.name, 1], [SPEAKER.rime.name, -1]] as const) {
+      const a = Math.atan2(u.x - p.x, u.z - p.z);
+      kit.forward(name, s.x - Math.sin(a) * 1.5 + Math.cos(a) * side * 4.2, s.z - Math.cos(a) * 1.5 - Math.sin(a) * side * 4.2);
+    }
+    return { x: u.x, z: u.z };
+  };
   if (s.stage === 'duel') {
     if (!here) {
       if (!s.away) {
@@ -396,7 +414,12 @@ export function stepSunder(s: Sunder, r: Rival, sim: Sim, dt: number, kit: Sunde
       kit.lock(u);
     }
     const left = u.hp / u.maxHp;
-    if (!s.half && left < HALF) {
+    if (left <= DONE + 0.002 && !p.dash && landed(p)) {
+      s.falling = [];
+      still(u);
+      return beaten();
+    }
+    if (!s.half && left < HALF && left > LAST) {
       s.half = true;
       s.next = 1.2;
       say(r, said.half);
@@ -419,7 +442,7 @@ export function stepSunder(s: Sunder, r: Rival, sim: Sim, dt: number, kit: Sunde
     still(u);
     const a = Math.atan2(u.x - p.x, u.z - p.z);
     const end = (k: number, q: { x: number; z: number }) => ({ x: s.x + Math.sin(a) * APART * k, z: s.z + Math.cos(a) * APART * k, x0: q.x, z0: q.z });
-    s.clash = { k: 0.5, t: 0, you: end(-1, p), them: end(1, u), won: null };
+    s.clash = { k: 0.5 + 0.35 * Math.min(1, Math.max(0, (LAST - left) / (LAST - DONE))), t: 0, you: end(-1, p), them: end(1, u), won: null };
     m.clash = s.clash;
     s.tapped = false;
     // (Seen from off to one side: from straight behind you, all of it would be in the way of all the rest.)
@@ -462,28 +485,14 @@ export function stepSunder(s: Sunder, r: Rival, sim: Sim, dt: number, kit: Sunde
     s.clash = m.clash = null;
     r.hintLeft = 0;
     if (c.won) {
-      kit.act('sunder.blast', u.x, u.z);
-      u.hp = u.maxHp * DONE;
-      u.team = 0;
-      Object.assign(u, { state: 'move', timer: 0, down: 0 });
-      r.outcome = 'beaten';
-      r.stage = 'yield';
-      sim.lock = null;
-      say(r, [...said.won, ...said.yield]);
-      to(s, 'yield');
-      // (Those who'll set it all going again are the ones both armies take their orders from.)
-      if (up) for (const [name, side] of [[SPEAKER.vale.name, 1], [SPEAKER.rime.name, -1]] as const) {
-        const a = Math.atan2(u.x - p.x, u.z - p.z);
-        kit.forward(name, s.x - Math.sin(a) * 1.5 + Math.cos(a) * side * 4.2, s.z - Math.cos(a) * 1.5 - Math.sin(a) * side * 4.2);
-      }
-      return { x: u.x, z: u.z };
+      return beaten();
     }
     s.tries++;
     kit.act('sunder.blast', p.x, p.z);
     p.safe = p.bound = p.casting = 0;
     kit.hurt(LOST, u);
     say(r, said.lost);
-    u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.07);
+    u.hp = Math.max(u.hp, u.maxHp * LAST) + u.maxHp * 0.07;
     fight(u, 1.6);
     kit.lock(u);
     to(s, 'duel');

@@ -7,7 +7,7 @@ import { rolledFar, ROLL_FAR, ROLL_TIME } from './roll';
 import { bound, keenness, makeWits, watch, type Wits } from './wits';
 import { STAIR, stepAt, SUMMIT } from '../engine/climb';
 import { CONTRACT_BY_ID, ELEMENT_COLOR, ELEMENT_CORE, NATIONS, SPECIALS_READY, SPELLS, STAFFS, UNITS } from '../engine/content';
-import type { BattleStats } from '../engine/game';
+import { type BattleStats, LEECH_MOST } from '../engine/game';
 import { isKing, KING } from '../engine/after';
 import { BELL, EMBERS, NIGHT_IDS, RECORDS } from '../engine/records';
 import { GATE, isCause, LANTERN_ID, POSTS, type RivalCall } from '../engine/story';
@@ -2702,7 +2702,7 @@ export function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolea
     const { worn, player: p } = sim;
     const at = petted || p.down > 0 ? null : knackOf(sim);
     if (worn?.leech && p.down <= 0 && !petted) {
-      const drunk = Math.min(real * worn.leech, worn.maxHp * 0.02);
+      const drunk = Math.min(real * worn.leech, worn.maxHp * LEECH_MOST);
       const over = p.hp + drunk - worn.maxHp;
       p.hp = Math.min(worn.maxHp, p.hp + drunk);
       if (over > 0) at?.m.brim?.(at.k, at.kit, over / worn.maxHp);
