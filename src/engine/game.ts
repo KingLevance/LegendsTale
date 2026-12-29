@@ -120,7 +120,7 @@ export function resonanceNote(hero: Pick<Hero, 'loadout'>): string {
 function weaponNote(hero: Pick<Hero, 'loadout'>): string {
   const staff = STAFFS[hero.loadout.staff];
   const n = resonanceOf(hero);
-  if (!n) return `No resonance yet. Carry ${staff.element} spells to match your ${staff.name}: each one sets it ringing louder and hitting harder (+8%, +16%, +25% attack).`;
+  if (!n) return `Carry ${staff.element} spells to match your ${staff.name}. One gives +8% attack, two +16%, three +25%. That’s resonance.`;
   const up = Math.round(RESONANCE_POWER[n] * 100);
   return `✦ ${RESONANCE_NAME[n]}: ${n} of your spells ${n === 1 ? 'is' : 'are'} ${staff.element}, like your ${staff.name}. Your attack is up ${up}%.${n < 3 ? ' Carry more to raise it.' : ''}`;
 }

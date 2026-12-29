@@ -35,7 +35,7 @@ export function Gifts({ gives, had }: { gives: Gift; had?: boolean }) {
           <Icon name={weaponIcon(staff)} size={44} />
           <View style={{ flex: 1 }}>
             <Text style={styles.giftName}>{staff.name}</Text>
-            <Text style={styles.giftText}>{had ? 'You had one already, but now you know its story: ' : 'It’s yours, and you know its story: '}+{Math.round(STORIED * 100)}% power.</Text>
+            <Text style={styles.giftText}>{had ? 'You had one already, but now you know its story: ' : 'It’s yours, and you know its story: '}+{Math.round(STORIED * 100)}% attack.</Text>
           </View>
         </View>
       )}

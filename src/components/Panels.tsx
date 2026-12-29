@@ -42,6 +42,7 @@ import { petsOf, snackWords } from '../engine/pets';
 import { LessonTalk, MainQuest, QuestNews, QuestTalk, SideQuests } from './Quests';
 import { KNACKS } from '../engine/knacks';
 import { KnackLine } from './KnackLine';
+import { pill, SoundSwitches } from './SoundSwitches';
 
 export const Btn = ({ label, onPress, kind = 'plain', disabled, size }: { label: string; onPress?: () => void; kind?: ButtonKind; disabled?: boolean; size?: number }) => <Button label={label} onPress={onPress} kind={kind} disabled={disabled} size={size} />;
 
@@ -238,8 +239,8 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
             s.kind === 'grimoire'
               ? `+${powerOf(hero, s.id)}% attack · homing pages every ${s.rate}s · a page storm every 4th · ${s.element}`
               : s.kind === 'sword'
-                ? `+${powerOf(hero, s.id)}% attack · a swing every ${s.rate}s · turns missiles back · ${s.id === 'ninecrown' ? 'never runs out' : 'drinks mana while lit'}`
-                : `+${powerOf(hero, s.id)}% attack · a bolt every ${s.rate}s · ${s.element}`;
+                ? `+${powerOf(hero, s.id)}% attack · a swing every ${s.rate}s · turns missiles back · ${s.id === 'ninecrown' ? 'never runs out' : 'drinks mana while lit'} · ${s.element}`
+                : `+${powerOf(hero, s.id)}% attack · ${s.kind === 'staff' ? 'a bolt' : 'an attack'} every ${s.rate}s · ${s.element}`;
           return (
             <Row key={s.id} icon={weaponIcon(s)} name={isForged(hero, s.id) ? `${s.name}  ♛` : s.name} detail={detail} description={s.description} active={equipped}>
               {equipped ? <Btn label="Equipped" kind="on" /> : owned ? <Btn label="Equip" onPress={() => dispatch({ type: 'equipStaff', id: s.id })} /> : (
@@ -364,7 +365,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
       )}
       {page === 'contracts' && (
         <>
-          <Text style={leaf.soft}>{peace ? 'Nobody’s at war just now. The old fronts are still up for practice: both armies turn out with blunted swords, and there’s a lunch afterwards.' : 'Paid work for any mage with a license. Win a job and the next one opens under it. You can take the old ones again, for the gold and the renown.'}</Text>
+          <Text style={leaf.soft}>{peace ? 'Nobody’s at war just now. The old fronts are still up for practice: both armies turn out with blunted swords, and there’s a lunch afterwards.' : 'Paid work for any mage with a license. Win a job and the next one opens under it. You can take the old ones again, for gold and renown. Renown raises your rank, and a higher rank can buy and learn more.'}</Text>
           {openContracts(hero).map((c) => (
             <React.Fragment key={c.id}>
               <Shown on={c === up} after={0.3}>
@@ -388,7 +389,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
 function LadderWindow({ hero, onClose }: { hero: Hero; onClose: () => void }) {
   const [page, setPage] = useState(pageFor(hero));
   return (
-    <Window title="The King’s Stair" icon="kingsmark" subtitle="Win a step and what’s on it is yours to keep, even if you fall on the next one." tabs={<LadderPages hero={hero} page={page} onPick={setPage} />} page={`${page}`} onClose={onClose}>
+    <Window title="The King’s Stair" icon="kingsmark" subtitle="Win a step and what’s on it is yours to keep, even if you fall on the next one. Every fifth step you win is one you can start from." tabs={<LadderPages hero={hero} page={page} onPick={setPage} />} page={`${page}`} onClose={onClose}>
       <Ladder hero={hero} page={page} />
     </Window>
   );
@@ -516,6 +517,25 @@ export function SkipPanel({ first, onStay, onLeave }: { first: boolean; onStay: 
       <View style={styles.pair}>
         <Btn label="Keep going" kind="primary" size={40} onPress={onStay} />
         <Btn label="Leave" size={40} onPress={onLeave} />
+      </View>
+      <View style={[pill.settings, { marginTop: 6 }]}>
+        <SoundSwitches />
+      </View>
+    </Ask>
+  );
+}
+
+/** On the way out of a fight: do they mean it? (And, while everything's stopped, the sound.) */
+export function RetreatPanel({ stair, onStay, onLeave }: { stair: boolean; onStay: () => void; onLeave: () => void }) {
+  return (
+    <Ask title={stair ? 'Come down from the Stair?' : 'Leave the fight?'}>
+      <Text style={styles.askText}>{stair ? 'You keep everything you’ve won so far. This climb ends here.' : 'You won’t be paid for this one. You can take it again any time at the Contract Board.'}</Text>
+      <View style={styles.pair}>
+        <Btn label="Keep fighting" kind="primary" size={40} onPress={onStay} />
+        <Btn label={stair ? 'Come down' : 'Retreat'} size={40} onPress={onLeave} />
+      </View>
+      <View style={[pill.settings, { marginTop: 6 }]}>
+        <SoundSwitches />
       </View>
     </Ask>
   );

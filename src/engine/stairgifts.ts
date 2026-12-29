@@ -259,8 +259,8 @@ const and = (all: string[]) => all.join(' and ');
 export function giftWords(g: StairGift): { name: string; kind: string; line: string } {
   const row = rowAt(g.step)!;
   if (g.kind === 'form') return { name: OUTFITS[g.id as OutfitId].name, kind: 'Form', line: `${KNACKS[g.id as OutfitId].does}${'title' in row && row.title ? ` And you can go by “${TITLES[row.title].after}”.` : ''}` };
-  if (g.kind === 'staff') return { name: STAFFS[g.id as StaffId].name, kind: 'Weapon', line: `+${STAFFS[g.id as StaffId].power}% attack. ${firstOf(STAFFS[g.id as StaffId].description)}` };
-  if (g.kind === 'scroll') return { name: SPELLS[g.id as SpellId].name, kind: 'Spell', line: firstOf(SPELLS[g.id as SpellId].description) };
+  if (g.kind === 'staff') return { name: STAFFS[g.id as StaffId].name, kind: 'Weapon', line: `+${STAFFS[g.id as StaffId].power}% attack. ${DOES[g.id!] ?? firstOf(STAFFS[g.id as StaffId].description)}` };
+  if (g.kind === 'scroll') return { name: SPELLS[g.id as SpellId].name, kind: 'Spell', line: DOES[g.id!] ?? firstOf(SPELLS[g.id as SpellId].description) };
   if (g.kind === 'forge') {
     const ids = forgedBy(g);
     if (!ids.length) return { name: 'The King’s Forge', kind: 'Kingforged', line: 'Every weapon you’ve got, or ever get, is made over in gold and as strong as it can be.' };
@@ -274,6 +274,14 @@ export function giftWords(g: StairGift): { name: string; kind: string; line: str
   if (g.kind === 'purse') return { name: 'The King’s Purse', kind: 'Gold', line: `${purseOf(g.step).gold.toLocaleString('en-US')} gold, and ${purseOf(g.step).renown.toLocaleString('en-US')} renown.` };
   return { name: 'The King’s Mark', kind: 'Mark', line: `Whatever you’re using that you won here adds ${Math.round(MARK_POWER * 100)}% attack, for good.` };
 }
+/** What it does, for the ones whose first sentence doesn't say. */
+const DOES: Record<string, string> = {
+  longshadow: 'Whatever you cut, your shadow cuts too, a moment later.',
+  subjugate: 'Knocks out anybody much weaker than you, and brings stronger ones to one knee.',
+  longwaydown: 'Huge earth damage over a very wide area.',
+  supernova: 'A sun over your head that burns everybody round you.',
+  whiteout: 'Something made of snow gets up and fights for you. The bigger the crowd, the bigger it is.',
+};
 /** The first sentence of it. */
 const firstOf = (s: string) => /^.*?[.!?](?= |$)/.exec(s)?.[0] ?? s;
 

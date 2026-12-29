@@ -10,7 +10,7 @@ import { PetAbout } from './Pets';
 import { type Filter, Filters, passes } from './Filters';
 import { WeaponIcon } from './Stair';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { DYES, ELEMENT_COLOR, HAIR, HAIR_COLORS, HAIRED, HATS, OUTFITS, RANKS, SKIN_TONES, SPELLS, spellWords, STAFFS } from '../engine/content';
+import { CONTRACTS, DYES, ELEMENT_COLOR, HAIR, HAIR_COLORS, HAIRED, HATS, OUTFITS, RANKS, SKIN_TONES, SPELLS, spellWords, STAFFS } from '../engine/content';
 import { canEnchant, enchantOf, essenceFor, FULL } from '../engine/enchant';
 import { appearanceOf, BattleStats, battleStats, outfitSeen, rankOf, resonanceNote, resonanceOf, spellLock, topLevel } from '../engine/game';
 import { formNote } from '../engine/affinity';
@@ -44,13 +44,16 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 const KIND_NAME: Record<WeaponKind, string> = { staff: 'Staff', grimoire: 'Grimoire', sword: 'Sword', chains: 'Chains', scythe: 'Scythe', gauntlets: 'Gauntlets', bow: 'Bow', spear: 'Spear', daggers: 'Daggers', hammer: 'Hammer', axe: 'Axe', flail: 'Flail', ring: 'Throwing ring', fans: 'War fans', talismans: 'Seals', cannon: 'Cannon', drum: 'Drum', mirror: 'Mirror', strings: 'Strings' };
 
-function Item({ icon, name, rarity, detail, active, onPress, children }: { icon?: string; name: string; rarity?: Rarity; detail: string; active: boolean; onPress?: () => void; children?: React.ReactNode }) {
+const ORDERS: SpellOrder[] = ['school', 'rarity', 'damage'];
+
+function Item({ icon, name, rarity, detail, more, active, onPress, children }: { icon?: string; name: string; rarity?: Rarity; detail: string; /** All about it, once it's been asked for. */ more?: string; active: boolean; onPress?: () => void; children?: React.ReactNode }) {
   return (
     <Pressable onPress={onPress} style={[page.card, styles.item, active && page.cardOn]} accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ selected: active }}>
       <Icon name={icon} size={40} />
       <View style={{ flex: 1 }}>
         <Text style={page.name}>{name}{rarity ? <Text style={{ color: onPaper(rarity.color), fontFamily: fonts.heavy, fontSize: 11 }}>{'  '}{'★'.repeat(rarity.stars)} {rarity.name}</Text> : null}</Text>
         <Text style={page.link}>{detail}</Text>
+        {more ? <Text style={page.body}>{more}</Text> : null}
       </View>
       {children ?? (active ? <Text style={styles.check}>✓</Text> : null)}
     </Pressable>
@@ -93,26 +96,29 @@ const STATS: { label: string; of: (s: BattleStats) => number; show: (n: number) 
   { label: 'Mana back', of: (s) => s.manaRegen, show: (n) => `${n.toFixed(1)}/s` },
   { label: 'Attack', of: (s) => s.power, show: (n) => `${Math.round(n)}` },
   { label: 'Weapon hit', of: (s) => s.hit, show: (n) => `${Math.round(n)}` },
-  { label: 'Attacks', of: (s) => 1 / s.rate, show: (n) => `${n.toFixed(1)}/s` },
+  { label: 'Attack speed', of: (s) => 1 / s.rate, show: (n) => `${n.toFixed(1)}/s` },
   { label: 'Defense', of: (s) => s.defense, show: (n) => `${Math.round(n)}` },
   { label: 'Speed', of: (s) => s.speed, show: (n) => n.toFixed(1) },
   { label: 'Dashes', of: (s) => s.dashes, show: (n) => `${n}` },
   { label: 'Dash back in', of: (s) => s.dashBack, show: (n) => `${n.toFixed(1)}s` },
   { label: 'Harm taken', of: (s) => -(s.guard ?? 0) * 100, show: (n) => `${Math.round(n)}%`, some: true },
   { label: 'Life drain', of: (s) => (s.leech ?? 0) * 100, show: (n) => `${Math.round(n)}%`, some: true },
-  { label: 'Thorns', of: (s) => (s.thorns ?? 0) * 100, show: (n) => `${Math.round(n)}%`, some: true },
+  { label: 'Hits back', of: (s) => (s.thorns ?? 0) * 100, show: (n) => `${Math.round(n)}%`, some: true },
 ];
 
-function Stats({ now, then }: { now: BattleStats; then: BattleStats }) {
+/** (`moved`: only what'd change, from this to that. Otherwise, everything that wouldn't.) */
+function Stats({ now, then, moved = false }: { now: BattleStats; then: BattleStats; moved?: boolean }) {
+  const some = STATS.filter((s) => (!s.some || s.of(now) || s.of(then)) && moved === (s.show(s.of(then)) !== s.show(s.of(now))));
+  if (!some.length) return null;
   return (
     <View style={styles.stats}>
-      {STATS.filter((s) => !s.some || s.of(now) || s.of(then)).map((s) => {
+      {some.map((s) => {
         const d = s.of(then) - s.of(now);
-        const moved = s.show(s.of(then)) !== s.show(s.of(now));
         return (
           <View key={s.label} style={styles.stat}>
             <Text style={styles.statName}>{s.label}</Text>
             <Text style={[styles.statValue, moved && { color: d > 0 ? paper.good : paper.bad }]}>
+              {moved && <Text style={{ color: paper.soft }}>{s.show(s.of(now))} → </Text>}
               {s.show(s.of(then))}
               {moved ? (d > 0 ? ' ▲' : ' ▼') : ''}
             </Text>
@@ -148,7 +154,8 @@ export function whereFrom(d: Pick<StaffDef | OutfitDef, 'id' | 'rank' | 'price' 
   if (d.from === 'won') return 'It belongs to somebody, and he’s still using it. You’ll meet him at the end of the story.';
   if (d.from === 'stair') return `Won on the King’s Stair${stepOf(d.id) ? `, step ${stepOf(d.id)}` : ''}. The Stair goes up on the Contract Board once the story’s over.`;
   const form = d.id in OUTFITS;
-  if (d.from === 'found') return `${form ? 'You’d have to beat one to get its pattern. It turns up' : 'Turns up'} in the spoils of ${d.rank > 1 ? `tier ${d.rank} contracts and harder` : 'any contract'}.`;
+  const needs = d.rank > 1 && CONTRACTS.find((c) => c.tier >= d.rank);
+  if (d.from === 'found') return `${form ? 'You’d have to beat one to get its pattern. It turns up' : 'Turns up'} in the spoils of ${needs ? `“${needs.name}”, or any harder contract` : 'any contract'}.`;
   if (d.from === 'quest') {
     const q = questFor(d.id);
     return `It can’t be ${form ? 'taught' : 'bought'}. ${q ? `Ask ${MAGIC[giver(q)].teacher}, at ${MAGIC[giver(q)].hall.replace(/^The/, 'the')}${q.rank ? `, once you’re an ${RANKS[q.rank].name} or better`.replace('an J', 'a J') : ''}${q.after ? `, and after “${QUESTS[q.after].name}”` : ''}${q.told ? ', and once the story has taken you to Drakmoor Gate' : ''}.` : 'Somebody in one of the schools knows about it.'}`;
@@ -187,7 +194,7 @@ const TAB_OF: Record<BagPart, Tab> = { staff: 'weapon', spells: 'spells', outfit
 /** What a form does, in one line. */
 export function outfitDetail(o: OutfitDef): string {
   const pct = (n: number, what: string) => (n ? `${n > 0 ? '+' : '−'}${Math.abs(Math.round(n * 100))}% ${what}` : '');
-  return [o.element && `${o.element} form`, pct(o.hp, 'health'), o.mana && `+${o.mana} mana`, o.regen && `+${o.regen} mana/s`, pct(o.defense, 'defense'), pct(o.power, 'attack'), pct(o.haste, 'attack speed'), pct(o.speed, 'speed'), o.leech && `drains ${Math.round(o.leech * 100)}%`, o.thorns && 'thorns', o.flies && 'flies'].filter(Boolean).join(' · ');
+  return [o.element && `${o.element} form`, pct(o.hp, 'health'), o.mana && `+${o.mana} mana`, o.regen && `+${o.regen} mana/s`, pct(o.defense, 'defense'), pct(o.power, 'attack'), pct(o.haste, 'attack speed'), pct(o.speed, 'speed'), o.leech && `drains ${Math.round(o.leech * 100)}%`, o.thorns && `hits back ${Math.round(o.thorns * 100)}%`, o.flies && 'flies'].filter(Boolean).join(' · ');
 }
 
 export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state: GameState; dispatch: (a: Action) => void; trial: Trial | null; onTrial: (t: Trial | null) => void; onClose: () => void }) {
@@ -234,6 +241,8 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
   const [picks, setPicks] = useState<Partial<Record<Tab, Filter>>>({});
   const only = picks[tab] ?? 'all';
   const [by, setBy] = useState<SpellOrder>('school');
+  /** The spell they're reading about. */
+  const [read, setRead] = useState<SpellId | null>(null);
   const newest = hero.spells[hero.spells.length - 1];
   const known = inOrder(Object.values(SPELLS).filter((s) => hero.spells.includes(s.id) && !s.archived && passes(only, loadout.spells.includes(s.id), s.element)), by);
   // (While it's being explained, the new one's at the top.)
@@ -301,13 +310,13 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
       <Book
         style={{ flex: 1 }}
         title={titled(hero)}
-        subtitle={`${RANKS[rankOf(hero.renown)].name} · level ${hero.level}${topLevel(hero) ? ' (max)' : ''}${small ? ` · ${hero.gold.toLocaleString('en-US')} gold` : ''}`}
+        subtitle={`${RANKS[rankOf(hero.renown)].name} · level ${hero.level}${topLevel(hero) ? ' (max)' : ''}${small ? ` · ${hero.gold.toLocaleString('en-US')}g` : ''}`}
         tabs={<Tabs of={tabs} on={tab} onPick={show} />}
         head={
           <>
             {!small && <Amount of="coin" size={19}>{hero.gold.toLocaleString('en-US')}</Amount>}
             <View style={styles.sets}>
-              <Text style={styles.setOf}>Set</Text>
+              <Text style={styles.setOf}>{small ? 'Gear' : 'Saved gear'}</Text>
               {[0, 1, 2].map((n) => {
                 const at = (hero.set ?? 0) === n;
                 return (
@@ -351,13 +360,14 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
               </View>
             )}
             {tab === 'outfit' && <KnackLine of={outfit.id} />}
-            {tab === 'weapon' && hero.storied?.includes(staff.id) && <Text style={[page.link, { color: paper.gold, fontFamily: fonts.heavy }]}>✦ Storied: +{Math.round(STORIED * 100)}% power</Text>}
+            {tab === 'weapon' && hero.storied?.includes(staff.id) && <Text style={[page.link, { color: paper.gold, fontFamily: fonts.heavy }]}>✦ Storied: +{Math.round(STORIED * 100)}% attack</Text>}
             {tab === 'weapon' && (isForged(hero, staff.id) ? <Text style={[page.link, { color: paper.gold, fontFamily: fonts.heavy }]}>♛ Kingforged: made over in gold, as strong as the best</Text> : hero.stair ? <Text style={page.link}>It can be kingforged: King’s Stair, step {forgedAt(staff.id)}</Text> : null)}
             {tab === 'outfit' && canEnchant(outfit.id) && (enchantOf(hero, outfit.id) ? <Text style={[page.link, { color: onPaper(ELEMENT_COLOR[essenceFor(outfit.id)]), fontFamily: fonts.heavy }]}>{'✦'.repeat(enchantOf(hero, outfit.id))} Enchanted: {enchantOf(hero, outfit.id)} of {FULL}</Text> : hero.essence ? <Text style={page.link}>Bim can enchant it with {essenceFor(outfit.id)} essence</Text> : null)}
+            <Stats now={now} then={then} moved />
+            <Text style={page.soft}>{def.description}</Text>
             <Stats now={now} then={then} />
             {tab === 'outfit' && <Text style={page.soft}>{formNote(outfit.element)}</Text>}
             {RANKS.slice(0, rankOf(hero.renown) + 1).map((r) => r.perk && <Text key={r.name} style={page.soft}><Text style={{ color: paper.gold, fontFamily: fonts.heavy }}>{r.name}:</Text> {r.perk}</Text>)}
-            <Text style={page.soft}>{def.description}</Text>
             {tab === 'weapon' && <Text style={page.soft}>Special move: <Text style={{ color: paper.text, fontFamily: fonts.heavy }}>{cutDef(specialFor({ ...loadout, staff: staff.id }))?.name}</Text></Text>}
             {tab === 'weapon' && <Text style={[page.soft, resonanceOf(hero) > 0 && on && { color: onPaper(ELEMENT_COLOR[element]) }]}>{on ? resonanceNote(hero) : ''}</Text>}
             </>
@@ -380,17 +390,14 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
         <ElementChart loadout={loadout} />
       ) : (
       <ScrollView key={tab + only} contentContainerStyle={page.roll}>
-        {tab === 'spells' && part !== 'spells' && <Text style={[page.soft, resonanceOf(hero) > 0 && { color: onPaper(ELEMENT_COLOR[element]), fontFamily: fonts.heavy }]}>{resonanceNote(hero)}</Text>}
         {tab === 'spells' && (
           <>
             {part !== 'spells' && <>
-            <Text style={page.soft}>Carry as many as you like. Three are on your buttons at a time: swipe round them for the rest, and hold one down to see what it is.</Text>
+            <Text style={page.soft}>Tap a spell to see what it does, or its + to carry it. A ✦ means it matches your weapon.</Text>
             <View style={styles.hats}>
               <Choice label={only === 'all' ? `Equip all (${spells.length})` : `Equip these (${spells.length})`} on={false} onPress={() => dispatch({ type: 'carryAll', on: true, of: spells.map((s) => s.id) })} />
               <Choice label={only === 'all' ? 'Unequip all' : 'Unequip these'} on={false} onPress={() => dispatch({ type: 'carryAll', on: false, of: spells.map((s) => s.id) })} />
-            </View>
-            <View style={styles.hats}>
-              {(['school', 'rarity', 'damage'] as const).map((o) => <Choice key={o} label={`By ${o}`} on={by === o} onPress={() => setBy(o)} />)}
+              <Choice label={`Sorted by ${by}`} on={false} onPress={() => setBy(ORDERS[(ORDERS.indexOf(by) + 1) % ORDERS.length])} />
             </View>
             </>}
             {!spells.length && <Text style={page.soft}>Nothing here. Try another of the buttons above.</Text>}
@@ -399,7 +406,7 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
                 const slot = loadout.spells.indexOf(s.id);
                 const words = spellWords(s, power * inFormOf(s, now.form));
                 return (
-                  <Item key={s.id} icon={SPELL_ICON(s.id)} name={s.name} rarity={rarityOf(s)} detail={`${s.element === element ? '✦ ' : ''}${words.school} · ${words.what} · ${words.cost} · ${s.cooldown}s`} active={slot >= 0}>
+                  <Item key={s.id} icon={SPELL_ICON(s.id)} name={s.name} rarity={rarityOf(s)} detail={`${s.element === element ? '✦ ' : ''}${words.school} · ${words.what} · ${words.cost} · ${s.cooldown}s`} active={slot >= 0} more={read === s.id ? s.description : undefined} onPress={() => setRead(read === s.id ? null : s.id)}>
                     <View style={styles.slots}>
                       {part === 'spells' && put < 2 && s.id === newest && <Glow round={17} out={2} />}
                       <Pressable onPress={() => carry(s.id)} hitSlop={6} style={[styles.slot, slot >= 0 && { backgroundColor: ELEMENT_COLOR[s.element], borderColor: INK }]} accessibilityRole="button" accessibilityLabel={`${slot >= 0 ? 'Put away' : 'Carry'} ${s.name}`}>
@@ -409,6 +416,8 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
                   </Item>
                 );
               })}
+            {part !== 'spells' && <Text style={[page.soft, resonanceOf(hero) > 0 && { color: onPaper(ELEMENT_COLOR[element]), fontFamily: fonts.heavy }]}>{resonanceNote(hero)}</Text>}
+            {part !== 'spells' && spells.length > 0 && <Text style={page.soft}>Carry as many as you like. Three are on your buttons at a time: swipe round them for the rest, and hold one down to see what it is.</Text>}
             {untold.length > 0 && (
               <>
                 <Text style={styles.section}>Not learned yet</Text>
@@ -420,7 +429,7 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
         )}
         {tab === 'look' && (
           <>
-            <Text style={page.soft}>Only for looks: the form you’re holding still does its job underneath, and hidden gear too. (A weapon that’s only out when it’s used comes out of a little portal, and goes back into it.)</Text>
+            <Text style={page.soft}>This page changes how you look, not how you fight.</Text>
             <Text style={styles.section}>Look like</Text>
             {!canLayer(hero) && <Text style={page.soft}>You can hold one form and look like another, but it takes learning. Finish Bim’s lesson, at the Changing Room.</Text>}
             {canLayer(hero) && <View style={styles.hats}>

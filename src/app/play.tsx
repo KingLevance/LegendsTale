@@ -9,7 +9,7 @@ import { duetsIn } from '../world/duets';
 import { BattleHud, ExamHud, HubHud, MyDraw } from '../components/Hud';
 import { DuetPrompt } from '../components/Duet';
 import { MoveBanner } from '../components/MoveBanner';
-import { AfterPanel, KingPanel, LicensePanel, NotebookPanel, PetsPanel, PapersPanel, PayoutPanel, RookPanel, RunPanel, SkipPanel, StairPanel, StationPanel, StudyPanel, TowerPanel } from '../components/Panels';
+import { AfterPanel, KingPanel, LicensePanel, NotebookPanel, PetsPanel, PapersPanel, PayoutPanel, RookPanel, RunPanel, RetreatPanel, SkipPanel, StairPanel, StationPanel, StudyPanel, TowerPanel } from '../components/Panels';
 import { LodgePanel } from '../components/LodgePanel';
 import { GuestPanel, TuckPanel } from '../components/PetRoom';
 import { ReedPanel } from '../components/Dock';
@@ -105,6 +105,8 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   const [telling, setTelling] = useState(false);
   // The exam: leaving it early, being asked about.
   const [leaving, setLeaving] = useState(false);
+  // ...and a fight.
+  const [retreating, setRetreating] = useState(false);
   // The game was shut half way up the King's Stair: whether to go on with that, being asked about (once, on the way in).
   const [back, setBack] = useState(() => !!state.hero.run);
   // (`first`: no license yet when it began.)
@@ -152,6 +154,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
     setTrial(null);
     setNotes(false);
     setLeaving(false);
+    setRetreating(false);
     // (The first time in at Lantern House, there's somebody waiting to show you round.)
     if (next.kind === 'lodge' && !state.hero.housed) setPanel(w.runtime.sim.arena.stations.find((s) => s.id === 'tansy')!);
     // (Nor would Mr. Tuck let you past him the first time without a word.)
@@ -278,7 +281,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   }, [panel, wardrobe, notes, reading]);
   useEffect(() => runtime.setState(dressed), [runtime, dressed]);
   const asking = back && !!state.hero.run && mode.kind === 'hub' && held === null && !hud.travel && !payout;
-  const paused = !!panel || asking || wardrobe || notes || leaving || reading || held !== null || (mode.kind === 'hub' && !!payout);
+  const paused = !!panel || asking || wardrobe || notes || leaving || retreating || reading || held !== null || (mode.kind === 'hub' && !!payout);
   useEffect(() => runtime.pose(wardrobe), [runtime, wardrobe]);
   // (For the stall log: what the interface has just done.)
   const cutting = !!hud.cut;
@@ -391,7 +394,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
         </PadLayer>
       )}
       <PadLayer flat on={!hud.cut}>
-      {contract ? !hud.intro && <View pointerEvents={hud.cut ? 'none' : 'box-none'} style={[StyleSheet.absoluteFill, hud.cut && styles.unseen]}><BattleHud hud={hud} hero={dressed.hero} contract={contract} guided={!state.hero.unguided} onGuide={() => dispatch({ type: 'guide' })} onRetreat={() => (contract.id === STAIR ? runtime.comeDown() : go({ kind: 'hub' }))} onHurry={() => runtime.hurryExam()} onTaken={(share, sides) => runtime.take(share, sides)} /></View> : sitting ? hud.exam && !hud.cut && !passed && <ExamHud hud={hud} hero={state.hero} exam={hud.exam} onHurry={() => runtime.hurryExam()} onSkip={() => setLeaving(true)} onTaken={(share, sides) => runtime.take(share, sides)} /> : !hud.travel && !wardrobe && !hud.cut && !talking && !telling && <HubHud away={paused} borrowed={trial?.staff && STAFFS[trial.staff].name} state={state} dispatch={dispatch} hud={hud} school={mode.kind === 'school' ? mode.school : undefined} tower={mode.kind === 'tower'} lodge={mode.kind === 'lodge' || mode.kind === 'room' || mode.kind === 'study' || mode.kind === 'pets' ? mode.kind : undefined} onTalk={() => hud.near && visit(hud.near)} onMenu={() => router.back()} onWardrobe={() => setWardrobe(true)} onNotes={() => setNotes(true)} onGuide={() => dispatch({ type: 'guide' })} />}
+      {contract ? !hud.intro && <View pointerEvents={hud.cut ? 'none' : 'box-none'} style={[StyleSheet.absoluteFill, hud.cut && styles.unseen]}><BattleHud hud={hud} hero={dressed.hero} contract={contract} guided={!state.hero.unguided} onGuide={() => dispatch({ type: 'guide' })} onRetreat={() => setRetreating(true)} onHurry={() => runtime.hurryExam()} onTaken={(share, sides) => runtime.take(share, sides)} /></View> : sitting ? hud.exam && !hud.cut && !passed && <ExamHud hud={hud} hero={state.hero} exam={hud.exam} onHurry={() => runtime.hurryExam()} onSkip={() => setLeaving(true)} onTaken={(share, sides) => runtime.take(share, sides)} /> : !hud.travel && !wardrobe && !hud.cut && !talking && !telling && <HubHud away={paused} borrowed={trial?.staff && STAFFS[trial.staff].name} state={state} dispatch={dispatch} hud={hud} school={mode.kind === 'school' ? mode.school : undefined} tower={mode.kind === 'tower'} lodge={mode.kind === 'lodge' || mode.kind === 'room' || mode.kind === 'study' || mode.kind === 'pets' ? mode.kind : undefined} onTalk={() => hud.near && visit(hud.near)} onMenu={() => router.back()} onWardrobe={() => setWardrobe(true)} onNotes={() => setNotes(true)} onGuide={() => dispatch({ type: 'guide' })} />}
       </PadLayer>
       <PadLayer>
       {wardrobe && (
@@ -428,6 +431,17 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       {panel && LODGE_PANEL.has(panel.id) && <LodgePanel key={panel.id} at={panel.id as 'tansy'} hero={state.hero} onView={(c) => runtime.attend(c)} dispatch={dispatch} onDone={() => setPanel(null)} />}
       {panel && panel.id !== 'pet' && panel.id !== 'rook' && panel.id !== 'arbiter' && panel.id !== 'venn' && panel.id !== 'tuck' && panel.id !== 'reed' && !LODGE_PANEL.has(panel.id) && <StationPanel station={panel} state={state} dispatch={dispatch} onClose={() => setPanel(null)} onAccept={accept} onExam={() => go(examMode())} onTry={(id) => (setTrial({ staff: id }), setPanel(null))} />}
       {asking && !panel && <RunPanel run={state.hero.run!} onGo={() => accept(CONTRACT_BY_ID[STAIR], false, state.hero.run!.from, state.hero.run)} onLater={() => setBack(false)} />}
+      {retreating && contract && !hud.over && !payout && (
+        <RetreatPanel
+          stair={contract.id === STAIR}
+          onStay={() => setRetreating(false)}
+          onLeave={() => {
+            setRetreating(false);
+            if (contract.id === STAIR) runtime.comeDown();
+            else go({ kind: 'hub' });
+          }}
+        />
+      )}
       {leaving && !passed && <SkipPanel first={world.first} onStay={() => setLeaving(false)} onLeave={leaveExam} />}
       {passed && <LicensePanel hero={state.hero} first={world.first} onDone={() => go({ kind: 'hub' })} />}
       {hud.siege?.reading && !hud.over && <PapersPanel key={hud.siege.reading} which={hud.siege.reading} hero={state.hero} onDone={() => runtime.putAway()} />}

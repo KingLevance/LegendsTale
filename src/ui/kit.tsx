@@ -282,8 +282,8 @@ export function Tabs<T extends string | number>({ of, on, onPick }: { of: { id: 
     <View style={styles.tabs}>
       <TurnMark of="l1" />
       {of.map((t) => (
-        <Press key={t.id} first={t.id === on} onPress={() => onPick(t.id)} hitSlop={{ top: 8, bottom: 4 }} style={[styles.tab, of.length > 4 && styles.tabSome, of.length > 6 && styles.tabMany, t.done && styles.tabDone, t.id === on && styles.tabOn]} accessibilityRole="button" accessibilityLabel={t.says ?? t.label} accessibilityState={{ selected: t.id === on }}>
-          <Text style={[styles.tabText, t.id === on && { color: paper.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+        <Press key={t.id} first={t.id === on} onPress={() => onPick(t.id)} hitSlop={{ top: 8, bottom: 4 }} style={[styles.tab, of.length > 4 && styles.tabSome, of.length === 6 && styles.tabSix, of.length > 6 && styles.tabMany, t.done && styles.tabDone, t.id === on && styles.tabOn]} accessibilityRole="button" accessibilityLabel={t.says ?? t.label} accessibilityState={{ selected: t.id === on }}>
+          <Text style={[styles.tabText, of.length === 6 && { fontSize: 13 }, t.id === on && { color: paper.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
             {t.label}
           </Text>
         </Press>
@@ -465,6 +465,7 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', alignItems: 'flex-end', gap: 5, paddingHorizontal: 10, marginBottom: -6, zIndex: 1 },
   tab: { flexShrink: 1, height: 34, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 13, backgroundColor: '#5a47bc', borderWidth: 2, borderBottomWidth: 0, borderColor: INK, borderTopLeftRadius: 11, borderTopRightRadius: 11 },
   tabSome: { paddingHorizontal: 7, minWidth: 58 },
+  tabSix: { paddingHorizontal: 5, minWidth: 0 },
   tabMany: { flex: 1, minWidth: 0, paddingHorizontal: 2 },
   tabDone: { backgroundColor: '#1f8a3c' },
   tabOn: { height: 38, backgroundColor: '#f1dfb4' },

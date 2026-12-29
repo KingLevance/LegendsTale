@@ -1,6 +1,6 @@
 /* The pets on the screen (see engine/pets.ts): who comes with you, how grown each is, what it does, and something to eat. */
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { playSfx } from '../audio/sound';
 import { AGE_NAME, growing, PET_AGES, PET_ELEMENT, PET_KINDS, petAge, PETS, petsOf, type PetKind, SNACK_IDS, SNACKS } from '../engine/pets';
 import { asker, held, QUESTS, stepsDone } from '../engine/quests';
@@ -26,13 +26,14 @@ export function SnackRow({ snacks, onPaper }: { snacks: Hero['snacks']; onPaper?
 }
 
 /** A button for each sort of snack: press one, and it's eaten. */
-export const Snacks = ({ hero, kind, left, dispatch }: { hero: Hero; kind: PetKind; left: number; dispatch: (a: Action) => void }) =>
+export const Snacks = ({ hero, kind, left, dispatch, slim }: { hero: Hero; kind: PetKind; left: number; dispatch: (a: Action) => void; /** There's no room for its picture. */ slim?: boolean }) =>
   SNACK_IDS.map((id) => {
     const has = hero.snacks?.[id] ?? 0;
     return (
       <Button
         key={id}
-        icon={id}
+        icon={slim ? undefined : id}
+        size={slim ? 30 : undefined}
         label={`+${SNACKS[id].worth}`}
         says={`Feed ${PETS[kind].name} a ${SNACKS[id].name}. You have ${has}`}
         disabled={!has}
@@ -53,6 +54,7 @@ function petHint(hero: Hero, kind: PetKind): string | null {
 
 /** One of them by itself, down the side of the bag (see Inventory.tsx): yours, or one you've yet to meet. */
 export function PetAbout({ hero, kind, dispatch }: { hero: Hero; kind: PetKind; dispatch: (a: Action) => void }) {
+  const slim = useWindowDimensions().width < 760;
   if (hero.pets?.[kind] === undefined)
     return (
       <>
@@ -86,10 +88,10 @@ export function PetAbout({ hero, kind, dispatch }: { hero: Hero; kind: PetKind; 
         <>
           <Bar of="gold" value={more.share} max={1} height={14} label={`${more.left} more to eat till ${more.next === 'teen' ? 'a teen' : 'fully grown'}`} />
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            {SNACK_IDS.map((id) => <Text key={id} style={styles.owned}>{hero.snacks?.[id] ?? 0} left</Text>)}
+            {SNACK_IDS.map((id) => <View key={id} style={{ flex: 1, alignItems: 'center' }}>{slim && <Icon name={id} size={24} />}<Text style={styles.owned}>{hero.snacks?.[id] ?? 0} left</Text></View>)}
           </View>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Snacks hero={hero} kind={kind} left={more.left} dispatch={dispatch} />
+          <View style={{ flexDirection: 'row', justifyContent: slim ? 'space-around' : 'space-between' }}>
+            <Snacks hero={hero} kind={kind} left={more.left} dispatch={dispatch} slim={slim} />
           </View>
         </>
       ) : (

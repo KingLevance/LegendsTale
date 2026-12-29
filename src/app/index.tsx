@@ -4,7 +4,7 @@
 import { router, useIsFocused } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import { setButtonLayout, useButtonLayout } from '../ui/layout';
-import { loadSoundSettings, playSfx, setMusic, setSoundSettings, soundAvailable, useSoundSettings } from '../audio/sound';
+import { loadSoundSettings, playSfx, setMusic } from '../audio/sound';
 import { Animated, Platform, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { usePad } from '../pad/usePad';
 import { PadLayer, Press as Pressable, Scroll as ScrollView } from '../ui/Press';
@@ -15,7 +15,6 @@ import { outfitSeen, seenAs, newGame, rankOf, resonanceOf, robeColorOf } from '.
 import { testing } from '../engine/testing';
 import type { GameState, School } from '../engine/types';
 import { useGame } from '../store/GameProvider';
-import { canBuzz } from '../ui/haptics';
 import { Icon } from '../ui/Icon';
 import { OUTFIT_ICON, SPELL_ICON } from '../ui/icons';
 import { LoadingScreen } from '../ui/LoadingScreen';
@@ -25,6 +24,7 @@ import { isForged, titled } from '../engine/stairgifts';
 import { GameCanvas } from '../world/GameCanvas';
 import type { Look } from '../world/scene';
 import { ShowcaseRuntime } from '../world/showcase';
+import { pill, SoundSwitches } from '../components/SoundSwitches';
 
 const NATIVE = Platform.OS !== 'web';
 
@@ -141,6 +141,7 @@ function Title({ held, onLoad, onOpen }: { held: boolean; onLoad: (k: number, no
         <Book
           style={{ flex: 1 }}
           title={credits ? 'Credits' : kept ? undefined : 'A new mage in Magacia'}
+          onClose={credits ? () => setCredits(false) : undefined}
           tabs={
             !credits && kept ? (
               <View style={styles.mages}>
@@ -269,19 +270,10 @@ function MageTab({ mage, on, onPress }: { mage: GameState | null; on: boolean; o
 /** The settings under the panel: sound and music, each on or off, where the fighting buttons go (all kept on the device), and the credits. Says so if
     this copy of the app was built before sound. */
 function SettingsRow({ onCredits }: { onCredits: () => void }) {
-  const s = useSoundSettings();
   const layout = useButtonLayout();
   return (
-    <View style={styles.settings}>
-      {soundAvailable() ? (
-        <>
-          <Setting name="Sound" on={s.sfx > 0} onPress={() => setSoundSettings({ sfx: s.sfx > 0 ? 0 : 1 })} />
-          <Setting name="Music" on={s.music > 0} onPress={() => setSoundSettings({ music: s.music > 0 ? 0 : 0.75 })} />
-          {canBuzz() && <Setting name="Vibration" on={s.buzz > 0} onPress={() => setSoundSettings({ buzz: s.buzz > 0 ? 0 : 1 })} />}
-        </>
-      ) : (
-        <Text style={page.soft}>Sound arrives with the next app build</Text>
-      )}
+    <View style={pill.settings}>
+      <SoundSwitches />
       <Pressable
         onPress={() => {
           playSfx('tap');
@@ -290,23 +282,16 @@ function SettingsRow({ onCredits }: { onCredits: () => void }) {
         accessibilityRole="button"
         accessibilityLabel={layout === 'ring' ? 'Buttons: all on the ring' : 'Buttons: standard'}
         hitSlop={5}
-        style={styles.setting}
+        style={pill.setting}
       >
-        <Text style={styles.settingText}>Buttons: {layout === 'ring' ? 'Ring' : 'Standard'}</Text>
+        <Text style={pill.settingText}>Buttons: {layout === 'ring' ? 'Ring' : 'Standard'}</Text>
       </Pressable>
-      <Pressable onPress={onCredits} accessibilityRole="button" hitSlop={5} style={styles.setting}>
-        <Text style={styles.settingText}>Credits</Text>
+      <Pressable onPress={onCredits} accessibilityRole="button" hitSlop={5} style={pill.setting}>
+        <Text style={pill.settingText}>Credits</Text>
       </Pressable>
     </View>
   );
 }
-const Setting = ({ name, on, onPress }: { name: string; on: boolean; onPress: () => void }) => (
-  <Pressable onPress={onPress} accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={`${name}: ${on ? 'On' : 'Off'}`} hitSlop={5} style={styles.setting}>
-    <View style={[styles.lamp, on && styles.lampOn]} />
-    <Text style={[styles.settingText, !on && { color: paper.soft }]}>{name}: {on ? 'On' : 'Off'}</Text>
-  </Pressable>
-);
-
 /** Who made the art and sound the game is built from (every third-party asset belongs here, as well as in the
     CREDITS.md files and the README). */
 const CREDITS: { what: string; who: string; license?: string }[] = [
@@ -394,9 +379,4 @@ const styles = StyleSheet.create({
   textButton: { alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 12 },
   textButtonLabel: { ...type.body, color: paper.soft, textDecorationLine: 'underline' },
   testing: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 5 },
-  settings: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
-  setting: { minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: paper.card, borderWidth: 1.5, borderColor: paper.line, borderRadius: 17, paddingHorizontal: 12 },
-  settingText: { fontFamily: fonts.heavy, fontSize: 12.5, lineHeight: 17, color: paper.text },
-  lamp: { width: 11, height: 11, borderRadius: 6, borderWidth: 1.5, borderColor: INK, backgroundColor: '#b7a27c' },
-  lampOn: { backgroundColor: '#3fd45c' },
 });
