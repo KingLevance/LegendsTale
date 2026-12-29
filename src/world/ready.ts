@@ -9,6 +9,8 @@ type Needs = Partial<Record<PropKind, number>>;
 const BY_STAFF: Partial<Record<StaffId, Needs>> = { ninecrown: { kingecho: 9, crownblade: 1 }, tenthstep: { lightstair: 1, loosestep: 1, steplance: 1, stairecho: 1 }, longshadow: { shade: 2, lowsun: 1 }, holdfast: { irontide: 1, ironball: 1, ironchain: 1, irontake: 4, cloudsea: 1, emberdusk: 1 }, winterkeep: { clansman: 5, clanranks: 1, iceaxe: 1, spire: 24, snowburst: 4 }, commonwood: { greatwood: 1, undergrowth: 1, foliage: 2, blossom: 1, root: 8 } };
 /** Which blood it'll be is luck, so all of the rare kinds: one of each thing they're made of (each has paint of its own
     to be worked out, and more of the same are quick). */
+/** The first look at the King's Stair (see firstsight.ts). */
+const FIRST: Needs = { kingtower: 1, kingtop: 1, stairsky: 1, echostone: 4 };
 const BY_SPELL: Partial<Record<SpellId, Needs>> = {
   scalesoftruth: { judge: 1, skyhole: 1, rift: 1 },
   locustswarm: { locusts: 1 },
@@ -50,7 +52,7 @@ const BY_DUET: Record<string, Needs> = {
 };
 
 /** The props to have ready for a hero carrying these, and how many of each. */
-export function propsOf(staff: StaffId, spells: SpellId[]): [PropKind, number][] {
-  const needs = spells.reduce<Needs>((all, id) => ({ ...all, ...BY_SPELL[id] }), { ...BY_STAFF[staff] });
+export function propsOf(staff: StaffId, spells: SpellId[], first = false): [PropKind, number][] {
+  const needs = { ...spells.reduce<Needs>((all, id) => ({ ...all, ...BY_SPELL[id] }), { ...BY_STAFF[staff] }), ...(first && FIRST) };
   return Object.entries(duetsIn(spells, staff).reduce<Needs>((all, id) => ({ ...all, ...BY_DUET[id] }), needs)) as [PropKind, number][];
 }

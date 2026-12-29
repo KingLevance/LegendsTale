@@ -116,7 +116,7 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
       const post = WAITING[Math.max(0, Math.round(pr.m)) % WAITING.length];
       // (Asked for all at once behind the loading screen: every one is made there.)
       const all = pr.m < 0;
-      for (const p of all ? WAITING : [post]) if (made[p.who] === undefined) made[p.who] = make(p.who);
+      for (const p of all ? WAITING : [post]) if (!made[p.who]) made[p.who] = make(p.who); // (Again, if they weren't loaded yet the last time.)
       for (const p of WAITING) if (made[p.who]) made[p.who]!.obj.visible = all || p === post;
       const kin = made[post.who];
       if (!kin) return;

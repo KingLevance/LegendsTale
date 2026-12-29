@@ -8,7 +8,8 @@ import { flow, type Stance } from './stance';
 export const FIRST_SIGHT = 'stair.first';
 const TAU = Math.PI * 2;
 /** When it's seen from out in the sky; from when it's you; and when it's over. */
-const F = { near: 5, you: 5.1, end: 8.6 };
+export const SIGHT = { near: 5, you: 5.1, end: 8.6 };
+const F = SIGHT;
 /** How far over the floor you're on it's drawn, well out of the way of it; and how far up it the clouds are. */
 const OVER = 60;
 const DECK = 7;

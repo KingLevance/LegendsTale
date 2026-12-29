@@ -10,7 +10,7 @@ import { boosted, hardAt, makeClimb, STAIR_R, wonSteps } from '../climb';
 import { wayOf } from '../guide';
 import { type Hunt, strikeHunt } from '../hunt';
 import { makeInput } from '../input';
-import { damageObstacle, makeBattleSim, type Sim, type SimEvent, step, type Unit } from '../sim';
+import { damageObstacle, deploy, makeBattleSim, type Sim, type SimEvent, step, type Unit } from '../sim';
 import { climber, GEAR, goUp } from './botPlay';
 import { HILL } from '../../engine/records';
 import { pageOn, STAIR_PAGES } from '../../engine/stairpages';
@@ -189,6 +189,20 @@ describe('the King’s Stair', () => {
     Object.assign(c, { read: 1, page: null });
     go(4);
     expect([c.page, c.stage, sim.battle!.hunt?.who?.def.name]).toEqual([null, 'fight', STEPS[0].name]);
+  });
+
+  it('has you there already the first time, and coming in out of the sky after that', () => {
+    const h = hero();
+    const stats = battleStats(h);
+    const arrive = (read: number) => {
+      const sim = makeBattleSim(STAIR, 5, stats, null, null, 1);
+      sim.battle!.climb!.read = read;
+      deploy(sim, stats, h.loadout, ['sky'], makeInput());
+      step(sim, makeInput(), stats, h.loadout, 1 / 30);
+      return [sim.player.travel?.kind ?? null, sim.cut?.id ?? null, sim.player.y - sim.arena.heightAt(sim.player.x, sim.player.z) < 0.1];
+    };
+    expect(arrive(0)).toEqual([null, FIRST_SIGHT, true]);
+    expect(arrive(1)).toEqual(['drop', null, false]);
   });
 
   it('gives whoever’s been up already his pages one to a step, and not the same one twice', () => {

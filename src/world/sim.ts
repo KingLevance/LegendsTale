@@ -5555,6 +5555,13 @@ export function deploy(sim: Sim, stats: BattleStats, loadout: Loadout, ways?: Wa
   Object.assign(p, { x: at.x, z: at.z, y: ground + DROP_HEIGHT, vy: 0, onGround: false, yaw: Math.PI });
   sim.drops = [at];
   sim.coming = ways && { ways, staff: loadout.staff };
+  // (The first time at the King's Stair you're there already: it opens with a look at the place, not at you coming in.)
+  if (sim.battle?.climb?.read === 0) {
+    Object.assign(p, { y: ground, onGround: true, travel: null });
+    sim.gate = null;
+    if (input) input.camYaw = 0;
+    return;
+  }
   if (ways && ways[0] !== 'sky') return come(sim, ways[0], input);
   p.travel = { kind: 'drop', t: 0, amount: 0, x0: at.x, z0: at.z, intro: 0 };
   // (The portal opens part-way through the opening shot.)

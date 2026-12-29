@@ -41,7 +41,7 @@ import type { Look } from './scene';
 import { SHADE_AGAIN, steepedBy } from './shade';
 import { cutDef } from './cutaway';
 import { duetBy } from './duets';
-import { FIRST_SIGHT } from './firstsight';
+import { FIRST_SIGHT, SIGHT } from './firstsight';
 import { type ClimbView, climbLabel, climbView } from './climb';
 import { huntLabel, huntTalk, huntView, hurryHunt, lastWords } from './hunt';
 import type { Marked } from './plate';
@@ -389,7 +389,12 @@ export class WorldRuntime {
 
   /** What the hero's own magic wants made ahead, wherever there's anybody to use it on (see ready.ts). */
   needs() {
-    return this.sim.battle || this.sim.units.length ? propsOf(this.loadout.staff, this.ring()) : [];
+    return this.sim.battle || this.sim.units.length ? propsOf(this.loadout.staff, this.ring(), this.firstSight()) : [];
+  }
+
+  /** You're about to be shown the King's Stair for the first time. */
+  firstSight() {
+    return this.sim.battle?.climb?.read === 0;
   }
 
   /** Put the three spells the wheel has turned up on the buttons. Each keeps its own cooldown, on the buttons or off. */
@@ -984,7 +989,7 @@ export class WorldRuntime {
       tint: b?.king?.mind ? TINT[b.king.mind.room] : null,
       climb: b?.climb && !b.result ? climbView(b.climb) : null,
       page: b?.climb && !b.result ? (b.climb.page ?? null) : null,
-      tower: this.sim.cut?.id === FIRST_SIGHT,
+      tower: this.sim.cut?.id === FIRST_SIGHT && this.sim.cut.t < SIGHT.near,
       choosing: b?.king?.stage === 'choose' && !b.king.ending ? b.king.path : null,
       duet: ((c) => {
         const on = c?.duet?.filter((d) => d.open || d.taken);
