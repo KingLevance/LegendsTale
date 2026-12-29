@@ -30,6 +30,7 @@ import { command, Order, station } from './command';
 import { EXAM_RING, EXAM_START, Exam, ExamKit, fell as examFell, makeExam, ROOK_START, SPEAKER, stageOf, stepExam, warn } from './exam';
 import { makeArb, stepArb, strikeArb } from './arbiter';
 import { calmKing, dashless, floorOfKing, type King, KING_LIVES, kingFights, type KingKit, makeKing, stepKing, strikeKing } from './king';
+import { FIRST_SIGHT } from './firstsight';
 import { boosted, type Climb, type ClimbKit, hardAt, makeClimb, resumed, STAIR_R, stepClimb, wonSteps } from './climb';
 import { pullFrom } from '../engine/feather';
 import { type FeatherPost, makePost, stepPost } from './featherpost';
@@ -1449,6 +1450,14 @@ function arriveStep(sim: Sim, b: Battle, n: number, x: number, z: number) {
 function climbKit(sim: Sim, b: Battle, own: BattleStats, stats: BattleStats, events: SimEvent[]): ClimbKit {
   const p = sim.player;
   return {
+    show() {
+      const yaw = p.yaw;
+      sim.cut = blankCut(sim.nextId++, {
+        id: FIRST_SIGHT, name: '', element: 'light', color: ELEMENT_COLOR_OF.light, core: CORE_OF.light, dur: cutDef(FIRST_SIGHT)!.dur, swept: true,
+        px: p.x, py: p.y, pz: p.z, ph: HERO_HEIGHT, yaw, ax: 0, ay: sim.arena.heightAt(0, 0), az: 0, victims: [],
+      });
+      p.casting = p.speed = 0;
+    },
     come: (n, x, z) => arriveStep(sim, b, n, x, z),
     clear: () => b.hunt?.who?.state === 'dead' && !b.hunt.line && !b.hunt.queue.length,
     gone() {
@@ -7683,6 +7692,8 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
   // (Nor till you've said what's to become of him.)
   if (sim.battle?.king?.stage === 'choose' && !sim.battle.king.ending) return [];
   if (sim.battle?.climb?.stage === 'choose' && !sim.battle.climb.picked) return [];
+  // (Nor with one of the King's pages to be read.)
+  if ((sim.battle?.climb?.page ?? null) !== null) return [];
   // (He'd know you by anything you cast. Whatever's in your hands, it's a torch tonight.)
   if (sim.battle?.cause?.hush) {
     input.cast = input.heavy = input.special = input.jumpHeld = false;

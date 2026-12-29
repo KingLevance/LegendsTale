@@ -338,7 +338,7 @@ export const vennSays = (hero: Hero) => {
   if (vennWaiting(hero)) return VENN_AWAY;
   const n = Object.values(hero.completed).reduce((a, k) => a + k, 0);
   const { choice, revealed, ending } = storyOf(hero);
-  if (ending && !hero.stair) return VENN_STAIR[free(ending) ? 'free' : 'sit'];
+  if (ending && !hero.stair) return VENN_STAIR[!free(ending) ? 'sit' : storyOf(hero).feather?.palace ? 'told' : 'free'];
   const list = ending ? VENN_AFTER_ALL[free(ending) ? 'free' : 'sit'] : choice ? CHOICE[choice].venn : revealed ? VENN_AFTER : VENN;
   return list[n % list.length];
 };

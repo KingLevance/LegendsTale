@@ -339,6 +339,8 @@ export interface Hero {
   snacks?: Partial<Record<SnackId, number>>;
   /** The most steps of the King's Stair they've ever won (see climb.ts). */
   stair?: number;
+  /** How many of the old King's pages they've read there (see stairpages.ts). */
+  pages?: number;
   /** A run up it that was never finished (the game was shut), as it stood when its last step was won: there to go on with.
       And the highest one they've got to that keeps, the same way: they can always go up again from there. */
   run?: StairRun;
@@ -536,6 +538,7 @@ export type Action =
   | { type: 'foundScroll'; id: SpellId }
   /** A step of the King's Stair won, while you're still up there; and whatever's owed you for steps won long since. */
   | { type: 'stepWon'; step: number; run?: StairRun }
+  | { type: 'pageRead'; n: number }
   | { type: 'claimStair' }
   /** Who's to come along (nobody: null); and something to eat, for one of them. */
   | { type: 'pet'; id: PetKind | null }

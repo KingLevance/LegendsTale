@@ -9,6 +9,7 @@ import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, 
 import { clueOn, boardTab, type BoardTab, nextUp, oldHunts, openContracts, storyContracts } from '../engine/board';
 import { type BoonId, BOONS, payFor, STAIR, startFrom, SUMMIT, TOP_GOLD, upAgain } from '../engine/climb';
 import { gearRarity, inFormOf, rarityOf } from '../engine/rarity';
+import { STAIR_PAGES } from '../engine/stairpages';
 import { isForged, perksOf, powerOf } from '../engine/stairgifts';
 import { trackedGoal } from '../engine/goal';
 import { battleStats, contractLock, rankGift, rankOf, resonanceNote, spellLock, topLevel } from '../engine/game';
@@ -682,11 +683,12 @@ function Clues({ hero, tabs, onClose }: { hero: Hero; tabs: React.ReactNode; onC
   const done = helped && jobOf(choice, pick)?.done;
   const since: Clue[] = [...(ending ? [ENDING[ending].told] : []), ...(summoned ? [SUMMONS[choice!].given] : []), ...(tombed ? [FOUND.tombed] : []), ...(stones && choice ? [STONES[choice].given] : []), ...(done ? [done] : []), ...(rime ? [HEIR[choice!].note] : []), ...(saved && choice === 'overthrow' ? [FOUND.saved] : []), ...(founder ? [NOTES.founder] : []), ...(settled ? [CHOICE[choice!].settled, NOTES.letters] : []), ...(caused ? [CAUSED[choice!]] : []), ...(choice === 'uphold' ? (heard ? [PERMISSION, NOTES.chair] : invited ? [CHOICE.uphold.given] : []) : heard ? [CHOICE[choice!].given] : [])];
   const left = CLUES.filter((id) => !clues.includes(id));
+  const his: Clue[] = STAIR_PAGES.slice(0, hero.pages ?? 0).map((p, i) => ({ title: `The King’s page ${i + 1}`, text: `“${p.body.join(' ')}” Signed, ${p.sign}` })).reverse();
   // (As much of it as you've worked out so far.)
   const first: Clue[] = [...(searched ? [NOTES.eskerfell, NOTES.courts, NOTES.sundering] : []), ...(matched ? [MATCHED] : []), ...(letters ? [FOUND.letters] : [])];
   return (
     <Window title="Things that don’t add up" icon="grimoire" subtitle={revealed ? 'It adds up now.' : letters ? 'Somebody wrote all of it, and you’re getting close.' : left.length ? `${clues.length} of ${CLUES.length} found. Perrin keeps spotting them.` : 'All six of them lead back to the Concord.'} tabs={tabs} page="clues" onClose={onClose}>
-      {(revealed ? [...since, ...(rubbing ? [NOTES.rubbing] : []), NOTES.selwyn, REVEAL, ...pell, ...first] : [...pell, ...first]).map((n) => (
+      {(revealed ? [...his, ...since, ...(rubbing ? [NOTES.rubbing] : []), NOTES.selwyn, REVEAL, ...pell, ...first] : [...pell, ...first]).map((n) => (
         <View key={n.title} style={leaf.card}>
           <Text style={styles.noteTitle}>{n.title}</Text>
           <Text style={styles.noteText}>{n.text}</Text>
@@ -1100,6 +1102,22 @@ export function StairPanel({ hero, climb, onPick }: { hero: Hero; climb: ClimbVi
         </Sheet>
       </Enter>
     </Scrim>
+  );
+}
+
+/** One of the old King's pages, off the wall of his tower. */
+export function StairPagePanel({ n, onDone }: { n: number; onDone: () => void }) {
+  const { over, body, sign } = STAIR_PAGES[n];
+  return (
+    <Pressable ring={false} onPress={onDone} style={[StyleSheet.absoluteFill, styles.middle, { backgroundColor: 'rgba(12,6,34,0.6)' }]} accessibilityRole="button" accessibilityLabel={`A page the King left. ${body.join(' ')} Signed, ${sign} Tap to go on`} {...{ dataSet: { panel: '1' } }}>
+      <LetterSheet over={over} title={`Page ${n + 1} of ${STAIR_PAGES.length}`} wide>
+        {body.map((line) => (
+          <Text key={line} style={[styles.letterText, { fontSize: 15, lineHeight: 20 }]}>{line}</Text>
+        ))}
+        <Text style={styles.sign}>{sign}</Text>
+        <Text style={leaf.soft}>Tap to go on</Text>
+      </LetterSheet>
+    </Pressable>
   );
 }
 

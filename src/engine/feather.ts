@@ -84,6 +84,7 @@ export function pellSays(hero: Asked, telling: Telling): Drawn[] {
     ...(mine ? [] : [{ text: 'You know that everybody’s magic has been getting lighter? I made a feather on a string that gets pulled along by it, so I could find out where it’s going. It pointed at Aurelia.', lines: 0 }]),
     { text: '“Somewhere in Aurelia” wasn’t good enough for me. So I went over there with the feather, and I hung it up in three more places.', lines: mine },
     { text: 'All three lines go to the same building. It’s the King’s palace.', lines: mine, own: true, cross: true },
+    { text: 'And there’s one more thing. When I stood right outside the palace, the feather pointed straight up. I looked, and there’s nothing up there but clouds.', lines: mine, own: true, cross: true },
     { text: 'I don’t know what a king wants with our magic. But I thought you should hear it.', lines: mine, own: true, cross: true },
   ];
 }
@@ -93,7 +94,7 @@ export const OWN = [{ x: 0.95, y: 0.7 }, { x: 0.96, y: 0.2 }, { x: 0.7, y: 0.3 }
 /** For the notebook. */
 export const FEATHER_NOTE = {
   crossed: { title: 'Where the magic goes', text: 'Every mage in Magacia is slowly losing magic. You hung Scribe Pell’s feather up in two places to see which way it was pulled, and the two lines cross in Aurelia. Somebody there is taking it.' },
-  palace: { title: 'The King’s palace', text: 'Scribe Pell hung the feather up in three more places, and every line leads to the same building: the King’s palace, in Aurelia. That’s where everybody’s missing magic is going.' },
+  palace: { title: 'The King’s palace', text: 'Scribe Pell hung the feather up in three more places, and every line leads to the same building: the King’s palace, in Aurelia. That’s where everybody’s missing magic is going. Right outside it, the feather pointed straight up, at nothing but clouds.' },
 };
 /** What it's worth to Pell: the first of these you don't know, or gold. */
 export const PELL_SCROLLS: SpellId[] = ['chronolock', 'singularity', 'prismray', 'arcaneorb', 'volley'];

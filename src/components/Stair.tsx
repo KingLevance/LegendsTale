@@ -8,7 +8,7 @@ import { gearRarity, rarityOf } from '../engine/rarity';
 import { forgedBy, giftAfter, giftAt, type GainId, type GiftKind, giftWords, isBig, nextAndBig, owedGifts, type PerkId, reached, type StairGift, TITLES, TOP, whoOn } from '../engine/stairgifts';
 import type { Hero, OutfitId, SpellId, StaffId } from '../engine/types';
 import { formArt, SPELL_ICON, weaponArt } from '../ui/icons';
-import { page as leaf, Rays, Tabs } from '../ui/kit';
+import { Enter, page as leaf, Rays, Tabs } from '../ui/kit';
 import { Shown } from '../ui/Press';
 import { fonts, paper, radius, spacing, type } from '../ui/theme';
 import { Card } from './Card';
@@ -229,6 +229,16 @@ export function StepGift({ hero, at, got, children }: { hero: Hero; at: number; 
   );
 }
 
+/** Where you are, over the first look you get at it. */
+export const TowerTitle = () => (
+  <View pointerEvents="none" style={styles.place}>
+    <Enter delay={900}>
+      <Text style={styles.placeName}>The King’s Stair</Text>
+      <Text style={styles.placeAt}>In the clouds, above the King’s palace in Aurelia</Text>
+    </Enter>
+  </View>
+);
+
 /** The hundredth step won: the one time it's said, and the only thing on the screen. */
 export function Summit({ hero, children }: { hero: Hero; children: React.ReactNode }) {
   const g = giftAt(hero, TOP)!;
@@ -243,7 +253,7 @@ export function Summit({ hero, children }: { hero: Hero; children: React.ReactNo
         </View>
         <View style={{ flexShrink: 1, gap: 5 }}>
           <Text style={styles.summitName}>{name}</Text>
-          <Text style={styles.summitLine}>He built this whole place so he could practice for you, and he never once got past the bottom. All nine crowns are yours now.</Text>
+          <Text style={styles.summitLine}>He built this whole place so he could practice for you, and he never once got past the tenth step. All nine crowns are yours now.</Text>
           <Text style={[styles.wonLine, { color: '#f3dcc4' }]}>{line} It’s in your inventory.</Text>
           <Text style={styles.summitTitle}>{hero.name} {TITLES.scared.after}</Text>
         </View>
@@ -306,6 +316,9 @@ const styles = StyleSheet.create({
   wonLine: { ...type.small, color: paper.text },
   next: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   coming: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  place: { position: 'absolute', left: '8%', width: '44%', bottom: '24%' },
+  placeName: { fontFamily: fonts.title, color: '#ffe9b0', fontSize: 38, lineHeight: 44, textShadowColor: 'rgba(20,8,40,0.9)', textShadowRadius: 8, textShadowOffset: { width: 0, height: 2 } },
+  placeAt: { ...type.body, color: '#ffffff', fontSize: 16, lineHeight: 21, textShadowColor: 'rgba(20,8,40,0.95)', textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
   summit: { alignItems: 'center', gap: spacing.md, maxWidth: 640, backgroundColor: 'rgba(32,12,20,0.96)', borderColor: '#ffb52e', borderWidth: 4, borderRadius: radius.lg, paddingHorizontal: 26, paddingVertical: 14, overflow: 'hidden' },
   summitOver: { ...type.over, color: '#ffb52e', fontSize: 12, letterSpacing: 2.2 },
   summitName: { fontFamily: fonts.title, color: '#ffe9b0', fontSize: 29, lineHeight: 34 },

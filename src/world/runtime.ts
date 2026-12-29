@@ -41,6 +41,7 @@ import type { Look } from './scene';
 import { SHADE_AGAIN, steepedBy } from './shade';
 import { cutDef } from './cutaway';
 import { duetBy } from './duets';
+import { FIRST_SIGHT } from './firstsight';
 import { type ClimbView, climbLabel, climbView } from './climb';
 import { huntLabel, huntTalk, huntView, hurryHunt, lastWords } from './hunt';
 import type { Marked } from './plate';
@@ -167,6 +168,9 @@ export interface HudSnapshot {
   choosing: Path | null;
   /** The King's Stair: what there is to pick from, between one step and the next. */
   climb: ClimbView | null;
+  /** One of the King's pages, to be read; and you're being shown his tower. */
+  page: number | null;
+  tower: boolean;
   /** It's gone dark, for a moment (see stalk.ts). */
   dark: boolean;
   /** There may be an arrow here to put away; and what it says under it, while it's shown. */
@@ -310,6 +314,7 @@ export class WorldRuntime {
     this.view = { ...this.loadout, spells: [null, null, null] };
     this.sim = mode.kind === 'hub' ? makeHubSim(this.stats, rookInTown(state.hero), mode.from, anew(), hobAbout(state.hero, rankOf(state.hero.renown))) : mode.kind === 'school' ? makeSchoolSim(this.stats, mode.school, anew()) : mode.kind === 'tower' ? makeTowerSim(this.stats, seated(state.hero), anew()) : mode.kind === 'lodge' ? makeLodgeSim(this.stats, !state.hero.housed && rookInTown(state.hero), mode.from, anew()) : mode.kind === 'room' ? makeRoomSim(this.stats, anew()) : mode.kind === 'study' ? makeStudySim(this.stats, anew()) : mode.kind === 'pets' ? makePetroomSim(this.stats, anew()) : mode.kind === 'exam' ? makeExamSim(mode.seed, this.stats) : makeBattleSim(mode.contract, mode.seed, this.stats, rivalFor(state.hero, mode.contract, mode.seed, mode.other), scrollFor(state.hero, mode.contract, mode.seed), mode.from, !mode.other && hangsAt(state.hero, mode.contract), mode.run, mode.level);
     if (testing(state.hero)) this.sim.lots = 0;
+    if (this.sim.battle?.climb) this.sim.battle.climb.read = state.hero.pages ?? 0;
     this.pets(state.hero);
     this.kit(state.hero);
     this.turnUp();
@@ -675,6 +680,15 @@ export class WorldRuntime {
     if (b?.climb && !b.result) b.climb.quit = true;
   }
 
+  /** The King's Stair: one of his pages has been read. */
+  turnPage() {
+    const c = this.sim.battle?.climb;
+    if (!c || (c.page ?? null) === null) return;
+    c.read = c.page! + 1;
+    c.page = null;
+    this.dispatch({ type: 'pageRead', n: c.read });
+  }
+
   /** The King's Stair: that one; or enough, and home with what you've won. */
   pick(what: BoonId | 'leave' | 'again') {
     const c = this.sim.battle?.climb;
@@ -969,6 +983,8 @@ export class WorldRuntime {
       unarmed: !!b?.stalk || !!b?.cause?.hush || b?.night?.kind === 'records' || (b?.king?.stage === 'mind' && !b.king.mind!.armed) || beaten,
       tint: b?.king?.mind ? TINT[b.king.mind.room] : null,
       climb: b?.climb && !b.result ? climbView(b.climb) : null,
+      page: b?.climb && !b.result ? (b.climb.page ?? null) : null,
+      tower: this.sim.cut?.id === FIRST_SIGHT,
       choosing: b?.king?.stage === 'choose' && !b.king.ending ? b.king.path : null,
       duet: ((c) => {
         const on = c?.duet?.filter((d) => d.open || d.taken);

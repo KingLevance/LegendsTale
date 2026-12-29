@@ -192,6 +192,12 @@ Every step has something on it to keep, whatever happens on the next one (`src/e
 
 Each time round is how the King told it afterwards. The first is **As It Happened**. Then it's **And the Ones He Left Out**, and after that there are more of them, and they had guards, and it was dark, and they were giants, and nobody would help him. The second time you meet them he's promoted them (the Count is an Archduke, the Bramble is the Whole Forest: `grand` in climb.ts), and nobody's ever just themselves "again". By the tenth he still dreams about it. So it isn't the same people over and over. It's one frightened old man making it worse every time he tells it.
 
+**Where it is.** In the clouds, straight above the King's palace in Aurelia. Magacia is the city he founded; Aurelia is the country he ruled, nine times over. The first hint is Scribe Pell's: outside the palace, the feather points straight up. The first time you go, you're shown the tower (`src/world/firstsight.ts`).
+
+**What the echoes are.** He put a little of his magic in the stones, and when he remembered somebody, the stones made a copy of them. They aren't alive.
+
+**His pages** (`src/engine/stairpages.ts`). He never got past the tenth step, so he left his pages at the bottom and the tower took them up. There's one on the first step, one every twenty after that, and the last on the hundredth. The handwriting is always the same, and each is signed by whichever king he was then, in the order of the tombs. They give away, a bit at a time, that he wasn't practicing for the echoes at all: he was practicing for you. Whoever's been a long way up already finds them one to a step.
+
 **The ninetieth step** has the last thing he knew that nobody else does (**Subjugate**). He never had to fight most of the people he fought. He looked at them, and that was that. The ones who stayed on their feet are the ones he built the Stair for.
 
 **The hundredth step** is you, the way he dreamed about you: black as the inside of a chimney, fire in the cracks, and all nine of his crowns broken and going round behind you. He never had a word for it. Beat that and the crowns come over to you, one at a time. It's the best shape there is and it's the one that was always yours (**What Scared the King**), and you can go by “Who Scared the King” if you like. Bim asks you to stand a bit further off. Past that there's nothing new up there, only more of it, for whoever wants it.

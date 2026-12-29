@@ -13,6 +13,7 @@ import type { Perks } from '../engine/stairgifts';
 import type { StairRun } from '../engine/types';
 import type { BattleStats } from '../engine/game';
 import { parOf } from '../engine/levels';
+import { pageOn } from '../engine/stairpages';
 import { beats, card, defineAct, light, on, prop, seg, shake, sound, sparks, st } from './cutaway';
 import { floor, ringOut } from './spells';
 
@@ -35,6 +36,13 @@ export interface Climb {
   quit?: boolean;
   /** Whoever's next is still being unpacked (see `readyStep` in scene.ts): the climb takes that much longer. */
   wait?: boolean;
+  /** How many of the King's pages you've read (see stairpages.ts), if they're to be found this time; which of them you've just
+      come to, and nothing moves till it's read; and the step the last was on, that there's only one to each. */
+  read?: number;
+  page?: number | null;
+  paged?: number;
+  /** You've been shown the place, the first time. */
+  seen?: boolean;
   /** Things to pick before you've begun, for the steps you've not had to win again (and what was dealt you besides). */
   owed: number;
   /** Your own strength, with all of that on top of it (worked out again when either changes). */
@@ -118,6 +126,8 @@ export function boosted(c: Climb, own: BattleStats): BattleStats {
 }
 
 export interface ClimbKit {
+  /** The place itself, for somebody who's never been (see firstsight.ts). */
+  show(): void;
   /** Whoever's on this step, up out of the stone over there. */
   come(n: number, x: number, z: number): void;
   /** Nobody's left standing, and nobody's still talking. */
@@ -149,7 +159,12 @@ export function stepClimb(c: Climb, p: Climber, dt: number, random: () => number
     go('choose');
   };
   if (c.stage === 'come') {
-    if (c.owed > 0 && c.t > 0.3) choose();
+    const page = c.read === undefined || c.paged === c.at ? null : pageOn(c.at, c.read);
+    if (page === 0 && !c.seen) {
+      c.seen = true;
+      kit.show();
+    } else if (page !== null) Object.assign(c, { page, paged: c.at, t: 0 });
+    else if (c.owed > 0 && c.t > 0.3) choose();
     else if (c.wait) c.t = Math.min(c.t, COME);
     else if (c.t > COME && c.owed <= 0) {
       // (Across the middle from you, wherever that is.)

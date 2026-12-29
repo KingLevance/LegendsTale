@@ -471,6 +471,8 @@ function act(state: GameState, action: Action): GameState {
       // (Theirs from that moment, however the contract goes.)
       if (hero.spells.includes(action.id)) return state;
       return withLog({ ...state, hero: learn(hero, action.id) }, `Learned ${SPELLS[action.id].name} from a scroll.`);
+    case 'pageRead':
+      return action.n > (hero.pages ?? 0) ? { ...state, hero: { ...hero, pages: action.n } } : state;
     case 'stepWon':
     case 'claimStair': {
       if (action.type === 'stepWon' && action.run) return reduce(noteRun(state, action.run), { type: 'stepWon', step: action.step });

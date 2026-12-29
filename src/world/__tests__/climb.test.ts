@@ -12,6 +12,9 @@ import { type Hunt, strikeHunt } from '../hunt';
 import { makeInput } from '../input';
 import { damageObstacle, makeBattleSim, type Sim, type SimEvent, step, type Unit } from '../sim';
 import { climber, GEAR, goUp } from './botPlay';
+import { HILL } from '../../engine/records';
+import { pageOn, STAIR_PAGES } from '../../engine/stairpages';
+import { FIRST_SIGHT } from '../firstsight';
 
 const hero = (level = 30) => ({ ...newGame(1, 'Bot', 'fire').hero, ...GEAR[4], level, licensed: true, story: { clues: [], met: 0, beaten: 0, revealed: true, settled: true, choice: 'overthrow', ending: 'overthrow' } }) as unknown as Hero;
 const up = (from = 1, h = hero()) => {
@@ -170,6 +173,45 @@ describe('the King’s Stair', () => {
     }
     go(2);
     expect([c.stage, c.at, c.boons.length]).toEqual(['fight', 6, 3]);
+  });
+
+  it('is shown to you the first time, and then there’s a page of his to read before anybody comes', () => {
+    const { sim, go, c } = up();
+    c.read = 0;
+    go(0.2);
+    expect(sim.cut?.id).toBe(FIRST_SIGHT);
+    go(12);
+    expect([sim.cut, c.page, c.stage, sim.units.length]).toEqual([null, 0, 'come', 0]);
+    // (And it waits till that's read.)
+    const at = sim.time;
+    go(3);
+    expect(sim.time).toBe(at);
+    Object.assign(c, { read: 1, page: null });
+    go(4);
+    expect([c.page, c.stage, sim.battle!.hunt?.who?.def.name]).toEqual([null, 'fight', STEPS[0].name]);
+  });
+
+  it('gives whoever’s been up already his pages one to a step, and not the same one twice', () => {
+    const { sim, go, c } = up(41);
+    Object.assign(c, { read: 1, owed: 0 });
+    go(0.2);
+    expect([sim.cut, c.page]).toEqual([null, 1]);
+    Object.assign(c, { read: 2, page: null });
+    go(4);
+    expect([c.page, c.stage]).toEqual([null, 'fight']);
+    expect([pageOn(1, 0), pageOn(20, 1), pageOn(21, 1), pageOn(99, 5), pageOn(100, 5), pageOn(140, 6)]).toEqual([0, null, 1, null, 5, null]);
+    const s = { hero: hero() } as GameState;
+    const read = reduce(s, { type: 'pageRead', n: 2 });
+    expect([read.hero.pages, reduce(read, { type: 'pageRead', n: 1 }).hero.pages]).toEqual([2, 2]);
+  });
+
+  it('has them signed by the kings on the hill, in the order they came', () => {
+    const tombs = HILL.uphold.stones.map((s) => /King (\w+)/.exec(s[0][1])![1]);
+    const names = STAIR_PAGES.map((p) => p.sign.split(',')[0]);
+    expect(names[0]).toBe('Aldwin');
+    const order = names.slice(1).map((n) => tombs.indexOf(n));
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(order).not.toContain(-1);
   });
 
   it('gets harder all the way up, and goes round again past the top', () => {

@@ -325,7 +325,7 @@ const OVERFLOW = (ending: Ending): Clue => ({
 /** The last page: what there is to do now. */
 const NOW = (ending: Ending): Clue => ({
   title: 'What’s new',
-  text: `${ending === 'sit' ? 'The chair comes with a tower in the clouds that nobody else knows about.' : 'Venn’s found out that the old King had a tower in the clouds.'} Somebody he was scared of is waiting on every step of it. It’s called the King’s Stair, and it’s on the Contract Board, in the Contracts tab. And if there’s a strange animal you haven’t met yet, ask the teachers. You might end up with another pet.`,
+  text: `${ending === 'sit' ? 'The chair comes with a tower, in the clouds above the palace in Aurelia, that nobody else knows about.' : 'Venn’s found out that the old King had a tower, in the clouds above his palace in Aurelia.'} Somebody he was scared of is waiting on every step of it. It’s called the King’s Stair, and it’s on the Contract Board, in the Contracts tab. And if there’s a strange animal you haven’t met yet, ask the teachers. You might end up with another pet.`,
 });
 /** What became of everyone, a page at a time; and then what's new. */
 export const epilogue = (ending: Ending, path: Path, pick?: string): Clue[] => [...became(ending, path, pick), OVERFLOW(ending), NOW(ending)];
@@ -389,8 +389,10 @@ export const PERRIN_AFTER: Record<Ending, string[]> = {
   open: ['I’ve got an office now. There’s a big chair in it, and I won’t sit in it. I just hang my coat on it.', 'I’m still angry with you. I think I will be for years. But Drakmoor’s coming at four, so could you wear the crown?', 'If you’re going out on a job, tell me. I’d still like to come.'],
 };
 /** Venn, till you've been up the Stair. */
-export const VENN_STAIR: Record<'free' | 'sit', string> = {
-  free: 'The old King had a tower in the clouds, and I’ve just found out where. I’ve put it at the top of the Contracts.',
+export const VENN_STAIR: Record<'free' | 'told' | 'sit', string> = {
+  free: 'The old King had a tower in the clouds, right above his palace in Aurelia, and I’ve just found out about it. I’ve put it at the top of the Contracts.',
+  // (To whoever's heard about it from Pell.)
+  told: 'Do you remember Pell’s feather pointing up? The old King had a tower in the clouds, right above his palace in Aurelia! I’ve put it at the top of the Contracts.',
   sit: 'There’s a new one at the top of the Contracts. The King’s Stair. I’m sure I’d remember if I’d put it there.',
 };
 /** Venn, the rest of the time. */

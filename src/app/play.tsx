@@ -9,7 +9,8 @@ import { duetsIn } from '../world/duets';
 import { BattleHud, ExamHud, HubHud, MyDraw } from '../components/Hud';
 import { DuetPrompt } from '../components/Duet';
 import { MoveBanner } from '../components/MoveBanner';
-import { AfterPanel, KingPanel, LicensePanel, NotebookPanel, PetsPanel, PapersPanel, PayoutPanel, RookPanel, RunPanel, RetreatPanel, SkipPanel, StairPanel, StationPanel, StudyPanel, TowerPanel } from '../components/Panels';
+import { TowerTitle } from '../components/Stair';
+import { AfterPanel, KingPanel, LicensePanel, NotebookPanel, PetsPanel, PapersPanel, PayoutPanel, RookPanel, RunPanel, RetreatPanel, SkipPanel, StairPagePanel, StairPanel, StationPanel, StudyPanel, TowerPanel } from '../components/Panels';
 import { LodgePanel } from '../components/LodgePanel';
 import { GuestPanel, TuckPanel } from '../components/PetRoom';
 import { ReedPanel } from '../components/Dock';
@@ -274,7 +275,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   useEffect(() => {
     if (payout) playSfx(payout.victory ? 'victory' : 'defeat');
   }, [payout]);
-  const reading = !!hud.siege?.reading;
+  const reading = !!hud.siege?.reading || hud.page !== null;
   useEffect(() => {
     if (panel || wardrobe || notes || reading) playSfx('open');
   }, [panel, wardrobe, notes, reading]);
@@ -445,6 +446,8 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       {passed && <LicensePanel hero={state.hero} first={world.first} onDone={() => go({ kind: 'hub' })} />}
       {hud.siege?.reading && !hud.over && <PapersPanel key={hud.siege.reading} which={hud.siege.reading} hero={state.hero} onDone={() => runtime.putAway()} />}
       {hud.choosing && !hud.over && <KingPanel path={hud.choosing} onChoose={(e) => runtime.decide(e)} />}
+      {hud.page !== null && !hud.over && <StairPagePanel key={`page${hud.page}`} n={hud.page} onDone={() => runtime.turnPage()} />}
+      {hud.tower && <TowerTitle />}
       {hud.climb && !hud.over && !hud.cut && <StairPanel key={`${hud.climb.at}${hud.climb.owed}`} hero={state.hero} climb={hud.climb} onPick={(what) => runtime.pick(what)} />}
       {payout && !telling && <PayoutPanel hero={state.hero} payout={payout} onDone={home} onAfter={afterwards} />}
       {payout?.ended && telling && held === null && <AfterPanel hero={state.hero} ending={payout.ended} onDone={told} />}
