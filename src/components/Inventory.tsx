@@ -31,6 +31,7 @@ import { Amount, Book, Button, Choice, Enter, page, Sheet, Tabs } from '../ui/ki
 import { colors, fonts, INK, onPaper, paper, radius, shade, spacing, type } from '../ui/theme';
 import { cutDef } from '../world/cutaway';
 import { specialFor } from '../world/sim';
+import { KnackLine } from './KnackLine';
 
 type Tab = 'weapon' | 'outfit' | 'spells' | 'pets' | 'elements' | 'look';
 const TABS: { id: Tab; label: string }[] = [
@@ -349,6 +350,7 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
                 <Button wide label={tab === 'weapon' ? 'Equip' : 'Take form'} says={`Equip ${def.name}`} kind="primary" size={38} onPress={equip} />
               </View>
             )}
+            {tab === 'outfit' && <KnackLine of={outfit.id} />}
             {tab === 'weapon' && hero.storied?.includes(staff.id) && <Text style={[page.link, { color: paper.gold, fontFamily: fonts.heavy }]}>✦ Storied: +{Math.round(STORIED * 100)}% power</Text>}
             {tab === 'weapon' && (isForged(hero, staff.id) ? <Text style={[page.link, { color: paper.gold, fontFamily: fonts.heavy }]}>♛ Kingforged: made over in gold, as strong as the best</Text> : hero.stair ? <Text style={page.link}>It can be kingforged: King’s Stair, step {forgedAt(staff.id)}</Text> : null)}
             {tab === 'outfit' && canEnchant(outfit.id) && (enchantOf(hero, outfit.id) ? <Text style={[page.link, { color: onPaper(ELEMENT_COLOR[essenceFor(outfit.id)]), fontFamily: fonts.heavy }]}>{'✦'.repeat(enchantOf(hero, outfit.id))} Enchanted: {enchantOf(hero, outfit.id)} of {FULL}</Text> : hero.essence ? <Text style={page.link}>Bim can enchant it with {essenceFor(outfit.id)} essence</Text> : null)}

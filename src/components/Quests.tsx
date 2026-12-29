@@ -19,6 +19,7 @@ import { Art, Button, Enter, page, Plate, Rule, Scrim, Sheet, Speech } from '../
 import { colors, fonts, INK, paper, spacing, type } from '../ui/theme';
 import { FoeMarks } from './Elements';
 import { outfitDetail } from './Inventory';
+import { KnackLine } from './KnackLine';
 
 const NAME: Record<string, string> = { orla: 'Orla', bim: 'Shaper Bim', venn: 'Grandmaster Venn', hob: 'Hob Merriweather' };
 export const nameOf = (who: string) => NAME[who] ?? MAGIC[who as Element].teacher;
@@ -44,6 +45,7 @@ export function Gifts({ gives, had }: { gives: Gift; had?: boolean }) {
           <View style={{ flex: 1 }}>
             <Text style={styles.giftName}>{outfit.name}</Text>
             <Text style={styles.giftText}>{outfit.good}.</Text>
+            <KnackLine of={outfit.id} />
           </View>
         </View>
       )}
@@ -121,6 +123,7 @@ export function LessonTalk({ hero, onPick, onDone, onClose }: { hero: Hero; onPi
                 <Text style={[styles.giftName, { textAlign: 'center' }]}>{o.name}</Text>
                 <Text style={[styles.giftText, { textAlign: 'center', fontFamily: fonts.heavy }]}>{o.good}</Text>
                 <Text style={[page.soft, { textAlign: 'center' }]}>{outfitDetail(o)}</Text>
+                <KnackLine of={id} />
               </Pressable>
             );
           })}

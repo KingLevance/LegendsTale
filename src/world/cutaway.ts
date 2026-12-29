@@ -600,6 +600,8 @@ export interface CutShot {
 export interface CutVictim {
   u: Unit;
   full: number;
+  /** What part of that is who they are, and what you were wearing (see `worthOn` in sim.ts), as it was when it began. */
+  fits?: number;
   dealt: number;
   hx: number;
   hy: number;

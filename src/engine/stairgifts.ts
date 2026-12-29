@@ -12,6 +12,7 @@
 import { lapOf, ROUNDS, stepAt } from './climb';
 import { OUTFITS, SPELLS, STAFFS } from './content';
 import type { Hero, OutfitId, SpellId, StaffDef, StaffId, TitleId, TrailId } from './types';
+import { KNACKS } from './knacks';
 
 /** A little more of something, for good: what it's called, and what it does (`by`: a share, so 0.03 is 3%). */
 export type GainId = 'heart' | 'might' | 'mana' | 'spring' | 'ease' | 'fury' | 'guard' | 'quick' | 'feet';
@@ -257,7 +258,7 @@ const and = (all: string[]) => all.join(' and ');
 /** Its name, and what it is in a line. */
 export function giftWords(g: StairGift): { name: string; kind: string; line: string } {
   const row = rowAt(g.step)!;
-  if (g.kind === 'form') return { name: OUTFITS[g.id as OutfitId].name, kind: 'Form', line: `${OUTFITS[g.id as OutfitId].good}.${'title' in row && row.title ? ` And you can go by “${TITLES[row.title].after}”.` : ''}` };
+  if (g.kind === 'form') return { name: OUTFITS[g.id as OutfitId].name, kind: 'Form', line: `${KNACKS[g.id as OutfitId].does}${'title' in row && row.title ? ` And you can go by “${TITLES[row.title].after}”.` : ''}` };
   if (g.kind === 'staff') return { name: STAFFS[g.id as StaffId].name, kind: 'Weapon', line: `+${STAFFS[g.id as StaffId].power}% attack. ${firstOf(STAFFS[g.id as StaffId].description)}` };
   if (g.kind === 'scroll') return { name: SPELLS[g.id as SpellId].name, kind: 'Spell', line: firstOf(SPELLS[g.id as SpellId].description) };
   if (g.kind === 'forge') {

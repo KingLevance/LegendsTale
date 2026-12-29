@@ -6,7 +6,7 @@ import { makeInput } from '../input';
 import { makeBattleSim, Sim, step, Unit } from '../sim';
 
 const knows = (...spells: SpellId[]): Loadout => ({ staff: 'wand', outfit: 'wizard', spells: [spells[0], spells[1] ?? 'frostnova', 'mend'] });
-const stats = battleStats({ level: 1, loadout: knows('firebolt') });
+const stats = { ...battleStats({ level: 1, loadout: knows('firebolt') }), knack: undefined };
 
 function knot(dist: number, n = 4) {
   const sim = makeBattleSim('border', 5, stats);

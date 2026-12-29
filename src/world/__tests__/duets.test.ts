@@ -10,7 +10,8 @@ import { makeInput } from '../input';
 import { makeBattleSim, type Sim, step } from '../sim';
 import { GRUDGE } from '../snowfield';
 
-const stats = { ...battleStats(newGame(1, 'Aria', 'fire').hero), maxMana: 999 };
+// (Without its knack: what's paid has to add up.)
+const stats = { ...battleStats(newGame(1, 'Aria', 'fire').hero), maxMana: 999, knack: undefined };
 const HP = 1e6;
 
 function play(first: string, spells: (SpellId | null)[], o: { press?: number; at?: number; mana?: number; before?: (sim: Sim) => void; each?: (sim: Sim) => void; arm?: StaffId } = {}) {

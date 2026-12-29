@@ -19,7 +19,7 @@ import { betterGrade, gradeOf } from './grade';
 import { BASE, grow } from './levels';
 import { atLevel, rungsOf } from './harder';
 import { rng } from './rng';
-import type { StairRun, Loadout, TitleId, TrailId, OutfitDef, SpellId, StaffDef, Action, Appearance, BattleReport, ContractDef, ContractResult, Element, GameState, Hero, Payout, School } from './types';
+import type { StairRun, Loadout, TitleId, TrailId, OutfitDef, OutfitId, SpellId, StaffDef, Action, Appearance, BattleReport, ContractDef, ContractResult, Element, GameState, Hero, Payout, School } from './types';
 
 const LOG_LIMIT = 30;
 
@@ -103,6 +103,8 @@ export interface BattleStats {
   resonance: number;
   /** What the form they're in is made of, if it's anything: what that does for each blow is in affinity.ts. */
   form?: Element;
+  /** And which it is, for its knack (see knacks.ts, and world/knack.ts). */
+  knack?: OutfitId;
 }
 
 /** Resonance: how well what you've got on matches. Every spell in your three slots that is of your weapon's own element sets
@@ -181,6 +183,7 @@ export function battleStats(who: Pick<Hero, 'level' | 'loadout'> & Partial<Pick<
     ...(hero.gifts && { climber: perksOf(hero) }),
     resonance,
     ...(worn.element && { form: worn.element }),
+    knack: worn.id,
   };
 }
 

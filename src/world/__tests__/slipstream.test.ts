@@ -241,7 +241,7 @@ describe('Slipstream', () => {
     });
     expect(went).toBeGreaterThan(secs - 0.3);
     expect(went).toBeLessThan(secs + 0.3);
-    expect(f.p.hp).toBe(f.stats.maxHp);
+    expect(f.p.hp).toBeGreaterThanOrEqual(f.stats.maxHp); // (more, if that's what they were offered on the way in)
     // (Seen slowly now and then; not every time.)
     expect(cuts).toBeGreaterThan(0);
     expect(cuts).toBeLessThan(5);

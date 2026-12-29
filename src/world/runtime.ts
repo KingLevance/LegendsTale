@@ -45,7 +45,7 @@ import { type ClimbView, climbLabel, climbView } from './climb';
 import { huntLabel, huntTalk, huntView, hurryHunt, lastWords } from './hunt';
 import type { Marked } from './plate';
 import { dealWays } from './arrivals';
-import { bringPet, closeTo, fedPet, fuss, setWaiting, aimTarget, dashesLeft, depart, deploy, duelFoe, type Pop, inYard, lieDown, lockedUnit, makeBattleSim, makeExamSim, makeHubSim, makeLodgeSim, makePetroomSim, makeRoomSim, makeSchoolSim, makeStudySim, makeTowerSim, rookLeaves, seatPets, setLock, Sim, specialFor, step, Unit } from './sim';
+import { bringPet, canPay, closeTo, fedPet, fuss, setWaiting, aimTarget, dashesLeft, depart, deploy, duelFoe, type Pop, inYard, lieDown, lockedUnit, makeBattleSim, makeExamSim, makeHubSim, makeLodgeSim, makePetroomSim, makeRoomSim, makeSchoolSim, makeStudySim, makeTowerSim, rookLeaves, seatPets, setLock, Sim, specialFor, step, Unit } from './sim';
 
 /** (`from`: just come out of that school.) */
 /** What's marked, on the way to your desk, or Perrin's door, or Mrs. Tansy: Lantern House itself, and then whatever's in it. */
@@ -287,7 +287,6 @@ export class WorldRuntime {
   private turn = 0;
   private readyAt = new Map<SpellId, number>();
   private spellCooldowns: [number, number, number] = [1, 1, 1];
-  private spellMana: [number, number, number] = [0, 0, 0];
   private project: Projector | null = null;
   private aspect = 1;
   /** How fast the camera is being turned for you just now (radians a second). */
@@ -403,7 +402,6 @@ export class WorldRuntime {
     up.forEach((id, i) => {
       p.spellCd[i] = id ? Math.max(0, (this.readyAt.get(id) ?? now) - now) : 0;
       this.spellCooldowns[i] = (id && SPELLS[id].cooldown * (1 - this.stats.ease)) || 1;
-      this.spellMana[i] = id ? SPELLS[id].mana * (1 - this.stats.thrift) : Infinity;
     });
     this.sim.aside = Object.fromEntries(ring.filter((id) => !up.includes(id)).map((id) => [id, this.readyAt.get(id) ?? 0]));
   }
@@ -920,7 +918,7 @@ export class WorldRuntime {
       charged: p.charge >= CHARGE_FULL,
       shield: Math.ceil(p.shield),
       spellCd: cd,
-      spellReady: p.spellCd.map((c, i) => c === 0 && (p.mana >= this.spellMana[i] || (!!p.grudge && this.view.spells[i] === 'grudgestar') || (!!p.shade && this.view.spells[i] === 'shadowtravel'))) as [boolean, boolean, boolean],
+      spellReady: p.spellCd.map((c, i) => c === 0 && ((!!this.view.spells[i] && canPay(this.sim, this.view.spells[i]!, stats)) || (!!p.grudge && this.view.spells[i] === 'grudgestar') || (!!p.shade && this.view.spells[i] === 'shadowtravel'))) as [boolean, boolean, boolean],
       spells: this.view.spells,
       wheel: this.ring().length,
       peek: this.peek(),

@@ -112,6 +112,7 @@ import './spells4';
 import type { RodId } from '../engine/fishing';
 import { PET_ELEMENT, type PetAge, type PetKind, PETS } from '../engine/pets';
 import './petacts';
+import { credit, type KnackKit, type KnackState, momentsOf, newKnack } from './knack';
 import { type Den, fussOver, makeDen, makePetroom, seat, stepDen } from './petroom';
 import { begin, lentBy, makeMate, type Mate, PET_HP, type PetKit, petSize, savedBy, stage, stepMate } from './pet';
 import { BLOOD, BLOODS, RED, rollBlood } from './blood';
@@ -361,6 +362,11 @@ export interface Player {
   lives: number;
   /** Seconds of the red flash after being hit. */
   flash: number;
+  /** The knack of the form you're in, and what it's got in mind (see knack.ts); and seconds left of nobody knowing where you went. */
+  knack?: KnackState;
+  unseen?: number;
+  /** Who this dash has gone by. */
+  passed?: number[];
   /** Whoever (or wherever) the last of them came from, where there's knowing: for how he's rocked by it. */
   struckBy?: { x: number; z: number } | null;
   /** Grimoire pages and sword swings come in chains: the step you're on, and how long before it starts over. */
@@ -883,7 +889,7 @@ export interface Sim {
       moment's feel (shake, flash...). */
   cut: Cut | null;
   /** One that's been called for up in the air: you come down first, fast, and it begins where you land. */
-  due?: { args: [id: string, def: CutDef, element: Element, color: string, full: number, spell: boolean, blade: string]; camYaw: number; t: number } | null;
+  due?: { args: [id: string, def: CutDef, element: Element, color: string, full: number, spell: boolean, blade: string]; camYaw: number; t: number; /** What it really took out of you. */ paid?: { mana: number; hp: number } } | null;
   cues: Cue[];
   feel: Feel;
   time: number;
@@ -996,7 +1002,7 @@ function makePlayer(arena: Arena, stats: BattleStats, lives: number): Player {
 /** On the field and on your feet: something the other side can see, aim at and hit. */
 const present = (p: Player) => p.down === 0 && !p.travel;
 /** Somebody they could go for: there, and not a shadow on the ground. (The great ones know where you are all the same.) */
-const seen = (p: Player, by?: Unit) => present(p) && (!p.shade || !!by && (by.def.kind === 'boss' || !!by.rook));
+const seen = (p: Player, by?: Unit) => present(p) && ((!p.shade && !((p.unseen ?? 0) > 0)) || !!by && (by.def.kind === 'boss' || !!by.rook));
 /** What a spell of this kind of magic is worth to you now, for what you've brought up out of your shadow. */
 const steep = (p: Player, element: Element) => 1 + (element !== 'shadow' ? 0 : p.shade ? steepedBy(p.shade.t) : (p.steeped?.more ?? 0));
 /** Up you come. (It's not ready again till a while after.) */
@@ -2485,7 +2491,141 @@ function effect(sim: Sim, kind: EffectKind, element: Effect['element'], x: numbe
 
 /** What a blow of yours is worth against somebody, for what gets through to them, what it's made of, what they are and what
     you're wearing. */
-const worthOn = (sim: Sim, u: Unit, element: string) => through(sim.worn?.level ?? u.level, u.defense) * against(element, u.element) * inForm(element, sim.worn?.form);
+const worthOn = (sim: Sim, u: Unit, element: string) => through(sim.worn?.level ?? u.level, u.defense) * against(element, u.element) * inForm(element, sim.worn?.form) * (petted ? 1 : knackMore(sim, u, element));
+function knackMore(sim: Sim, u: Unit, element: string): number {
+  const at = knackOf(sim);
+  return at?.m.more?.(at.k, at.kit, u, element) ?? 1;
+}
+
+/** What a form's knack has to do things with (see knack.ts). One a sim, made the first time it's wanted. */
+const kits = new WeakMap<Sim, KnackKit>();
+/** What it does isn't to set it off again. */
+let knacking = false;
+function knackKit(sim: Sim): KnackKit {
+  const had = kits.get(sim);
+  if (had) return had;
+  const p = sim.player;
+  const alone = (go: () => void) => {
+    const was = knacking;
+    knacking = true;
+    go();
+    knacking = was;
+  };
+  const small = (u: Unit) => u.def.kind !== 'boss' && !u.rook && !u.post && !duelling(sim, u);
+  const kit: KnackKit = {
+    p,
+    get stats() {
+      return sim.worn!;
+    },
+    random: () => sim.random(),
+    foes: (x, z, r) =>
+      sim.units
+        .filter((u) => u.team === 1 && u.state !== 'dead' && !beyond(sim, u) && Math.hypot(u.x - x, u.z - z) < r + u.def.scale * 0.5)
+        .sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)),
+    friends: (r) => sim.units.filter((u) => u.team === 0 && u.state !== 'dead' && Math.hypot(u.x - p.x, u.z - p.z) < r),
+    small,
+    hurt: (u, amount, element, how) => alone(() => damageUnit(sim, u, amount, true, element, how === 'tick', how === 'exact')),
+    blast: (x, y, z, r, amount, element, toss) => alone(() => void burst(sim, 0, true, x, y, z, r, amount, element, sim.worn!, { toss })),
+    shove(u, x, z, by) {
+      if (!small(u) || u.state === 'dead') return;
+      const d = Math.hypot(u.x - x, u.z - z) || 1;
+      const k = by * (u.def.kind === 'brute' ? 0.4 : 1);
+      moveBody(sim.arena, u, ((u.x - x) / d) * k, ((u.z - z) / d) * k, 0.45 * u.def.scale);
+    },
+    stun(u, sec) {
+      if (!small(u) || u.state === 'dead') return;
+      u.stun = Math.max(u.stun, sec);
+      if (u.state === 'windup') u.state = 'move';
+    },
+    freeze(u, sec) {
+      if (u.state === 'dead') return;
+      u.slow = Math.max(u.slow, sec + 1);
+      if (!small(u)) return;
+      u.frozen = Math.max(u.frozen ?? 0, sec);
+      kit.stun(u, sec);
+    },
+    chill: (u, sec) => void (u.slow = Math.max(u.slow, sec)),
+    daunt(u, sec) {
+      if (!small(u) || u.def.kind === 'brute' || u.perch) return;
+      u.daunt = Math.max(u.daunt ?? 0, sec);
+      if (u.state === 'windup') u.state = 'move';
+    },
+    lose(u) {
+      u.target = null;
+      u.retarget = 0;
+      if (u.state === 'windup') u.state = 'move';
+    },
+    heal(share) {
+      if (p.hp > 0) p.hp = Math.min(sim.worn!.maxHp, p.hp + sim.worn!.maxHp * share);
+    },
+    shield(share, most) {
+      const { maxHp } = sim.worn!;
+      // (Never less than there was, if something else put it there.)
+      p.shield = Math.max(p.shield, Math.min(maxHp * most, p.shield + maxHp * share));
+      p.shieldTime = Math.max(p.shieldTime, 10);
+    },
+    mana: (n) => void (p.mana = Math.min(sim.worn!.maxMana, p.mana + n)),
+    ready: (sec, but) => p.spellCd.forEach((c, i) => i !== but && (p.spellCd[i] = Math.max(0, c - sec))),
+    drop: (kind, u) => void sim.pickups.push({ id: sim.nextId++, kind, x: u.x, y: sim.arena.heightAt(u.x, u.z), z: u.z, amount: 1, life: 25 }),
+    pickups: () => sim.pickups,
+    rise(u) {
+      // (Not where who's fighting for whom is the story's business.)
+      if (!sim.battle || !petsGo(sim.battle)) return null;
+      const { power, level } = sim.worn!;
+      const o = spawnUnit(sim, 0, 'fiend', u.x, u.z, level);
+      o.def = { ...o.def, name: 'One of Yours', speed: 6 };
+      o.maxHp = o.hp = power * 6;
+      o.damage = power * 0.4;
+      o.sworn = true;
+      o.lane = u.x;
+      return o;
+    },
+    dismiss(u) {
+      sim.units = sim.units.filter((o) => o !== u);
+      for (const o of sim.units) if (o.target === u) o.target = null;
+    },
+    high: () => (p.onGround ? 0 : p.y - sim.arena.heightAt(p.x, p.z)),
+    show: (kind, element, x, y, z, r, to) => effect(sim, kind, element, x, y, z, r, kind === 'zap' ? 0.25 : kind === 'heal' ? 0.8 : 0.5, to),
+    puff: (x, y, z, color, count) => void sim.cues.push({ type: 'sparks', x, y, z, count, speed: 3.5, emit: { life: 0.6, size: 0.3, color: '#ffffff', fadeTo: color, drag: 3, gravity: 0.5 }, ring: false }),
+    say(w, element) {
+      if (sim.said?.w === w && sim.time - sim.said.at < 0.5) return;
+      sim.said = { w, at: sim.time };
+      pop(sim, { x: p.x, y: p.y + 2.8, z: p.z, amount: 1, kind: 'word', element, word: w });
+    },
+  };
+  kits.set(sim, kit);
+  return kit;
+}
+/** What the form they're in has to say about something, if there's a fight on (or it's the yard) and it's you that's asking. */
+const knackOf = (sim: Sim) => {
+  const k = sim.player.knack;
+  const m = momentsOf(k);
+  return k && m ? { k, m, kit: knackKit(sim) } : null;
+};
+/** Which knack it is, seen to every step; and your numbers as it has them. */
+function tuned(sim: Sim, stats: BattleStats): BattleStats {
+  const p = sim.player;
+  const id = sim.battle || inYard(sim) ? stats.knack : undefined;
+  if (p.knack?.id !== id) p.knack = id && newKnack(id);
+  const more = p.knack && momentsOf(p.knack)?.tuned?.(p.knack, stats);
+  return more ? { ...stats, ...more } : stats;
+}
+/** What a spell asks of you just now. */
+export function spellCost(sim: Sim, id: SpellId, stats: BattleStats): number {
+  const at = knackOf(sim);
+  return SPELLS[id].mana * (1 - stats.thrift) * (at?.m.cost?.(at.k, at.kit) ?? 1);
+}
+/** Whether you've got it, one way or another. */
+export const canPay = (sim: Sim, id: SpellId, stats: BattleStats) => {
+  const cost = spellCost(sim, id, stats);
+  return sim.player.mana >= cost || credit(sim.player.knack, sim.player, cost, stats) !== null;
+};
+/** A blow with the weapon is about to be struck: your numbers, with what it's worth to the one. */
+function struckWith(sim: Sim, stats: BattleStats): BattleStats {
+  const at = knackOf(sim);
+  const more = at?.m.blow?.(at.k, at.kit) ?? 1;
+  return more === 1 ? stats : { ...stats, hit: stats.hit * more };
+}
 
 /** The least health somebody in the story can be left with, just now. */
 const leastOf = (sim: Sim, u: Unit) => (sim.battle?.king ? floorOfKing(sim.battle.king, u) : sim.battle?.sunder ? floorOfRook(sim.battle.sunder, u) : u.rook?.arb && sim.battle?.siege ? floorOf(sim.battle.siege, u) : 1);
@@ -2560,7 +2700,16 @@ export function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolea
     }
     // (Some clothes drink.)
     const { worn, player: p } = sim;
-    if (worn?.leech && p.down <= 0 && !petted) p.hp = Math.min(worn.maxHp, p.hp + Math.min(real * worn.leech, worn.maxHp * 0.02));
+    const at = petted || p.down > 0 ? null : knackOf(sim);
+    if (worn?.leech && p.down <= 0 && !petted) {
+      const drunk = Math.min(real * worn.leech, worn.maxHp * 0.02);
+      const over = p.hp + drunk - worn.maxHp;
+      p.hp = Math.min(worn.maxHp, p.hp + drunk);
+      if (over > 0) at?.m.brim?.(at.k, at.kit, over / worn.maxHp);
+    }
+    if (at?.m.hit && !tick && !sim.cut && !knacking) at.m.hit(at.k, at.kit, u, real, element as Element);
+    // (That may have been the end of them, one way or another.)
+    if ((u.state as UnitState) === 'dead') return;
   }
   if (u.hp <= 0 && duelling(sim, u)) u.hp = 1; // (the fight the opening shot is about doesn't end before it's seen)
   if (fromPlayer && u.team === 1 && amount > 0 && !tick && !sim.cut) punchy(sim, u, Math.min(amount, u.hp + amount));
@@ -2585,6 +2734,10 @@ export function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolea
   if (fromPlayer && !tick && keepable(sim, u)) keep(sim, u);
   if (fromPlayer && takes && !sim.cut && u.team === 1) take(sim, u);
   if (fromPlayer && !faints && u.team === 1 && (u.def.kind === 'brute' || u.def.kind === 'boss')) dishearten(sim, u);
+  if (fromPlayer && !faints && !petted && u.team === 1 && !u.home && sim.player.down <= 0) {
+    const at = knackOf(sim);
+    at?.m.felled?.(at.k, at.kit, u);
+  }
   if (h && h.who === u) huntOver(sim, h, u);
   u.timer = RESPAWN + sim.random() * 3;
   u.target = null;
@@ -2979,6 +3132,12 @@ function stepScreen(sim: Sim, u: Unit, dt: number) {
   turnScreen(u.screen!, t ? Math.atan2(t.x - u.x, t.z - u.z) : u.yaw, dt);
 }
 
+/** What's left of any harm to you, for the form you're in. */
+const lessened = (sim: Sim) => {
+  const at = knackOf(sim);
+  return at?.m.less?.(at.k, at.kit) ?? 1;
+};
+
 /** `amount`: before your defense comes into it. (`from`: where it came from, for what only guards the front. `by`: whose blow it was.) */
 function damagePlayer(sim: Sim, amount: number, stats: BattleStats, from?: { x: number; z: number }, by?: Unit) {
   const p = sim.player;
@@ -2988,8 +3147,10 @@ function damagePlayer(sim: Sim, amount: number, stats: BattleStats, from?: { x: 
   if (guarded(sim, amount, stats, from)) return;
   if (begrudged(sim, amount, stats, from)) return;
   amount = latticed(sim, amount, stats, from, by);
-  amount *= 1 - (stats.guard ?? 0);
+  amount *= (1 - (stats.guard ?? 0)) * lessened(sim);
   if (amount <= 0) return;
+  const at = knackOf(sim);
+  if (at?.m.stops?.(at.k, at.kit, amount / stats.maxHp)) return;
   // (And some bite whoever's close enough to hit you.)
   if (by && stats.thorns && !by.rook && Math.hypot(by.x - p.x, by.z - p.z) < 4.5) damageUnit(sim, by, amount * stats.thorns, true, 'earth');
   // (And whoever it is, there's what they're made of and what you're wearing: see engine/affinity.ts.)
@@ -3008,13 +3169,14 @@ function damagePlayer(sim: Sim, amount: number, stats: BattleStats, from?: { x: 
   p.flash = 0.25;
   const whence = from ?? by;
   p.struckBy = whence ? { x: whence.x, z: whence.z } : null;
-  if (p.hp > 0) return;
+  if (p.hp > 0) return at?.m.hurt?.(at.k, at.kit, left / stats.maxHp, by);
   const b = sim.battle;
   if (b?.exam) {
     b.report.falls++;
     examFell(b.exam, sim, stats);
     return;
   }
+  if (b && at?.m.saves?.(at.k, at.kit)) return;
   // (The deer won't hear of it.)
   if (b && sim.pet && savedBy(sim.pet)) {
     p.hp = Math.round(stats.maxHp * 0.45);
@@ -3143,7 +3305,7 @@ function beginFoeCut(sim: Sim, by: Unit, el: Element, g: Great, stats: BattleSta
   const you = standIn(p, by, stats.maxHp);
   const yaw = Math.atan2(p.x - by.x, p.z - by.z);
   const look = { element: el, color: ELEMENT_COLOR_OF[el], core: CORE_OF[el], px: by.x, py: by.y, pz: by.z, yaw, ax: p.x, ay: p.y, az: p.z, dur: def.dur };
-  const full = Math.max(1, foeWorth(sim, g.worth) * through(by.level, stats.defense) * (1 - (stats.guard ?? 0))) * borne(by.element, stats.form);
+  const full = Math.max(1, foeWorth(sim, g.worth) * through(by.level, stats.defense) * (1 - (stats.guard ?? 0)) * lessened(sim)) * borne(by.element, stats.form);
   const small = Math.min(1, FOE_TALL / by.def.scale);
   sim.cut = blankCut(sim.nextId++, {
     ...look, id: g.id, name: g.name, spell: true, pace: (def.speed ?? 1) * g.pace, ph: HERO_HEIGHT * by.def.scale * small, victims: [caughtIn(you, full, false)], swept: true,
@@ -3748,7 +3910,8 @@ function wasted(sim: Sim, id: string, def: CutDef, camYaw: number): boolean {
 function castSpell(sim: Sim, spell: SpellDef, camYaw: number, stats: BattleStats, blade: string): boolean {
   // Every spell is a script (spells.ts): this only says where it's aimed, at whom, and what it's worth.
   const p = sim.player;
-  const pow = stats.power * spell.potency * steep(p, spell.element);
+  const at0 = knackOf(sim);
+  const pow = stats.power * spell.potency * steep(p, spell.element) * (at0?.m.spell?.(at0.k, at0.kit) ?? 1);
   // The great spells are cutaways of their own (spellcuts.ts): the world stops for them as for a special move.
   const show = cutDef(spell.id);
   if (show) {
@@ -4317,6 +4480,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   const p = sim.player;
   const arena = sim.arena;
   p.flash = Math.max(0, p.flash - dt);
+  p.unseen = Math.max(0, (p.unseen ?? 0) - dt);
   p.safe = Math.max(0, p.safe - dt);
   p.casting = Math.max(0, p.casting - dt);
   if (p.bed) {
@@ -4508,6 +4672,8 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     p.casting = 0;
     p.early.cast = false;
     p.safe = Math.max(p.safe, BLINK_SAFE);
+    const at = knackOf(sim);
+    at?.m.dash?.(at.k, at.kit);
     if (wings?.open) {
       // (On the wing it's one hard stroke, and over you go.)
       const side = p.dash.x * cy - p.dash.z * sy;
@@ -4527,6 +4693,15 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     let went = 0;
     for (let i = 0; i < n; i++) went += moveBody(arena, p, (d.x * go) / n, (d.z * go) / n, PLAYER_RADIUS, over);
     p.vy = Math.max(0, p.vy);
+    const at = knackOf(sim);
+    if (at?.m.through) {
+      const past = (p.passed = d.t <= dt * 1.01 || !p.passed ? [] : p.passed);
+      for (const u of at.kit.foes(p.x, p.z, 1.5)) {
+        if (past.includes(u.uid)) continue;
+        past.push(u.uid);
+        at.m.through(at.k, at.kit, u);
+      }
+    }
     if (input.cast) p.early.cast = true;
     if (d.t >= BLINK_TIME || went < go * 0.25) p.dash = null;
     // (Out of it at a run.)
@@ -4622,7 +4797,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     if (!onRoof) p.y = ground;
     p.plunge = 0;
     p.aired = false;
-    strikeOut(sim, 'air', weapon, input.camYaw, stats.hit, 1, 0);
+    strikeOut(sim, 'air', weapon, input.camYaw, struckWith(sim, stats).hit, 1, 0);
     Object.assign(wings, { fresh: true, held: 0, rush: Math.max(wings.rush, 0.5), beats: wings.beats + 1 });
     p.vy = STOOP_BOUNCE;
     p.vx = Math.sin(p.yaw) * stats.speed;
@@ -4631,12 +4806,16 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   } else if (p.y <= ground) {
     p.y = ground;
     p.vy = 0;
+    if (!p.onGround) {
+      const at = knackOf(sim);
+      at?.m.landed?.(at.k, at.kit);
+    }
     p.onGround = true;
     p.aired = false;
     p.wings = null;
     if (p.plunge > 0) {
       p.plunge = 0;
-      strikeOut(sim, 'air', weapon, input.camYaw, stats.hit, 1, 0);
+      strikeOut(sim, 'air', weapon, input.camYaw, struckWith(sim, stats).hit, 1, 0);
     }
   }
 
@@ -4650,7 +4829,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   };
   for (let i = 0; i < 3; i++) {
     const id = loadout.spells[i];
-    const ready = !!id && p.spellCd[i] === 0 && p.mana >= SPELLS[id].mana * (1 - stats.thrift);
+    const ready = !!id && p.spellCd[i] === 0 && canPay(sim, id, stats);
     if (!input.spells[i] && !(id && ready && p.early.great?.id === id)) continue;
     input.spells[i] = false;
     if (id && cutDef(id)) p.early.great = ready ? undefined : { id, left: EARLY_GREAT };
@@ -4664,17 +4843,23 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
     }
     if (!id || p.spellCd[i] > 0) continue;
     const spell = SPELLS[id];
-    const cost = spell.mana * (1 - stats.thrift);
-    if (p.mana < cost) continue;
+    const cost = spellCost(sim, id, stats);
+    const owed = credit(p.knack, p, cost, stats);
+    if (p.mana < cost && owed === null) continue;
     if (!castSpell(sim, spell, input.camYaw, stats, loadout.staff)) continue;
     sim.used = spell.name;
-    p.mana -= cost;
+    const had = p.mana;
+    p.mana = Math.max(0, p.mana - cost);
+    if (owed) p.hp -= owed;
     // (The star's begins when it's gone.)
     if (spell.kind !== 'shade') {
       surface(sim, loadout, stats);
       if (spell.element === 'shadow') spendSteeped(sim);
     }
     p.spellCd[i] = id === 'grudgestar' || id === 'shadowtravel' ? 0 : spell.cooldown * (1 - stats.ease);
+    const at = knackOf(sim);
+    if (at?.m.cast?.(at.k, at.kit, i, cost)) p.spellCd[i] = 0;
+    if (sim.due) sim.due.paid = { mana: had - p.mana, hp: owed ?? 0 };
     joining(sim, loadout, stats);
     face(spell.id);
     p.charge = 0;
@@ -4693,7 +4878,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
       const k = Math.min(1, p.charge / CHARGE_FULL);
       p.charge = 0;
       if (armed(p, weapon)) {
-        const yaw = strikeOut(sim, 'heavy', weapon, input.camYaw, heavyHit(stats, weapon) * (WEAK + (1 - WEAK) * k), k, 6);
+        const yaw = strikeOut(sim, 'heavy', weapon, input.camYaw, heavyHit(struckWith(sim, stats), weapon) * (WEAK + (1 - WEAK) * k), k, 6);
         face(`heavy.${weapon.kind}`);
         p.stored = 0;
         p.yaw = yaw;
@@ -4721,18 +4906,18 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
         face(`air.${weapon.kind}`);
       } else {
         p.hover = 0.45;
-        const yaw = strikeOut(sim, 'air', weapon, input.camYaw, stats.hit, 1, 0);
+        const yaw = strikeOut(sim, 'air', weapon, input.camYaw, struckWith(sim, stats).hit, 1, 0);
         face(`air.${weapon.kind}`);
         p.yaw = yaw;
       }
     } else {
       p.blinked = 9;
-      const yaw = strikeOut(sim, 'dash', weapon, input.camYaw, stats.hit, 1, 7);
+      const yaw = strikeOut(sim, 'dash', weapon, input.camYaw, struckWith(sim, stats).hit, 1, 7);
       face(`dash.${weapon.kind}`);
       p.yaw = yaw;
     }
   } else if (input.cast && p.staffCd === 0 && fight && p.charge === 0) {
-    if (weapon.kind === 'grimoire') face(castPages(sim, input.camYaw, stats, weapon.element));
+    if (weapon.kind === 'grimoire') face(castPages(sim, input.camYaw, struckWith(sim, stats), weapon.element));
     else if (weapon.kind === 'sword') {
       const what = swing(sim, input.camYaw, stats, weapon);
       if (what) {
@@ -4741,20 +4926,20 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
         if (p.lunge > 0) p.yaw = Math.atan2(p.lungeX, p.lungeZ);
       }
     } else if (ARMS[weapon.kind]) {
-      const blow = armAttack(sim, weapon, input.camYaw, stats);
+      const blow = armAttack(sim, weapon, input.camYaw, struckWith(sim, stats));
       face(blow.what);
       // (At the foe you struck at, not where the camera happens to look.)
       p.yaw = blow.yaw;
     } else {
       const { from, to } = aimPoints(sim, input.camYaw, aimTarget(sim, input.camYaw), 50);
-      shoot(sim, 0, true, from, to, 50, stats.hit, 0, weapon.element, 0.2).spell = 'staff';
+      shoot(sim, 0, true, from, to, 50, struckWith(sim, stats).hit, 0, weapon.element, 0.2).spell = 'staff';
       p.staffCd = stats.rate;
       face('staff');
     }
   }
   if (p.swingHit > 0) {
     p.swingHit -= dt;
-    if (p.swingHit <= 0) landSwing(sim, stats, weapon.element);
+    if (p.swingHit <= 0) landSwing(sim, struckWith(sim, stats), weapon.element);
   }
   return [];
 }
@@ -7485,6 +7670,7 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
   // (On the King's Stair there's what you've been given, too.)
   if (sim.battle?.climb) stats = boosted(sim.battle.climb, stats);
   if (sim.pet) stats = lent(sim, stats);
+  stats = tuned(sim, stats);
   sim.worn = stats;
   flushPops(sim, dt);
   if (sim.cut) return stepCut(sim, input, stats, dt);
@@ -7541,6 +7727,10 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
   }
   if (sim.tackle && sim.arena.dock) stepLine(sim, sim.tackle.lure, input, events, dt);
   events.push(...stepPlayer(sim, input, stats, loadout, dt));
+  if (present(p) && !sim.cut && !over) {
+    const at = knackOf(sim);
+    at?.m.step?.(at.k, at.kit, dt);
+  }
   stepActs(sim, stats, dt);
   if (sim.ties?.length) stepTies(sim.ties, dt, sim.time, (u) => u.def.kind === 'boss' || !!duelling(sim, u), (u, dx, dz) => moveBody(sim.arena, u, dx, dz, 0.45 * u.def.scale));
   // While you hang in the air on the way in, the fight below all but stops.
@@ -7642,7 +7832,9 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
     if (!present(p) || Math.hypot(k.x - p.x, k.z - p.z) > (k.drawn === undefined ? 2.2 : CAUGHT)) continue;
     k.life = 0;
     if (k.drawn !== undefined) caught(p.gathers ?? [], k);
-    if (k.kind === 'gold' && b) b.loot += k.amount;
+    const at = knackOf(sim);
+    const worth = at?.m.got?.(at.k, at.kit, k.kind) ?? 1;
+    if (k.kind === 'gold' && b) b.loot += Math.round(k.amount * worth);
     else if (k.kind === 'scroll') {
       if (b?.scroll) {
         Object.assign(b.scroll, { is: 'read', at: sim.time });
@@ -7650,8 +7842,8 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
       }
     } else if (k.kind === 'bag') {
       if (b?.siege) takeBag(b.siege);
-    } else if (k.kind === 'mana') p.mana = Math.min(stats.maxMana, p.mana + stats.maxMana * MOTE.mana);
-    else if (k.kind === 'health') p.hp = Math.min(stats.maxHp, p.hp + stats.maxHp * MOTE.health);
+    } else if (k.kind === 'mana') p.mana = Math.min(stats.maxMana, p.mana + stats.maxMana * MOTE.mana * worth);
+    else if (k.kind === 'health') p.hp = Math.min(stats.maxHp, p.hp + stats.maxHp * MOTE.health * worth);
   }
   sim.pickups = sim.pickups.filter((k) => k.life > 0);
 
@@ -7776,7 +7968,7 @@ function beginCut(sim: Sim, id: string, def: CutDef, element: Element, color: st
     ay: sim.arena.heightAt(ax, az),
     az,
     dist: Math.hypot(ax - p.x, az - p.z),
-    victims: caught.map((u) => ({ u, full: full * worthOn(sim, u, element), dealt: 0, hx: u.x, hy: u.y, hz: u.z, big: u.def.kind === 'boss', held: false, x: u.x, y: u.y, z: u.z, spin: 0, flat: false, scale: 1, iced: false })),
+    victims: caught.map((u) => ({ u, full: full * worthOn(sim, u, element), fits: worthOn(sim, u, element), dealt: 0, hx: u.x, hy: u.y, hz: u.z, big: u.def.kind === 'boss', held: false, x: u.x, y: u.y, z: u.z, spin: 0, flat: false, scale: 1, iced: false })),
     shot: emptyShot(),
     props: emptyProps(),
     lift: 0,
@@ -7817,7 +8009,7 @@ function levelCover(sim: Sim, x: number, z: number, R: number, full: number, ele
 /** What a move's worth against nobody in particular. */
 function worthOf(sim: Sim, c: Cut, def: CutDef, stats: BattleStats): number {
   const v = c.victims[0];
-  return v ? v.full / worthOn(sim, v.u, c.element) / (lord(v.u) ? (c.grudge ?? 1) : 1) : stats.power * (c.spell ? (SPELLS[c.id as SpellId]?.potency ?? def.worth) : def.worth);
+  return v ? v.full / (v.fits ?? worthOn(sim, v.u, c.element)) / (lord(v.u) ? (c.grudge ?? 1) : 1) : stats.power * (c.spell ? (SPELLS[c.id as SpellId]?.potency ?? def.worth) : def.worth);
 }
 
 /** A move's blast going through everyone in its reach that it wasn't holding (those who stood further off when it
@@ -7895,7 +8087,8 @@ function dropDown(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout, 
   if (full > 0 && !(cast && FOR_YOU.has(cast.kind)) && wasted(sim, id, def, d.camYaw)) {
     if (!spell) p.surge = 1;
     else if (cast) {
-      p.mana = Math.min(stats.maxMana, p.mana + cast.mana * (1 - stats.thrift));
+      p.mana = Math.min(stats.maxMana, p.mana + (d.paid?.mana ?? 0));
+      p.hp = Math.min(stats.maxHp, p.hp + (d.paid?.hp ?? 0));
       loadout.spells.forEach((s, i) => s === cast.id && (p.spellCd[i] = 0));
     }
     return [];

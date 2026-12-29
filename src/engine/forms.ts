@@ -64,6 +64,7 @@ export function bimSays(hero: Hero): string {
   const lines = [
     'Stand still a second and let me look at you. They’re all good for something, so think about how you fight.',
     'Do you know who I’ve never done? The King of Aurelia. I’ve written twice. He’s got somebody at the door who says he’s very happy as he is.',
+    'Every one of them’s got a knack, you know. One thing it does that none of the others can. Read the label before you put it on!',
     'Shake it out before bed, whichever one you’re in. You’d be amazed how many people come in here with a tail they’d forgotten about.',
   ];
   // (The one about the King won't do once you're him.)

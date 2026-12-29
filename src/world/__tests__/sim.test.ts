@@ -130,7 +130,7 @@ describe('battle', () => {
     const { sim, foe } = duel();
     const input = makeInput();
     input.spells[0] = true; // firebolt
-    run(sim, input, 0.5);
+    run(sim, input, 0.5, { ...stats, knack: undefined }); // (whose knack is that one in eight's free)
     expect(sim.player.mana).toBeLessThan(stats.maxMana);
     expect(sim.player.spellCd[0]).toBeGreaterThan(0);
     expect(foe.hp).toBeLessThan(foe.maxHp);

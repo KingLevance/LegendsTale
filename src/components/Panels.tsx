@@ -40,6 +40,8 @@ import { GiftStrip, gotHere, Ladder, LadderPages, nextGiftLine, pageFor, StepGif
 import { PetsPage, SnackRow } from './Pets';
 import { petsOf, snackWords } from '../engine/pets';
 import { LessonTalk, MainQuest, QuestNews, QuestTalk, SideQuests } from './Quests';
+import { KNACKS } from '../engine/knacks';
+import { KnackLine } from './KnackLine';
 
 export const Btn = ({ label, onPress, kind = 'plain', disabled, size }: { label: string; onPress?: () => void; kind?: ButtonKind; disabled?: boolean; size?: number }) => <Button label={label} onPress={onPress} kind={kind} disabled={disabled} size={size} />;
 
@@ -289,7 +291,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
           const owned = hero.outfits.includes(r.id);
           const equipped = hero.loadout.outfit === r.id;
           return (
-            <Row key={r.id} icon={OUTFIT_ICON(r.id)} name={enchantOf(hero, r.id) ? `${r.name}  ${'✦'.repeat(enchantOf(hero, r.id))}` : r.name} detail={outfitDetail(formOf(hero, r.id))} description={r.description} active={equipped}>
+            <Row key={r.id} icon={OUTFIT_ICON(r.id)} name={enchantOf(hero, r.id) ? `${r.name}  ${'✦'.repeat(enchantOf(hero, r.id))}` : r.name} detail={outfitDetail(formOf(hero, r.id))} foes={<KnackLine of={r.id} />} description={r.description} active={equipped}>
               {equipped ? <Btn label="Holding" kind="on" /> : owned ? <Btn label="Take form" onPress={() => change({ type: 'equipOutfit', id: r.id })} /> : <BuyButton hero={hero} price={r.price} rank={r.rank} verb="Learn" onBuy={() => change({ type: 'buyOutfit', id: r.id })} />}
             </Row>
           );
@@ -1116,7 +1118,7 @@ const news = !!(payout.clue || payout.revealed || payout.quests || payout.feathe
     payout.levelsGained > 0 && { picture: 'level' as const, n: hero.level, over: 'LEVEL UP', name: `You’re level ${hero.level}!`, text: topLevel(hero) ? 'That’s as high as it goes.' : undefined },
     payout.rankUp && { picture: 'fame' as const, over: 'THE GUILD NAMES YOU', name: `${payout.rankUp}!`, text: rankGift(RANKS.findIndex((r) => r.name === payout.rankUp)) },
     payout.scroll && { icon: SPELL_ICON(payout.scroll), over: 'LEARNED FROM A SCROLL', name: `${SPELLS[payout.scroll].name}!`, text: 'It’s on your spell buttons.' },
-    payout.drop && { icon: form ? OUTFIT_ICON(drop as OutfitId) : drop && drop in STAFFS ? weaponIcon(STAFFS[drop as StaffId]) : 'purse', over: form ? 'THE PATTERN OF A NEW FORM' : 'FOUND IN THE SPOILS', name: `${payout.drop}!`, text: drop ? 'It’s in your Inventory, back in Magacia.' : 'It’s on your spell buttons.' },
+    payout.drop && { icon: form ? OUTFIT_ICON(drop as OutfitId) : drop && drop in STAFFS ? weaponIcon(STAFFS[drop as StaffId]) : 'purse', over: form ? 'THE PATTERN OF A NEW FORM' : 'FOUND IN THE SPOILS', name: `${payout.drop}!`, text: form ? `${KNACKS[drop as OutfitId].does} It’s in your Inventory, back in Magacia.` : drop ? 'It’s in your Inventory, back in Magacia.' : 'It’s on your spell buttons.' },
   ].filter((w) => !!w);
   // (If there's something to be read, that has the side of it, and what you've won goes small under what you're paid.)
   const beside = news || wins.length > 0;
