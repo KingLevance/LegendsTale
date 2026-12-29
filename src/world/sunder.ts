@@ -20,7 +20,7 @@ import { POSTS, SUNDER, type Path } from '../engine/story';
 import { GOLD, STAR_TELL, STAR_WIDE } from './arbiter';
 import { SPEAKER } from './exam';
 import { beats, card, defineAct, during, easeOut, ground, lerp, light, on, prop, propTo, rnd, scorch, seg, shake, sound, sparks, st, streak } from './cutaway';
-import { DRAWN, type Spot } from './pouring';
+import { DRAWN, levelest, type Spot } from './pouring';
 import { say, sayNext, type Rival } from './rival';
 import { ARRIVE, BOLT_WIDE, keepUp, TELL } from './rook';
 import { RING, type SiegeKit } from './siege';
@@ -446,7 +446,7 @@ export function stepSunder(s: Sunder, r: Rival, sim: Sim, dt: number, kit: Sunde
     // The last of it. The two of you go to either end.
     s.falling = [];
     still(u);
-    const a = Math.atan2(u.x - p.x, u.z - p.z);
+    const a = levelest(sim.arena.heightAt, s, Math.atan2(u.x - p.x, u.z - p.z), APART);
     const end = (k: number, q: { x: number; z: number }) => ({ x: s.x + Math.sin(a) * APART * k, z: s.z + Math.cos(a) * APART * k, x0: q.x, z0: q.z });
     s.clash = { k: 0.5 + 0.35 * Math.min(1, Math.max(0, (LAST - left) / (LAST - DONE))), t: 0, you: end(-1, p), them: end(1, u), won: null };
     m.clash = s.clash;

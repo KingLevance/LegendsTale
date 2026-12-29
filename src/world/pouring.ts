@@ -93,3 +93,20 @@ export function pouring(hold: Hold, p: Pour, clock: number, seed = 0, out: Stanc
 
 /** ...and letting go of it, once it's over: `k` still in it (1..0). */
 export const lettingGo = (last: Stance, k: number, out: Stance) => toward(out, CLIP, last, ease(k));
+
+/** Which way to have the two of you stand, `far` either side of `at`: as near as can be to `a` (from you to them), but not
+    with either of you down a hole, nor with a heap of earth between you. (By then the field's full of both.) */
+export function levelest(heightAt: (x: number, z: number) => number, at: { x: number; z: number }, a: number, far: number): number {
+  let [best, least] = [a, Infinity];
+  for (let i = 0; i <= 16; i++) {
+    const turn = Math.ceil(i / 2) * 0.17 * (i % 2 ? 1 : -1);
+    const h = (k: number) => heightAt(at.x + Math.sin(a + turn) * far * k, at.z + Math.cos(a + turn) * far * k);
+    const [you, them] = [h(-1), h(1)];
+    let over = 0;
+    for (let k = -0.8; k < 0.9; k += 0.2) over = Math.max(over, h(k) - lerp(you, them, (k + 1) / 2));
+    const cost = over + 0.5 * Math.abs(them - you) + 0.12 * Math.abs(turn);
+    if (cost < least - 1e-6) [best, least] = [a + turn, cost];
+  }
+  return best;
+}
+const lerp = (a: number, b: number, k: number) => a + (b - a) * k;

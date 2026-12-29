@@ -2771,6 +2771,8 @@ export class WorldScene {
       const y0 = sim.arena.heightAt(you.x, you.z);
       this.shotAt.set(p.x + fx * on - fz * out, y0 + 1.25 + 0.55 * k, p.z + fz * on + fx * out);
       this.shotOf.set(p.x + fx * 3.6 * k, y0 + 0.95 - 0.05 * k, p.z + fz * 3.6 * k);
+      // (Out of the ground, whatever's become of it: a blast can have left you down in a hole with the edge of it round you.)
+      this.shotAt.y = Math.max(this.shotAt.y, sim.arena.heightAt(this.shotAt.x, this.shotAt.z) + 0.9);
       this.pushView = 1;
     } else this.pushView *= Math.exp(-4 * dt);
     if (this.pushView > 0.002) {
@@ -2899,6 +2901,14 @@ export class WorldScene {
         const r = v.body.root.position;
         if (uid === sim.witness || uid === foeUid) continue;
         if (Math.hypot(r.x - cam.position.x, r.z - cam.position.z) < 1.8 || (this.introSky < 0.5 && this.inShot(cam.position, this.introPair, r))) v.body.root.visible = false;
+      }
+    // (Nor in the last push of a fight: only the ones in it are kept in, with nobody's back between you and the lens.)
+    if (this.pushView > 0.3 && !cut)
+      for (const v of this.units.values()) {
+        const r = v.body.root.position;
+        const at = sim.player;
+        if (v.poured) continue;
+        if (Math.hypot(r.x - cam.position.x, r.z - cam.position.z) < 4 || Math.hypot(r.x - at.x, r.z - at.z) < 2.4 || this.inShot(cam.position, this.hero.root.position, r)) v.body.root.visible = false;
       }
     // (Arriving, the lens is down in the field looking up at you: whoever's by it would fill the side of the picture.)
     const close = sim.player.travel?.kind === 'come' ? 5.5 : 0;
@@ -3230,7 +3240,7 @@ export class WorldScene {
       cam.updateProjectionMatrix();
     }
     this.mist?.update(dt, this.focus, cam.position, cam.quaternion, sim.arena.heightAt, night.k, this.clock);
-    this.guide.update(sim, way, cam, dt);
+    this.guide.update(sim, push ? null : way, cam, dt);
     this.plates.update(this.marked, cam, dt, this.busy, !!cut || this.introWeight > 0.15 || !!sim.player.travel, this.sides);
 
     // --- Coins and motes left on the field.

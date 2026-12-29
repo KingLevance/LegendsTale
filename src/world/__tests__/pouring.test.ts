@@ -1,7 +1,7 @@
 /* How anybody in the last push of it stands (see pouring.ts). */
 import { describe, expect, it } from '@jest/globals';
 import { STAFFS } from '../../engine/content';
-import { DRAWN, DRIVEN, emptyHanded, type Hold, holdOf, pouring } from '../pouring';
+import { DRAWN, DRIVEN, emptyHanded, type Hold, holdOf, levelest, pouring } from '../pouring';
 import type { Stance } from '../stance';
 
 const HOLDS: Hold[] = ['pole', 'blade', 'wand', 'palms'];
@@ -41,6 +41,19 @@ describe('the last push', () => {
         expect(Math.abs(s.lean - was.lean)).toBeLessThan(0.12);
         was = { ...s, r: [...s.r] };
       }
+    }
+  });
+
+  it('is had out on the level, as near as can be to where the two of you were', () => {
+    expect(levelest(() => 2, { x: 5, z: 5 }, 0.7, 7.5)).toBe(0.7);
+    // (A hole where you'd have stood, and then a heap half way along.)
+    for (const [z, by] of [[-7.5, -2.5], [2, 1.5]]) {
+      const ground = (x: number, q: number) => by * Math.max(0, 1 - Math.hypot(x, q - z) / 2.5);
+      const a = levelest(ground, { x: 0, z: 0 }, 0, 7.5);
+      expect(Math.abs(a)).toBeGreaterThan(0.1);
+      expect(Math.abs(a)).toBeLessThan(1.4);
+      expect(Math.abs(ground(-Math.sin(a) * 7.5, -Math.cos(a) * 7.5))).toBeLessThan(0.6);
+      expect(ground(Math.sin(a) * 2, Math.cos(a) * 2)).toBeLessThan(0.7);
     }
   });
 

@@ -2,7 +2,7 @@
    anywhere counts, every finger of it), with one big one drawn under the thumb, where the attack was, so there's no
    wondering where. */
 import React, { useEffect, useState } from 'react';
-import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { playSfx } from '../audio/sound';
 import { tick } from '../ui/haptics';
@@ -13,6 +13,8 @@ import { usePadKind } from '../pad/usePad';
 
 export function PushBack({ k, them, icon, onPush }: { k: number; them: string; icon: string; onPush: () => void }) {
   const { right, bottom } = useSafeAreaInsets();
+  // (As long as fits with whose it is at the end of it, clear of the button: the whole of it's in the middle.)
+  const long = Math.max(160, Math.min(312, useWindowDimensions().width - 2 * (right + 20 + R * 2 + 14 + 90 + 10)));
   const pad = usePadKind();
   const [beat] = useState(() => new Animated.Value(0));
   const [hit] = useState(() => new Animated.Value(0));
@@ -46,7 +48,7 @@ export function PushBack({ k, them, icon, onPush }: { k: number; them: string; i
         <View style={styles.row}>
           <Text style={[styles.end, { color: '#ffe27a', textAlign: 'right' }]}>YOU</Text>
           <View style={[styles.rim, GOLD, losing && { backgroundColor: '#ff5a4a', ...grad('#ff5a4a', '#ff9a8a', '#d8203a') }]}>
-            <View style={styles.bar}>
+            <View style={[styles.bar, { width: long }]}>
               <View style={[{ width: `${k * 100}%` }, YOURS]} />
               <View style={styles.meet} />
               <View style={[{ flex: 1 }, THEIRS]} />
@@ -77,7 +79,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   end: { width: 90, fontFamily: fonts.title, fontSize: 16, lineHeight: 20, letterSpacing: 1.2, ...shade },
   rim: { borderRadius: 15, borderWidth: 2, borderColor: INK, padding: 2.5 },
-  bar: { flexDirection: 'row', width: 312, height: 20, borderRadius: 10.5, overflow: 'hidden', borderWidth: 2, borderColor: INK, backgroundColor: INK },
+  bar: { flexDirection: 'row', height: 20, borderRadius: 10.5, overflow: 'hidden', borderWidth: 2, borderColor: INK, backgroundColor: INK },
   meet: { width: 4, backgroundColor: '#ffffff' },
   spot: { width: R * 2, height: R * 2, position: 'absolute', alignItems: 'center', justifyContent: 'center' },
   ripple: { position: 'absolute', width: R * 2, height: R * 2, borderRadius: R, borderWidth: 5, borderColor: '#ffe27a' },
