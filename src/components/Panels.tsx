@@ -8,7 +8,7 @@ import { atLevel, rungsOf } from '../engine/harder';
 import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, PICKING, STAMP, SUMMONS, WHOLE } from '../engine/after';
 import { clueOn, boardTab, type BoardTab, nextUp, oldHunts, openContracts, storyContracts } from '../engine/board';
 import { type BoonId, BOONS, payFor, STAIR, startFrom, SUMMIT, TOP_GOLD, upAgain } from '../engine/climb';
-import { inFormOf, rarityOf } from '../engine/rarity';
+import { gearRarity, inFormOf, rarityOf } from '../engine/rarity';
 import { isForged, perksOf, powerOf } from '../engine/stairgifts';
 import { trackedGoal } from '../engine/goal';
 import { battleStats, contractLock, rankGift, rankOf, resonanceNote, spellLock, topLevel } from '../engine/game';
@@ -27,12 +27,13 @@ import { playSfx } from '../audio/sound';
 import { CAUSED, CHOICE, choosing, LANTERN_ID, CLUES, climbing, type Clue, comparing, GATE, gateReady, NOTES, type Path, picking, plazaTalk, REVEAL, RISING, type Said, type Voice, SALLOW, sallowScroll, sallowWaiting, SETTLED_GOLD, storyGoal, storyOf, SUNDERING, heirWaiting, vennHas, vennSays, vennWaiting } from '../engine/story';
 import type { Action, ContractDef, Element, GameState, Hero, OutfitId, Payout, SpellDef, StaffId, StairRun } from '../engine/types';
 import { Icon, Signed } from '../ui/Icon';
-import { OUTFIT_ICON, SPELL_ICON, stationIcon, weaponIcon } from '../ui/icons';
+import { formArt, OUTFIT_ICON, SPELL_ICON, stationIcon, weaponArt, weaponIcon } from '../ui/icons';
 import { Amount, Art, Book, Button, type ButtonKind, CountUp, Enter, page as leaf, Plate, Rays, Ribbon, Rule, Scrim, Sheet, Speech, Tabs } from '../ui/kit';
 import { fonts, INK, onPaper, paper, radius, spacing, type } from '../ui/theme';
 import { whoAt, type Station } from '../world/arena';
 import type { ClimbView } from '../world/climb';
 import { SPEAKER } from '../world/exam';
+import { Card } from './Card';
 import { FoeMarks, Mark } from './Elements';
 import { type Filter, Filters, passes } from './Filters';
 import { outfitDetail } from './Inventory';
@@ -80,10 +81,10 @@ function LearnButton({ hero, spell, onLearn }: { hero: Hero; spell: SpellDef; on
   );
 }
 
-function Row({ icon, name, detail, foes, description, children, active }: { icon: string; name: string; detail: string; foes?: React.ReactNode; description: string; children: React.ReactNode; active?: boolean }) {
+function Row({ icon, card, name, detail, foes, description, children, active }: { icon?: string; /** Something they could have: see Card.tsx. */ card?: Omit<Parameters<typeof Card>[0], 'size'>; name: string; detail: string; foes?: React.ReactNode; description: string; children: React.ReactNode; active?: boolean }) {
   return (
     <View style={[leaf.card, styles.row, active && leaf.cardOn]}>
-      <Icon name={icon} size={46} />
+      {card ? <Card {...card} size={58} /> : <Icon name={icon} size={46} />}
       <View style={{ flex: 1 }}>
         <Text style={leaf.name}>{name}</Text>
         <Text style={leaf.link}>{detail}</Text>
@@ -122,7 +123,7 @@ function EnchantPage({ hero, onEnchant }: { hero: Hero; onEnchant: (id: OutfitId
         const [now, then] = [enchanted(d, n), enchanted(d, n + 1)];
         const gains = outfitDetail({ ...then, element: undefined, hp: then.hp - now.hp, defense: then.defense - now.defense, power: then.power - now.power, mana: then.mana - now.mana, regen: Math.round((then.regen - now.regen) * 10) / 10, speed: then.speed - now.speed, haste: then.haste - now.haste, leech: 0, thorns: 0 });
         return (
-          <Row key={id} icon={OUTFIT_ICON(id)} name={n ? `${d.name}  ${'✦'.repeat(n)}` : d.name} detail={cost ? gains : 'That’s all it’ll take'} foes={cost && (
+          <Row key={id} card={{ ...formArt(d), rarity: gearRarity(d) }} name={n ? `${d.name}  ${'✦'.repeat(n)}` : d.name} detail={cost ? gains : 'That’s all it’ll take'} foes={cost && (
             <View style={styles.essence}>
               <Mark of={cost.of} size={16} />
               <Text style={[leaf.soft, !free && had < cost.essence && { color: paper.bad }]}>{cost.essence} {cost.of} essence{free ? '' : ` (you’ve got ${had})`}</Text>
@@ -242,7 +243,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
                 ? `+${powerOf(hero, s.id)}% attack · a swing every ${s.rate}s · turns missiles back · ${s.id === 'ninecrown' ? 'never runs out' : 'drinks mana while lit'} · ${s.element}`
                 : `+${powerOf(hero, s.id)}% attack · ${s.kind === 'staff' ? 'a bolt' : 'an attack'} every ${s.rate}s · ${s.element}`;
           return (
-            <Row key={s.id} icon={weaponIcon(s)} name={isForged(hero, s.id) ? `${s.name}  ♛` : s.name} detail={detail} description={s.description} active={equipped}>
+            <Row key={s.id} card={{ ...weaponArt(s), rarity: gearRarity(s), crown: isForged(hero, s.id) }} name={isForged(hero, s.id) ? `${s.name}  ♛` : s.name} detail={detail} description={s.description} active={equipped}>
               {equipped ? <Btn label="Equipped" kind="on" /> : owned ? <Btn label="Equip" onPress={() => dispatch({ type: 'equipStaff', id: s.id })} /> : (
                 <>
                   <Btn label="Try it" onPress={() => onTry(s.id)} />
@@ -292,7 +293,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
           const owned = hero.outfits.includes(r.id);
           const equipped = hero.loadout.outfit === r.id;
           return (
-            <Row key={r.id} icon={OUTFIT_ICON(r.id)} name={enchantOf(hero, r.id) ? `${r.name}  ${'✦'.repeat(enchantOf(hero, r.id))}` : r.name} detail={outfitDetail(formOf(hero, r.id))} foes={<KnackLine of={r.id} />} description={r.description} active={equipped}>
+            <Row key={r.id} card={{ ...formArt(r), rarity: gearRarity(r) }} name={enchantOf(hero, r.id) ? `${r.name}  ${'✦'.repeat(enchantOf(hero, r.id))}` : r.name} detail={outfitDetail(formOf(hero, r.id))} foes={<KnackLine of={r.id} />} description={r.description} active={equipped}>
               {equipped ? <Btn label="Holding" kind="on" /> : owned ? <Btn label="Take form" onPress={() => change({ type: 'equipOutfit', id: r.id })} /> : <BuyButton hero={hero} price={r.price} rank={r.rank} verb="Learn" onBuy={() => change({ type: 'buyOutfit', id: r.id })} />}
             </Row>
           );
@@ -316,7 +317,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
           const owned = hero.spells.includes(s.id);
           const slot = hero.loadout.spells.indexOf(s.id);
           return (
-            <Row key={s.id} icon={SPELL_ICON(s.id)} name={s.name} detail={spellDetail(s, power, STAFFS[hero.loadout.staff].element, OUTFITS[hero.loadout.outfit].element)} description={s.description} active={slot >= 0}>
+            <Row key={s.id} card={{ art: SPELL_ICON(s.id), element: s.element, rarity: rarityOf(s), badge: true }} name={s.name} detail={spellDetail(s, power, STAFFS[hero.loadout.staff].element, OUTFITS[hero.loadout.outfit].element)} description={s.description} active={slot >= 0}>
               {owned ? (
                 <Btn label={slot >= 0 ? 'Carried' : 'Carry'} kind={slot >= 0 ? 'on' : 'plain'} onPress={() => dispatch({ type: 'toggleSpell', id: s.id })} />
               ) : (

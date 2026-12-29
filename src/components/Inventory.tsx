@@ -5,10 +5,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Press as Pressable, Scroll as ScrollView } from '../ui/Press';
+import { Blank, Card } from './Card';
 import { ElementChart, Mark } from './Elements';
 import { PetAbout } from './Pets';
 import { type Filter, Filters, passes } from './Filters';
-import { WeaponIcon } from './Stair';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CONTRACTS, DYES, ELEMENT_COLOR, HAIR, HAIR_COLORS, HAIRED, HATS, OUTFITS, RANKS, SKIN_TONES, SPELLS, spellWords, STAFFS } from '../engine/content';
 import { canEnchant, enchantOf, essenceFor, FULL } from '../engine/enchant';
@@ -17,18 +17,18 @@ import { formNote } from '../engine/affinity';
 import { bagDue, type BagPart } from '../engine/bag';
 import { canLayer } from '../engine/forms';
 import { usePadKind } from '../pad/usePad';
-import { PET_ELEMENT, PET_KINDS, petAge, type PetKind, PETS, petsOf } from '../engine/pets';
+import { PET_ELEMENT, PET_AGES, PET_KINDS, petAge, type PetKind, PETS, petsOf } from '../engine/pets';
 import { giver, questFor, QUESTS, STORIED } from '../engine/quests';
-import { inFormOf, inOrder, type Rarity, rarityOf, type SpellOrder } from '../engine/rarity';
+import { gearRarity, inFormOf, inOrder, type Rarity, rarityOf, type SpellOrder } from '../engine/rarity';
 import { forgedAt, isForged, stepOf, titled, TITLES, titlesOf, TRAILS, trailsOf } from '../engine/stairgifts';
 import { MAGIC } from '../engine/schools';
 import { storyOf } from '../engine/story';
-import type { Action, Appearance, GameState, OutfitDef, OutfitId, SpellId, StaffDef, StaffId, WeaponKind } from '../engine/types';
+import type { Action, Appearance, Element, GameState, OutfitDef, OutfitId, SpellId, StaffDef, StaffId, WeaponKind } from '../engine/types';
 import { Glow } from '../ui/Glow';
-import { Icon, Signed } from '../ui/Icon';
-import { OUTFIT_ICON, SPELL_ICON, weaponIcon } from '../ui/icons';
+import { Signed } from '../ui/Icon';
+import { formArt, SPELL_ICON, weaponArt } from '../ui/icons';
 import { Amount, Book, Button, Choice, Enter, page, Sheet, Tabs } from '../ui/kit';
-import { colors, fonts, INK, onPaper, paper, radius, shade, spacing, type } from '../ui/theme';
+import { colors, fonts, INK, onPaper, paper, radius, spacing, type } from '../ui/theme';
 import { cutDef } from '../world/cutaway';
 import { specialFor } from '../world/sim';
 import { KnackLine } from './KnackLine';
@@ -46,12 +46,12 @@ const KIND_NAME: Record<WeaponKind, string> = { staff: 'Staff', grimoire: 'Grimo
 
 const ORDERS: SpellOrder[] = ['school', 'rarity', 'damage'];
 
-function Item({ icon, name, rarity, detail, more, active, onPress, children }: { icon?: string; name: string; rarity?: Rarity; detail: string; /** All about it, once it's been asked for. */ more?: string; active: boolean; onPress?: () => void; children?: React.ReactNode }) {
+function Item({ art, element, name, rarity, detail, more, active, onPress, children }: { art: string; element?: Element; name: string; rarity?: Rarity; detail: string; /** All about it, once it's been asked for. */ more?: string; active: boolean; onPress?: () => void; children?: React.ReactNode }) {
   return (
     <Pressable onPress={onPress} style={[page.card, styles.item, active && page.cardOn]} accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ selected: active }}>
-      <Icon name={icon} size={40} />
+      <Card art={art} element={element} rarity={rarity} size={52} badge />
       <View style={{ flex: 1 }}>
-        <Text style={page.name}>{name}{rarity ? <Text style={{ color: onPaper(rarity.color), fontFamily: fonts.heavy, fontSize: 11 }}>{'  '}{'★'.repeat(rarity.stars)} {rarity.name}</Text> : null}</Text>
+        <Text style={page.name}>{name}{rarity ? <Text style={{ color: onPaper(rarity.color), fontFamily: fonts.heavy, fontSize: 11 }}>{'  '}{rarity.name}</Text> : null}</Text>
         <Text style={page.link}>{detail}</Text>
         {more ? <Text style={page.body}>{more}</Text> : null}
       </View>
@@ -129,25 +129,31 @@ function Stats({ now, then, moved = false }: { now: BattleStats; then: BattleSta
   );
 }
 
-const RIM: Record<OutfitDef['from'], string> = { shop: '#a8895a', found: '#2f9fe0', quest: '#f0a81a', won: '#e8562a', stair: '#9a5cf0' };
+/** What a card's laid out by: as many to a row as will go at this size or a bit over, and the row filled. */
+const CARD = 64;
+const GAP = 8;
+const fitted = (wide: number) => {
+  const room = wide - 18;
+  const n = Math.max(1, Math.floor((room + GAP) / (CARD + GAP)));
+  return Math.min(92, Math.floor((room - GAP * (n - 1)) / n));
+};
 
-function Tile({ icon, name, rim, dot, on, picked, crown, stars = 0, glow, onPress }: { crown?: boolean; /** How many times it's been enchanted. */ stars?: number; /** It's the one you're being asked to touch. */ glow?: boolean; icon: string; name: string; rim: string; dot?: string; on: boolean; picked: boolean; onPress: () => void }) {
+function Tile({ name, on, picked, size = CARD, onPress, ...card }: Omit<Parameters<typeof Card>[0], 'size'> & { size?: number; name: string; on: boolean; picked: boolean; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} style={[styles.tile, { borderColor: rim }, picked && styles.tileOn]} accessibilityRole="button" accessibilityLabel={`${name}${on ? ', equipped' : ''}`} accessibilityState={{ selected: picked }}>
-      {glow && <Glow />}
-      <WeaponIcon icon={icon} size={46} forged={crown} />
-      {dot && <View style={[styles.dot, { backgroundColor: dot }]} />}
-      {stars > 0 && <Text style={styles.enchanted}>{'✦'.repeat(stars)}</Text>}
-      {on ? <Text style={styles.worn}>✓</Text> : null}
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${name}${card.rarity ? `, ${card.rarity.name}` : ''}${card.element ? `, ${card.element}` : ''}${on ? ', equipped' : ''}`} accessibilityState={{ selected: picked }}>
+      <Card {...card} size={size} on={on} picked={picked} />
     </Pressable>
   );
 }
 /** Something that isn't theirs: there's one more to be had, and that's all it says. */
-const Unknown = ({ picked, onPress }: { picked: boolean; onPress: () => void }) => (
-  <Pressable onPress={onPress} style={[styles.tile, styles.unknown, picked && styles.tileOn]} accessibilityRole="button" accessibilityLabel="Not found yet" accessibilityState={{ selected: picked }}>
-    <Text style={[styles.mystery, picked && { color: paper.text }]}>?</Text>
+const Unknown = ({ picked, size = CARD, onPress }: { picked: boolean; size?: number; onPress: () => void }) => (
+  <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel="Not found yet" accessibilityState={{ selected: picked }}>
+    <Blank size={size} picked={picked} />
   </Pressable>
 );
+
+/** How rare it is, in words. */
+const Rare = ({ of }: { of: Rarity }) => <Text style={{ color: onPaper(of.color), fontFamily: fonts.heavy, fontSize: 12, lineHeight: 16 }}>{'★'.repeat(of.stars)} {of.name}</Text>;
 
 /** Where to get what isn't yours. */
 export function whereFrom(d: Pick<StaffDef | OutfitDef, 'id' | 'rank' | 'price' | 'from'>, shop: string): string {
@@ -238,6 +244,7 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
     onTrial(null);
     setAsked(null);
   };
+  const [card, setCard] = useState(CARD);
   const [picks, setPicks] = useState<Partial<Record<Tab, Filter>>>({});
   const only = picks[tab] ?? 'all';
   const [by, setBy] = useState<SpellOrder>('school');
@@ -262,14 +269,14 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
     else dispatch({ type: 'equipOutfit', id: outfit.id });
     onTrial(null);
   };
-  // (Yours first, then by what it takes to get them.)
-  const order = <T extends { id: string; rank: number }>(all: T[], mine: string[]) => [...all].sort((a, b) => Number(mine.includes(b.id)) - Number(mine.includes(a.id)) || a.rank - b.rank);
+  // (Yours first, the rarest at the top; and then the rest, by what it takes to get them.)
+  const order = <T extends { id: string; rank: number }>(all: T[], mine: string[]) => [...all].sort((a, b) => Number(mine.includes(b.id)) - Number(mine.includes(a.id)) || (mine.includes(a.id) ? b.rank - a.rank : a.rank - b.rank));
   /** The tiles of one sort of gear: theirs, and a question mark for each of the rest. (Those keep out of it when it's one kind
       of magic that's being looked at: that would be telling.) */
   const tiles = <T extends StaffDef | OutfitDef>(all: T[], mine: string[], tile: (d: T) => React.ReactNode) =>
     order(all, mine)
       .filter((d) => passes(only, mine.includes(d.id), mine.includes(d.id) ? d.element : undefined))
-      .map((d) => (mine.includes(d.id) ? tile(d) : <Unknown key={d.id} picked={asked === d.id} onPress={() => (onTrial(null), setAsked(d.id))} />));
+      .map((d) => (mine.includes(d.id) ? tile(d) : <Unknown key={d.id} size={card} picked={asked === d.id} onPress={() => (onTrial(null), setAsked(d.id))} />));
   const wear = (t: Trial | null) => {
     setAsked(null);
     onTrial(t);
@@ -332,10 +339,10 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
       {tab !== 'look' && tab !== 'elements' && tab !== 'pets' && <View style={styles.filters}><Filters key={tab} on={only} onPick={(f) => setPicks({ ...picks, [tab]: f })} magic mine={tab === 'spells' ? 'Equipped' : 'Yours'} rest={tab === 'spells' ? 'Put away' : 'Not yet'} /></View>}
       {gear ? (
         <View style={styles.gear}>
-          <ScrollView key={tab + only} style={{ flex: 1.2 }} contentContainerStyle={styles.tiles}>
+          <ScrollView key={tab + only} style={{ flex: 1.2 }} contentContainerStyle={styles.tiles} onLayout={(e) => setCard(fitted(e.nativeEvent.layout.width))}>
             {tab === 'weapon'
-              ? tiles(Object.values(STAFFS), hero.staffs, (w) => <Tile key={w.id} icon={weaponIcon(w)} name={w.name} rim={RIM[w.from ?? 'shop']} dot={ELEMENT_COLOR[w.element]} on={loadout.staff === w.id} picked={!asked && staff.id === w.id} glow={part === 'staff' && !swapped && !holding && w.id === other} crown={isForged(hero, w.id)} onPress={() => wear(w.id === loadout.staff ? null : { staff: w.id })} />)
-              : tiles(Object.values(OUTFITS), hero.outfits, (o) => <Tile key={o.id} icon={OUTFIT_ICON(o.id)} name={o.name} rim={RIM[o.from]} dot={o.element && ELEMENT_COLOR[o.element]} stars={enchantOf(hero, o.id)} on={loadout.outfit === o.id} picked={!asked && outfit.id === o.id} onPress={() => wear(o.id === loadout.outfit ? null : { outfit: o.id })} />)}
+              ? tiles(Object.values(STAFFS), hero.staffs, (w) => <Tile key={w.id} {...weaponArt(w)} name={w.name} size={card} rarity={gearRarity(w)} on={loadout.staff === w.id} picked={!asked && staff.id === w.id} glow={part === 'staff' && !swapped && !holding && w.id === other} crown={isForged(hero, w.id)} onPress={() => wear(w.id === loadout.staff ? null : { staff: w.id })} />)
+              : tiles(Object.values(OUTFITS), hero.outfits, (o) => <Tile key={o.id} {...formArt(o)} name={o.name} size={card} rarity={gearRarity(o)} enchanted={enchantOf(hero, o.id)} on={loadout.outfit === o.id} picked={!asked && outfit.id === o.id} onPress={() => wear(o.id === loadout.outfit ? null : { outfit: o.id })} />)}
           </ScrollView>
           <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.about}>
             {lost ? (
@@ -347,9 +354,10 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
             ) : (
             <>
             <Text style={styles.pickName}>{def.name}</Text>
+            <Rare of={gearRarity(def)} />
             <View style={styles.made}>
               {def.element && <Mark of={def.element} size={18} />}
-              <Text style={[page.link, { flex: 1, color: onPaper(RIM[def.from ?? 'shop']) }]}>{tab === 'weapon' ? `${KIND_NAME[staff.kind]} · ${staff.element}` : `${outfit.element ? `${outfit.element[0].toUpperCase()}${outfit.element.slice(1)} form · ` : ''}${outfit.good}`}</Text>
+              <Text style={[page.link, { flex: 1, color: def.element ? onPaper(ELEMENT_COLOR[def.element]) : paper.link }]}>{tab === 'weapon' ? `${KIND_NAME[staff.kind]} · ${staff.element}` : `${outfit.element ? `${outfit.element[0].toUpperCase()}${outfit.element.slice(1)} form · ` : ''}${outfit.good}`}</Text>
             </View>
             {on ? (
               <Text style={styles.wearing}>✓ {tab === 'weapon' ? 'Equipped' : 'You’re holding it'}</Text>
@@ -377,11 +385,11 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
         </View>
       ) : tab === 'pets' ? (
         <View style={styles.gear}>
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.tiles}>
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.tiles} onLayout={(e) => setCard(fitted(e.nativeEvent.layout.width))}>
             {[...tame, ...PET_KINDS.filter((k) => !tame.includes(k))].map((k) =>
               tame.includes(k)
-                ? <Tile key={k} icon={`pet_${k}_${petAge(hero, k)}`} name={PETS[k].name} rim={ELEMENT_COLOR[PET_ELEMENT[k]]} on={hero.pet === k} picked={petted === k} onPress={() => setPetted(k)} />
-                : <Unknown key={k} picked={petted === k} onPress={() => setPetted(k)} />)}
+                ? <Tile key={k} art={`pet_${k}_${petAge(hero, k)}`} name={PETS[k].name} size={card} element={PET_ELEMENT[k]} age={PET_AGES.indexOf(petAge(hero, k)) + 1} on={hero.pet === k} picked={petted === k} onPress={() => setPetted(k)} />
+                : <Unknown key={k} size={card} picked={petted === k} onPress={() => setPetted(k)} />)}
           </ScrollView>
           <ScrollView key={petted} style={{ flex: 1.2 }} contentContainerStyle={styles.about}>
             <PetAbout hero={hero} kind={petted} dispatch={dispatch} />
@@ -407,7 +415,7 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
                 const slot = loadout.spells.indexOf(s.id);
                 const words = spellWords(s, power * inFormOf(s, now.form));
                 return (
-                  <Item key={s.id} icon={SPELL_ICON(s.id)} name={s.name} rarity={rarityOf(s)} detail={`${s.element === element ? '✦ ' : ''}${words.school} · ${words.what} · ${words.cost} · ${s.cooldown}s`} active={slot >= 0} more={read === s.id ? s.description : undefined} onPress={() => setRead(read === s.id ? null : s.id)}>
+                  <Item key={s.id} art={SPELL_ICON(s.id)} element={s.element} name={s.name} rarity={rarityOf(s)} detail={`${s.element === element ? '✦ ' : ''}${words.school} · ${words.what} · ${words.cost} · ${s.cooldown}s`} active={slot >= 0} more={read === s.id ? s.description : undefined} onPress={() => setRead(read === s.id ? null : s.id)}>
                     <View style={styles.slots}>
                       {part === 'spells' && put < 2 && s.id === newest && <Glow round={17} out={2} />}
                       <Pressable onPress={() => carry(s.id)} hitSlop={6} style={[styles.slot, slot >= 0 && { backgroundColor: ELEMENT_COLOR[s.element], borderColor: INK }]} accessibilityRole="button" accessibilityLabel={`${slot >= 0 ? 'Put away' : 'Carry'} ${s.name}`}>
@@ -436,7 +444,7 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
             {canLayer(hero) && <View style={styles.hats}>
               {[hero.loadout.outfit, ...hero.outfits.filter((id) => id !== hero.loadout.outfit)].map((id) => {
                 const own = id === hero.loadout.outfit;
-                return <Tile key={id} icon={OUTFIT_ICON(id)} name={own ? `${OUTFITS[id].name}, as it is` : OUTFITS[id].name} rim={own ? '#f0a81a' : RIM.shop} on={own} picked={seen.id === id} onPress={() => style({ outfit: own ? null : id })} />;
+                return <Tile key={id} {...formArt(OUTFITS[id])} name={own ? `${OUTFITS[id].name}, as it is` : OUTFITS[id].name} rarity={gearRarity(OUTFITS[id])} on={own} picked={seen.id === id} onPress={() => style({ outfit: own ? null : id })} />;
               })}
             </View>}
             <Text style={styles.section}>Skin</Text>
@@ -533,13 +541,7 @@ const styles = StyleSheet.create({
   check: { fontFamily: fonts.title, color: paper.good, fontSize: 18, paddingHorizontal: 4 },
   hats: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   gear: { flex: 1, flexDirection: 'row' },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, padding: 8, paddingRight: 4 },
-  tile: { width: 56, height: 56, borderRadius: 13, borderWidth: 2.5, backgroundColor: paper.card, alignItems: 'center', justifyContent: 'center' },
-  tileOn: { backgroundColor: '#ffd95e', borderColor: INK, borderWidth: 3 },
-  dot: { position: 'absolute', left: 3, top: 3, width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: INK },
-  enchanted: { position: 'absolute', bottom: -1, left: 0, right: 0, textAlign: 'center', color: '#fff2b0', fontSize: 12, lineHeight: 14, textShadowColor: '#3a1c00', textShadowRadius: 3 },
-  worn: { ...shade, position: 'absolute', right: 3, bottom: 0, color: '#7dff8a', fontSize: 16, fontWeight: '900' },
-  unknown: { borderColor: paper.line, backgroundColor: 'rgba(120,90,50,0.16)' },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: GAP, padding: 9 },
   mystery: { fontFamily: fonts.title, fontSize: 30, lineHeight: 36, color: paper.soft },
   lesson: { position: 'absolute' },
   lessonIn: { gap: 5, paddingHorizontal: 14, paddingVertical: 10 },

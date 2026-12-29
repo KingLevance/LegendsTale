@@ -1,5 +1,5 @@
 /* Which icon stands for what: names of the badges in Icon.tsx. */
-import type { Element, OutfitId, SpellId, StaffDef, WeaponKind } from '../engine/types';
+import type { Element, OutfitDef, OutfitId, SpellId, StaffDef, WeaponKind } from '../engine/types';
 import type { StationId } from '../world/arena';
 
 /** Each kind of magic, by the best known of its spells. */
@@ -16,6 +16,11 @@ const WEAPON_ICON: Record<WeaponKind, string> = { staff: 'staff', grimoire: 'gri
 const OF_EACH = new Set<WeaponKind>(['staff', 'grimoire', 'sword', 'spear']);
 /** A weapon's badge, in its own element's colour. */
 export const weaponIcon = (w: Pick<StaffDef, 'kind' | 'element'>): string => (OF_EACH.has(w.kind) ? `${w.kind}_${w.element}` : WEAPON_ICON[w.kind]);
+
+/** What's on a weapon's card, and a form's. (With some of them what's in one hand doesn't tell you what it is: those have their badge.) */
+const HALF = new Set<WeaponKind>(['drum', 'chains', 'strings', 'flail']);
+export const weaponArt = (w: Pick<StaffDef, 'id' | 'kind' | 'element'>) => (HALF.has(w.kind) ? { art: weaponIcon(w), badge: true, marked: true, element: w.element } : { art: `cut_${w.id}`, element: w.element });
+export const formArt = (o: Pick<OutfitDef, 'id' | 'element'>) => ({ art: `cut_${o.id}`, element: o.element });
 
 const STATION_ICON: Record<StationId, string> = { hob: 'galecrescent', meet: 'treat', pet: 'treat', contracts: 'contracts', staffs: 'staff', school: 'grimoire', teacher: 'grimoire', leave: 'contracts', tower: 'contracts', arbiter: 'staff', lodge: 'lantern', tansy: 'lantern', petroom: 'pets', tuck: 'pets', reed: 'rod_earth', fish: 'rod_earth', mine: 'lantern', neighbor: 'spear', desk: 'notes', study: 'lantern', venn: 'contracts', bed: 'bed', robes: 'robes', rook: 'spear' };
 

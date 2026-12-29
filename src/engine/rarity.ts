@@ -20,6 +20,9 @@ export const RARITIES: Rarity[] = [
 ];
 export const rarityOf = (s: Pick<SpellDef, 'rank' | 'secret'>): Rarity => RARITIES[s.secret ? RARITIES.length - 1 : Math.min(RARITIES.length - 2, s.rank)];
 
+/** ...and a weapon's, or a form's: a Mythic one is somebody's own, and there's only the one of it. */
+export const gearRarity = (d: { rank: number }): Rarity => RARITIES[Math.min(RARITIES.length - 1, d.rank)];
+
 const n = (x: number) => Math.round(x).toLocaleString('en-US');
 
 /** What it'd do in this mage's hands, in a word or two: a number if there's one to give. */

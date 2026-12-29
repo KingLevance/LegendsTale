@@ -14,9 +14,11 @@ import { MAGIC } from '../engine/schools';
 import { storyGoal, storySoFar } from '../engine/story';
 import type { Action, ContractDef, Element, Hero, OutfitId } from '../engine/types';
 import { Icon } from '../ui/Icon';
-import { ELEMENT_ICON, OUTFIT_ICON, weaponIcon } from '../ui/icons';
+import { gearRarity } from '../engine/rarity';
+import { ELEMENT_ICON, formArt, OUTFIT_ICON, weaponArt, weaponIcon } from '../ui/icons';
 import { Art, Button, Enter, page, Plate, Rule, Scrim, Sheet, Speech } from '../ui/kit';
 import { colors, fonts, INK, paper, spacing, type } from '../ui/theme';
+import { Card } from './Card';
 import { FoeMarks } from './Elements';
 import { outfitDetail } from './Inventory';
 import { KnackLine } from './KnackLine';
@@ -32,7 +34,7 @@ export function Gifts({ gives, had }: { gives: Gift; had?: boolean }) {
     <View style={{ gap: 6 }}>
       {staff && (
         <View style={styles.gift}>
-          <Icon name={weaponIcon(staff)} size={44} />
+          <Card {...weaponArt(staff)} rarity={gearRarity(staff)} size={58} />
           <View style={{ flex: 1 }}>
             <Text style={styles.giftName}>{staff.name}</Text>
             <Text style={styles.giftText}>{had ? 'You had one already, but now you know its story: ' : 'It’s yours, and you know its story: '}+{Math.round(STORIED * 100)}% attack.</Text>
@@ -41,7 +43,7 @@ export function Gifts({ gives, had }: { gives: Gift; had?: boolean }) {
       )}
       {outfit && (
         <View style={styles.gift}>
-          <Icon name={OUTFIT_ICON(outfit.id)} size={44} />
+          <Card {...formArt(outfit)} rarity={gearRarity(outfit)} size={58} />
           <View style={{ flex: 1 }}>
             <Text style={styles.giftName}>{outfit.name}</Text>
             <Text style={styles.giftText}>{outfit.good}.</Text>
