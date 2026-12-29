@@ -5,13 +5,14 @@ import { following, heirWaiting, storyOf, type Clue, type Voice } from './story'
 import type { Hero } from './types';
 
 /** Who, or what, the picture's of. */
-export type View = 'venn' | 'study' | 'guest' | 'tansy' | 'up' | 'neighbor' | 'mine' | 'paper' | 'slip' | 'knock' | 'room' | 'selwyn' | 'chair' | 'vale' | 'krane' | 'loom' | 'rime' | 'you' | 'order' | 'tuck' | 'den' | 'reed' | 'reedyou' | 'reedclose' | 'dock';
+export type View = 'venn' | 'study' | 'guest' | 'tansy' | 'up' | 'neighbor' | 'mine' | 'paper' | 'slip' | 'knock' | 'room' | 'selwyn' | 'chair' | 'vale' | 'krane' | 'loom' | 'rime' | 'you' | 'order' | 'tuck' | 'den' | 'reed' | 'reedyou' | 'reedclose' | 'dock' | 'pegs' | 'arch' | 'seal';
 export interface TowerLine {
   who: Voice | 'venn';
   text: string;
   view: View;
-  /** The order's here: on the chair, or in Selwyn's hand. (Or, in Lantern House, there's a note going under a door.) */
-  order?: 'chair' | 'hand' | 'door';
+  /** The order's here: on the chair, or in Selwyn's hand. (Or, in Lantern House, there's a note going under a door;
+      or, down in the cellar, the seal's being pressed, or broken.) */
+  order?: 'chair' | 'hand' | 'door' | 'press' | 'open';
 }
 
 export const TOWER: TowerLine[] = [
@@ -20,8 +21,8 @@ export const TOWER: TowerLine[] = [
   { who: 'vale', view: 'vale', text: 'I’ll be honest with you. We all wanted you dead. Then we were told to give you one more chance.' },
   { who: 'you', view: 'you', text: 'Who told you that? Which one of you is in charge?' },
   { who: 'arbiter', view: 'chair', text: 'None of us. Whoever that chair belongs to is in charge. Nobody has ever seen them sit in it.' },
-  { who: 'arbiter', view: 'selwyn', text: 'The orders just appear on the chair, and they’re never signed. I don’t know who writes them. They say that if you do good work, you get to meet that person. I never have.' },
-  { who: 'arbiter', view: 'order', order: 'chair', text: 'There. That’s how it always happens. Nobody move, please.' },
+  { who: 'arbiter', view: 'selwyn', text: 'I lock this room every night, and nobody else has a key. But some mornings there’s an order on the chair. They’re never signed. They say that if you do good work, you get to meet whoever writes them. I never have.' },
+  { who: 'arbiter', view: 'order', order: 'chair', text: 'This one was here when I came up this morning. I’ll read it to you.' },
   { who: 'arbiter', view: 'selwyn', order: 'hand', text: 'It says: “Burn down the village of Hollin tonight. Wear Aurelian coats, so that the Frostmark Clans blame Aurelia and go to war. Send the mage from the gate.”' },
   { who: 'arbiter', view: 'selwyn', order: 'hand', text: 'That’s you.' },
   { who: 'you', view: 'you', text: 'People live there!' },
@@ -55,5 +56,5 @@ export function selwynSays(hero: Hero): string {
 }
 /** Whose chairs round the table are taken. (Nobody's, when it's about one of them.) */
 export const ADVISERS = ['vale', 'krane', 'loom', 'rime'] as const;
-export const seated = (hero: Hero): string[] => heirWaiting(hero) ? [] : ADVISERS.filter((a) => a !== 'rime' || !following(hero));
+export const seated = (hero: Hero): string[] => heirWaiting(hero) || storyOf(hero).ending ? [] : ADVISERS.filter((a) => a !== 'rime' || !following(hero));
 

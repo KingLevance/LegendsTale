@@ -539,6 +539,7 @@ export type Action =
   /** A step of the King's Stair won, while you're still up there; and whatever's owed you for steps won long since. */
   | { type: 'stepWon'; step: number; run?: StairRun }
   | { type: 'pageRead'; n: number }
+  | { type: 'unsealed' }
   | { type: 'claimStair' }
   /** Who's to come along (nobody: null); and something to eat, for one of them. */
   | { type: 'pet'; id: PetKind | null }

@@ -327,6 +327,7 @@ export function deedOf(sim: Sim): DeedId | null {
   if (c) {
     if (c.order === 'door') return 'slip';
     if (c.order === 'write') return 'write';
+    if (c.order === 'press') return 'knock';
     if (c.view === 'paper') return 'think';
     return c.view === 'knock' ? 'knock' : null;
   }

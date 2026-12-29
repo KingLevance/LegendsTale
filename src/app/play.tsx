@@ -10,7 +10,7 @@ import { BattleHud, ExamHud, HubHud, MyDraw } from '../components/Hud';
 import { DuetPrompt } from '../components/Duet';
 import { MoveBanner } from '../components/MoveBanner';
 import { TowerTitle } from '../components/Stair';
-import { AfterPanel, KingPanel, LicensePanel, NotebookPanel, PetsPanel, PapersPanel, PayoutPanel, RookPanel, RunPanel, RetreatPanel, SkipPanel, StairPagePanel, StairPanel, StationPanel, StudyPanel, TowerPanel } from '../components/Panels';
+import { AfterPanel, CellarPanel, KingPanel, LicensePanel, NotebookPanel, PetsPanel, PapersPanel, PayoutPanel, RookPanel, RunPanel, RetreatPanel, SkipPanel, StairPagePanel, StairPanel, StationPanel, StudyPanel, TowerPanel } from '../components/Panels';
 import { LodgePanel } from '../components/LodgePanel';
 import { GuestPanel, TuckPanel } from '../components/PetRoom';
 import { ReedPanel } from '../components/Dock';
@@ -171,8 +171,9 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   /** Up to a station: through a school's door, one way or the other, or whatever window it has. */
   const visit = (s: Station) => {
     if (s.id === 'school') go({ kind: 'school', school: s.school! });
-    else if (s.id === 'leave') go(mode.kind === 'room' || mode.kind === 'study' || mode.kind === 'pets' ? { kind: 'lodge', from: mode.kind } : { kind: 'hub', from: mode.kind === 'lodge' ? 'lodge' : s.school ?? 'tower' });
+    else if (s.id === 'leave') go(mode.kind === 'room' || mode.kind === 'study' || mode.kind === 'pets' ? { kind: 'lodge', from: mode.kind } : mode.kind === 'cellar' ? { kind: 'tower', from: 'cellar' } : { kind: 'hub', from: mode.kind === 'lodge' ? 'lodge' : s.school ?? 'tower' });
     else if (s.id === 'lodge') go({ kind: 'lodge' });
+    else if (s.id === 'cellar') go({ kind: 'cellar' });
     else if (s.id === 'bed') runtime.lie();
     else if (s.id === 'fish') runtime.fish();
     // (You're shown round before you're let loose in it.)
@@ -365,7 +366,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   // (And the same in the middle of a truce, with nobody fighting.)
   const spoken = hud.exam?.waits ? hud.exam : hud.rival?.waits ? hud.rival : null;
   const heeding = !!spoken;
-  const talking = !!panel && (panel.id === 'arbiter' || panel.id === 'venn' || panel.id === 'tuck' || (panel.id === 'reed' && !state.hero.fishing) || (panel.id === 'pet' && mode.kind === 'pets') || LODGE_PANEL.has(panel.id));
+  const talking = !!panel && (panel.id === 'arbiter' || panel.id === 'venn' || panel.id === 'tuck' || panel.id === 'seal' || (panel.id === 'reed' && !state.hero.fishing) || (panel.id === 'pet' && mode.kind === 'pets') || LODGE_PANEL.has(panel.id));
   return (
     <View style={styles.root}>
       {/* A new world builds a fresh scene. (Each of these needs a key of its own: two alike and React can leave the old
@@ -394,7 +395,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
         </PadLayer>
       )}
       <PadLayer flat on={!hud.cut}>
-      {contract ? !hud.intro && <View pointerEvents={hud.cut ? 'none' : 'box-none'} style={[StyleSheet.absoluteFill, hud.cut && styles.unseen]}><BattleHud hud={hud} hero={dressed.hero} contract={contract} guided={!state.hero.unguided} onGuide={() => dispatch({ type: 'guide' })} onRetreat={() => setRetreating(true)} onHurry={() => runtime.hurryExam()} onTaken={(share, sides) => runtime.take(share, sides)} /></View> : sitting ? hud.exam && !hud.cut && !passed && <ExamHud hud={hud} hero={state.hero} exam={hud.exam} onHurry={() => runtime.hurryExam()} onSkip={() => setLeaving(true)} onTaken={(share, sides) => runtime.take(share, sides)} /> : !hud.travel && !wardrobe && !hud.cut && !talking && !telling && <HubHud away={paused} borrowed={trial?.staff && STAFFS[trial.staff].name} state={state} dispatch={dispatch} hud={hud} school={mode.kind === 'school' ? mode.school : undefined} tower={mode.kind === 'tower'} lodge={mode.kind === 'lodge' || mode.kind === 'room' || mode.kind === 'study' || mode.kind === 'pets' ? mode.kind : undefined} onTalk={() => hud.near && visit(hud.near)} onMenu={() => router.back()} onWardrobe={() => setWardrobe(true)} onNotes={() => setNotes(true)} onGuide={() => dispatch({ type: 'guide' })} />}
+      {contract ? !hud.intro && <View pointerEvents={hud.cut ? 'none' : 'box-none'} style={[StyleSheet.absoluteFill, hud.cut && styles.unseen]}><BattleHud hud={hud} hero={dressed.hero} contract={contract} guided={!state.hero.unguided} onGuide={() => dispatch({ type: 'guide' })} onRetreat={() => setRetreating(true)} onHurry={() => runtime.hurryExam()} onTaken={(share, sides) => runtime.take(share, sides)} /></View> : sitting ? hud.exam && !hud.cut && !passed && <ExamHud hud={hud} hero={state.hero} exam={hud.exam} onHurry={() => runtime.hurryExam()} onSkip={() => setLeaving(true)} onTaken={(share, sides) => runtime.take(share, sides)} /> : !hud.travel && !wardrobe && !hud.cut && !talking && !telling && <HubHud away={paused} borrowed={trial?.staff && STAFFS[trial.staff].name} state={state} dispatch={dispatch} hud={hud} school={mode.kind === 'school' ? mode.school : undefined} tower={mode.kind === 'tower'} cellar={mode.kind === 'cellar'} lodge={mode.kind === 'lodge' || mode.kind === 'room' || mode.kind === 'study' || mode.kind === 'pets' ? mode.kind : undefined} onTalk={() => hud.near && visit(hud.near)} onMenu={() => router.back()} onWardrobe={() => setWardrobe(true)} onNotes={() => setNotes(true)} onGuide={() => dispatch({ type: 'guide' })} />}
       </PadLayer>
       <PadLayer>
       {wardrobe && (
@@ -426,10 +427,11 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       {panel?.id === 'reed' && <ReedPanel hero={state.hero} onView={(c) => runtime.attend(c)} dispatch={dispatch} onDone={() => setPanel(null)} />}
       {panel?.id === 'pet' && mode.kind !== 'pets' && <PetsPanel hero={state.hero} dispatch={dispatch} onFuss={() => (setPanel(null), runtime.fuss())} onClose={() => setPanel(null)} />}
       {panel?.id === 'rook' && <RookPanel hero={state.hero} dispatch={dispatch} onDone={() => setPanel(null)} />}
+      {panel?.id === 'seal' && <CellarPanel hero={state.hero} onView={(c) => runtime.attend(c)} dispatch={dispatch} onAccept={accept} onClose={() => setPanel(null)} />}
       {panel?.id === 'arbiter' && <TowerPanel hero={state.hero} onView={(c) => runtime.attend(c)} dispatch={dispatch} onDone={() => setPanel(null)} />}
       {panel?.id === 'venn' && <StudyPanel hero={state.hero} onView={(c) => runtime.attend(c)} dispatch={dispatch} onDone={() => setPanel(null)} />}
       {panel && LODGE_PANEL.has(panel.id) && <LodgePanel key={panel.id} at={panel.id as 'tansy'} hero={state.hero} onView={(c) => runtime.attend(c)} dispatch={dispatch} onDone={() => setPanel(null)} />}
-      {panel && panel.id !== 'pet' && panel.id !== 'rook' && panel.id !== 'arbiter' && panel.id !== 'venn' && panel.id !== 'tuck' && panel.id !== 'reed' && !LODGE_PANEL.has(panel.id) && <StationPanel station={panel} state={state} dispatch={dispatch} onClose={() => setPanel(null)} onAccept={accept} onExam={() => go(examMode())} onTry={(id) => (setTrial({ staff: id }), setPanel(null))} />}
+      {panel && panel.id !== 'pet' && panel.id !== 'rook' && panel.id !== 'arbiter' && panel.id !== 'venn' && panel.id !== 'tuck' && panel.id !== 'seal' && panel.id !== 'reed' && !LODGE_PANEL.has(panel.id) && <StationPanel station={panel} state={state} dispatch={dispatch} onClose={() => setPanel(null)} onAccept={accept} onExam={() => go(examMode())} onTry={(id) => (setTrial({ staff: id }), setPanel(null))} />}
       {asking && !panel && <RunPanel run={state.hero.run!} onGo={() => accept(CONTRACT_BY_ID[STAIR], false, state.hero.run!.from, state.hero.run)} onLater={() => setBack(false)} />}
       {retreating && contract && !hud.over && !payout && (
         <RetreatPanel
@@ -459,7 +461,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       {contract && <Letterbox on={hud.intro} />}
       {cover && (
         <Animated.View pointerEvents={held !== null ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { opacity: veil }]}>
-          <LoadingScreen kicker={contract && NIGHT_IDS.includes(contract.id) ? (contract.id === RECORDS ? 'At night · with Perrin' : contract.id === BELL ? 'The second day · with Perrin' : contract.id === EMBERS ? 'At night · with Grandmaster Venn' : 'What you’ve found out so far') : contract?.hunt ? 'Side quest · on your own' : contract ? (contract.from ?? `Contract · ${NATIONS[contract.employer].name}`) : sitting || mode.kind === 'tower' ? 'The Concord of Magacia' : mode.kind === 'lodge' || mode.kind === 'room' || mode.kind === 'study' ? 'Where the mages for hire live' : mode.kind === 'school' ? `School of ${mode.school}` : 'Mage for hire'} title={contract ? contract.name : sitting ? EXAM.name : mode.kind === 'school' ? MAGIC[mode.school].hall : mode.kind === 'tower' ? 'The Tower' : mode.kind === 'lodge' ? 'Lantern House' : mode.kind === 'room' ? 'Your Room' : mode.kind === 'study' ? 'Venn’s Room' : 'Magacia'} note={cover.note} progress={cover.k} tint={mode.kind === 'school' ? ELEMENT_COLOR[mode.school] : look.orb} />
+          <LoadingScreen kicker={contract && NIGHT_IDS.includes(contract.id) ? (contract.id === RECORDS ? 'At night · with Perrin' : contract.id === BELL ? 'The second day · with Perrin' : contract.id === EMBERS ? 'At night · with Grandmaster Venn' : 'What you’ve found out so far') : contract?.hunt ? 'Side quest · on your own' : contract ? (contract.from ?? `Contract · ${NATIONS[contract.employer].name}`) : sitting || mode.kind === 'tower' ? 'The Concord of Magacia' : mode.kind === 'cellar' ? 'Under the Concord’s tower' : mode.kind === 'lodge' || mode.kind === 'room' || mode.kind === 'study' ? 'Where the mages for hire live' : mode.kind === 'school' ? `School of ${mode.school}` : 'Mage for hire'} title={contract ? contract.name : sitting ? EXAM.name : mode.kind === 'school' ? MAGIC[mode.school].hall : mode.kind === 'tower' ? 'The Tower' : mode.kind === 'cellar' ? 'The Cellar' : mode.kind === 'lodge' ? 'Lantern House' : mode.kind === 'room' ? 'Your Room' : mode.kind === 'study' ? 'Venn’s Room' : 'Magacia'} note={cover.note} progress={cover.k} tint={mode.kind === 'school' ? ELEMENT_COLOR[mode.school] : look.orb} />
         </Animated.View>
       )}
       <Animated.View pointerEvents="none" style={[styles.whiteout, { opacity: whiteout }]} />

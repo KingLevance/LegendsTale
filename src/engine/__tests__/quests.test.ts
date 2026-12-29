@@ -167,14 +167,14 @@ describe('somebody new to the city', () => {
 });
 
 describe('after the story', () => {
-  const done = (more: object = {}) => ({ ...over(start(), 'none').hero, story: { clues: [...CLUES], met: 6, beaten: 6, revealed: true, choice: 'overthrow', heard: true, warned: true, caused: 'overthrow', settled: 'overthrow', founder: true, summoned: true, pick: 'escort', helped: 'escort', ending: 'finish' } as never, quests: {}, ...more });
+  const done = (more: object = {}) => ({ ...over(start(), 'none').hero, story: { clues: [...CLUES], met: 6, beaten: 6, revealed: true, choice: 'overthrow', heard: true, warned: true, caused: 'overthrow', settled: 'overthrow', founder: true, summoned: true, pick: 'escort', helped: 'escort', ending: 'finish', cellar: 'open' } as never, quests: {}, ...more });
   it('says there’s a Stair till they’ve been up it, and then who to ask about a pet', () => {
     const all = Object.fromEntries(QUEST_LIST.filter((q) => !q.pet).map((q) => [q.id, q.steps.length]));
     const first = trackedGoal(done())!;
-    expect([first.title, first.who, first.side]).toEqual(['The King’s Stair', 'venn', undefined]);
+    expect([first.title, first.who, first.side]).toEqual(['The King’s Stair', 'arbiter', undefined]);
     expect(boardTab(done())).toBe('contracts');
     expect(openContracts(done())[0].id).toBe('stair');
-    expect(vennSays(done())).toContain('tower in the clouds');
+    expect(vennSays(done())).toContain('King’s Stair');
     const next = trackedGoal(done({ stair: 1, quests: all }))!;
     expect([next.title, next.who, next.side]).toEqual(['Strange Animals', 'fire', undefined]);
     // (Then where it lives, before anything else; then the next of them, for as long as there's one to find.)
@@ -187,7 +187,7 @@ describe('after the story', () => {
     expect(trackedGoal(done({ ...met, quests: none }))).toBeNull();
     // (And before it's over, not a word of either.)
     expect(trackedGoal(start().hero)?.title).not.toBe('The King’s Stair');
-    for (const e of ['finish', 'spare', 'sit', 'open'] as const) expect(epilogue(e, e === 'open' ? 'uphold' : 'overthrow').at(-1)!.text).toMatch(/King’s Stair.*Contracts tab.*pet/);
+    for (const e of ['finish', 'spare', 'sit', 'open'] as const) expect(epilogue(e, e === 'open' ? 'uphold' : 'overthrow').at(-1)!.text).toMatch(/under the big chair.*Lantern House.*pet/);
   });
   it('has something to follow, or nothing, whatever’s been done and whatever hasn’t', () => {
     // (Nothing on hand but the word about the pets used to bring the whole game down.)

@@ -3,13 +3,14 @@
 import React, { memo, useEffect, useEffectEvent, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Press as Pressable, Scroll as ScrollView, Shown } from '../ui/Press';
-import { CONTRACT_BY_ID, EXAM, FREE_GEAR, NATIONS, OUTFITS, RANKS, SPELLS, spellWords, STAFFS, STIPEND } from '../engine/content';
+import { CONTRACT_BY_ID, EXAM, FREE_GEAR, NATIONS, OUTFITS, RANKS, SPELLS, spellWords, STAFFS, STAIRS, STIPEND } from '../engine/content';
 import { atLevel, rungsOf } from '../engine/harder';
 import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, PICKING, STAMP, SUMMONS, WHOLE } from '../engine/after';
 import { clueOn, boardTab, type BoardTab, nextUp, oldHunts, openContracts, storyContracts } from '../engine/board';
 import { type BoonId, BOONS, payFor, STAIR, startFrom, SUMMIT, TOP_GOLD, upAgain } from '../engine/climb';
 import { gearRarity, inFormOf, rarityOf } from '../engine/rarity';
 import { STAIR_PAGES } from '../engine/stairpages';
+import { BREAKING, CELLAR_NOTE, RULES, SO_THATS } from '../engine/cellar';
 import { isForged, perksOf, powerOf } from '../engine/stairgifts';
 import { trackedGoal } from '../engine/goal';
 import { battleStats, contractLock, rankGift, rankOf, resonanceNote, spellLock, topLevel } from '../engine/game';
@@ -397,6 +398,7 @@ function LadderWindow({ hero, onClose }: { hero: Hero; onClose: () => void }) {
   );
 }
 
+type Accept = (c: ContractDef, other?: boolean, from?: number, run?: StairRun, level?: number) => void;
 /** One contract on the board. */
 function ContractRow({ hero, c: posted, next = false, peace, onAccept }: { hero: Hero; c: ContractDef; next?: boolean; peace: boolean; onAccept: (c: ContractDef, other?: boolean, from?: number, run?: StairRun, level?: number) => void }) {
   const story = storyOf(hero);
@@ -678,7 +680,7 @@ export function NotebookPanel({ hero, dispatch, onAccept, onClose }: { hero: Her
 }
 
 function Clues({ hero, tabs, onClose }: { hero: Hero; tabs: React.ReactNode; onClose: () => void }) {
-  const { clues, revealed, rubbing, choice, invited, heard, caused, settled, founder, rime, pick, helped, summoned, ending, letters, matched, searched, saved, stones, tombed, feather } = storyOf(hero);
+  const { clues, revealed, rubbing, choice, invited, heard, caused, settled, founder, rime, pick, helped, summoned, ending, letters, matched, searched, saved, stones, tombed, feather, cellar } = storyOf(hero);
   const pell: Clue[] = [...(feather?.palace ? [FEATHER_NOTE.palace] : []), ...(feather?.crossed ? [FEATHER_NOTE.crossed] : [])];
   const done = helped && jobOf(choice, pick)?.done;
   const since: Clue[] = [...(ending ? [ENDING[ending].told] : []), ...(summoned ? [SUMMONS[choice!].given] : []), ...(tombed ? [FOUND.tombed] : []), ...(stones && choice ? [STONES[choice].given] : []), ...(done ? [done] : []), ...(rime ? [HEIR[choice!].note] : []), ...(saved && choice === 'overthrow' ? [FOUND.saved] : []), ...(founder ? [NOTES.founder] : []), ...(settled ? [CHOICE[choice!].settled, NOTES.letters] : []), ...(caused ? [CAUSED[choice!]] : []), ...(choice === 'uphold' ? (heard ? [PERMISSION, NOTES.chair] : invited ? [CHOICE.uphold.given] : []) : heard ? [CHOICE[choice!].given] : [])];
@@ -688,7 +690,7 @@ function Clues({ hero, tabs, onClose }: { hero: Hero; tabs: React.ReactNode; onC
   const first: Clue[] = [...(searched ? [NOTES.eskerfell, NOTES.courts, NOTES.sundering] : []), ...(matched ? [MATCHED] : []), ...(letters ? [FOUND.letters] : [])];
   return (
     <Window title="Things that don’t add up" icon="grimoire" subtitle={revealed ? 'It adds up now.' : letters ? 'Somebody wrote all of it, and you’re getting close.' : left.length ? `${clues.length} of ${CLUES.length} found. Perrin keeps spotting them.` : 'All six of them lead back to the Concord.'} tabs={tabs} page="clues" onClose={onClose}>
-      {(revealed ? [...his, ...since, ...(rubbing ? [NOTES.rubbing] : []), NOTES.selwyn, REVEAL, ...pell, ...first] : [...pell, ...first]).map((n) => (
+      {(revealed ? [...his, ...(cellar === 'open' ? [CELLAR_NOTE] : []), ...since, ...(rubbing ? [NOTES.rubbing] : []), NOTES.selwyn, REVEAL, ...pell, ...first] : [...pell, ...first]).map((n) => (
         <View key={n.title} style={leaf.card}>
           <Text style={styles.noteTitle}>{n.title}</Text>
           <Text style={styles.noteText}>{n.text}</Text>
@@ -953,7 +955,6 @@ export function TowerPanel({ hero, onView, dispatch, onDone }: { hero: Hero; onV
   useEffect(() => {
     const at = lines[Math.min(i, lines.length - 1)];
     view({ n: i, who: at.who, view: at.view, order: at.order });
-    if (at.view === 'order') playSfx('appear');
   }, [i, lines]);
   useEffect(() => () => view(null), []);
   if (asked === 'heir')
@@ -973,6 +974,55 @@ export function TowerPanel({ hero, onView, dispatch, onDone }: { hero: Hero; onV
           onDone();
         }} />;
   return <Speech dim="transparent" who={SPEAKER[line.who].name} color={SPEAKER[line.who].color} text={line.text} onPress={() => (asked || i < lines.length - 1 ? setI(i + 1) : onDone())} />;
+}
+
+/** Down in the cellar: the seal, and how you broke it; and from then on, the way to the King's Stair. */
+export function CellarPanel({ hero, onView, dispatch, onAccept, onClose }: { hero: Hero; onView: (c: { n: number; who: string; view: TowerLine['view']; order?: TowerLine['order'] } | null) => void; dispatch: (a: Action) => void; onAccept: Accept; onClose: () => void }) {
+  const [sealed] = useState(() => storyOf(hero).cellar !== 'open');
+  const [i, setI] = useState(0);
+  const [ladder, setLadder] = useState(false);
+  const view = useEffectEvent(onView);
+  useEffect(() => {
+    if (!sealed) return;
+    const at = BREAKING[Math.min(i, BREAKING.length - 1)];
+    view({ n: Math.min(i, BREAKING.length - 1), who: at.who, view: at.view, order: at.order });
+    if (i < BREAKING.length && at.order) playSfx(at.order === 'open' ? 'portal_open' : 'appear');
+  }, [i, sealed]);
+  useEffect(() => () => view(null), []);
+  if (ladder) return <LadderWindow hero={hero} onClose={() => setLadder(false)} />;
+  if (!sealed)
+    return (
+      <Window title="The King’s Portal" icon="kingsmark" subtitle="It goes to his palace in Aurelia, and the stairs on the left." page="stair" onClose={onClose}>
+        <ContractRow hero={hero} c={STAIRS} peace={false} onAccept={onAccept} />
+        <GiftStrip hero={hero} take={<Btn label="Take them" kind="primary" onPress={() => (playSfx('victory'), dispatch({ type: 'claimStair' }))} />}>
+          <Btn label="See all the rewards" onPress={() => setLadder(true)} />
+        </GiftStrip>
+      </Window>
+    );
+  const next = () => setI(i + 1);
+  if (i < BREAKING.length) return <Speech dim="transparent" who={SPEAKER.you.name} color={SPEAKER.you.color} text={BREAKING[i].text} onPress={next} />;
+  if (i === BREAKING.length)
+    return (
+      <Letter over={RULES.over} title={RULES.title} wide>
+        {RULES.body.map((line) => (
+          <Text key={line} style={styles.letterText}>{line}</Text>
+        ))}
+        <Text style={styles.sign}>{RULES.sign}</Text>
+        <Btn label="Put it back" kind="primary" size={38} onPress={next} />
+      </Letter>
+    );
+  return (
+    <Speech
+      dim="transparent"
+      who={SPEAKER.you.name}
+      color={SPEAKER.you.color}
+      text={SO_THATS[storyOf(hero).choice ?? 'overthrow']}
+      onPress={() => {
+        dispatch({ type: 'unsealed' });
+        onClose();
+      }}
+    />
+  );
 }
 
 /** The other one who's up for the King's place: a plan, whose it must be, and having it out with her. */

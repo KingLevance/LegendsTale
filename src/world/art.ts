@@ -158,6 +158,7 @@ const HALL_LIGHT: Record<string, Partial<Palette>> = {
   'hall-shadow': indoors('#b48aff', '#30224a', '#cfa8ff'),
   'hall-light': indoors('#fff0c8', '#b89a62', '#fff4d4'),
   'hall-tower': indoors('#ffdca0', '#2c2a4a', '#ffe0a8', { ambient: 1.25, sunPower: 2 }),
+  'hall-cellar': indoors('#ffb890', '#2a2038', '#ffc8a8', { ambient: 1.15, sunPower: 1.2 }),
   'hall-lodge': indoors('#ffd9a0', '#4a3a5c', '#ffe6b8', { ambient: 1.35 }),
   'hall-room': indoors('#ffdcae', '#5a4660', '#ffe6c0', { ambient: 1.3 }),
   'hall-pets': indoors('#ffe0b0', '#4a5a4c', '#ffe9c4', { ambient: 1.4 }),
@@ -492,7 +493,7 @@ export interface HubPortal {
 }
 
 /** The stones of it: sixteen, shouldered together in a ring, over two steps; every other one with a school's gem in it. */
-function gateStones(): HubPortal & { group: THREE.Group } {
+export function gateStones(): HubPortal & { group: THREE.Group } {
   const group = new THREE.Group();
   const stone = paint('#d9d0c4');
   const trim = paint('#d8a94a', { shininess: 90 });

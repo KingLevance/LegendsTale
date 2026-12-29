@@ -25,8 +25,9 @@ import { ELEMENT_COLOR, ELEMENT_CORE, HAIR_COLORS, HAIRED, OUTFITS, SKIN_TONES, 
 import type { Appearance, Biome, ContractDef, HatId, OutfitId, StaffId, TrailId, UnitKind, WeaponKind } from '../engine/types';
 import { DockView } from './dock';
 import { DOCK, DOCK_YAW, dockAt } from './fishing';
-import { BED, CHAIR_Z, DESK_Z, doorOf, HALL_R, NEIGHBOR, SEA_LEVEL, SEATS, STUDY_R, VENN_AT, whoAt } from './arena';
+import { BED, CELLAR_GATE, CHAIR_Z, DESK_Z, doorOf, HALL_R, NEIGHBOR, SEA_LEVEL, SEATS, STUDY_R, VENN_AT, whoAt } from './arena';
 import { crest } from './crest';
+import { Cellar } from './cellar';
 import { Chamber } from './chamber';
 import { FeatherView } from './featherview';
 import { NightView } from './nightview';
@@ -323,7 +324,7 @@ const FISHY: Record<string, [SfxId, number][]> = {
 /** Doors, and desks, with nobody standing at them. */
 /** What's taken off to lie down in. */
 const WORN = /^(?!Paladin_Helmet$).*_(Hat|Helmet|Hood|Crown|Cape|Cloak)$/;
-const UNKEPT = new Set(['meet', 'school', 'leave', 'tower', 'lodge', 'mine', 'neighbor', 'desk', 'bed', 'study', 'petroom', 'fish']);
+const UNKEPT = new Set(['meet', 'school', 'leave', 'tower', 'lodge', 'mine', 'neighbor', 'desk', 'bed', 'study', 'petroom', 'fish', 'cellar', 'seal']);
 /** Mr. Tuck, who's dressed as he always was, and has never been seen with a hair out of place. */
 export const TUCK_LOOK = { outfit: 'vampire' as const, weapon: 'none' as const, dye: '#2f7a62', hair: 'goatee' as const, hairColor: '#aeb4c0', skin: '#dda36c', cape: false, seed: 0.3 };
 /** So far out along the dock, to the right of it, and up off its planks. */
@@ -333,6 +334,9 @@ function onDock(along: number, side: number, up: number): [number, number, numbe
 }
 /** Reed, of the Sky Dock: whatever was nearest the bed, and a hat that's been rained on (see dock.ts). */
 export const REED_LOOK = { outfit: 'ranger' as const, weapon: 'none' as const, dye: '#e0a24a', capeDye: '#e0a24a', cape: false, headwear: 'floppy' as const, hair: 'waves' as const, hairColor: '#7a5a48', skin: '#c2855a', seed: 0.62 };
+/** Where Selwyn stands, and where she stands to pick something up off the chair. */
+const SELWYN_AT = [2.7, -8] as const;
+const FETCH = [1.35, -8.7] as const;
 /** Where each of them's seen from, and what's looked at: x, y, z, and x, y, z. */
 const COUNCIL_VIEW: Record<View, [number, number, number, number, number, number]> = {
   room: [1.5, 3, 8.4, -0.1, 0.4, -6],
@@ -365,6 +369,10 @@ const COUNCIL_VIEW: Record<View, [number, number, number, number, number, number
   reedclose: [...onDock(51.75, -6.2, 1.5), ...onDock(49.2, -4.75, 1.12)],
   reedyou: [...onDock(52.5, -4.9, 1.5), ...onDock(50.1, -1.75, 0.95)],
   dock: [...onDock(43.6, 4.4, 4.6), ...onDock(60, -3.5, -1.2)],
+  // (And under the tower: the King's coats, his portal, and the seal on it.)
+  pegs: [1.2, 1.9, 0.6, -6.6, 1.55, -0.2],
+  arch: [2.3, 2, -0.4, -0.1, 1.85, CELLAR_GATE.z],
+  seal: [0.55, 2.2, CELLAR_GATE.z + 2.7, 0, 2.1, CELLAR_GATE.z],
 };
 /** His own people, not all the same; and the children, with nothing in their hands. */
 const FRIENDS = [
@@ -938,6 +946,7 @@ export class WorldScene {
   private swingTrail: SwingTrail | null = null;
   /** Magacia's portal, and the one torn open over a fight. */
   private hubPortal: HubPortal | null = null;
+  private cellar: Cellar | null = null;
   /** Magacia: the schools' crests, who's walking about; or the inside of a school. */
   /** Over whoever in the city has something to say to you: gold if you came to ask, blue if they did. */
   private guide = new Guide();
@@ -1229,8 +1238,11 @@ export class WorldScene {
       if (arena.school) this.scene.add((this.hall = new Hall(arena.school)).group);
       if (arena.lodge?.place === 'pets') this.scene.add((this.den = new PetRoom()).group);
       else if (arena.lodge) this.scene.add((this.lodge = new Lodge(arena.lodge.place, look.robe ?? undefined)).group);
-      else if (arena.tower) this.scene.add((this.chamber = new Chamber()).group);
-      else {
+      else if (arena.tower) this.scene.add((this.chamber = new Chamber(!!arena.stairs, !!arena.laid)).group);
+      else if (arena.cellar) {
+        this.scene.add((this.cellar = new Cellar(arena.cellar === 'open')).group);
+        this.hubPortal = this.cellar.gate;
+      } else {
         const props = buildHubProps(arena.obstacles, arena.heightAt);
         this.spin = props.spin;
         this.hubPortal = props.portal;
@@ -1274,7 +1286,7 @@ export class WorldScene {
       this.keepers.push({ body, station: 'rook', cheer: 0 });
       this.scene.add(body.root);
     }
-    if (arena.school || arena.tower || arena.lodge) this.scene.add((this.life = new Life(arena, this.particles)).group);
+    if (arena.school || arena.tower || arena.lodge || arena.cellar) this.scene.add((this.life = new Life(arena, this.particles)).group);
     if (arena.grid) {
       if (sim.battle?.exam) this.seatExam(sim);
       this.scenery = new Scenery(arena, look.teams);
@@ -1631,7 +1643,7 @@ export class WorldScene {
 
   /** Who else is about: people walking round the plaza and stopping to talk, or a school's students. */
   private gatherFolk(arena: Arena) {
-    if (arena.tower || (arena.lodge && arena.lodge.place !== 'hall')) return;
+    if (arena.tower || arena.cellar || (arena.lodge && arena.lodge.place !== 'hall')) return;
     const add = (color: string, x: number, z: number, yaw: number, walk?: { r: number; a: number; v: number }, pair?: number) => {
       const n = this.folk.length;
       const body = this.makeBody('mage', { dye: color, weapon: arena.school ? undefined : 'none', tip: '#ffe27a', seed: 0.13 + n * 0.61, hat: n % 3 !== 1, cape: n % 4 !== 2, skin: SKIN_TONES[(n * 3) % SKIN_TONES.length].color, hair: HAIR_KINDS[(n * 4 + 1) % HAIR_KINDS.length], hairColor: HAIR_COLORS[(n * 5) % HAIR_COLORS.length].color }, () => wizardRig(this.geo, color, '#ffe27a'));
@@ -1747,7 +1759,7 @@ export class WorldScene {
     const b = new THREE.Color(pal.groundB);
     const c = new THREE.Color();
     let geo: THREE.BufferGeometry;
-    if (arena.school || arena.tower || arena.lodge) return new THREE.Group(); // (its floor is its own)
+    if (arena.school || arena.tower || arena.lodge || arena.cellar) return new THREE.Group(); // (its floor is its own)
     const look = arena.grid ? GROUNDS[arena.contract ?? ''] : undefined;
     if (!arena.grid) {
       // Somewhere with no ground of its own: rings of pale stone, with a darker rim where the houses stand.
@@ -2566,7 +2578,7 @@ export class WorldScene {
         // (Whoever's got something to say says it with their hands, too.)
         const c = sim.council;
         if (c && c.n !== k.cheer && c.who === k.station && c.order !== 'hand') {
-          if (c.order) k.body.ch.gesture('Spellcast_Raise', 1.7, { easy: true });
+          if (c.order && c.order !== 'chair') k.body.ch.gesture('Spellcast_Raise', 1.7, { easy: true });
           else k.said ??= 0;
         }
         k.cheer = c ? c.n : -1;
@@ -2586,10 +2598,24 @@ export class WorldScene {
           const says = k.said === undefined ? null : speaking(k.said, k.point ?? 0);
           k.body.ch.aside = !r ? says : says ? { pose: between(says.pose, READING, r), k: says.k + (1 - says.k) * r } : { pose: READING, k: r };
         }
-        // (She turns to the chair when it does what it does.)
-        if (sim.arena.tower && !k.sits) k.body.root.rotation.y = c?.order === 'chair' ? Math.atan2(-2.7, -1.2) : Math.atan2(-2.7, 11);
+        // (She goes over to the chair for what's been left on it; and the picture cuts back to her with it in her hand.)
+        let walk = 0;
+        if (sim.arena.tower && !k.sits) {
+          const goes = c?.order === 'chair';
+          const [hx, hz] = SELWYN_AT;
+          const far = goes ? Math.hypot(FETCH[0] - at.position.x, FETCH[1] - at.position.z) : 0;
+          if (far > 0.05) {
+            walk = Math.min(1.9, far * 4);
+            const s = Math.min(1, (walk * dt) / far);
+            at.position.x += (FETCH[0] - at.position.x) * s;
+            at.position.z += (FETCH[1] - at.position.z) * s;
+          } else if (!goes) at.position.set(hx, 0, hz);
+          const out = Math.hypot(at.position.x, at.position.z - CHAIR_Z);
+          at.position.y = out < 2.3 ? 0.36 : out < 2.9 ? 0.18 : 0;
+          at.rotation.y = !goes ? Math.atan2(-2.7, 11) : far > 0.3 ? Math.atan2(FETCH[0] - at.position.x, FETCH[1] - at.position.z) : Math.atan2(-FETCH[0], CHAIR_Z - FETCH[1]);
+        }
         if (k.station === 'reed') k.body.ch.aside = withRod(k.body.ch.aside);
-        k.body.ch.locomote(0, false, k.sits ? { idle: 'Sit_Chair_Idle' } : undefined);
+        k.body.ch.locomote(walk, false, k.sits ? { idle: 'Sit_Chair_Idle' } : undefined);
         k.body.ch.update(dt);
         continue;
       }
@@ -3088,6 +3114,7 @@ export class WorldScene {
     for (let i = shown; i < this.shotProps.length; i++) this.shotProps[i].on = false;
     const cutGlows = this.stage.update(sim, cam, this.bolts, this.particles, dt, this.clock, this.shotProps);
     this.lodge?.update(dt, this.clock, sim.council);
+    this.cellar?.update(dt, this.clock, this.particles, sim.council, sim.arena.cellar === 'open');
     this.den?.update(dt, this.clock, sim.den);
     this.hall?.update(dt, this.clock, this.particles, this.bolts);
     // (Lightning going through whoever it has hold of.)
@@ -3099,7 +3126,7 @@ export class WorldScene {
     }
     if (this.chamber) {
       const her = this.keepers.find((k) => k.station === 'arbiter')?.body;
-      this.chamber.update(dt, this.clock, this.particles, sim.council, cam, her?.root.getObjectByName('handl'), her?.root.rotation.y);
+      this.chamber.update(this.clock, sim.council, her?.root.getObjectByName('handl'), her?.root.rotation.y);
     }
     this.bolts.end();
     // (In a special move, whatever stands between the camera and what it's looking at steps aside.)
@@ -3207,6 +3234,7 @@ export class WorldScene {
     }
     if (this.hall) glows.push(this.hall.glow);
     if (this.chamber) glows.push(this.chamber.glow);
+    if (this.cellar) glows.push(this.cellar.glow);
     if (this.lodge) glows.push(this.lodge.glow);
     if (this.den) glows.push(this.den.glow);
     glows.push(...cutGlows);
@@ -4108,7 +4136,7 @@ export class WorldScene {
         const there = paletteOf(g.to as Arena);
         this.there = { high: there.skyTop, low: there.horizon, land: `#${new THREE.Color(there.groundA).multiplyScalar(0.55).getHexString()}`, towers: false };
       }
-      this.hubGate.show({ x: g.x, y: g.y, z: g.z, nx: Math.sin(g.yaw), ny: 0, nz: Math.cos(g.yaw), r: 1.56 + 0.05 * power, open: 1, power: 0.12 + 0.75 * power, color: this.tipColor, clear: g.to ? smooth01((power - 0.35) / 0.5) : 0, vista: this.there, marks: 0 }, this.clock, this.camera);
+      this.hubGate.show({ x: g.x, y: g.y, z: g.z, nx: Math.sin(g.yaw), ny: 0, nz: Math.cos(g.yaw), r: 1.56 + 0.05 * power, open: this.cellar?.opened ?? 1, power: 0.12 + 0.75 * power, color: this.tipColor, clear: g.to ? smooth01((power - 0.35) / 0.5) : 0, vista: this.there, marks: 0 }, this.clock, this.camera);
       if (g && power > 0.05 && dt > 0) {
         const c = Math.cos(g.yaw);
         const sn = Math.sin(g.yaw);
@@ -4749,9 +4777,9 @@ export class WorldScene {
     if (sim.battle) return max;
     const p = sim.player;
     let best = max;
-    if (sim.arena.school || sim.arena.tower || sim.arena.lodge) {
+    if (sim.arena.school || sim.arena.tower || sim.arena.lodge || sim.arena.cellar) {
       // (Indoors: never through the wall.)
-      const R = (sim.arena.walk ?? HALL_R) - (sim.arena.lodge?.place === 'room' ? 0.7 : 1.7);
+      const R = (sim.arena.walk ?? HALL_R) - (sim.arena.lodge?.place === 'room' || sim.arena.cellar ? 0.7 : 1.7);
       const m = p.x * dx + p.z * dz;
       const q = dx * dx + dz * dz || 1;
       return Math.max(2.4, Math.min(max, (-m + Math.sqrt(Math.max(0, m * m - q * (p.x * p.x + p.z * p.z - R * R)))) / q));

@@ -181,6 +181,8 @@ export const LORNE: Record<Path, KingSaid> = {
   overthrow: {
     hello: [
       ['king', 'Good evening. Thank you for clearing the square. I don’t want anybody else to get hurt.'],
+      ['you', 'We had somebody watching every gate. How did you get in?'],
+      ['king', 'I’ve always had my own way in. Magacia is my city, too.'],
       ['king', 'I’m Emeric Lorne. I founded this city. I’ve also been the last nine kings of Aurelia. Each time one of them got old, I pretended to die, and came back as the next.'],
       ['king', 'I stayed alive by taking a little magic through every license. Now you’ve stopped that, and what I’ve got left will run out by spring. I’m afraid of dying. I won’t pretend I’m not.'],
       ['you', 'Selwyn told me you started the wars to stop the nations from hunting us. Is that true?'],
@@ -325,7 +327,7 @@ const OVERFLOW = (ending: Ending): Clue => ({
 /** The last page: what there is to do now. */
 const NOW = (ending: Ending): Clue => ({
   title: 'What’s new',
-  text: `${ending === 'sit' ? 'The chair comes with a tower, in the clouds above the palace in Aurelia, that nobody else knows about.' : 'Venn’s found out that the old King had a tower, in the clouds above his palace in Aurelia.'} Somebody he was scared of is waiting on every step of it. It’s called the King’s Stair, and it’s on the Contract Board, in the Contracts tab. And if there’s a strange animal you haven’t met yet, ask the teachers. You might end up with another pet.`,
+  text: `Venn’s found something under the big chair in the Concord’s tower${ending === 'sit' ? ', though he can’t remember finding it' : ''}. He’s in his room, in Lantern House. And if there’s a strange animal you haven’t met yet, ask the teachers. You might end up with another pet.`,
 });
 /** What became of everyone, a page at a time; and then what's new. */
 export const epilogue = (ending: Ending, path: Path, pick?: string): Clue[] => [...became(ending, path, pick), OVERFLOW(ending), NOW(ending)];
@@ -388,11 +390,17 @@ export const PERRIN_AFTER: Record<Ending, string[]> = {
   sit: [],
   open: ['I’ve got an office now. There’s a big chair in it, and I won’t sit in it. I just hang my coat on it.', 'I’m still angry with you. I think I will be for years. But Drakmoor’s coming at four, so could you wear the crown?', 'If you’re going out on a job, tell me. I’d still like to come.'],
 };
-/** Venn, till you've been up the Stair. */
+/** Venn at the board, with something for you to come and hear about (see cellar.ts); and then waiting to hear about it. */
+export const VENN_FOUND: Record<'free' | 'sit' | 'told', string> = {
+  free: 'I’ve found something in the Concord’s tower, and I want to show you. Come to my room, in Lantern House.',
+  sit: 'There’s a note here that says you should come to my room, in Lantern House. It’s in my handwriting. I don’t know what it’s about.',
+  told: 'Have you been down the stairs yet? They’re under the big chair, up in the tower. Take a lamp!',
+};
+/** Venn, once you've opened it, till you've been up the Stair. */
 export const VENN_STAIR: Record<'free' | 'told' | 'sit', string> = {
-  free: 'The old King had a tower in the clouds, right above his palace in Aurelia, and I’ve just found out about it. I’ve put it at the top of the Contracts.',
+  free: 'A secret portal, all this time, right under our feet! I’ve put the King’s Stair at the top of the Contracts, so you don’t have to go down there every time.',
   // (To whoever's heard about it from Pell.)
-  told: 'Do you remember Pell’s feather pointing up? The old King had a tower in the clouds, right above his palace in Aurelia! I’ve put it at the top of the Contracts.',
+  told: 'So that’s why Pell’s feather pointed up! I’ve put the King’s Stair at the top of the Contracts, so you don’t have to go down to the cellar every time.',
   sit: 'There’s a new one at the top of the Contracts. The King’s Stair. I’m sure I’d remember if I’d put it there.',
 };
 /** Venn, the rest of the time. */

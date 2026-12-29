@@ -22,7 +22,7 @@ import { calmSunder, floorOfRook, LIVES, makeSunder, stepSunder, type Sunder, ty
 import { rng } from '../engine/rng';
 import { against, borne, CONCORD, fit, type Fit, foeElement, inForm, WHEEL } from '../engine/affinity';
 import type { BattleReport, ContractDef, ContractResult, Element, HuntDef, Loadout, SpellDef, SpellId, StaffDef, StaffId, UnitDef, UnitKind, WeaponKind, StairRun } from '../engine/types';
-import { BED, Arena, crater, keepInHub, keptGround, makeBattlefield, makeHub, makeLodge, makeRoom, makeSchool, makeStudy, makeTower, Obstacle, Station, TOPPLES } from './arena';
+import { BED, Arena, CELLAR_GATE, crater, keepInHub, keptGround, makeBattlefield, makeCellar, makeHub, makeLodge, makeRoom, makeSchool, makeStudy, makeTower, Obstacle, Station, TOPPLES } from './arena';
 import { castFrom, type Fish, press, stepFish } from './fishing';
 import { atHour, GROW, HALLS, PLAZA } from './places';
 import { Act, actDef, ActKit, Cue, Cut, cutDef, CutDef, MoveKit, emptyFeel, emptyProps, emptyShot, Feel, runAct, runCut } from './cutaway';
@@ -853,7 +853,7 @@ export interface Sim {
   /** Who in the city has something to say to you (see `waiting` in engine/quests.ts), by station and school. */
   marks?: Record<string, 'step' | 'offer' | 'busy'>;
   /** Up in the tower, while they're talking: who, who's looked at, and where the order is. */
-  council?: { n: number; who: string; view: View; order?: 'chair' | 'hand' | 'door' | 'write' } | null;
+  council?: { n: number; who: string; view: View; order?: 'chair' | 'hand' | 'door' | 'write' | 'press' | 'open' } | null;
   /** The city seen from the air, going slowly round over it, and you not in it (what came after is told over this). */
   aloft?: boolean;
   /** Perrin's gone from the fountain. */
@@ -1044,8 +1044,16 @@ export function makeSchoolSim(stats: BattleStats, school: Element, seed = 1): Si
   return visit(makeSchool(school), stats, seed);
 }
 /** Up in the Concord's tower, with whoever's at the table. */
-export function makeTowerSim(stats: BattleStats, council: string[], seed = 1): Sim {
-  return visit(makeTower(council), stats, seed);
+export function makeTowerSim(stats: BattleStats, council: string[], seed = 1, stairs = false, from?: 'cellar', laid = false): Sim {
+  return visit(makeTower(council, stairs, from, laid), stats, seed);
+}
+export const makeCellarSim = (stats: BattleStats, open: boolean, seed = 1): Sim => visit(makeCellar(open), stats, seed);
+/** The King's portal's no longer sealed: it's as Magacia's own from here on. */
+export function unseal(sim: Sim) {
+  if (sim.arena.cellar !== 'shut') return;
+  Object.assign(sim.arena, { cellar: 'open', portal: CELLAR_GATE });
+  sim.gate = { ...CELLAR_GATE, sky: false, power: 0, closing: false };
+  for (const s of sim.arena.stations) if (s.id === 'seal') s.name = 'The King’s Portal';
 }
 /** In Lantern House: its hall, your own room, Venn's, or the pets'. */
 export const makeLodgeSim = (stats: BattleStats, perrin: boolean, from?: 'room' | 'study' | 'pets', seed = 1): Sim => visit(makeLodge(perrin, from), stats, seed);
@@ -3890,7 +3898,7 @@ function aimPoints(sim: Sim, camYaw: number, target: Unit | null, speed: number)
 }
 
 /** Somewhere there's room to fly. */
-const skyOver = ({ arena }: Sim) => !arena.school && !arena.tower && !arena.lodge;
+const skyOver = ({ arena }: Sim) => !arena.school && !arena.tower && !arena.lodge && !arena.cellar;
 
 /** Spells that do something for you, whoever's about. */
 const FOR_YOU = new Set<SpellDef['kind']>(['heal', 'ward', 'raise', 'gather', 'wings', 'shade', 'slip']);

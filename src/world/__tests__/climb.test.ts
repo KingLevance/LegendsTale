@@ -16,7 +16,7 @@ import { HILL } from '../../engine/records';
 import { pageOn, STAIR_PAGES } from '../../engine/stairpages';
 import { FIRST_SIGHT } from '../firstsight';
 
-const hero = (level = 30) => ({ ...newGame(1, 'Bot', 'fire').hero, ...GEAR[4], level, licensed: true, story: { clues: [], met: 0, beaten: 0, revealed: true, settled: true, choice: 'overthrow', ending: 'overthrow' } }) as unknown as Hero;
+const hero = (level = 30) => ({ ...newGame(1, 'Bot', 'fire').hero, ...GEAR[4], level, licensed: true, story: { clues: [], met: 0, beaten: 0, revealed: true, settled: true, choice: 'overthrow', ending: 'finish', cellar: 'open' } }) as unknown as Hero;
 const up = (from = 1, h = hero()) => {
   const stats = battleStats(h);
   const sim = makeBattleSim(STAIR, 5, stats, null, null, from);

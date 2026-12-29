@@ -8,7 +8,7 @@ import { lessonFor, STARTERS } from './forms';
 import { huntOpen, questsWon, stepOn, stepsDone, STORIED } from './quests';
 import { BELL, EMBERS, FOUND, NIGHT_IDS, RECORDS } from './records';
 import { ENOUGH, hangsAt, PELL_GOLD, pellScroll, pellWaiting, PLACES } from './feather';
-import { CAUSE, CHOICE, choosing, climbing, comparing, following, GATE, LANTERN_ID, heirWaiting, letterFor, isCause, nightNow, picking, RISING, sallowScroll, sallowWaiting, SETTLED_GOLD, storyGoal, storyOf, SUNDERING, vennWaiting } from './story';
+import { CAUSE, cellarWaiting, CHOICE, choosing, climbing, comparing, following, GATE, LANTERN_ID, heirWaiting, letterFor, isCause, nightNow, picking, RISING, sallowScroll, sallowWaiting, SETTLED_GOLD, storyGoal, storyOf, SUNDERING, vennWaiting } from './story';
 import { setTesting, testing, whileTesting } from './testing';
 import { keeps, payFor, STAIR, STEPS, TOP_GOLD } from './climb';
 import { canEnchant, enchantCost, enchantOf, essenceClimbed, essenceWon, formOf, FULL, plusEssence } from './enchant';
@@ -208,7 +208,8 @@ export function contractLock(hero: Hero, c: ContractDef): string | null {
   if (c.id === LANTERN_ID) return following(hero) ? null : 'Nobody’s told you about it yet';
   if (isKing(c.id)) return s.summoned && (s.ending || KING[s.choice!] === c.id) ? null : 'Nobody’s told you about it yet';
   // (Nobody knows it's there till the King's dealt with. Or while you're trying things out.)
-  if (c.id === STAIR) return s.ending || testing(hero) ? null : 'Nobody knows about it yet';
+  // (And the way there's been found. Whoever'd been up it before there was one to find isn't kept off it.)
+  if (c.id === STAIR) return s.cellar === 'open' || (s.ending && hero.stair) || testing(hero) ? null : 'Nobody knows about it yet';
   if (c.hunt) return huntOpen(hero, c.id) ? null : 'Nobody’s told you about it yet';
   // (All of them, while you're trying things out; and nobody's kept from what the story's waiting on.)
   if (testing(hero) || storyGoal(hero)?.contract === c.id) return null;
@@ -550,8 +551,11 @@ function act(state: GameState, action: Action): GameState {
       const s = storyOf(hero);
       // (Not till you've said which.)
       if (heirWaiting(hero) || picking(hero)) return state;
+      if (s.ending) return { ...state, hero: { ...hero, story: { ...s, cellar: 'told' } } };
       return { ...state, hero: { ...hero, story: { ...s, ...(s.founder ? (s.tombed ? { summoned: true } : { stones: true }) : s.heard ? { founder: true } : s.choice === 'uphold' ? { invited: true } : { heard: true }) } } };
     }
+    case 'unsealed':
+      return cellarWaiting(hero) ? withLog({ ...state, hero: { ...hero, story: { ...storyOf(hero), cellar: 'open' } } }, 'You opened the King’s portal, under the Concord’s tower.') : state;
     case 'ordered':
       return climbing(hero) ? { ...state, hero: { ...hero, story: { ...storyOf(hero), heard: true } } } : state;
     case 'housed':

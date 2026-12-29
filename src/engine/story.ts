@@ -4,7 +4,8 @@
 
    The contracts open one at a time (see contractLock in game.ts), but a save from before they did may have won them in any
    order, so nothing said on one leans on another. */
-import { ENDING, free, isKing, jobOf, KING, PERRIN_AFTER, PICKING, SUMMONS, VENN_AFTER_ALL, VENN_STAIR, type Ending } from './after';
+import { ENDING, free, isKing, jobOf, KING, PERRIN_AFTER, PICKING, SUMMONS, VENN_AFTER_ALL, VENN_FOUND, VENN_STAIR, type Ending } from './after';
+import { CELLAR_TITLE, vennFound } from './cellar';
 import { CONTRACTS, SPELLS } from './content';
 import { featherLeft, hangsAt, pellWaiting, type Feather } from './feather';
 import { HEIR } from './heir';
@@ -157,6 +158,8 @@ export interface Story {
   tombed?: boolean;
   summoned?: boolean;
   ending?: Ending;
+  /** After it all: Venn's told you what's under the chair in the tower; and you've broken the seal down there (see cellar.ts). */
+  cellar?: 'told' | 'open';
 }
 export const storyOf = (hero: Hero): Story => hero.story ?? { clues: [], met: 0, beaten: 0 };
 
@@ -306,7 +309,7 @@ export const NOTES = {
   eskerfell: { title: 'Eskerfell', text: 'This was Perrin’s village. The Concord burned it eleven years ago to start a war, and blamed Aurelia. Perrin was nine, and has believed it ever since.' },
   selwyn: { title: 'Why the Concord does it', text: 'All the nations used to hunt mages together. Mages tricked them into fighting each other instead, and the Concord has kept it going ever since. Selwyn says it can never stop: if people find out that mages started the wars, they’ll hunt mages again.' },
   rubbing: { title: 'What the missing picture showed', text: 'Mr. Sallow copied the crypt’s smashed carving a week before somebody destroyed it. It shows the mages who founded Magacia on their knees, giving a weapon to the leader of every nation. It looks like they’re giving up. But in the very next picture, the nations have stopped hunting mages and started fighting each other. Why would a present do that?' },
-  chair: { title: 'The empty chair', text: 'The Concord’s orders appear on an empty chair, and nobody signs them. Even Arbiter Selwyn doesn’t know who writes them. Whoever does good work gets to meet the person in charge, so you’re going to do good work until you find out who it is.' },
+  chair: { title: 'The empty chair', text: 'Somebody leaves the Concord’s orders on an empty chair at night, in a locked room, and nobody signs them. Even Arbiter Selwyn doesn’t know who writes them. Whoever does good work gets to meet the person in charge, so you’re going to do good work until you find out who it is.' },
   letters: { title: 'Two forged letters', text: 'Aurelia’s letter said the Clans had burned their own village and blamed Aurelia for it. The Clans’ letter said Aurelia had burned it. Both were in the same handwriting, and both ended with the same line: “Don’t listen to any messengers.”' },
   founder: { title: 'The letter Venn didn’t write', text: 'Venn has a letter that he didn’t forge. Nobody signed it, and the handwriting is very old-fashioned. It’s the same writing as the orders that Selwyn brings Venn to copy out. Whoever wrote it is in charge of the Concord, and Venn has no idea who that is.' },
 };
@@ -335,7 +338,9 @@ const VENN_AFTER = ['You’re back. I’m glad, I really am. I know you’ve see
 /** (With a secret to tell you, they won't do it there: it's up in their room. See lodge.ts.) */
 const VENN_AWAY = 'Not out here. Anybody could be listening. Meet me in my room, in Lantern House, and I’ll tell you there.';
 export const vennSays = (hero: Hero) => {
-  if (vennWaiting(hero)) return VENN_AWAY;
+  const over = storyOf(hero).ending;
+  if (vennWaiting(hero)) return over ? VENN_FOUND[free(over) ? 'free' : 'sit'] : VENN_AWAY;
+  if (cellarWaiting(hero)) return VENN_FOUND.told;
   const n = Object.values(hero.completed).reduce((a, k) => a + k, 0);
   const { choice, revealed, ending } = storyOf(hero);
   if (ending && !hero.stair) return VENN_STAIR[!free(ending) ? 'sit' : storyOf(hero).feather?.palace ? 'told' : 'free'];
@@ -367,17 +372,19 @@ export const choosing = (hero: Hero) => !!storyOf(hero).revealed && !storyOf(her
 /** Venn has something for you, in their room at Lantern House. */
 export const vennWaiting = (hero: Hero) => {
   const s = storyOf(hero);
-  return !!s.choice && ((!s.heard && !(s.choice === 'uphold' && s.invited)) || (!!s.settled && !s.founder) || (s.choice !== 'uphold' && (heirWaiting(hero) || picking(hero))) || (!!s.helped && !s.summoned && (!s.stones || !!s.tombed)));
+  return !!s.choice && ((!s.heard && !(s.choice === 'uphold' && s.invited)) || (!!s.settled && !s.founder) || (s.choice !== 'uphold' && (heirWaiting(hero) || picking(hero))) || (!!s.helped && !s.summoned && (!s.stones || !!s.tombed)) || (!!s.ending && !s.cellar));
 };
 /** You've been asked up to the Concord's tower, and haven't been yet (see tower.ts). */
 export const climbing = (hero: Hero) => storyOf(hero).choice === 'uphold' && !!storyOf(hero).invited && !storyOf(hero).heard;
 /** ...or it's the Concord's own business, and that's only ever talked about up there: the first order, the one about who's
     next in the chair, and which war it's to be. */
-export const towerWaiting = (hero: Hero) => storyOf(hero).choice === 'uphold' && !storyOf(hero).ending && (climbing(hero) || heirWaiting(hero) || picking(hero));
+export const towerWaiting = (hero: Hero) => cellarWaiting(hero) || (storyOf(hero).choice === 'uphold' && !storyOf(hero).ending && (climbing(hero) || heirWaiting(hero) || picking(hero)));
+/** ...or it's all over, and there's a way down to be looked into, and a seal at the bottom of it (see cellar.ts). */
+export const cellarWaiting = (hero: Hero) => storyOf(hero).cellar === 'told';
 /** They'll let you in at the door. */
 export const towerOpen = (hero: Hero) => {
   const s = storyOf(hero);
-  return s.choice === 'uphold' && (!!s.invited || !!s.heard) && !s.ending;
+  return s.ending ? !!s.cellar : s.choice === 'uphold' && (!!s.invited || !!s.heard);
 };
 /** ...and it's a plan, with nobody's name on it (see heir.ts). */
 export const heirWaiting = (hero: Hero) => !!storyOf(hero).founder && (storyOf(hero).choice === 'uphold' || !!storyOf(hero).saved) && !storyOf(hero).traced && !storyOf(hero).rime && !storyOf(hero).pick;
@@ -396,6 +403,7 @@ export const letterFor = (hero: Hero): 'hollin' | 'war' | null => {
 /** What that is: what they say, and what they hand you (nothing, if it's you who has to say). */
 export function vennHas(hero: Hero): { lines: string[]; given?: Clue } {
   const s = storyOf(hero);
+  if (s.ending) return vennFound(s.ending, s.choice!);
   const c = CHOICE[s.choice!];
   if (s.founder) return s.pick ? (s.tombed || s.summoned ? SUMMONS : STONES)[s.choice!] : { lines: PICKING[s.choice!].lines };
   return s.heard ? { lines: c.venn2, given: NOTES.founder } : { lines: c.venn1, given: c.given };
@@ -708,7 +716,7 @@ export function storyGoal(hero: Hero): { title: string; goal: string; contract?:
   if (s.settled && !s.founder && pellWaiting(hero)) return { title: 'Where the Feather Points', goal: 'Scribe Pell knows where everybody’s magic is going. Go to the Gilded Grimoire.', pell: true };
   if (s.settled && !s.founder) return { title: 'The Letter Venn Didn’t Write', goal: 'Venn’s found something strange. Go to Venn’s room, in Lantern House.' };
   if (!s.settled) return { title: 'The Sundering', goal: s.choice === 'overthrow' ? 'Show both armies the forged letters, and stop the war.' : 'Beat Perrin, and get the war going again.', contract: SUNDERING };
-  if (s.ending) return null;
+  if (s.ending) return s.cellar === 'open' ? null : { title: CELLAR_TITLE, goal: s.cellar ? 'Go up to the Concord’s tower, and take the stairs under the chair.' : 'Venn’s found something in the Concord’s tower. Go to Venn’s room, in Lantern House.' };
   const up = s.choice === 'uphold';
   if (nightNow(hero) === EMBERS) return { title: 'Burning the Records', goal: 'Selwyn’s people are burning the Record House. Help Venn save the Concord’s records.', contract: EMBERS };
   if (heirWaiting(hero)) return { title: 'Who Else Was Chosen?', goal: up ? 'Selwyn has a new order for you, up in the Concord’s tower.' : 'Venn’s found a plan for the next war. Go to Venn’s room, in Lantern House.' };

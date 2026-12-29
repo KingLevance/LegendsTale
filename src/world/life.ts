@@ -26,6 +26,7 @@ const AIRS: Record<string, Air[]> = {
   border: [{ n: 26, colors: ['#ffffff', '#ffd23f'], size: 0.17, move: [0.3, 0, 0.1], wander: 1.6, glow: false, high: 2.2 }, { n: 60, colors: ['#fff6d0', '#ffffff'], size: 0.06, move: [0.7, 0.05, 0.3], wander: 0.7, glow: true, high: 7 }],
   magacia: [{ n: 60, colors: ['#ffc4d6', '#fff0f2'], size: 0.12, move: [0.9, -0.55, 0.4], wander: 1.3, glow: false, high: 9 }, { n: 60, colors: ['#ffe6a0', '#ffffff'], size: 0.07, move: [0.4, 0.12, 0.2], wander: 0.8, glow: true, high: 8 }],
   'hall-tower': [{ n: 70, colors: ['#ffe9b0', '#ffffff'], size: 0.06, move: [0.08, -0.06, 0.05], wander: 0.6, glow: true, high: 8 }],
+  'hall-cellar': [{ n: 60, colors: ['#ff9a8a', '#ffd9c0'], size: 0.06, move: [0.04, 0.1, 0.04], wander: 0.6, blink: 1.2, glow: true, high: 4 }],
   'hall-lodge': [{ n: 90, colors: ['#ffd88a', '#fff3c8'], size: 0.09, move: [0.04, 0.28, 0.04], wander: 0.8, blink: 1.1, glow: true, high: 14 }],
   'hall-room': [{ n: 26, colors: ['#ffe9b0', '#ffffff'], size: 0.05, move: [0.05, -0.05, 0.04], wander: 0.5, glow: true, high: 4 }],
   'hall-pets': [{ n: 44, colors: ['#ffe9b0', '#ffffff'], size: 0.05, move: [0.05, 0.04, 0.04], wander: 0.6, glow: true, high: 6 }],

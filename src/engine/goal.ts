@@ -30,7 +30,7 @@ const STORY = '#b79cff';
 /** The story, and once that's over, the Stair, till they've been up it. (It used to just turn up on the board, and nobody said.) */
 type Main = Partial<NonNullable<ReturnType<typeof storyGoal>>> & { title: string; goal: string; stair?: boolean };
 const mainGoal = (hero: Hero): Main | null =>
-  storyGoal(hero) ?? (storyOf(hero).ending && !hero.stair ? { title: STAIRS.name, goal: 'It’s new on the Contract Board, at the top of the Contracts tab.', stair: true } : null);
+  storyGoal(hero) ?? (storyOf(hero).ending && !hero.stair ? { title: STAIRS.name, goal: 'Go through the King’s portal, in the cellar under the Concord’s tower. It’s on the Contract Board, too.', stair: true } : null);
 /** And whoever's got nothing else to do, and pets still to find, is told who to ask: at their own school first. */
 function petGoal(hero: Hero): Goal | null {
   const about = animalAbout(hero, rankOf(hero.renown));
@@ -62,7 +62,7 @@ export function trackedGoal(hero: Hero): Goal | null {
   const main = mainGoal(hero);
   const q = underWay(hero)[0];
   // (The story, once it's got going, unless you've said you'd rather follow something else.)
-  if (main && (!q || !(hero.aside ?? !(storyOf(hero).letters || storyOf(hero).revealed)))) return { title: main.title, goal: main.goal, color: STORY, who: main.pell ? 'arcane' : choosing(hero) || comparing(hero) ? 'rook' : towerWaiting(hero) ? 'arbiter' : vennWaiting(hero) ? 'study' : letterFor(hero) ? (storyOf(hero).wrote ? 'door' : 'desk') : 'venn', board: main.contract && CONTRACT_BY_ID[main.contract].name };
+  if (main && (!q || !(hero.aside ?? !(storyOf(hero).letters || storyOf(hero).revealed)))) return { title: main.title, goal: main.goal, color: STORY, who: main.pell ? 'arcane' : choosing(hero) || comparing(hero) ? 'rook' : towerWaiting(hero) || main.stair ? 'arbiter' : vennWaiting(hero) ? 'study' : letterFor(hero) ? (storyOf(hero).wrote ? 'door' : 'desk') : 'venn', board: main.contract && CONTRACT_BY_ID[main.contract].name };
   if (!q) return dockGoal(hero) ?? petGoal(hero);
   const step = nextStep(hero, q.id)!;
   // (It's on a contract that isn't open yet: what to do about that comes first, or they'd be sent to a shut door.)

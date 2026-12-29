@@ -99,8 +99,9 @@ const COVER_HP: Partial<Record<ObstacleKind, number>> = { tree: 100, cactus: 55,
 /** (`school`: a school's door; `teacher`: whoever teaches in it; `tower`: the Concord's door; `arbiter`: Selwyn, up in it;
     `leave`: the way out again; `lodge`: Lantern House's door; and in it, whoever keeps it, your door, Perrin's, your
     desk, and your bed; and Venn's door, and Venn at home; and the Pet Room's, and whoever keeps that. `reed`: the Sky Dock's
-    keeper; `fish`: the end of it.) */
-export type StationId = 'staffs' | 'robes' | 'contracts' | 'rook' | 'school' | 'teacher' | 'tower' | 'arbiter' | 'leave' | 'lodge' | 'tansy' | 'mine' | 'neighbor' | 'desk' | 'bed' | 'study' | 'venn' | 'hob' | 'meet' | 'pet' | 'petroom' | 'tuck' | 'reed' | 'fish';
+    keeper; `fish`: the end of it. `cellar`: the stairs under the chair in the tower; `seal`: the King's portal, at the
+    bottom of them.) */
+export type StationId = 'staffs' | 'robes' | 'contracts' | 'rook' | 'school' | 'teacher' | 'tower' | 'arbiter' | 'leave' | 'lodge' | 'tansy' | 'mine' | 'neighbor' | 'desk' | 'bed' | 'study' | 'venn' | 'hob' | 'meet' | 'pet' | 'petroom' | 'tuck' | 'reed' | 'fish' | 'cellar' | 'seal';
 
 export interface Station {
   id: StationId;
@@ -139,6 +140,11 @@ export interface Arena {
   /** Up in the Concord's tower: which of the four advisers are at the table. */
   tower?: string[];
   /** In Lantern House: down in the hall, in your own room, in Venn's, or with the pets; and whether Perrin's come out to say hello. */
+  /** The way down's been found, under its chair; and down there, whether the portal's still sealed. */
+  stairs?: boolean;
+  /** There's an order been left on the chair overnight, and nobody's picked it up yet. */
+  laid?: boolean;
+  cellar?: 'shut' | 'open';
   lodge?: { place: 'hall' | 'room' | 'study' | 'pets'; perrin: boolean };
   heightAt(x: number, z: number): number;
   /** Battle: which way the ground runs there (its rise per unit along x and along z), into `out`. */
@@ -313,18 +319,39 @@ export function makeSchool(e: Element): Arena {
 export const SEATS: Record<string, [number, number]> = { vale: [-2.45, -3.9], loom: [-2.45, -0.5], krane: [2.45, -3.9], rime: [2.45, -0.5] };
 export const TABLE = { z: -2.2, long: 3.7, wide: 1.45 };
 export const CHAIR_Z = -9.4;
+/** Once it's been pushed back: how far, and the hole that was under it (its middle, and half its size). */
+export const PUSHED = 3.1;
+export const STAIRS_DOWN = { z: -8.2, wide: 0.95, long: 1.35 };
+/** The cellar at the bottom of them, and the King's portal in it. */
+export const CELLAR_R = 8.6;
+export const CELLAR_GATE = { x: 0, y: 2.1, z: -6.3, yaw: 0 };
 /** Up in the Concord's tower: the long table, the four who sit at it, Selwyn, and the chair nobody does. */
-export function makeTower(council: string[]): Arena {
+/** (`stairs`: it's all over, and there's nobody up here; but the chair's been pushed back, and there's a way down under it.
+    `from`: that's where you've just come up out of.) */
+export function makeTower(council: string[], stairs = false, from?: 'cellar', laid = false): Arena {
   const stations: Station[] = [
-    { id: 'arbiter', name: 'Arbiter Selwyn', keeper: 'Arbiter Selwyn', x: 0, z: 3, stand: [2.7, -8], rot: 0, color: '#e0b13c' },
+    stairs ? { id: 'cellar', name: 'Stairs Going Down', keeper: '', x: 0, z: STAIRS_DOWN.z + 2.4, rot: 0, color: '#e0b13c' } : { id: 'arbiter', name: 'Arbiter Selwyn', keeper: 'Arbiter Selwyn', x: 0, z: 3, stand: [2.7, -8], rot: 0, color: '#e0b13c' },
     { id: 'leave', name: 'Magacia', keeper: '', x: 0, z: 13.4, rot: Math.PI, color: '#e0b13c' },
   ];
   const thing = (x: number, z: number, r: number, h: number): Obstacle => ({ kind: 'prop', x, z, r, h, rot: 0, s: 1 });
   const obstacles = [-2.6, -0.9, 0.9, 2.6].map((z) => thing(0, TABLE.z + z, TABLE.wide + 0.1, 1));
   for (const [x, z] of Object.values(SEATS)) obstacles.push(thing(x, z, 0.75, 1.4));
-  obstacles.push(thing(0, CHAIR_Z, 1.5, 3), thing(2.7, -8, 0.5, 1.8));
+  if (stairs) obstacles.push(thing(0, CHAIR_Z - PUSHED, 1.5, 3), thing(0, STAIRS_DOWN.z + 0.5, 1.1, 1), thing(0, STAIRS_DOWN.z - 0.5, 1.1, 1));
+  else obstacles.push(thing(0, CHAIR_Z, 1.5, 3), thing(2.7, -8, 0.5, 1.8));
   for (let i = 0; i < 12; i++) obstacles.push(thing(Math.sin(((i + 0.5) / 12) * Math.PI * 2) * (HALL_R - 0.6), Math.cos(((i + 0.5) / 12) * Math.PI * 2) * (HALL_R - 0.6), 0.7, 6));
-  return { kind: 'hub', biome: 'city', halfX: HALL_R, halfZ: HALL_R, round: true, walk: HALL_R, tower: council, contract: 'hall-tower', seed: 9, heightAt: () => 0, obstacles, spawns: [{ x: 0, z: 8.2 }, { x: 0, z: 8.2 }], points: [], stations };
+  return { kind: 'hub', biome: 'city', halfX: HALL_R, halfZ: HALL_R, round: true, walk: HALL_R, tower: council, stairs, laid, contract: 'hall-tower', seed: 9, heightAt: () => 0, obstacles, spawns: from ? [{ x: 1.4, z: STAIRS_DOWN.z + 3.4 }, { x: 1.4, z: STAIRS_DOWN.z + 3.4 }] : [{ x: 0, z: 8.2 }, { x: 0, z: 8.2 }], points: [], stations };
+}
+
+/** The cellar under the tower. */
+export function makeCellar(open: boolean): Arena {
+  const stations: Station[] = [
+    { id: 'seal', name: open ? 'The King’s Portal' : 'The Sealed Portal', keeper: '', x: CELLAR_GATE.x, z: CELLAR_GATE.z + 2.6, rot: 0, color: '#ff6a6a' },
+    { id: 'leave', name: 'The Tower', keeper: '', x: 0, z: CELLAR_R - 1.7, rot: Math.PI, color: '#e0b13c' },
+  ];
+  // (The step, and the stones on it; the desk; the shelves; and the coats.)
+  const obstacles = [-1.9, 0, 1.9].map((x) => thing(x, CELLAR_GATE.z - 0.1, 1, 4));
+  for (const [a, out, r] of [[0.62, CELLAR_R - 1.3, 1.2], [0.36, CELLAR_R - 0.1, 1], [1.27, CELLAR_R, 0.8], [1.38, CELLAR_R, 0.8], [1.5, CELLAR_R, 0.8], [1.62, CELLAR_R, 0.8], [1.73, CELLAR_R, 0.8]]) obstacles.push(thing(Math.sin(a * Math.PI) * out, Math.cos(a * Math.PI) * out, r, 1.6));
+  return { kind: 'hub', biome: 'city', halfX: CELLAR_R, halfZ: CELLAR_R, round: true, walk: CELLAR_R, cellar: open ? 'open' : 'shut', portal: open ? CELLAR_GATE : undefined, contract: 'hall-cellar', seed: 15, heightAt: () => 0, obstacles, spawns: [{ x: 0, z: 4.6 }, { x: 0, z: 4.6 }], points: [], stations };
 }
 
 /** Four of the doors round Lantern House's hall: the Pet Room's, Venn's, Perrin's, and yours. (Which twelfth of the wall, and so where, and the way it

@@ -1,5 +1,6 @@
 /* Act five, on both roads: what Venn asks, the job or the war you pick, and Emeric Lorne at the end of it, played by the
    bot, with each way it can end. */
+import { CELLAR_TITLE } from '../../engine/cellar';
 import { describe, expect, it } from '@jest/globals';
 import { STONES, TOMBS } from '../../engine/records';
 import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, KING, KINGS_SPELL, KINGS_SWORD, LORNE, PICKING, SUMMONS } from '../../engine/after';
@@ -96,8 +97,10 @@ describe('act five', () => {
     expect(reduce(rich, { type: 'buySpell', id: KINGS_SPELL })).toBe(rich);
     expect(after.hero.gold).toBeGreaterThanOrEqual(s.hero.gold + ENDED_GOLD);
     expect(battleStats(after.hero).power).toBeGreaterThan(battleStats(s.hero).power);
-    expect(storyGoal(after.hero)).toBeNull();
-    expect(vennWaiting(after.hero)).toBe(false);
+    // (All that's left is what's under the tower: see cellar.test.ts in engine.)
+    expect([storyGoal(after.hero)?.title, vennWaiting(after.hero)]).toEqual([CELLAR_TITLE, true]);
+    const all = reduce(reduce(after, { type: 'heard' }), { type: 'unsealed' });
+    expect([storyGoal(all.hero), vennWaiting(all.hero)]).toEqual([null, false]);
     expect(vennSays(after.hero).length).toBeGreaterThan(5);
     expect(rookInTown(after.hero)).toBe(free(ending));
     if (free(ending)) expect(plazaTalk(after.hero).length).toBeGreaterThan(0);
