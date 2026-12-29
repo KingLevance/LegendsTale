@@ -28,11 +28,24 @@ describe('the King, and who’s with you', () => {
     let n = 0;
     let was = '';
     let aloft = 0;
+    let pushed = 0;
     const r = play(KING.uphold, hero(true), 2, rivalFor(hero(true), KING.uphold, 2), (sim) => {
       const k = sim.battle!.king!;
       const p = sim.player;
       songs.add(moodOf(sim.battle));
       if (k.stage === 'clash' && n++ % 5 === 0) k.tapped = true;
+      // All of them have themselves behind it for as long as it goes on, and none of them any longer than that.
+      const all = [k.who, k.rook, k.arbiter, k.mind?.self].filter((u) => !!u);
+      if (k.clash?.won === null) {
+        expect(all.map((u) => u.rook!.pour?.c)).toEqual(all.map(() => k.clash));
+        expect(all.map((u) => !!u.rook!.pour!.foe)).toEqual(all.map((u) => u === k.who));
+        pushed = Math.max(pushed, k.clash.press ?? 0);
+        // (And each of them looking where it's going, as soon as it's begun.)
+        if (k.clash.t > 0) for (const u of all) {
+          const at = u === k.who ? p : k.who!;
+          expect(Math.cos(u.yaw - Math.atan2(at.x - u.x, at.z - u.z))).toBeGreaterThan(0.99);
+        }
+      } else expect(all.some((u) => u.rook!.pour)).toBe(false);
       if (k.stage === 'choose') k.ending = 'open';
       if (k.stage !== 'duel') return void (was = '');
       if (k.move !== was && k.move !== 'rest') moves.push(k.move);
@@ -54,6 +67,7 @@ describe('the King, and who’s with you', () => {
     expect(new Set(moves).size).toBeGreaterThan(8);
     expect([...crowns]).toEqual(expect.arrayContaining([2, 3]));
     expect(aloft).toBeGreaterThan(6);
+    expect(pushed).toBeGreaterThan(0.9);
     // (Perrin's right in there; Selwyn keeps off; neither's trailing after you, and the young one's out of it.)
     expect(Math.min(...rook)).toBeLessThan(3.4);
     expect(mean(rook)).toBeLessThan(8.5);

@@ -45,7 +45,6 @@ import { setBusy } from '../ui/busy';
 import { tick } from '../ui/haptics';
 import { Speech } from '../ui/kit';
 import { PadLayer } from '../ui/Press';
-import { SPEAKER } from '../world/exam';
 
 const NATIVE = Platform.OS !== 'web';
 
@@ -374,7 +373,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       <DamageNumbers key={`n${world.id}`} runtime={runtime} />
       {!talking && !telling && !heeding && <TouchControls key={`t${world.id}`} input={runtime.input} hud={hud.fishing ? { ...hud, wheel: 0, special: '' } : hud} spellIcons={hud.fishing ? NO_SPELLS : spellIcons} tags={hud.fishing ? undefined : tags} peekIcons={peekIcons} castIcon={hud.fishing ? 'rod_earth' : weaponIcon(STAFFS[staff])} calls={hud.fishing?.does === 'pull'} onTap={(x, y) => runtime.tap(x, y)} onLock={() => runtime.toggleLock()} onFlick={(side) => runtime.switchLock(side)} lookOnly={wardrobe} noFight={hud.unarmed || contract?.id === LANTERN_ID} noDash={hud.noDash} />}
       {hud.cut?.name ? <MoveBanner key={hud.cut.key} icon={hud.cut.icon} name={hud.cut.name} note={hud.cut.note} combo={hud.cut.combo} spell={hud.cut.spell} color={hud.cut.color} seconds={hud.cut.dur} hits={hud.cut.hits} dealt={hud.cut.dealt} total={hud.cut.total} /> : null}
-      {hud.clash !== null && !hud.over ? <PushBack k={hud.clash} them={hud.rival?.name === SPEAKER.king.name ? 'EMERIC' : 'PERRIN'} icon={weaponIcon(STAFFS[staff])} onPush={() => runtime.pushBack()} /> : null}
+      {hud.clash !== null && !hud.over ? <PushBack k={hud.clash} them={contract && isKing(contract.id) ? 'EMERIC' : 'PERRIN'} icon={weaponIcon(STAFFS[staff])} onPush={() => runtime.pushBack()} /> : null}
       {hud.duet && !hud.over ? hud.duet.map((d, i) => <DuetPrompt key={d.key} duet={d} along={d.taken ? 0 : i} onTake={() => runtime.duet(d.key)} />) : null}
       {hud.cut && hud.drawn ? <MyDraw lot={hud.drawn} /> : null}
       {/* (Under the corner buttons, so the exam can still be left.) */}

@@ -22,6 +22,8 @@
 import type { Element } from '../engine/types';
 import type { ArbMind } from './arbiter';
 import { beats, card, defineAct, during, easeIn, easeOut, ground, lerp, light, on, prop, propTo, rnd, scorch, seg, shake, sound, sparks, st, streak } from './cutaway';
+import type { Pour } from './pouring';
+import type { Clash } from './sunder';
 import type { Sim, Unit } from './sim';
 import { felt, floor, jolt, ringOut, STORM, strike } from './spells';
 import { rolledFar, ROLL_TIME } from './roll';
@@ -84,7 +86,9 @@ export interface RookMind {
   coat?: boolean;
   /** How fast they're walking along with you, if they are (see keepUp). */
   gait?: number;
-  clash?: { k: number; t: number } | null;
+  clash?: Clash | null;
+  /** ...and all they have going into it, whichever side of it they're on (see pouring.ts). */
+  pour?: Pour | null;
   /** What's been working on you; moves since the last leap; and seconds before they'll roll clear of anything again. */
   lore: Lore;
   sinceLeap: number;

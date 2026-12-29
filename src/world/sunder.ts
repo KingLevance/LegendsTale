@@ -20,6 +20,7 @@ import { POSTS, SUNDER, type Path } from '../engine/story';
 import { GOLD, STAR_TELL, STAR_WIDE } from './arbiter';
 import { SPEAKER } from './exam';
 import { beats, card, defineAct, during, easeOut, ground, lerp, light, on, prop, propTo, rnd, scorch, seg, shake, sound, sparks, st, streak } from './cutaway';
+import { DRAWN, type Spot } from './pouring';
 import { say, sayNext, type Rival } from './rival';
 import { ARRIVE, BOLT_WIDE, keepUp, TELL } from './rook';
 import { RING, type SiegeKit } from './siege';
@@ -48,6 +49,11 @@ export interface Clash {
   them: { x: number; z: number; x0: number; z0: number };
   /** Someone's had the better of it. */
   won: boolean | null;
+  /** How lately you've pushed (1, dying away); and where yours leaves you, as you were last drawn. */
+  press?: number;
+  at?: Spot;
+  /** Which side of you it's seen from: your right (1, if nothing's said), or your left. */
+  side?: 1 | -1;
 }
 export interface Sunder {
   path: Path;
@@ -444,6 +450,7 @@ export function stepSunder(s: Sunder, r: Rival, sim: Sim, dt: number, kit: Sunde
     const end = (k: number, q: { x: number; z: number }) => ({ x: s.x + Math.sin(a) * APART * k, z: s.z + Math.cos(a) * APART * k, x0: q.x, z0: q.z });
     s.clash = { k: 0.5 + 0.35 * Math.min(1, Math.max(0, (LAST - left) / (LAST - DONE))), t: 0, you: end(-1, p), them: end(1, u), won: null };
     m.clash = s.clash;
+    m.pour = { c: s.clash, foe: true };
     s.tapped = false;
     // (Seen from off to one side: from straight behind you, all of it would be in the way of all the rest.)
     sim.lock = null;
@@ -464,10 +471,9 @@ export function stepSunder(s: Sunder, r: Rival, sim: Sim, dt: number, kit: Sunde
     p.safe = p.bound = p.casting = 0.25;
     m.mark = { x: p.x, z: p.z };
     m.home = { x: u.x, z: u.z };
-    if (u.state === 'move') {
-      Object.assign(u, { state: 'windup', timer: 1.1, swing: 0 });
-      u.blows++;
-    }
+    u.yaw = Math.atan2(p.x - u.x, p.z - u.z);
+    Object.assign(u, { state: 'windup', timer: 0.3, swing: 0 }); // (kept at it: how they stand is in `pour`)
+    c.press = Math.max(0, (c.press ?? 0) - dt * 4.5);
     if (c.t < LEAD) {
       s.tapped = false;
       return null;
@@ -476,13 +482,14 @@ export function stepSunder(s: Sunder, r: Rival, sim: Sim, dt: number, kit: Sunde
     if (s.tapped && s.tapAt <= 0) {
       s.tapAt = 0.07;
       c.k += TAP * (1 + 0.3 * s.tries);
+      c.press = 1;
     }
     s.tapped = false;
     // (They come at you in surges.)
     c.k -= dt * (PUSH + 0.07 * Math.sin(c.t * 2.3)) * (s.tries ? 0.8 : 1);
     if (c.k > 0 && c.k < 1) return null;
     c.won = c.k >= 1;
-    s.clash = m.clash = null;
+    s.clash = m.clash = m.pour = null;
     r.hintLeft = 0;
     if (c.won) {
       return beaten();
@@ -692,26 +699,48 @@ defineAct('sunder.clash', 40, () => {
     ringOut(p.x, p.z, 1, 9, 0.5, { color: mine });
     ringOut(u.x, u.z, 1, 9, 0.5, { color: theirs });
   }
-  const y0 = p.y + 1.45;
-  const y1 = u.y + 1.45;
-  const lead = seg(0.35, LEAD);
-  if (lead <= 0) {
-    prop(0, 'orb', p.x + Math.sin(p.yaw), y0, p.z + Math.cos(p.yaw), 0.9 * seg(0, 0.35), 1, mine);
-    prop(1, 'orb', u.x - Math.sin(p.yaw), y1, u.z - Math.cos(p.yaw), 0.9 * seg(0, 0.35), 1, theirs);
-    return;
+  // (Out of what's in their hands, wherever that is; or from about there, if nobody's drawn them yet.)
+  const a = c.at ?? { x: p.x + Math.sin(p.yaw), y: p.y + 1.45, z: p.z + Math.cos(p.yaw) };
+  const b = u.rook!.pour?.at ?? { x: u.x - Math.sin(p.yaw), y: u.y + 1.45, z: u.z - Math.cos(p.yaw) };
+  const lead = seg(DRAWN + 0.06, LEAD);
+  const press = c.press ?? 0;
+  // Drawn in to it from all round, while it's held back.
+  const full = easeOut(seg(0.08, DRAWN));
+  const flare = 1 + 0.12 * Math.sin(st.t * 37);
+  for (const [i, q, tint] of [[6, a, mine], [7, b, theirs]] as const) {
+    const more = i === 6 ? 0.22 * press : 0;
+    prop(i, 'orb', q.x, q.y, q.z, (lead > 0 ? 0.2 + 0.5 * more : 0.26 * full) * flare, 1, tint);
+    prop(i + 2, 'orb', q.x, q.y, q.z, (lead > 0 ? 0.1 + more * 0.3 : 0.11 * full) * flare, 1, '#ffffff');
   }
-  const at = (k: number) => [lerp(p.x, u.x, k), lerp(y0, y1, k), lerp(p.z, u.z, k)] as const;
+  beats(0, DRAWN, 60, (i) => {
+    for (const [q, tint] of [[a, mine], [b, theirs]] as const) {
+      const t = rnd(i, 5) * Math.PI * 2;
+      const r = 1.3 + rnd(i, 6);
+      streak(q.x + Math.sin(t) * r, q.y + 1.6 * (rnd(i, 7) - 0.4), q.z + Math.cos(t) * r, q.x, q.y, q.z, 0.09, 0.16, i % 3 ? tint : '#ffffff');
+    }
+  });
+  if (lead <= 0) return;
+  if (on(DRAWN + 0.06)) {
+    for (const [q, w, tint] of [[a, p, mine], [b, u, theirs]] as const) {
+      card({ tile: 'glint', x: q.x, y: q.y, z: q.z, size: 2.6, life: 0.2, hot: 1, color: '#ffffff' });
+      ringOut(w.x, w.z, 1, 7, 0.4, { color: tint });
+      light(q.x, q.y, q.z, 5, 14, 0.25, tint);
+    }
+    shake(0.5);
+    sound('cast_light', p.x, p.z, 90, 1);
+  }
+  const at = (k: number) => [lerp(a.x, b.x, k), lerp(a.y, b.y, k), lerp(a.z, b.z, k)] as const;
   // (They set off from either end, meet in the middle, and it's a push from there.)
   const meet = c.t < LEAD ? 0.5 : Math.min(0.94, Math.max(0.06, c.k));
   const beat = 1 + 0.08 * Math.sin(st.t * 31);
-  const [ax, ay, az] = at(0.07);
-  const [mx, my, mz] = at(lerp(0.1, meet, easeOut(lead)));
-  const [bx, by, bz] = at(0.93);
-  const [nx, ny, nz] = at(lerp(0.9, meet, easeOut(lead)));
-  propTo(0, 'beam', ax, ay, az, mx, my, mz, 0.85 * beat, 1, mine).m = 2;
-  propTo(1, 'beam', ax, ay, az, mx, my, mz, 0.4, 1, '#ffffff').m = 2;
-  propTo(2, 'beam', bx, by, bz, nx, ny, nz, 0.85 * (2 - beat), 1, theirs).m = 2;
-  propTo(3, 'beam', bx, by, bz, nx, ny, nz, 0.4, 1, '#ffffff').m = 2;
+  const [ax, ay, az] = at(0);
+  const [mx, my, mz] = at(lerp(0.03, meet, easeOut(lead)));
+  const [bx, by, bz] = at(1);
+  const [nx, ny, nz] = at(lerp(0.97, meet, easeOut(lead)));
+  propTo(0, 'beam', ax, ay, az, mx, my, mz, 0.5 * beat + 0.24 * press, 1, mine).m = 2;
+  propTo(1, 'beam', ax, ay, az, mx, my, mz, 0.2 + 0.1 * press, 1, '#ffffff').m = 2;
+  propTo(2, 'beam', bx, by, bz, nx, ny, nz, 0.6 * (2 - beat), 1, theirs).m = 2;
+  propTo(3, 'beam', bx, by, bz, nx, ny, nz, 0.26, 1, '#ffffff').m = 2;
   if (lead < 1) return;
   if (on(LEAD)) {
     ringOut(mx, mz, 1, 26, 0.7, { color: '#ffffff' });
@@ -721,7 +750,7 @@ defineAct('sunder.clash', 40, () => {
   }
   // Where they meet: the brighter the closer it is to over.
   const near = Math.abs(meet - 0.5) * 2;
-  prop(4, 'orb', mx, my, mz, (1.5 + 0.8 * near) * beat, 1, '#fff6e0');
+  prop(4, 'orb', mx, my, mz, (0.62 + 0.3 * near) * beat, 1, '#fff6e0');
   prop(5, 'circle', mx, ground(mx, mz) + 0.14, mz, 3.4 + 1.6 * near, 0.8, meet > 0.5 ? mine : theirs);
   beats(LEAD, 40, 520, (i) => {
     const a = rnd(i, 1) * Math.PI * 2;
@@ -729,12 +758,19 @@ defineAct('sunder.clash', 40, () => {
     else streak(mx, my, mz, mx + Math.sin(a) * 4, my + 2.4 * (rnd(i, 2) - 0.3), mz + Math.cos(a) * 4, 0.16, 0.2, i % 4 ? theirs : mine);
     if (i % 3 === 0) sparks(mx, my, mz, 5, 11, { life: 0.5, size: 0.34, color: '#ffffff', fadeTo: i % 2 ? theirs : mine, gravity: 9, drag: 1.2 });
     if (i % 5 === 0) {
-      card({ tile: 'crackle', x: mx, y: my, z: mz, size: 3 + near * 2, grow: 1.5, life: 0.22, rot: a, color: i % 2 ? theirs : mine, hot: 1 });
-      light(mx, my, mz, 9 + 6 * near, 24, 0.2, meet > 0.5 ? mine : theirs);
+      card({ tile: 'crackle', x: mx, y: my, z: mz, size: 2.4 + near, grow: 1.5, life: 0.22, rot: a, color: i % 2 ? theirs : mine, hot: 1 });
+      light(mx, my, mz, 5 + 3 * near, 20, 0.2, meet > 0.5 ? mine : theirs);
       shake(0.22 + 0.35 * near);
     }
     if (i % 9 === 0) sound(i % 2 ? 'cast_lightning' : 'hit_spell', mx, mz, 90, 0.5 + 0.4 * near);
     if (i % 12 === 0) scorch(mx, mz, 1.6);
+    // (What's under whoever's being pushed back goes out from behind their heels.)
+    if (i % 4 === 0) for (const [w, way, hard] of [[p, -1, 0.5 - meet], [u, 1, meet - 0.5]] as const) {
+      if (hard < 0.06) continue;
+      const [fx, fz] = [Math.sin(p.yaw) * way, Math.cos(p.yaw) * way];
+      const side = (rnd(i, 8) - 0.5) * 0.9;
+      sparks(w.x + fx * 0.7 + fz * side, w.y + 0.12, w.z + fz * 0.7 - fx * side, 2, 2.6, { life: 0.5, size: 0.4 + 0.4 * hard, color: '#cbbfa8', fadeTo: '#8a7a60', gravity: 5, drag: 2 });
+    }
   });
 });
 /** And one of them gets there. */

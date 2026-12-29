@@ -17,7 +17,8 @@ import { pointed, WEARER } from './shadeway';
 import { STAFF_SPILL } from './staffs';
 import { swatting } from './swat';
 import { convulsing, sheathe } from './shocked';
-import { between, kneeling, tending } from './stance';
+import { emptyHanded, type Hold, holdOf, lettingGo, pouring, type Spot } from './pouring';
+import { between, blank, kneeling, type Stance, tending } from './stance';
 import { ROLL_TIME, rolledOver, rolling } from './roll';
 import type { Tome } from './tome';
 import { ELEMENT_COLOR, ELEMENT_CORE, HAIR_COLORS, HAIRED, OUTFITS, SKIN_TONES, SPELLS, STAFFS } from '../engine/content';
@@ -718,6 +719,8 @@ interface UnitView {
   volts?: number;
   /** How far down on one knee (0..1). */
   knelt?: number;
+  /** In the last push of it (see pouring.ts): how far in, how they have themselves, and what they're letting go of. */
+  poured?: { k: number; s: Stance; off: Stance };
   /** How far through a roll it was, last frame (0: not rolling). */
   rolls?: number;
   /** When (by the scene's clock) the blow it is throwing lands. */
@@ -2755,6 +2758,27 @@ export class WorldScene {
       cam.position.lerp(this.shotAt, k);
       cam.lookAt(look);
     }
+    // (All you have against all they have: close on you as you draw it in, and then low down beside you, with the whole
+    // length of it in the picture.)
+    const push = sim.battle?.sunder?.clash ?? court?.clash;
+    if (push && !sim.cut) {
+      const { you, them } = push;
+      const far = Math.hypot(them.x - you.x, them.z - you.z) || 1;
+      const [fx, fz] = [(them.x - you.x) / far, (them.z - you.z) / far];
+      const s = push.side ?? 1;
+      const k = smooth01((push.t - 0.26) / 0.44);
+      const [on, out] = [3 + (-2 - 3) * k, (2.3 + (3.7 - 2.3) * k) * s];
+      const y0 = sim.arena.heightAt(you.x, you.z);
+      this.shotAt.set(p.x + fx * on - fz * out, y0 + 1.25 + 0.55 * k, p.z + fz * on + fx * out);
+      this.shotOf.set(p.x + fx * 3.6 * k, y0 + 0.95 - 0.05 * k, p.z + fz * 3.6 * k);
+      this.pushView = 1;
+    } else this.pushView *= Math.exp(-4 * dt);
+    if (this.pushView > 0.002) {
+      const k = this.pushView;
+      const look = cam.getWorldDirection(this.tmp).multiplyScalar(6).add(cam.position).lerp(this.shotOf, k);
+      cam.position.lerp(this.shotAt, k);
+      cam.lookAt(look);
+    }
     let fov = this.stage.aim(sim, cam, dt);
     // (The opening shot of the first drop takes the camera over, lens and all.)
     this.introDt = dt;
@@ -3290,7 +3314,12 @@ export class WorldScene {
     h.root.visible = !(tr && (tr.kind === 'away' || waiting || (tr.kind === 'out' && tr.t >= PULL_TIME) || fade >= 0.99)) && !cut?.hidden && !sim.aloft && !gone.hidden && under < 0.98;
     // (On your bed there's nothing in your hands, and your hat and cape are off.)
     const lying = !!p.bed;
-    this.drawArms(sim, dt, !cut?.bare && !lying);
+    // All you have against all they have (see pouring.ts): braced behind it for as long as it lasts, and a moment to let go.
+    const push = sim.battle?.sunder?.clash ?? sim.battle?.king?.clash;
+    const mine = push && push.won === null ? push : null;
+    this.pushK = cut || tr || p.down > 0 || (p.flash > 0.05 && !mine) ? 0 : mine ? 1 : Math.max(0, this.pushK - dt / 0.7);
+    this.pushing = !!mine;
+    this.drawArms(sim, dt, !cut?.bare && !lying && !(mine && emptyHanded(this.weapon, this.staffId)));
     if (lying !== hs.lying) {
       hs.lying = lying;
       this.undress(lying);
@@ -3484,7 +3513,9 @@ export class WorldScene {
         // A dash leaves light behind it.
         if (p.dash && dt > 0 && (!dashes.own || p.wings?.open)) for (let i = 0; i < 5; i++) this.particles.emit({ x: p.x - p.dash.x * i * 0.35 + (Math.random() - 0.5) * 0.5, y: p.y + 0.3 + Math.random() * 1.6, z: p.z - p.dash.z * i * 0.35 + (Math.random() - 0.5) * 0.5, vx: p.dash.x * 5, vz: p.dash.z * 5, spread: 0.3, life: 0.32, size: 0.32, color: '#ffffff', fadeTo: '#a46bff', drag: 5 });
       }
-      ch.stance = cut?.stance ?? fell?.stance ?? slip?.stance ?? null;
+      const grip = holdOf(this.weapon, this.staffId);
+      if (mine) pouring(grip, { c: mine }, this.clock, 0, this.pushed);
+      ch.stance = cut?.stance ?? fell?.stance ?? (mine ? this.pushed : this.pushK > 0 ? lettingGo(this.pushed, this.pushK * 1.6, this.pushOff) : null) ?? slip?.stance ?? null;
       ch.gait = cut?.gait ?? null;
       ch.dash = held ?? (p.dash && !cut && !tr && !down && !dashes.own && !p.wings?.open ? lunging(p.dash.x * Math.sin(hs.yaw) + p.dash.z * Math.cos(hs.yaw), p.dash.x * Math.cos(hs.yaw) - p.dash.z * Math.sin(hs.yaw), p.dash.t / 0.24) : null);
       const [sin, cos] = [Math.sin(hs.yaw), Math.cos(hs.yaw)];
@@ -3520,8 +3551,9 @@ export class WorldScene {
           if (Math.random() < 0.4) this.particles.emit({ x: f.spot.x, y: f.spot.y + 0.1, z: f.spot.z, vx: 0, vy: 2.5, vz: 0, spread: 1.6, life: 0.3, size: 0.12, color: '#ffffff', fadeTo: '#ff9a3c', gravity: 9, drag: 1 });
         }
       }
-      this.busyHands(sim, ch, hs.yaw, dt, !cut && !tr && !down && !lying && this.morph < 0);
+      this.busyHands(sim, ch, hs.yaw, dt, !cut && !tr && !down && !lying && !mine && this.morph < 0);
       ch.update(dt);
+      if (mine) this.leaves(ch, grip, hs.yaw, h.root.scale.x, (mine.at ??= { x: 0, y: 0, z: 0 }));
       if (ch.feet && ch.feet.dug > 0) {
         this.dust(sim, ch.feet.dug, p.x + p.vx * 0.03, p.y, p.z + p.vz * 0.03, p.vx, p.vz);
         ch.feet.dug = 0;
@@ -3924,7 +3956,7 @@ export class WorldScene {
     else if (this.stowed) {
       const struck = p.casts !== hs.casts && !(p.castWhat in SPELLS);
       const scene = !!cut && !(cut.id in SPELLS);
-      if (struck || scene || p.charge > 0 || p.disc || p.ball || p.slices > 0 || p.deflects !== hs.deflects) this.wanted = 2.4;
+      if (struck || scene || this.pushing || p.charge > 0 || p.disc || p.ball || p.slices > 0 || p.deflects !== hs.deflects) this.wanted = 2.4;
       else this.wanted = Math.max(0, this.wanted - dt);
       const was = this.out;
       this.out = scene ? 1 : this.wanted > 0 ? Math.min(1, this.out + dt / 0.13) : Math.max(0, this.out - dt / 0.34);
@@ -4208,6 +4240,13 @@ export class WorldScene {
     const f = (v.float = (v.float ?? 0) + (on - (v.float ?? 0)) * (1 - Math.exp(-(on ? 5 : 9) * dt)));
     return f < 0.01 ? 0 : f * this.flood.lift(sim, u.x, u.z, u.def.scale, u.uid);
   }
+  /** Your own last push, while it's going on: whether it is, how far you're still in it after, and how you have yourself. */
+  private pushing = false;
+  /** How much of the picture its own shot has (0..1). */
+  private pushView = 0;
+  private pushK = 0;
+  private pushed: Stance = blank();
+  private pushOff: Stance = blank();
   private drawUnit(sim: Sim, u: Unit, v: UnitView, p: Sim['player'], dt: number, caught?: CutVictim, cutting = false) {
     const cam = this.camera;
     const alive = u.state !== 'dead';
@@ -4290,9 +4329,17 @@ export class WorldScene {
       v.swat = Math.min(1, Math.max(0, (v.swat ?? 0) + (u.pester && !v.floored && !(u.frozen ?? 0) ? dt * 5 : -dt * 7)));
       v.volts = Math.min(1, Math.max(0, (v.volts ?? 0) + (u.shocked && !v.floored ? dt * 14 : -dt * 5)));
       v.knelt = Math.min(1, Math.max(0, (v.knelt ?? 0) + (u.tends ? 1 : u.rook?.kneel ? dt : u.cowed ? dt * 3 : -dt) / 0.9));
-      ch.stance = caught?.stance ?? (rolls > 0 && !v.floored ? rolling(rolls) : v.volts > 0.01 && !v.floored ? convulsing(this.clock, u.uid, v.volts) : v.swat > 0.01 && !v.floored ? swatting(this.clock, u.uid, v.swat) : v.knelt > 0.005 ? (u.tends ? tending(v.knelt, this.clock + u.uid * 1.7) : kneeling(v.knelt)) : null);
+      const pour = u.rook?.pour;
+      const arms: WeaponKind = u.look === 'you' ? this.weapon : u.rook?.king ? 'sword' : u.rook?.arb ? 'staff' : 'spear';
+      const grip = pour ? holdOf(arms, u.look === 'you' ? this.staffId : undefined) : 'palms';
+      if (pour) {
+        v.poured ??= { k: 1, s: blank(), off: blank() };
+        v.poured.k = 1;
+        pouring(grip, pour, this.clock, u.uid, v.poured.s);
+      } else if (v.poured && (v.poured.k -= dt / 0.7) <= 0) v.poured = undefined;
+      ch.stance = caught?.stance ?? (pour ? v.poured!.s : v.poured && !v.floored ? lettingGo(v.poured.s, v.poured.k * 1.6, v.poured.off) : rolls > 0 && !v.floored ? rolling(rolls) : v.volts > 0.01 && !v.floored ? convulsing(this.clock, u.uid, v.volts) : v.swat > 0.01 && !v.floored ? swatting(this.clock, u.uid, v.swat) : v.knelt > 0.005 ? (u.tends ? tending(v.knelt, this.clock + u.uid * 1.7) : kneeling(v.knelt)) : null);
       // (Hands free, to see to somebody.)
-      const bare = !!caught?.bare || !!u.tends;
+      const bare = !!caught?.bare || !!u.tends || (!!pour && u.look === 'you' && emptyHanded(arms, this.staffId));
       if (v.bare !== bare) {
         v.bare = bare;
         // (A soldier's arms are drawn in one with him, carried on these two bones: shrunk to nothing, so are they.)
@@ -4334,7 +4381,7 @@ export class WorldScene {
       if (v.fall) this.layDown(u, v, dt, dist);
       if (v.floored) {
         // (Nothing else shows while it's down.)
-      } else if (u.state === 'windup' && (u.blows !== v.blows || v.state !== 'windup')) {
+      } else if (u.state === 'windup' && !pour && (u.blows !== v.blows || v.state !== 'windup')) {
         const a = ATTACK[kind];
         // (From now to the blow landing: a quick one is quicker, a heavy one slower.)
         const windup = Math.max(0.2, Math.min(u.timer, 2));
@@ -4411,7 +4458,7 @@ export class WorldScene {
       // and on the frame between a figure is only moved along, posed as it was (see sweep). Further off, every third
       // frame; across the field, or behind you, every sixth.
       v.pendingDt += dt;
-      const every = caught || cutting || v.fresh || this.introWeight > 0 ? 1 : body.root.userData.unseen ? 6 : this.nearest.has(u.uid) ? 1 : dist < 26 ? 2 : dist < 60 ? 3 : 6;
+      const every = caught || cutting || pour || v.fresh || this.introWeight > 0 ? 1 : body.root.userData.unseen ? 6 : this.nearest.has(u.uid) ? 1 : dist < 26 ? 2 : dist < 60 ? 3 : 6;
       // (A statue's posed once.)
       const carved = u.statue && !v.fresh;
       v.fresh = false;
@@ -4421,6 +4468,7 @@ export class WorldScene {
       if (!carved && (this.frameNo + u.uid) % every === 0) {
         ch.update(v.pendingDt);
         v.pendingDt = 0;
+        if (pour) this.leaves(ch, grip, v.yaw, v.size, (pour.at ??= { x: u.x, y: u.y + 1.45, z: u.z }));
         if (theirs) this.foeHands(theirs.foe!, theirs, v);
       } else body.root.userData.rest = true;
       // Close by, a blade going through its blow leaves a streak in the air along its way: the swing is seen as one
@@ -4650,6 +4698,27 @@ export class WorldScene {
     root.position.y += m - m * Math.cos(turn);
     root.position.x -= Math.sin(u.yaw) * m * Math.sin(turn);
     root.position.z -= Math.cos(u.yaw) * m * Math.sin(turn);
+  }
+
+  /** Where a push of theirs leaves them: the end of what they're pointing, or between their hands. */
+  private leaves(ch: Character, hold: Hold, yaw: number, size: number, out: Spot) {
+    const { root } = ch;
+    root.updateWorldMatrix(true, true);
+    const at = this.tmp;
+    if (hold === 'palms') {
+      const [r, l] = ['handslotr', 'handslotl'].map((n) => root.getObjectByName(n));
+      if (!r || !l) return;
+      r.getWorldPosition(at).add(l.getWorldPosition(this.tmp2)).multiplyScalar(0.5);
+      at.x += Math.sin(yaw) * 0.35 * size;
+      at.z += Math.cos(yaw) * 0.35 * size;
+    } else if (ch.blade) ch.blade.localToWorld(at.set(0, BLADE_LENGTH, 0));
+    else if (ch.tip) ch.tip.getWorldPosition(at);
+    else if (ch.hand) {
+      const e = ch.hand.matrixWorld.elements;
+      const k = (1.35 * size) / (Math.hypot(e[4], e[5], e[6]) || 1);
+      at.set(e[12] + e[4] * k, e[13] + e[5] * k, e[14] + e[6] * k);
+    }
+    Object.assign(out, { x: at.x, y: at.y, z: at.z });
   }
 
   /** An animation a special move's script asked for, on the caster or someone caught. */

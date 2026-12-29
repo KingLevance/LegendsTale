@@ -49,6 +49,7 @@ import type { Element } from '../engine/types';
 import { beats, card, defineAct, dusk, easeOut, ground, lerp, light, on, prop, propTo, rnd, scorch, seg, shake, sound, sparks, st, streak } from './cutaway';
 import { atHour, HALLS } from './places';
 import { say, type Rival } from './rival';
+import { DRAWN } from './pouring';
 import { ARRIVE, BOLT_WIDE, TELL } from './rook';
 import type { Sim, Unit } from './sim';
 import { bound } from './wits';
@@ -1314,16 +1315,19 @@ function clash(k: King, r: Rival, sim: Sim, kit: KingKit, lines: Rival['queue'])
   // (In the square, along the front of the fountain and not through it.)
   const a = k.path === 'overthrow' ? (u.x >= p.x ? Math.PI / 2 : -Math.PI / 2) : Math.hypot(u.x - p.x, u.z - p.z) > 1 ? Math.atan2(u.x - p.x, u.z - p.z) : 0;
   const end = (n: number, q: { x: number; z: number }) => ({ x: k.mid.x + Math.sin(a) * APART * n, z: k.mid.z + Math.cos(a) * APART * n, x0: q.x, z0: q.z });
-  k.clash = { k: 0.5, t: 0, you: end(-1, p), them: end(1, u), won: null };
+  // (Seen from the side the fountain isn't on; and whoever's with you is on the other, out of the way of it.)
+  const side = k.path === 'overthrow' && k.mid.z * Math.sin(a) - k.mid.x * Math.cos(a) < 0 ? -1 : 1;
+  k.clash = { k: 0.5, t: 0, you: end(-1, p), them: end(1, u), won: null, side };
   u.rook!.clash = k.clash;
+  u.rook!.pour = { c: k.clash, foe: true };
   u.rook!.role = 'still';
   k.tapped = false;
   sim.lock = null;
   const { you } = k.clash;
-  kit.put(k.rook!, you.x - Math.cos(a) * 2.6 - Math.sin(a) * 0.6, you.z + Math.sin(a) * 2.6 - Math.cos(a) * 0.6);
+  const by = (off: number, back: number) => [you.x + Math.cos(a) * off * side - Math.sin(a) * back, you.z - Math.sin(a) * off * side - Math.cos(a) * back] as const;
+  kit.put(k.rook!, ...by(2.1, 0.6));
   if (k.path === 'uphold') {
-    const x = you.x + Math.cos(a) * 3 - Math.sin(a);
-    const z = you.z - Math.sin(a) * 3 - Math.cos(a);
+    const [x, z] = by(4.6, -1.2);
     if (k.arbiter) kit.put(k.arbiter, x, z);
     else {
       k.arbiter = kit.arbiter(x, z);
@@ -1332,9 +1336,10 @@ function clash(k: King, r: Rival, sim: Sim, kit: KingKit, lines: Rival['queue'])
   }
   const self = k.mind?.self;
   if (self) {
-    kit.put(self, you.x + Math.cos(a) * 5.4 - Math.sin(a) * 0.4, you.z - Math.sin(a) * 5.4 - Math.cos(a) * 0.4);
+    kit.put(self, ...by(6, 0.5));
     self.rook!.home = { x: self.x, z: self.z };
   }
+  for (const w of [k.rook, k.arbiter, self]) if (w) w.rook!.pour = { c: k.clash };
   kit.act('sunder.clash', 'arcane', k.mid.x, k.mid.z, { targets: [u] });
   kit.act('king.help', 'storm', k.mid.x, k.mid.z, { targets: [u, k.rook!, ...(k.arbiter ? [k.arbiter] : []), ...(k.mind?.self ? [k.mind.self] : [])], pow: k.path === 'overthrow' ? 1 : 0 });
   say(r, lines);
@@ -1365,11 +1370,10 @@ function push(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit): { x: numbe
   for (const w of [u, k.rook, k.arbiter, k.mind?.self]) {
     if (!w) continue;
     if (w !== u) w.rook!.mark = { x: u.x, z: u.z };
-    if (w.state === 'move') {
-      Object.assign(w, { state: 'windup', timer: 1.1, swing: w === k.rook ? 0 : 4 });
-      w.blows++;
-    }
+    w.yaw = w === u ? Math.atan2(p.x - u.x, p.z - u.z) : Math.atan2(u.x - w.x, u.z - w.z);
+    Object.assign(w, { state: 'windup', timer: 0.3, swing: w === k.rook ? 0 : 4 }); // (kept at it: how they stand is in `pour`)
   }
+  c.press = Math.max(0, (c.press ?? 0) - dt * 4.5);
   hint(r, 'Everybody’s behind you!', 0.4);
   if (c.t < LEAD) {
     k.tapped = false;
@@ -1379,12 +1383,14 @@ function push(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit): { x: numbe
   if (k.tapped && k.tapAt <= 0) {
     k.tapAt = 0.07;
     c.k += TAP * (1 + 0.3 * k.tries);
+    c.press = 1;
   }
   k.tapped = false;
   c.k -= dt * (PUSH + 0.08 * Math.sin(c.t * 2.1)) * (k.tries ? 0.8 : 1);
   if (c.k > 0 && c.k < 1) return null;
   c.won = c.k >= 1;
   u.rook!.clash = null;
+  for (const w of [u, k.rook, k.arbiter, k.mind?.self]) if (w) w.rook!.pour = null;
   r.hintLeft = 0;
   if (!c.won) {
     k.tries++;
@@ -2011,16 +2017,21 @@ defineAct('king.help', 40, () => {
   const [u, rook, arb, self] = st.c.victims.map((v) => v.u);
   if (!c || c.won !== null || !u || !rook) return;
   const p = st.p;
-  const k = seg(LEAD * 0.7, LEAD + 0.6);
+  const k = easeOut(seg(DRAWN + 0.1, LEAD + 0.3));
   if (k <= 0) return;
   const meet = Math.min(0.94, Math.max(0.06, c.k));
-  const mx = lerp(p.x, u.x, meet * k);
-  const mz = lerp(p.z, u.z, meet * k);
-  const my = lerp(p.y, u.y, meet) + 1.45;
+  // (Where yours and his meet: see `sunder.clash`.)
+  const a0 = c.at ?? { x: p.x, y: p.y + 1.45, z: p.z };
+  const b0 = u.rook!.pour?.at ?? { x: u.x, y: u.y + 1.45, z: u.z };
+  const mx = lerp(a0.x, b0.x, meet);
+  const mz = lerp(a0.z, b0.z, meet);
+  const my = lerp(a0.y, b0.y, meet);
   const arm = (i: number, w: Unit, color: string) => {
     const a = Math.atan2(u.x - w.x, u.z - w.z);
-    propTo(i, 'beam', w.x + Math.sin(a) * 1.4, w.y + 1.4, w.z + Math.cos(a) * 1.4, mx, my, mz, 0.42 + 0.06 * Math.sin(st.t * 23 + i), 1, color).m = 2;
-    propTo(i + 1, 'beam', w.x + Math.sin(a) * 1.4, w.y + 1.4, w.z + Math.cos(a) * 1.4, mx, my, mz, 0.18, 1, '#ffffff').m = 2;
+    const q = w.rook?.pour?.at ?? { x: w.x + Math.sin(a) * 1.4, y: w.y + 1.4, z: w.z + Math.cos(a) * 1.4 };
+    const [tx, ty, tz] = [lerp(q.x, mx, k), lerp(q.y, my, k), lerp(q.z, mz, k)];
+    propTo(i, 'beam', q.x, q.y, q.z, tx, ty, tz, 0.28 + 0.05 * Math.sin(st.t * 23 + i), 1, color).m = 2;
+    propTo(i + 1, 'beam', q.x, q.y, q.z, tx, ty, tz, 0.11, 1, '#ffffff').m = 2;
   };
   arm(0, rook, STORM);
   if (arb) arm(2, arb, '#ffd36a');
