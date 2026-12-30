@@ -87,13 +87,63 @@ export function toward(out: Stance, a: Stance, b: Stance, k: number): Stance {
   if (far) {
     rounded(R, a.r, b.r, k, -1);
     rounded(L, a.l, b.l, k, 1);
+    pointed(RT, a.rt, b.rt, k, -1);
+    pointed(LT, a.lt, b.lt, k, 1);
   }
   for (const n of NUMS) out[n] = a[n] + (b[n] - a[n]) * k;
   for (const w of WAYS) for (let i = 0; i < 3; i++) out[w][i] = a[w][i] + (b[w][i] - a[w][i]) * k;
-  if (far) for (let i = 0; i < 3; i++) [out.r[i], out.l[i]] = [R[i], L[i]];
+  if (far)
+    for (let i = 0; i < 3; i++) {
+      out.r[i] = R[i];
+      out.l[i] = L[i];
+      out.rt[i] = RT[i];
+      out.lt[i] = LT[i];
+    }
   return out;
 }
-const [R, L]: Three[] = [[0, 0, 0], [0, 0, 0]];
+const [R, L, RT, LT]: Three[] = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]];
+/** The way what's in a hand points, `k` of the way from `a` to `b`: turned round at an even rate, and not straight across from one to the
+    other, which for two that are nearly opposite is all of the turn in the one moment in the middle. (Quite opposite: by the outside.) */
+function pointed(out: Three, a: Three, b: Three, k: number, side: number) {
+  const [m, n] = [Math.hypot(a[0], a[1], a[2]), Math.hypot(b[0], b[1], b[2])];
+  const cos = m > 1e-3 && n > 1e-3 ? (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (m * n) : 1;
+  if (cos > 0.7) {
+    for (let i = 0; i < 3; i++) out[i] = a[i] + (b[i] - a[i]) * k;
+    return;
+  }
+  // (`P`: square to the first of them, on the way round to the other; and the more nearly they're opposite, the more by his own side.)
+  const by = Math.max(0, -cos - 0.8) * 5;
+  for (let i = 0; i < 3; i++) P[i] = b[i] / n - (cos * a[i]) / m;
+  P[0] += side * by;
+  P[2] += 0.5 * by;
+  const along = (P[0] * a[0] + P[1] * a[1] + P[2] * a[2]) / m;
+  for (let i = 0; i < 3; i++) P[i] -= (along * a[i]) / m;
+  const p = Math.hypot(P[0], P[1], P[2]);
+  if (p < 1e-3) {
+    for (let i = 0; i < 3; i++) out[i] = a[i] + (b[i] - a[i]) * k;
+    return;
+  }
+  const turn = Math.acos(Math.max(-1, cos));
+  const [s, c, long] = [Math.sin(k * turn) / p, Math.cos(k * turn) / m, m + (n - m) * k];
+  // (Going by the outside it'd come out a little to one side of where it's to be: made up by the time it's there.)
+  for (let i = 0; i < 3; i++) out[i] = a[i] * c + P[i] * s;
+  const [sx, cx] = [Math.sin(turn) / p, Math.cos(turn) / m];
+  for (let i = 0; i < 3; i++) out[i] += (b[i] / n - (a[i] * cx + P[i] * sx)) * k;
+  const is = long / Math.max(1e-3, Math.hypot(out[0], out[1], out[2]));
+  for (let i = 0; i < 3; i++) out[i] *= is;
+}
+const P: Three = [0, 0, 0];
+/** How far it is from one stance to another, for whichever hand has the furthest to go (arm's lengths, and as much for a radian's turn). */
+export function apart(a: Stance, b: Stance): number {
+  let most = 0;
+  for (const [h, t] of [['r', 'rt'], ['l', 'lt']] as const) {
+    const [p, q, u, w] = [a[h], b[h], a[t], b[t]];
+    const long = Math.hypot(u[0], u[1], u[2]) * Math.hypot(w[0], w[1], w[2]);
+    const round = long > 1e-3 ? Math.acos(Math.max(-1, Math.min(1, (u[0] * w[0] + u[1] * w[1] + u[2] * w[2]) / long))) : 0;
+    most = Math.max(most, Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]), round);
+  }
+  return most;
+}
 /** A hand `k` of the way from `a` to `b` (both from its shoulder, which is on the `side` side of him). One that's a long way round from
     where it was goes round, on the end of its arm, and by the outside: straight across, it'd be in at the shoulder half-way, and
     the arm would whip over. */

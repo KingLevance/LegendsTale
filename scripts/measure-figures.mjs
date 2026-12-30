@@ -13,7 +13,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire, registerHooks } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { bodiesOf, constant, deedsOf, Driven, hunted, paceOf, toldAt } from './figures.mjs';
+import { bodiesOf, constant, deedsOf, Driven, hunted, matrix, paceOf, toldAt } from './figures.mjs';
 
 const arg = (n) => {
   const i = process.argv.indexOf(`--${n}`);
@@ -61,10 +61,11 @@ const get = (f) => import(pathToFileURL(path.join(ROOT, 'src', f)).href);
 const THREE = await import('three');
 const [characters, models, cuts, footwork, falls, deeds, stance, manners, content, ...books] = await Promise.all(['world/characters.ts', 'world/models.ts', 'world/cuts.ts', 'world/footwork.ts', 'world/falls.ts', 'world/deeds.ts', 'world/stance.ts', 'world/manners.ts', 'engine/content.ts', 'engine/quests.ts', 'engine/petquests.ts', 'engine/climb.ts', 'engine/rime.ts'].map(get));
 const scene = readFileSync(path.join(ROOT, 'src/world/scene.ts'), 'utf8');
+const sim = readFileSync(path.join(ROOT, 'src/world/sim.ts'), 'utf8');
 const looks = readFileSync(path.join(ROOT, 'src/world/formwings.ts'), 'utf8');
 const figured = readFileSync(path.join(ROOT, 'src/world/characters.ts'), 'utf8');
 const ONLY = arg('body')?.split(',');
-const W = { THREE, ...characters, CUTS: cuts.CUTS, lunging: footwork.lunging, falling: falls.falling, rising: falls.rising, DEEDS: deeds.DEEDS, Doing: deeds.Doing, setAt: deeds.setAt, lasts: deeds.lasts, blank: stance.blank, MANNERS: manners.MANNERS, STAFFS: content.STAFFS, SPELLS: content.SPELLS, SKIN_TONES: content.SKIN_TONES, CAST: constant(scene, 'CAST'), WINGS_OF: constant(looks, 'WINGS_OF'), ROSTERS: constant(figured, 'ROSTERS'), HUNTED: hunted(content, ...books) };
+const W = { THREE, ...characters, CUTS: cuts.CUTS, lunging: footwork.lunging, falling: falls.falling, rising: falls.rising, DEEDS: deeds.DEEDS, Doing: deeds.Doing, setAt: deeds.setAt, lasts: deeds.lasts, blank: stance.blank, MANNERS: manners.MANNERS, STAFFS: content.STAFFS, SPELLS: content.SPELLS, SKIN_TONES: content.SKIN_TONES, CAST: constant(scene, 'CAST'), CHAINS: { ...constant(sim, 'ARMS'), sword: constant(sim, 'SWINGS') }, WINGS_OF: constant(looks, 'WINGS_OF'), ROSTERS: constant(figured, 'ROSTERS'), HUNTED: hunted(content, ...books) };
 const names = Object.keys(models.MODEL_FILES).filter((n) => !/^(pet_|m[A-Z]|places)/.test(n));
 await models.preloadModels(names);
 const library = models.modelNow('anims').animations;
@@ -853,6 +854,5 @@ for (const [fault, { most, says }] of Object.entries(FAULTS)) {
 }
 console.log(say.join('\n'));
 if (arg('matrix')) {
-  const { matrix } = await import('./figures.mjs');
-  writeFileSync(arg('matrix'), matrix(results, FAULTS));
+  writeFileSync(arg('matrix'), matrix(results, FAULTS, arg('looked') ? JSON.parse(readFileSync(arg('looked'), 'utf8')) : {}));
 }

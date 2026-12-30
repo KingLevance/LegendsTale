@@ -10,7 +10,7 @@ import { Loose } from './loose';
 import { Footing, type Mood } from './plant';
 import { Poser } from './poser';
 import { standIn } from './post';
-import { between, blank, laidOver, REST, toward, type Stance, type Three } from './stance';
+import { apart, between, blank, laidOver, REST, toward, type Stance, type Three } from './stance';
 import { reading, type Tome } from './tome';
 import { cocked, CUTS, cutAt, type CutName, LETTING_GO, roundAt } from './cuts';
 import { Footwork, type Going, LEAVES } from './footwork';
@@ -867,6 +867,16 @@ export function twistOf(clip: string): number {
 const slimness = (near: number) => Math.min(1, Math.max(0, (0.28 - near) / 0.12));
 /** ...and how far that is. */
 const hipsOf = ([l, r]: Leg[]) => Math.abs(l[0].position.x - r[0].position.x) / 2 / (l[1].position.length() + l[2].position.length());
+/** How long it takes to go from one blow into the next (seconds), if it's no distance. */
+const TAKEN_UP = 0.075;
+/** As fast as a foot's put anywhere in a blow (leg's lengths a second). */
+const LUNGES = 12;
+/** A foot on from where it was (`was`, written over) to where it's to be (`to`, and that too), by no more than `most`. */
+function stepped(was: Three, to: Three, most: number) {
+  const far = Math.hypot(to[0] - was[0], to[1] - was[1], to[2] - was[2]);
+  const k = far > most ? most / far : 1;
+  for (let i = 0; i < 3; i++) to[i] = was[i] += (to[i] - was[i]) * k;
+}
 const JOG: Stance = { ...REST, drop: 0, walk: 1, rs: 1, ls: 1 };
 /** A walk with a wand: down at the side and swinging a little, its tip ahead (the clip would have it up on the shoulder
  *  like a hoe). */
@@ -1313,9 +1323,12 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   };
 
   // The cut being made, how far into it, and what it began from; and whether the legs are under way.
-  let cutting: { name: CutName; t: number; slow: number; pace: number; off?: number; from: Stance | null; age: number; lead: number } | null = null;
+  let cutting: { name: CutName; t: number; slow: number; pace: number; off?: number; from: Stance | null; age: number; lead: number; into: number } | null = null;
   // ...and the last of one that something else has broken in on: it's come out of over the next moment, not dropped in one.
   let broken = 0;
+  /** Where his feet have got to in it, if they've been put anywhere. */
+  const strode: [Three, Three] = [[0, 0, 0], [0, 0, 0]];
+  let lunged = false;
   // (Written over, and each made the first time it's wanted: most of a crowd never strike a blow by hand.)
   let lastCut: Stance = REST;
   let atCut: Stance | null = null;
@@ -1425,7 +1438,9 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       // (Shown first: drawn back, and held there till there's only just time.)
       const back = tell && windup ? cocked(c) : 0;
       const lead = tell && windup ? Math.max(0, windup - (c.hit - back)) : 0;
-      cutting = { name, t: back, slow: windup ? (c.hit - back) / (windup - lead) : 1, pace, off: c.off, from, age: 0, lead };
+      cutting = { name, t: back, slow: windup ? (c.hit - back) / (windup - lead) : 1, pace, off: c.off, from, age: 0, lead, into: TAKEN_UP };
+      // (The further his hands are from where it begins, the longer they're about it: but he's in it well before it lands.)
+      if (from) cutting.into = Math.max(TAKEN_UP, Math.min((c.hit - back) * pace * 0.8, TAKEN_UP + 0.06 * apart(from, cutAt(c, back, (atCut ??= blank())))));
       broken = 0;
       loose.swing(windup ?? c.hit, 0.5, 0);
     },
@@ -1727,6 +1742,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       if (open > 0.01 && !ch.stance) under = reading(under, open, ch.tome?.cast ?? null);
       if (up && under) under = heldUp(under === borne ? borne : toward(borne, under, JOG, 0), up);
       stride += ((going ? 1 : 0) - stride) * (1 - Math.exp(-14 * dt));
+      if (!cutting) lunged = false;
       if (cutting) {
         const c = CUTS[cutting.name];
         const t = cutting.t;
@@ -1757,11 +1773,17 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
           pose.sink += 0.03 * more;
           pose.twist *= 0.9 + 0.16 * more;
         }
-        const came = lead > 0.08 ? Math.min(1, age / Math.max(0.08, lead * 0.62)) : Math.min(1, age / 0.075);
+        const came = lead > 0.08 ? Math.min(1, age / Math.max(0.08, lead * 0.62)) : Math.min(1, age / cutting.into);
         const left = c.off === undefined ? 1 : 1 - Math.min(1, Math.max(0, (t - c.off) / (c.ease ?? LETTING_GO)));
         const k = came < 1 ? came : left;
         const about = (came < 1 && cutting.from) || under || JOG;
         lastCut = toward(lastCut === REST ? blank() : lastCut, about, pose, k * k * (3 - 2 * k));
+        // (His hands are there when it lands. His feet are after them as fast as feet go, and no faster.)
+        if (lastCut.walk < 0.5 && lastCut.hang < 0.5) {
+          stepped(strode[0], lastCut.rf, lunged ? LUNGES * dt : Infinity);
+          stepped(strode[1], lastCut.lf, lunged ? LUNGES * dt : Infinity);
+          lunged = true;
+        } else lunged = false;
         under = lastCut;
       } else if (broken > 0 && !ch.stance) under = toward((atCut ??= blank()), under ?? JOG, lastCut, soft(broken));
       if (ch.dash) {

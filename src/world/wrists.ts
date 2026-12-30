@@ -14,6 +14,11 @@ const ROUND = 1.75;
 const FROM = 0.85;
 const TO = 1.3;
 
+/** A hand rolled so far round its own arm (radians, either way), and no further than one goes: past that it's let back by degrees, and is
+    at rest again by the time it'd be right round. (Which way round it had got there, there's no saying: stopped at the end of the one, it
+    was at the end of the other a frame later.) */
+const rolled = (by: number) => (Math.abs(by) <= ROUND ? by : (Math.sign(by) * ROUND * (Math.PI - Math.abs(by))) / (Math.PI - ROUND));
+
 const g = new THREE.Vector3();
 const f = new THREE.Vector3(0, 1, 0);
 const y = new THREE.Vector3();
@@ -47,7 +52,7 @@ export function clasp(hand: THREE.Quaternion, thing: THREE.Vector3, fold: THREE.
   // Round the forearm to where the thing comes out of the fist. (It lying along the arm, there's no saying: then it's at rest.)
   perp.set(g.x, 0, g.z);
   perp.addScaledVector(ref, 0.4 * (1 - perp.length()));
-  const round = Math.max(-ROUND, Math.min(ROUND, Math.atan2(perp.dot(side), perp.dot(ref))));
+  const round = rolled(Math.atan2(perp.dot(side), perp.dot(ref)));
   perp.copy(ref).multiplyScalar(Math.cos(round)).addScaledVector(side, Math.sin(round));
   // And over, for as much of its slant as the fist won't take.
   const slant = Math.asin(along);
@@ -75,9 +80,7 @@ export function eased(hand: THREE.Quaternion): boolean {
   const round = 2 * Math.atan2(hand.y, hand.w);
   const by = Math.atan2(Math.sin(round), Math.cos(round));
   if (Math.abs(by) > ROUND) {
-    // (Right round, it might as well be either way: so it lets go of it by degrees, and is back at rest there.)
-    const to = Math.sign(by) * ROUND * Math.min(1, (Math.PI - Math.abs(by)) / 0.5);
-    hand.premultiply(q.setFromAxisAngle(f, to - by));
+    hand.premultiply(q.setFromAxisAngle(f, rolled(by) - by));
     was = true;
   }
   return was;
@@ -87,8 +90,10 @@ const LEVEL = [0.09, 0.3];
 /** As fast as a shoulder or an elbow turns (radians a second); and as they do with a blow in them. */
 const QUICK = 18;
 const STRIKES = 62;
-/** ...and as a hand does, on the end of its forearm. */
+/** ...and as a hand does, on the end of its forearm: and in a blow. (What's in it goes where the blow has it, however far round it the
+    hand's got.) */
 const TURNS = 14;
+const GRIPS = 24;
 /** Both of a figure's arms, once everything else has had its say about them: every joint left where it is, and what lies between them
     turned about its own length to what an arm is. The upper arm's rolled so that the elbow folds the way an elbow does (whatever
     brought the hand to its place by the shortest way there was left it folding any way at all), and the hand put to what's in it. And
@@ -134,6 +139,7 @@ export class Wrists {
     const { r, s, h, fold, way } = Wrists;
     this.on = true;
     const most = this.known && dt < 0.2 ? (quick ? STRIKES : QUICK) * dt : Infinity;
+    const turns = (most * (quick ? GRIPS : TURNS)) / (quick ? STRIKES : QUICK);
     this.known = true;
     for (const a of this.arms) {
       const [upper, fore, wrist, hand] = a.bones;
@@ -169,10 +175,10 @@ export class Wrists {
         fold.copy(fore.position).negate().applyQuaternion(q.copy(fore.quaternion).invert());
         const round = clasp(r, way.set(0, 1, 0).applyQuaternion(s), fold, a.left) > 0;
         // (And what's in it lies as it lay, whether it's the hand that's gone round it or the hand that's still to come.)
-        if (this.follow(a.last[2], r, quick ? most : (most * TURNS) / QUICK) || round) a.slot.quaternion.copy(r).invert().multiply(s);
+        if (this.follow(a.last[2], r, turns) || round) a.slot.quaternion.copy(r).invert().multiply(s);
       } else {
         eased(r);
-        this.follow(a.last[2], r, quick ? most : (most * TURNS) / QUICK);
+        this.follow(a.last[2], r, turns);
       }
       // (Half at the wrist and half at the root of the hand, that neither's wrung.)
       wrist.quaternion.identity().slerp(r, 0.5);

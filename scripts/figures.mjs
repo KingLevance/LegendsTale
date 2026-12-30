@@ -276,6 +276,15 @@ export function deedsOf(W, clips, weapon) {
   for (const n of blows) out[`cut.${n}`] = go([[1.7, {}]], { way: 'fights', on: [at(0.25, (d) => d.cast(n))] });
   if (kind === 'staff' || kind === 'none')
     for (const n of Object.keys(W.CUTS).filter((k) => W.SPELLS[k])) out[`spell.${n}`] = go([[2.2, {}]], { way: 'fights', on: [at(0.25, (d) => d.cast(n))] });
+  // ...and one straight after another, as fast as it goes, for as long as the button's held: stood, and on the run.
+  if (kind && kind !== 'none' && W.CHAINS) {
+    const rate = W.STAFFS[WEAPONS[weapon]]?.rate ?? 0.45;
+    const rates = kind === 'staff' || !W.CHAINS[kind] ? [1, 1, 1] : W.CHAINS[kind].map((s) => s.rate);
+    const on = [];
+    for (let i = 0, t = 0.3; t < 4; t += rate * rates[i % rates.length], i++) on.push(at(t, (d) => d.cast(`${kind}${i % rates.length}`)));
+    out.again = go([[5.2, { lock: 0 }]], { way: 'fights', on });
+    out['again.run'] = go([[4.2, { go: 0, speed: RUN }], [5.4, {}]], { way: 'fights', on });
+  }
   // And every clip there is, as it's played whole.
   for (const n of clips) out[`clip.${n}`] = go([[2, {}]], { way: /^(Lie|Death|Sit)/.test(n) ? 'lies' : 'fights', on: [at(0.15, (d) => d.ch.whole(n, Math.min(1.5, Math.max(0.5, W.lengthOf(n))), /^(Lie|Death|Sit)/.test(n)))] });
   return out;
@@ -285,3 +294,72 @@ export const toldAt = (line, t) => {
   const i = (line.find(([u]) => t < u) ?? line[line.length - 1])[1];
   return typeof i === 'function' ? i(t) : i;
 };
+
+/** What everybody does, put together by kind: the columns of the matrix. */
+export const ACTIONS = {
+  stood: /^(stand|idles)/,
+  walk: /^walk$/,
+  'jog, run': /^(jog|run|sprint|circle)$/,
+  'set off': /^start$/,
+  stop: /\.stop|^taps/,
+  turn: /^turn/,
+  'side, back': /^(left|right|back)/,
+  'jump, land': /^(jump|leap|clip\.Jump)/,
+  dash: /^(dash|clip\.Dodge)/,
+  block: /^(guard|block|clip\.(Block|Unarmed|1H_Melee_Idle|2H_Melee_Idle|.*_Idle))/,
+  hurt: /^(hurt|clip\.Hit)/,
+  falls: /^(falls|clip\.(Death|Lie))/,
+  sit: /^clip\.Sit/,
+  deeds: /^deed/,
+  blows: /^(cut|again|clip\.(1H|2H|Dualwield|Throw))/,
+  spells: /^(spell|clip\.Spell)/,
+  'other clips': /^clip/,
+};
+/** Every body by everything it does, as a page: in each place how many ways of being wrong are over what they may be, of how many it was
+    looked over for, and the worst of them (by how many times over). `looked`: what's been looked at by eye besides (`body|action`: what was
+    seen). */
+export function matrix(results, faults, looked = {}) {
+  const kinds = Object.keys(ACTIONS);
+  const kindOfDeed = (d) => kinds.find((k) => ACTIONS[k].test(d));
+  const rows = [];
+  const tally = {};
+  for (const [body, deeds] of Object.entries(results)) {
+    const cells = Object.fromEntries(kinds.map((k) => [k, { n: 0, over: new Map() }]));
+    for (const [d, seen] of Object.entries(deeds)) {
+      const c = cells[kindOfDeed(d)];
+      if (!c) continue;
+      c.n++;
+      for (const [f, [x]] of Object.entries(seen)) {
+        if (!faults[f] || x <= faults[f].most) continue;
+        const by = x / faults[f].most;
+        if (by > (c.over.get(f) ?? 0)) c.over.set(f, by);
+      }
+    }
+    const say = kinds.map((k) => {
+      const { n, over } = cells[k];
+      const eye = looked[`${body}|${k}`] ?? looked[`*|${k}`] ? ' L' : '';
+      if (!n) return '-';
+      for (const f of over.keys()) ((tally[f] ??= {})[k] ??= []).push(body);
+      const worst = [...over].sort((a, b) => b[1] - a[1]).slice(0, 2);
+      return (worst.length ? worst.map(([f, by]) => `${f} ${by.toFixed(1)}x`).join(', ') + (over.size > 2 ? ` +${over.size - 2}` : '') : 'ok') + eye;
+    });
+    rows.push([body, ...say]);
+  }
+  const line = (c) => `| ${c.join(' | ')} |`;
+  const most = Object.entries(tally).map(([f, by]) => [f, Object.entries(by).map(([k, b]) => `${k} ${b.length}`).join(', '), faults[f].says]);
+  return [
+    `Every body (${rows.length}) by everything it does. In each place: "ok", or the worst of what's over its limit and by how many times;`,
+    '"+n": so many more; "L": looked at too; "-": it never does.',
+    '',
+    line(['', ...kinds]),
+    line(['---', ...kinds.map(() => '---')]),
+    ...rows.map(line),
+    '',
+    'How many bodies are over, by fault:',
+    '',
+    line(['fault', 'where', 'what it is']),
+    line(['---', '---', '---']),
+    ...most.map(line),
+    '',
+  ].join('\n');
+}
