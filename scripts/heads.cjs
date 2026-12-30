@@ -1,6 +1,7 @@
 /* Takes the portraits of the people in the city and of whoever's hunted (assets/icons/head_*.png), in the game itself, for the
    cards on the Quests page: build the web version, serve it, and run
-   `node scripts/heads.cjs http://localhost:8766 <a save, as JSON> <a place for the raw pictures> hub:venn,hob school-fire:teacher battle-pit:boss`. */
+   `node scripts/heads.cjs http://localhost:8766 <a save, as JSON> <a place for the raw pictures> hub:venn,hob school-fire:teacher pets:tuck battle-pit:boss`.
+   (Hob's only about once the first of the wind school's errands about a pet is done: a save with `quests: { 'pet-wind': 1 }`.) */
 /* global Buffer, __dirname, __runtime, __scene, __renderer */
 const { chromium } = require('playwright');
 const { readFileSync } = require('node:fs');
@@ -9,7 +10,7 @@ const [, , url, save, raw, ...jobs] = process.argv;
 const S = 128;
 const ring = Buffer.from(`<svg width="${S}" height="${S}"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8"/><stop offset="1" stop-color="#a5681f"/></linearGradient></defs><circle cx="64" cy="64" r="59" fill="none" stroke="#1d1238" stroke-width="10"/><circle cx="64" cy="64" r="59" fill="none" stroke="url(#g)" stroke-width="6"/></svg>`);
 /** Who's at which of the stations. */
-const AT = { orla: 'staffs', bim: 'robes' };
+const AT = { orla: 'staffs', bim: 'robes', venn: 'contracts' };
 const mask = Buffer.from(`<svg width="${S}" height="${S}"><circle cx="64" cy="64" r="61" fill="#fff"/></svg>`);
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -72,7 +73,7 @@ const mask = Buffer.from(`<svg width="${S}" height="${S}"><circle cx="64" cy="64
           await sharp(await p.screenshot()).resize(S, S).composite([{ input: ring }, { input: mask, blend: 'dest-in' }]).png({ palette: true, colours: 128 }).toFile(to);
           if (kind === 'battle') await p.evaluate(() => { for (let k = 0; k < 14; k++) __runtime.frame(1 / 30); });
         }
-        console.log('ok', id);
+        console.log('ok', id, kind === 'battle' || (await p.evaluate((n) => __scene.keepers.some((k) => k.station === n && k.body), AT[name] ?? name)) ? '' : 'BUT NOT THERE');
       }
     } catch (e) {
       console.log('NO', job, e.message.slice(0, 160));
