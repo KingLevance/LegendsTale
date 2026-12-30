@@ -62,16 +62,16 @@ if (uSnow.w > 0.001) {
 /** Let it lie on the ground: right over it, heaped, blown into ripples, trodden where it's been trodden. (The ground's
     corners are where they are in the world; its paint has `vAt`, and `noise`.) */
 export function snowyGround(shader: Shader) {
-  Object.assign(shader.uniforms, { uSnow, uSnowUp, uSnowLit, uTrack, uTrackWide });
+  Object.assign(shader.uniforms, { uSnow, uSnowUp, uSnowLit, uTrack, uTrackWide, uSky, uDamp });
   shader.vertexShader = `${DEEP}\nuniform float uSnowUp;\n` + shader.vertexShader.replace('#include <project_vertex>', 'transformed.y += uSnowUp * snowDeep(position.xz, 0.5);\n#include <project_vertex>');
-  shader.fragmentShader = shader.fragmentShader.replace('void main() {', `${DEEP}
+  shader.fragmentShader = shader.fragmentShader.replace('void main() {', `${DEEP}${SKY}
 uniform vec4 uTrack[${TRACKS}];
 uniform float uTrackWide[${TRACKS}];
 uniform float uSnowLit;
 float snLay(vec2 p) { return noise(p * vec2(0.22, 0.34), 1e4) * 0.66 + noise(p * vec2(0.9, 1.5) + 31.0, 1e4) * 0.34; }
 void main() {`).replace(
     '#include <normal_fragment_maps>',
-    `#include <normal_fragment_maps>
+    `#include <normal_fragment_maps>${WEATHERED}
 if (uSnow.w > 0.001) {
   vec2 p = vAt.xz + 600.0;
   float n = 0.55 * noise(p * 0.9, 1e4) + 0.45 * noise(p * 3.1, 1e4);
@@ -131,16 +131,79 @@ if (uSnow.w > 0.001) {
 
 /** Grass goes under it, all but its tips. (Its paint has `vK`, 0 at the root and 1 at the tip.) */
 export function snowyGrass(shader: Shader) {
-  shader.uniforms.uSnow = uSnow;
-  shader.vertexShader = `${DEEP}\nvarying float vWhite;\n` + shader.vertexShader.replace('#include <project_vertex>', `{
+  Object.assign(shader.uniforms, { uSnow, uSky, uDamp });
+  shader.vertexShader = `${DEEP}${SKY}\nvarying float vWhite;\nvarying vec2 vDamp;\n` + shader.vertexShader.replace('#include <project_vertex>', `{
   float k = snowDeep(instanceMatrix[3].xz, 0.5);
   transformed.y *= 1.0 - 0.72 * k;
   transformed.xz *= 1.0 - 0.3 * k;
   vWhite = k;
+  vDamp = uDamp * skyHere(instanceMatrix[3].xz);
 }
 #include <project_vertex>`);
-  shader.fragmentShader = 'varying float vWhite;\n' + shader.fragmentShader.replace('#include <normal_fragment_begin>', `diffuseColor.rgb = mix(diffuseColor.rgb, ${WHITE}, min(1.0, vWhite * 1.2) * (0.55 + 0.45 * vK));\n#include <normal_fragment_begin>`);
+  shader.fragmentShader = 'varying float vWhite;\nvarying vec2 vDamp;\n' + shader.fragmentShader.replace('#include <normal_fragment_begin>', `diffuseColor.rgb *= 1.0 - 0.24 * vDamp.x;
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.5, 1.06, 0.44) * (0.1 + dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), vDamp.y * 0.88);
+diffuseColor.rgb = mix(diffuseColor.rgb, ${WHITE}, min(1.0, vWhite * 1.2) * (0.55 + 0.45 * vK));\n#include <normal_fragment_begin>`);
 }
+
+/** The other two kinds of weather (see engine/weather.ts), on the ground and the grass: where it's come from and how far it's got,
+    and the time; and how wet it is, and how dry. */
+const uSky = { value: new THREE.Vector4(0, 0, 0, 0) };
+const uDamp = { value: new THREE.Vector2(0, 0) };
+export function weathered(x: number, z: number, reach: number, time: number, wet: number, dry: number) {
+  uSky.value.set(x, z, reach, time % 600);
+  uDamp.value.set(wet, dry);
+}
+const SKY = `
+uniform vec4 uSky;
+uniform vec2 uDamp;
+float skyHere(vec2 p) { return 1.0 - smoothstep(uSky.z - 9.0, uSky.z, distance(p, uSky.xy)); }`;
+/** (Before the snow's laid: that lies on top of either.) */
+const WEATHERED = `
+if (uDamp.x > 0.001) {
+  // Rained on: darker, with water standing in the hollows, and rings going out where the drops land.
+  float k = uDamp.x * skyHere(vAt.xz);
+  float n = noise(vAt.xz * 0.37 + 71.0, 1e4) * 0.68 + noise(vAt.xz * 1.3 + 13.0, 1e4) * 0.32;
+  float pool = smoothstep(0.64, 0.72, n) * k;
+  diffuseColor.rgb *= 1.0 - 0.36 * k;
+  float flat1 = 0.0;
+  if (pool > 0.01) {
+    vec2 q = vAt.xz * 1.6;
+    for (int i = 0; i < 2; i++) {
+      vec2 c = floor(q) + float(i) * 37.0;
+      float own = hash(c);
+      float t = fract(uSky.w * 1.1 + own);
+      vec2 at = fract(q) - 0.5 - 0.44 * (vec2(hash(c + floor(uSky.w * 1.1 + own)), hash(c.yx + floor(uSky.w * 1.1 + own) + 5.0)) - 0.5);
+      flat1 += (1.0 - smoothstep(0.0, 0.05, abs(length(at) - t * 0.45))) * (1.0 - t);
+      q = q * 1.3 + 0.5;
+    }
+    vec3 look = normalize(vViewPosition);
+    normal = normalize(mix(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, pool));
+    float low = pow(1.0 - clamp(dot(normal, look), 0.0, 1.0), 2.0);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.10, 0.14, 0.19), pool * 0.75);
+    totalEmissiveRadiance += pool * (vec3(0.26, 0.33, 0.42) * (0.18 + 0.7 * low) + vec3(0.4, 0.5, 0.6) * flat1 * 0.5);
+  }
+}
+if (uDamp.y > 0.001) {
+  // Baked: gone the colour of dust, and split in plates.
+  float k = uDamp.y * skyHere(vAt.xz);
+  float n = noise(vAt.xz * 0.5 + 40.0, 1e4);
+  float shade = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.5, 1.12, 0.66) * (0.12 + shade) * (0.85 + 0.3 * n), k * 0.86);
+  float away = length(vViewPosition);
+  if (k > 0.05 && away < 46.0) {
+    vec2 q = vAt.xz * 0.8 + 0.16 * vec2(noise(vAt.xz * 2.1, 1e4), noise(vAt.zx * 2.1 + 9.0, 1e4));
+    vec2 c = floor(q), f = fract(q);
+    float d1 = 9.0, d2 = 9.0;
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+      vec2 g = vec2(float(x), float(y));
+      float d = length(g + 0.15 + 0.7 * vec2(hash(c + g), hash((c + g).yx + 17.0)) - f);
+      if (d < d1) { d2 = d1; d1 = d; } else d2 = min(d2, d);
+    }
+    float open = 0.03 + 0.07 * n;
+    float split = (1.0 - smoothstep(open, open + 0.05, d2 - d1)) * smoothstep(0.3, 0.8, k) * (1.0 - smoothstep(26.0, 46.0, away));
+    diffuseColor.rgb *= 1.0 - 0.74 * split;
+  }
+}`;
 
 /** How far the deepest of it heaps the ground up. */
 const HEAP = 0.24;
@@ -151,7 +214,7 @@ const BOX = '46.0, 26.0, 46.0';
 /** The flakes coming down, always the same few in the air about the lens; and the numbers above, kept. */
 export class Snowfall {
   readonly mesh: THREE.Mesh;
-  private own = { uT: { value: 0 }, uA: { value: 0 }, uGone: { value: new THREE.Vector2() } };
+  private own = { uT: { value: 0 }, uA: { value: 0 }, uGone: { value: new THREE.Vector2() }, uBlown: { value: new THREE.Vector2() } };
 
   constructor() {
     const mat = new THREE.ShaderMaterial({
@@ -161,7 +224,7 @@ export class Snowfall {
       vertexShader: `
 attribute vec4 aAt;
 uniform float uT, uA;
-uniform vec2 uGone;
+uniform vec2 uGone, uBlown;
 varying vec2 vQ;
 varying float vA;
 void main() {
@@ -175,7 +238,12 @@ void main() {
   float far = -mv.z;
   // (A few big ones, a great many small.)
   float size = 0.03 + 0.05 * aAt.w * aAt.w + 0.0016 * far;
-  mv.xy += position.xy * size;
+  // (In a storm, drawn out the way they're going.)
+  vec2 go = (viewMatrix * vec4(uBlown.x, -length(uBlown) * 0.45, uBlown.y, 0.0)).xy;
+  float fast = length(go);
+  vec2 to = fast > 0.001 ? go / fast : vec2(1.0, 0.0);
+  size *= 1.0 + 0.5 * step(0.001, fast);
+  mv.xy += to * position.x * size * (1.0 + 0.45 * fast) + vec2(-to.y, to.x) * position.y * size;
   vQ = position.xy;
   vA = uA * smoothstep(0.7, 2.4, far) * (1.0 - smoothstep(17.0, 23.0, far));
   gl_Position = projectionMatrix * mv;
@@ -219,6 +287,7 @@ void main() {
     }
     own.uT.value += dt;
     own.uA.value = s.fall;
+    own.uBlown.value.set(s.wild ? s.wind[0] : 0, s.wild ? s.wind[1] : 0);
     // (Where the wind has carried them all so far: it can change without their jumping.)
     own.uGone.value.x += s.wind[0] * dt;
     own.uGone.value.y += s.wind[1] * dt;

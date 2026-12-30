@@ -16,6 +16,7 @@ import { type Goal, trackedGoal } from '../engine/goal';
 import { type Catch, powerOf, reedWaiting, rollCatch } from '../engine/fishing';
 import { ARRIVES, DOCK_YAW, dockAt, pressing, SPOT } from './fishing';
 import { lessonFor } from '../engine/forms';
+import type { WeatherId } from '../engine/weather';
 import { testing } from '../engine/testing';
 import { hobAbout, petWaiting, waiting } from '../engine/quests';
 import { type Way, wayOf } from './guide';
@@ -165,6 +166,10 @@ export interface HudSnapshot {
   drawn: { type: Blood; up: boolean } | null;
   /** The Scales of Truth, while they're weighing you: how they lean (-1 against you, to 1), and seconds to the verdict. */
   scales: { lean: number; left: number } | null;
+  /** How many of them have a parasite of yours in them, and what it's brought you. */
+  feast: { on: number; atk: number; def: number } | null;
+  /** The weather there is, and how long there is of it. */
+  weather: { id: WeatherId; left: number } | null;
   /** The King's beaten, and what happens next is up to you. */
   choosing: Path | null;
   /** The King's Stair: what there is to pick from, between one step and the next. */
@@ -920,7 +925,7 @@ export class WorldRuntime {
   }
 
   hud(): HudSnapshot {
-    const stats = (this.sim.battle?.climb && this.sim.worn) || this.stats;
+    const stats = ((this.sim.battle?.climb || this.sim.feast) && this.sim.worn) || this.stats;
     const foes = () => this.sim.units.reduce((n, u) => n + (u.team === 1 && !u.rook && u.state !== 'dead' ? 1 : 0), 0);
     const { player: p, battle: b } = this.sim;
     // (In steps, so the display is only redrawn when something on it has changed.)
@@ -989,6 +994,8 @@ export class WorldRuntime {
       // (It goes by slower and slower, till it stops.)
       lot: ((l) => (l ? { up: l.up, type: l.up ? l.type : passing(l.t / LOT) } : null))(b?.king?.lot),
       drawn: drawnNow(this.sim),
+      feast: ((f) => (f && (f.on.length || f.atk || f.def) ? { on: f.on.length, atk: Math.round(f.atk), def: Math.round(f.def) } : null))(this.sim.feast),
+      weather: this.sim.weather ? { id: this.sim.weather.id, left: Math.ceil(this.sim.weather.left) } : null,
       scales: p.scales ? { lean: Math.round(lean(p.scales) * 40) / 40, left: Math.max(0, Math.ceil(WEIGHING - p.scales.t)) } : null,
       dark: !!b?.stalk?.dark || !!b?.cause?.chase?.dark || !!b?.night?.dark || !!(b?.king?.mind?.veil && !b.king.mind.veil.over),
       guides: !hushed(b?.stalk) && !b?.king && !b?.climb,

@@ -10,7 +10,7 @@
     Explosion"; EZduzziteh: "Explosions"; WuxiaScrub: "Rain & Long Thunder"; qubodup: "Earth Element Magic Spell"; Zodik: "Deep Choir"
   (The Long Way Down's two are some of these laid over one another, by `scripts/mix-tower-voice.sh`; Subjugate's two, by `scripts/mix-look-voice.sh`; and Choir of Blades' two, by `scripts/mix-choir-voice.sh`.)
 - Elemental cast sounds, block, bow, magic hit and explosion: made for Godwars (our own).
-- The locusts (`swarm.wav`): our own, made by `scripts/make-swarm.py`.
+- The locusts (`swarm.wav`), a parasite getting in (`burrow.wav`) and the rain (`rain.wav`): our own, made by `scripts/make-swarm.py`, `scripts/make-burrow.py` and `scripts/make-rain.py`.
 - The evening bell (`bell.wav`): our own, made by `scripts/make-bell.py`.
 - Music, all CC0 1.0 (public domain), from OpenGameArt.org. Each was levelled and converted to AAC (`.m4a`):
   - `music/battle.m4a`: **"Battle Theme A"** by cynicmusic (cynicmusic.com, pixelsphere.org),

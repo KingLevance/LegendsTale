@@ -2,6 +2,7 @@
    tested. In Magacia (the hub) there is no battle, only walking and talking; on a contract, `battle` holds the fight.
    Each step returns events for the runtime to act on (a station talked to, a contract finished). */
 import { bite, parOf, through } from '../engine/levels';
+import { calls, inWeather, reachOf, WADE, type Weather } from '../engine/weather';
 import { asJob, atLevel } from '../engine/harder';
 import { rolledFar, ROLL_FAR, ROLL_TIME } from './roll';
 import { bound, keenness, makeWits, watch, type Wits } from './wits';
@@ -74,7 +75,7 @@ import './whiteout';
 import './stillwind';
 import './bladechoir';
 import { drain, type Flood, floodAt, SOAKS, waded } from './floodwater';
-import { lord, melt, type Snow } from './snowfield';
+import { freshSnow, LIES as SNOW_LIES, lord, melt, MELTS, type Snow } from './snowfield';
 import './spellcuts4';
 import './pyrebeast';
 import './longwaydown';
@@ -128,6 +129,8 @@ import './spells11';
 import './spells12';
 import './slipcut';
 import './spells13';
+import './spells14';
+import './spells15';
 import { actorOf, blankCut, caughtIn, standIn, stageFor, stepFoeCut, weaving } from './foecut';
 import { knows, makeCast, stepFoeCast, type FoeCast, type Great } from './foecast';
 import { type Gravity, HEAVY_JUMP, makeGravity, stepGravity } from './gravity';
@@ -135,6 +138,7 @@ import { FAR, nextWay, sideOf, SLIP, type Slipping } from './slip';
 import { SHADE_AGAIN, SHADE_KEEPS, SHADE_MOST, SHADE_PACE, type Shade, type Steeped, steepedBy, SURFACES } from './shade';
 import { CAUGHT, caught, type Gather, MOTE, startGather, stepGathers } from './gather';
 import { SWARM_GREAT, whim } from './locusts';
+import { clear, defenseLeft, type Feast, infect, mightLeft, newFeast, oddsOf, type Parasite, stepFeast } from './parasite';
 import { bladeFed, burn, burnWings, canFly, SOULS_SLICE, SOULS_START, WINGS_OPEN } from './soulblade';
 import { CRUISE, makeWings, ROLL, soar, wingButton, type Wings } from './wings';
 import { type Scales, setScales, verdict, WEIGHING, weigh, weighDone, weighTaken } from './scales';
@@ -582,6 +586,8 @@ export interface Unit {
   screened?: number;
   /** Seconds left of having locusts all over him (see locusts.ts): he's after nobody, and swats. */
   pester?: number;
+  /** What you've put in him, if you have (see parasite.ts). */
+  parasite?: Parasite;
   /** How far down in the ground he is, in steps (it's only drawn: he's still where he is), and how long it's got hold of him. */
   sunk?: number;
   mired?: number;
@@ -941,6 +947,10 @@ export interface Sim {
   acts?: Act[];
   /** Who of theirs is tied to whom, by the Commonwood's roots. */
   ties?: Tie[];
+  /** Everybody with a parasite of yours in him, and what it's brought you so far (see parasite.ts). */
+  feast?: Feast<Unit>;
+  /** What weather a mage has called down, if one has (see engine/weather.ts). */
+  weather?: Weather;
   hitstop?: number;
   /** When (by `clock`) a blow of yours last made the world catch (so a flurry doesn't hold it still). */
   punchAt?: number;
@@ -2580,9 +2590,46 @@ function effect(sim: Sim, kind: EffectKind, element: Effect['element'], x: numbe
   sim.effects.push({ id: sim.nextId++, kind, element, x, y, z, x2: to?.x ?? x, y2: to?.y ?? y, z2: to?.z ?? z, radius, age: 0, life });
 }
 
+/** A step of the weather: it goes by itself; and while it snows, it lies deeper and further out. */
+function brew(sim: Sim, w: Weather, dt: number) {
+  w.t += dt;
+  if ((w.left -= dt) <= 0) {
+    sim.weather = undefined;
+    if (sim.snow) sim.snow.age = Math.max(sim.snow.age, SNOW_LIES);
+    return;
+  }
+  // (Over the top of itself, so there's no gap in it.)
+  if (w.id !== 'drought' && Math.floor(w.t / 2.5) !== Math.floor((w.t - dt) / 2.5)) sim.cues.push({ type: 'sound', id: w.id === 'downpour' ? 'rain' : 'cast_wind', x: sim.player.x, z: sim.player.z, reach: 60, vol: w.id === 'downpour' ? 1 : 0.4 });
+  if (w.id !== 'snowstorm') return;
+  const s = (sim.snow ??= Object.assign(freshSnow(w.x, w.z), { heap: 0 }));
+  Object.assign(s, { reach: Math.max(s.reach, reachOf(w)), deep: Math.max(s.deep, Math.min(1, w.t / 3.5)), fall: Math.min(1, w.t / 1.2), age: 0, wind: [9, 4.5], wild: true });
+}
+const raining = (sim: Sim) => sim.weather?.id === 'downpour';
+
+/** Whether a parasite could get into them: anybody who's fighting you. */
+const hostable = (sim: Sim, u: Unit) => u.team === 1 && u.state !== 'dead' && !u.pet && !u.statue && !u.watching && !u.post && !beyond(sim, u);
+/** A step of yours feeding on them. (On the King's Stair everybody's a fight of his own; and in the yard it's till you leave.) */
+function feast(sim: Sim, f: Feast<Unit>, stats: BattleStats, dt: number) {
+  if (f.at !== (sim.battle?.climb?.at ?? 0) || (!sim.battle && !inYard(sim))) {
+    clear(f);
+    sim.feast = undefined;
+    return;
+  }
+  const here = f.on.length ? new Set(sim.units) : null;
+  stepFeast(f, dt, {
+    random: sim.random,
+    level: stats.level,
+    gone: (u) => u.state === 'dead' || !here!.has(u) || !!u.watching || !!u.post || (u.team !== 1 && !u.strung),
+    waits: (u) => !!u.strung || beyond(sim, u),
+    open: () => sim.units.filter((u) => hostable(sim, u)),
+  });
+}
+/** Your numbers, with what's come of it. */
+const fed = (f: Feast, own: BattleStats): BattleStats => (f.atk || f.def ? { ...own, power: own.power + f.atk, hit: own.hit + f.atk * (own.hit / own.power), defense: own.defense + f.def } : own);
+
 /** What a blow of yours is worth against somebody, for what gets through to them, what it's made of, what they are and what
     you're wearing. */
-const worthOn = (sim: Sim, u: Unit, element: string) => through(sim.worn?.level ?? u.level, u.defense) * against(element, u.element) * inForm(element, sim.worn?.form) * (petted ? 1 : knackMore(sim, u, element));
+const worthOn = (sim: Sim, u: Unit, element: string, id?: string) => inWeather(sim.weather?.id, element, id) * through(sim.worn?.level ?? u.level, defenseLeft(u)) * against(element, u.element) * inForm(element, sim.worn?.form) * (petted ? 1 : knackMore(sim, u, element));
 function knackMore(sim: Sim, u: Unit, element: string): number {
   const at = knackOf(sim);
   return at?.m.more?.(at.k, at.kit, u, element) ?? 1;
@@ -3244,6 +3291,9 @@ function damagePlayer(sim: Sim, amount: number, stats: BattleStats, from?: { x: 
   const p = sim.player;
   if (p.down > 0 || p.safe > 0 || p.shade || p.travel || sim.battle?.result || sim.cut) return;
   if (p.slip) return slipBy(sim, from ?? by, by);
+  // (There's only so much left in him: see parasite.ts. With none at all, he may as well not have.)
+  if (by?.parasite) amount *= mightLeft(by);
+  if (amount <= 0) return;
   amount *= through(by?.level ?? levelOf(sim), stats.defense);
   if (guarded(sim, amount, stats, from)) return;
   if (begrudged(sim, amount, stats, from)) return;
@@ -3405,7 +3455,7 @@ function beginFoeCut(sim: Sim, by: Unit, el: Element, g: Great, stats: BattleSta
   const you = standIn(p, by, stats.maxHp);
   const yaw = Math.atan2(p.x - by.x, p.z - by.z);
   const look = { element: el, color: ELEMENT_COLOR_OF[el], core: CORE_OF[el], px: by.x, py: by.y, pz: by.z, yaw, ax: p.x, ay: p.y, az: p.z, dur: def.dur };
-  const full = Math.max(1, foeWorth(by, g.worth) * through(by.level, stats.defense) * (1 - (stats.guard ?? 0)) * lessened(sim)) * borne(by.element, stats.form);
+  const full = Math.max(1, foeWorth(by, g.worth) * inWeather(sim.weather?.id, el, g.id) * mightLeft(by) * through(by.level, stats.defense) * (1 - (stats.guard ?? 0)) * lessened(sim)) * borne(by.element, stats.form);
   const small = Math.min(1, FOE_TALL / by.def.scale);
   sim.cut = blankCut(sim.nextId++, {
     ...look, id: g.id, name: g.name, spell: true, pace: (def.speed ?? 1) * g.pace, ph: HERO_HEIGHT * by.def.scale * small, victims: [caughtIn(you, full, false)], swept: true,
@@ -3608,7 +3658,7 @@ function burst(sim: Sim, team: Team, fromPlayer: boolean, x: number, y: number, 
     const d = Math.hypot(u.x - x, u.z - z);
     if (d >= radius + u.def.scale * 0.5 || d < inner) continue;
     if (!fromPlayer && (u.roll ?? 0) > 0) continue; // (rolling clear of it)
-    damageUnit(sim, u, damage * (o.flat ? 1 : 1 - 0.4 * Math.min(1, d / radius)), fromPlayer, element);
+    damageUnit(sim, u, damage * (o.by ? mightLeft(o.by) : 1) * (o.flat ? 1 : 1 - 0.4 * Math.min(1, d / radius)), fromPlayer, element);
     if (u.screened === sim.time && (u.state as UnitState) !== 'dead' && screenUp(u.screen!, sim.time)) continue; // (none of it reached him)
     caught.push(u);
     // Your blasts have weight: whoever is caught in one is thrown off their feet, away from it (the dead, further).
@@ -3624,7 +3674,7 @@ function burst(sim: Sim, team: Team, fromPlayer: boolean, x: number, y: number, 
     u.kvz = nz * (dead ? 9 : 5) * k;
     if (!dead && u.state === 'windup') u.state = 'move'; // (the blow it was about to strike is knocked out of it)
   }
-  if (team === 1 && Math.hypot(sim.player.x - x, sim.player.z - z) < radius) damagePlayer(sim, asHarm(sim, damage, o.by), stats, { x, z }, o.by);
+  if (team === 1 && Math.hypot(sim.player.x - x, sim.player.z - z) < radius) damagePlayer(sim, asHarm(sim, damage, o.by) * inWeather(sim.weather?.id, element), stats, { x, z }, o.by);
   for (const o2 of sim.arena.obstacles) {
     const d = Math.hypot(o2.x - x, o2.z - z);
     if (d < radius + o2.r && d >= inner) damageObstacle(sim, o2, damage * (1 - 0.4 * Math.min(1, d / radius)), x, z, fromPlayer, element);
@@ -3720,7 +3770,7 @@ function stepField(sim: Sim, stats: BattleStats, dt: number) {
     // (Twice a second is often enough for a fire.)
     sim.blazeAt = sim.time + 0.5;
     for (const o of sim.blaze.slice()) {
-      o.fire = (o.fire ?? 0) - 0.5;
+      o.fire = (o.fire ?? 0) - (raining(sim) ? 4 : 0.5);
       const built = o.kind === 'building' || o.kind === 'keep';
       if (!o.broken) damageObstacle(sim, o, (o.maxHp ?? 100) * (built ? (b.night ? 0.013 : 0.03) : 0.07), o.x + Math.sin(o.x), o.z + Math.cos(o.z), false);
       // (At Hollin, people have the sense to keep back.)
@@ -4101,6 +4151,19 @@ function castSpell(sim: Sim, spell: SpellDef, camYaw: number, stats: BattleStats
     p.slip = { left: spell.slips!, on: null, n: 0, near: 0, hung: 0 };
     p.bound = 0;
   }
+  if (spell.id === 'parasite') {
+    // (One at a time, and not to somebody who's got it: whoever's next to him, then.)
+    const far = 34;
+    const can = (u: Unit) => hostable(sim, u) && !u.parasite;
+    const first = target ?? aimTarget(sim, camYaw, 0.9);
+    const mark = !first || can(first) ? first : (sim.units.filter((u) => can(u) && Math.hypot(u.x - first.x, u.z - first.z) < 9).sort((a, b) => Math.hypot(a.x - first.x, a.z - first.z) - Math.hypot(b.x - first.x, b.z - first.z))[0] ?? null);
+    if (!mark || Math.hypot(mark.x - p.x, mark.z - p.z) > far) {
+      if (first?.parasite) pop(sim, { x: first.x, y: first.y + 2.4 * first.def.scale, z: first.z, amount: 1, kind: 'word', element: 'arcane', word: 'HE’S GOT IT ALREADY' });
+      return false;
+    }
+    // (What you've brought up out of your shadow makes it likelier.)
+    return startAct(sim, spell.id, spell.element, { x: mark.x, y: mark.y, z: mark.z, pow: oddsOf(stats.level) * steep(p, 'shadow'), targets: [mark] });
+  }
   if (spell.id === 'grudgestar') p.grudge = raiseGrudge(sim.time, pow, p.x, p.y, p.z, p.yaw + Math.PI / 2);
   if (spell.id === 'blooddraw') {
     // (Playtesting, you're shown each in turn, the rarest first.)
@@ -4201,7 +4264,7 @@ function theirAct(sim: Sim, yours: ActKit, a: Act, stats: BattleStats, dt: numbe
     const share = Math.min(part, 1 - f.took);
     if (share < 0.004 || p.safe > 0 || !inIt()) return;
     if (!p.slip) f.took += share;
-    damagePlayer(sim, foeWorth(by, f.worth) * share, stats, { x: by.x, z: by.z }, by);
+    damagePlayer(sim, foeWorth(by, f.worth) * inWeather(sim.weather?.id, a.c.element, a.id) * share, stats, { x: by.x, z: by.z }, by);
   };
   const held = (sec: number) => {
     if (inIt() && p.safe <= 0 && !p.slip && !p.travel) p.bound = Math.max(p.bound ?? 0, Math.min(sec, 0.9));
@@ -4211,7 +4274,7 @@ function theirAct(sim: Sim, yours: ActKit, a: Act, stats: BattleStats, dt: numbe
     hurt: (_, part) => (land(part), part),
     blast(bx, _y, bz, r, part) {
       // (Yours who are standing in it, too.)
-      for (const u of sim.units.slice()) if (u.team === 0 && u.state !== 'dead' && Math.hypot(u.x - bx, u.z - bz) < Math.min(r, f.wide)) damageUnit(sim, u, by.damage * 2 * part, false, a.c.element);
+      for (const u of sim.units.slice()) if (u.team === 0 && u.state !== 'dead' && Math.hypot(u.x - bx, u.z - bz) < Math.min(r, f.wide)) damageUnit(sim, u, by.damage * mightLeft(by) * 2 * part, false, a.c.element);
       if (!within(bx, bz, r) || !inIt()) return [];
       land(part);
       return [you];
@@ -4297,6 +4360,21 @@ function stepActs(sim: Sim, stats: BattleStats, dt: number) {
       const great = u.def.kind === 'boss' || !!u.rook;
       u.pester = Math.max(u.pester ?? 0, great ? Math.min(sec, SWARM_GREAT) : sec);
       return true;
+    },
+    infect(u, odds) {
+      if (!hostable(sim, u) || u.parasite) return false;
+      const took = sim.random() < odds;
+      if (took) infect((sim.feast ??= newFeast(sim.battle?.climb?.at)), u);
+      pop(sim, { x: u.x, y: u.y + 2.4 * u.def.scale, z: u.z, amount: 1, kind: 'word', element: took ? 'shadow' : 'arcane', word: took ? 'INFECTED' : 'DIDN’T TAKE' });
+      return took;
+    },
+    weather(id) {
+      // (Not indoors.)
+      const { arena } = sim;
+      if (arena.school || arena.tower || arena.cellar || arena.cells || arena.lodge) return;
+      sim.weather = calls(id, p.x, p.z);
+      // (Any snow that was lying goes, if it isn't to be snow.)
+      if (id !== 'snowstorm' && sim.snow) sim.snow.age = Math.max(sim.snow.age, SNOW_LIES + MELTS * 0.7);
     },
     mire(u, by, most, great) {
       if (u.state === 'dead') return 0;
@@ -6155,7 +6233,7 @@ function walk(sim: Sim, u: Unit, gx: number, gz: number, stopAt: number, pace: n
   const quick = u.roused ? 1.2 : 1;
   // (With no foe to mind, at the double: it's a long field.)
   const free = sim.battle && !u.target ? STRIDE : 1;
-  const v = u.def.speed * (u.slow > 0 || (u.tied ?? 0) > sim.time ? 0.5 : 1) * wet * pace * free * quick * dt;
+  const v = u.def.speed * (u.team === 1 && sim.weather?.id === 'snowstorm' ? 1 - WADE : 1) * (u.slow > 0 || (u.tied ?? 0) > sim.time ? 0.5 : 1) * wet * pace * free * quick * dt;
   let [fx, fz] = steer(sim.arena, u, hx, hz, radius);
   if (u.sidestep > 0) {
     // Stuck a moment ago: go round.
@@ -6291,7 +6369,7 @@ function strike(sim: Sim, u: Unit, t: Unit, td: number): number {
   t.brace = 0;
   if (caught) {
     t.guard = 0.45;
-    damageUnit(sim, t, u.damage * MELEE_PACE * (heavy ? 0.35 : 0.2), false, 'arrow');
+    damageUnit(sim, t, u.damage * mightLeft(u) * MELEE_PACE * (heavy ? 0.35 : 0.2), false, 'arrow');
     // (Sparks off the shield, and he's jarred by it: but he doesn't light up white as one cut does. That's for a hit.)
     if (t.state !== 'dead') t.flash = 0;
     moveBody(sim.arena, t, dx * (heavy ? 0.5 : 0.15), dz * (heavy ? 0.5 : 0.15), 0.45 * t.def.scale);
@@ -6299,7 +6377,7 @@ function strike(sim: Sim, u: Unit, t: Unit, td: number): number {
     u.chain = 0;
     return answer(sim, u, t, true);
   }
-  damageUnit(sim, t, u.damage * (u.roused ? 1.5 : 1) * MELEE_PACE * (heavy ? 1.5 : u.swing === 1 ? 0.8 : 1), false, 'arrow');
+  damageUnit(sim, t, u.damage * mightLeft(u) * (u.roused ? 1.5 : 1) * MELEE_PACE * (heavy ? 1.5 : u.swing === 1 ? 0.8 : 1), false, 'arrow');
   if (t.state === 'dead') {
     // (Cut down: a moment to crow about it, now and then.)
     u.chain = 0;
@@ -6658,8 +6736,10 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
   u.slow = Math.max(0, u.slow - dt);
   if (u.frozen) u.frozen = Math.max(0, u.frozen - dt);
   if (u.kept !== undefined && u.state !== 'dead') u.kept = undefined;
+  // (Nothing goes on burning in the rain.)
+  if (u.burn > 0 && raining(sim)) u.burn = Math.max(0, u.burn - 4 * dt);
   // (Wading soaks it.)
-  if (u.air === 0 && !u.perch && ((sim.nav && sim.arena.heightAt(u.x, u.z) < -0.3) || inFlood(sim, u) > SOAKS)) u.wet = WET_TIME;
+  if (u.air === 0 && !u.perch && ((sim.nav && sim.arena.heightAt(u.x, u.z) < -0.3) || inFlood(sim, u) > SOAKS || raining(sim))) u.wet = WET_TIME;
   else if (u.wet) u.wet = Math.max(0, u.wet - dt);
   if (u.roused) u.roused = Math.max(0, u.roused - dt);
   if (u.pester) u.pester = u.state === 'dead' ? 0 : Math.max(0, u.pester - dt);
@@ -7493,9 +7573,11 @@ function stepProjectiles(sim: Sim, stats: BattleStats, dt: number) {
     else {
       if (m.element !== 'arrow' && !m.spell) effect(sim, 'burst', m.element, m.x, m.y, m.z, 0.9, 0.25);
       const by = hit === 'player' ? sim.units.find((u) => u.uid === m.owner) : undefined;
-      if (hit === 'player') damagePlayer(sim, asHarm(sim, m.damage, by), stats, { x: m.x - m.vx, z: m.z - m.vz }, by);
+      if (hit === 'player') damagePlayer(sim, asHarm(sim, m.damage, by) * inWeather(sim.weather?.id, m.element), stats, { x: m.x - m.vx, z: m.z - m.vz }, by);
       else if (hit !== 'world') {
-        damageUnit(sim, hit, m.damage, m.fromPlayer, m.element);
+        // (And there's only so much left in some of those who shoot: see parasite.ts.)
+        const spent = !m.fromPlayer && sim.feast?.on.find((u) => u.uid === m.owner);
+        damageUnit(sim, hit, m.damage * (spent ? mightLeft(spent) : 1), m.fromPlayer, m.element);
         // A bolt of yours shoves whoever it hits back half a step.
         const v = Math.hypot(m.vx, m.vz);
         if (m.fromPlayer && v > 1 && hit.def.kind !== 'boss' && !duelling(sim, hit)) moveBody(sim.arena, hit, (m.vx / v) * 0.4, (m.vz / v) * 0.4, 0.45 * hit.def.scale);
@@ -7811,10 +7893,12 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
   if (sim.battle?.climb) stats = boosted(sim.battle.climb, stats);
   if (sim.pet) stats = lent(sim, stats);
   stats = tuned(sim, stats);
+  if (sim.feast) stats = fed(sim.feast, stats);
   sim.worn = stats;
   flushPops(sim, dt);
   if (sim.cut) return stepCut(sim, input, stats, dt);
   if (sim.due) return dropDown(sim, input, stats, loadout, dt);
+  if (sim.weather) brew(sim, sim.weather, dt);
   if (sim.snow && !melt(sim.snow, dt)) sim.snow = undefined;
   if (sim.flood && !drain(sim.flood, dt)) sim.flood = undefined;
   // The courier's papers: nothing moves till you've read them.
@@ -7874,6 +7958,7 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
     at?.m.step?.(at.k, at.kit, dt);
   }
   stepActs(sim, stats, dt);
+  if (sim.feast && !over) feast(sim, sim.feast, stats, dt);
   if (sim.ties?.length) stepTies(sim.ties, dt, sim.time, (u) => u.def.kind === 'boss' || !!duelling(sim, u), (u, dx, dz) => moveBody(sim.arena, u, dx, dz, 0.45 * u.def.scale));
   // While you hang in the air on the way in, the fight below all but stops.
   dt *= fightPace(sim);
@@ -8125,7 +8210,7 @@ function beginCut(sim: Sim, id: string, def: CutDef, element: Element, color: st
     ay: sim.arena.heightAt(ax, az),
     az,
     dist: Math.hypot(ax - p.x, az - p.z),
-    victims: caught.map((u) => ({ u, full: full * worthOn(sim, u, element), fits: worthOn(sim, u, element), dealt: 0, hx: u.x, hy: u.y, hz: u.z, big: u.def.kind === 'boss', held: false, x: u.x, y: u.y, z: u.z, spin: 0, flat: false, scale: 1, iced: false })),
+    victims: caught.map((u) => ({ u, full: full * worthOn(sim, u, element, id), fits: worthOn(sim, u, element, id), dealt: 0, hx: u.x, hy: u.y, hz: u.z, big: u.def.kind === 'boss', held: false, x: u.x, y: u.y, z: u.z, spin: 0, flat: false, scale: 1, iced: false })),
     shot: emptyShot(),
     props: emptyProps(),
     lift: 0,
@@ -8166,7 +8251,7 @@ function levelCover(sim: Sim, x: number, z: number, R: number, full: number, ele
 /** What a move's worth against nobody in particular. */
 function worthOf(sim: Sim, c: Cut, def: CutDef, stats: BattleStats): number {
   const v = c.victims[0];
-  return v ? v.full / (v.fits ?? worthOn(sim, v.u, c.element)) / (lord(v.u) ? (c.grudge ?? 1) : 1) : stats.power * (c.spell ? (SPELLS[c.id as SpellId]?.potency ?? def.worth) : def.worth);
+  return v ? v.full / (v.fits ?? worthOn(sim, v.u, c.element, c.id)) / (lord(v.u) ? (c.grudge ?? 1) : 1) : stats.power * (c.spell ? (SPELLS[c.id as SpellId]?.potency ?? def.worth) : def.worth);
 }
 
 /** A move's blast going through everyone in its reach that it wasn't holding (those who stood further off when it
@@ -8293,7 +8378,7 @@ function askAfter(sim: Sim, c: Cut, input: Input) {
   const def = cutDef(of.cut)!;
   Object.assign(c, { id: of.cut, name: def.name, key: sim.nextId++, t: 0, prev: 0, dur: def.dur, mem: [], duet: null, voice: undefined, blast: undefined, pace: undefined, lasts: undefined, note: undefined });
   // (What's made the first of them worth more makes them both.)
-  for (const v of c.victims) v.full += d.pow * (c.swell ?? 1) * worthOn(sim, v.u, c.element);
+  for (const v of c.victims) v.full += d.pow * (c.swell ?? 1) * worthOn(sim, v.u, c.element, c.id);
   if (sim.battle) feed(sim.battle, `${def.name}!`);
 }
 

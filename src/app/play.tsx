@@ -332,7 +332,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   // Gear changed (in a shop or the wardrobe): the hero is rebuilt in place, the world carries on.
   useEffect(() => runtime.setLook(look), [runtime, look]);
   const spellIcons = hud.spells.map((id) => (id ? SPELL_ICON(id) : null));
-  const tags = hud.spells.map((id) => (id ? tagOf(id, hud.power, OUTFITS[outfit].element, hud.lock ? hud.lock.element : hud.facing?.element) : null));
+  const tags = hud.spells.map((id) => (id ? tagOf(id, hud.power, OUTFITS[outfit].element, hud.lock ? hud.lock.element : hud.facing?.element, hud.weather?.id) : null));
   const peekIcons = hud.peek.map((id) => (id ? SPELL_ICON(id) : null));
 
   const [padHelp, setPadHelp] = useState(false);

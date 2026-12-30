@@ -182,6 +182,8 @@ const GAIN: Record<SfxId, number> = {
   blast_light: 0.6,
   rumble: 0.45,
   swarm: 0.32,
+  burrow: 0.6,
+  rain: 0.4,
   charge: 0.45,
   portal_open: 0.8,
   dive: 0.45,

@@ -1,7 +1,8 @@
 /* How rare a spell is, and what it does, in as few words as will fit by a thumb: for the names that come up by the spell
    buttons, the card you get for holding one, and the lists. (No React here.) */
-import { SPELLS } from './content';
+import { SKIES, SPELLS } from './content';
 import { fit, type Fit, inForm } from './affinity';
+import { inWeather, isWeather, type WeatherId } from './weather';
 import type { Element, SpellDef, SpellId } from './types';
 
 export interface Rarity {
@@ -35,6 +36,8 @@ export function amountOf(s: SpellDef, power: number): { amount: string; of: stri
   if (s.slips) return { amount: 'Dodges', of: `everything, for ${s.slips} seconds` };
   if (s.gathers) return s.gathers.of.length > 1 ? { amount: 'All of it', of: 'gold, health, mana and scrolls' } : { amount: { gold: 'Gold', health: 'Health', mana: 'Mana', scroll: 'Scrolls' }[s.gathers.of[0]], of: 'off the ground, to you' };
   if (s.id === 'locustswarm') return { amount: 'Distracts', of: 'no damage' };
+  if (isWeather(s.id)) return SKIES[s.id];
+  if (s.id === 'parasite') return { amount: '+1 a second', of: 'Attack and Defense, out of theirs' };
   if (s.id === 'scalesoftruth') return { amount: `${n(a)}+`, of: 'damage' };
   if (s.id === 'grudgestar') return { amount: `${n(a)}+`, of: 'damage, more the more it takes' };
   if (s.id === 'rampart') return { amount: n(a * 0.8 * 7), of: 'blocked, by seven stones' };
@@ -53,6 +56,8 @@ export function reachOf(s: SpellDef): string {
   if (s.kind === 'volley') return 'A spread of missiles';
   if (s.kind === 'ward') return 'Guards you';
   if (s.kind === 'heal') return s.radius ? `You and friends within ${s.radius} m` : 'You';
+  if (isWeather(s.id)) return 'The whole field';
+  if (s.id === 'parasite') return 'One foe, then it spreads';
   if (s.kind === 'raise') return '';
   if (!s.radius) return 'Where you’re aiming';
   return `${s.kind === 'nova' ? 'All round you' : 'Everyone'} within ${s.radius} m`;
@@ -74,11 +79,11 @@ export interface SpellTag {
 const harms = (s: SpellDef) => s.kind !== 'heal' && s.kind !== 'ward' && s.kind !== 'raise' && s.kind !== 'gather' && s.kind !== 'wings' && s.kind !== 'shade' && s.kind !== 'slip' && s.id !== 'locustswarm';
 /** What the form you're in makes of it: a share of what it'd be otherwise. */
 export const inFormOf = (s: SpellDef, form?: Element) => (harms(s) ? inForm(s.element, form) : 1);
-/** (`form`, `foe`: what the form you're in is made of, and whoever you're facing.) */
-export function tagOf(id: SpellId, power: number, form?: Element, foe?: Element): SpellTag {
+/** (`form`, `foe`: what the form you're in is made of, and whoever you're facing; `sky`: the weather.) */
+export function tagOf(id: SpellId, power: number, form?: Element, foe?: Element, sky?: WeatherId): SpellTag {
   const s = SPELLS[id];
   const cost = s.blood ? `${Math.round(s.blood * 100)}% health` : `${s.mana} mana`;
-  return { id, name: s.name, rarity: rarityOf(s), ...amountOf(s, power * inFormOf(s, form)), fit: harms(s) ? fit(s.element, foe) : 0, reach: reachOf(s), cost: `${cost} · ${s.cooldown}s` };
+  return { id, name: s.name, rarity: rarityOf(s), ...amountOf(s, power * inFormOf(s, form) * (harms(s) ? inWeather(sky, s.element, id) : 1)), fit: harms(s) ? fit(s.element, foe) : 0, reach: reachOf(s), cost: `${cost} · ${s.cooldown}s` };
 }
 
 /** The orders a list of them can go in. (By damage: what's no blow at all goes last.) */

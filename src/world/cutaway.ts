@@ -14,6 +14,7 @@ import type { Duet } from './duets';
 import type { Gather } from './gather';
 import type { Fate } from './subjugate';
 import type { Element, GatherDef } from '../engine/types';
+import type { WeatherId } from '../engine/weather';
 import type { Card } from './fxkit';
 import type { Emit } from './vfx';
 import type { Obstacle } from './arena';
@@ -412,6 +413,9 @@ export type PropKind =
   // (props18.ts.) `h` locusts, each `ny` long, `r` round (x,y,z); on their way there from (tx,ty,tz) by `k` (0..1), and
   // off and away by `m` (0..1). `nx`: which cloud of them it is.
   | 'locusts'
+  // (parasiteview.ts.) Something with too many teeth, `r` long, on its way to (tx,ty,tz); curled up by `k` (0..1), and
+  // squirming by `m` (0..1).
+  | 'parasite'
   // (props26.ts.) Black lightning from (x,y,z) to (tx,ty,tz), its edges lit by `color`: `r` how far it strays to either side,
   // `h` how thick it is (of that), `k` how much of it has come (0..1). `m`: any number, to tell one from the next;
   // `nx` 1: it's going along the ground, and only strays up from it.
@@ -815,6 +819,10 @@ export interface ActKit extends CutKit {
   stun(u: Unit, sec: number): void;
   /** Locusts on them, for this long (the great, not so long): they fight nobody, and swat. Says whether they mind. */
   pester(u: Unit, sec: number): boolean;
+  /** A parasite at them, with this chance of getting in (0..1): says whether it did. */
+  infect(u: Unit, odds: number): boolean;
+  /** Weather, from where you're standing out over the whole field (see engine/weather.ts). */
+  weather(id: WeatherId): void;
   /** Down into the ground by `by` more (as a share of how tall they are; less than 0: let go of altogether), to `most` at the
    *  deepest, the great only to `great`; and slowed. They're held there a moment, then get out by themselves. Says how deep
    *  they are (0: it can't take them). */
