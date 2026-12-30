@@ -125,7 +125,8 @@ export function HubHud({ state, dispatch, hud, onTalk, onWardrobe, onGuide, scho
     <Frame>
       <View pointerEvents="box-none" style={styles.top}>
         <View pointerEvents="box-none">
-        <View pointerEvents="none" style={styles.you}>
+        {/* (That's you, so it's the page about you that it opens.) */}
+        <Pressable onPress={onWardrobe} style={styles.you} accessibilityRole="button" accessibilityLabel={`About you: ${hero.name}, level ${hero.level}`}>
           <View style={styles.youFace}>
             <Face hero={hero} size={58} />
           </View>
@@ -141,7 +142,7 @@ export function HubHud({ state, dispatch, hud, onTalk, onWardrobe, onGuide, scho
             </View>
             <Bar of="xp" value={topLevel(hero) ? 1 : hero.xp} max={topLevel(hero) ? 1 : xpToNext(hero.level)} height={14} label={`${called ? `${RANKS[rank].name} · ` : ''}${topLevel(hero) ? 'highest level' : `${num(hero.xp)} / ${num(xpToNext(hero.level))}${called ? '' : ` to level ${hero.level + 1}`}`}`} />
           </Plate>
-        </View>
+        </Pressable>
         <Tracker hero={hero} dispatch={dispatch} pet={pet?.pet && !away ? { kind: pet.pet, name: pet.name, says: lodge === 'pets' ? `Say hello to ${pet.name}` : `Pet or feed ${pet.name}`, onPress: onTalk } : null} />
         </View>
         <View pointerEvents="none" style={styles.place}>

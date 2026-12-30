@@ -5,7 +5,7 @@
 import React, { memo, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Image, type ImageSourcePropType, type ImageStyle, Platform, type StyleProp, StyleSheet, Text, type TextStyle, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { wholeSize } from './whole';
+import { lineSize, wholeSize } from './whole';
 import { usePadKind } from '../pad/usePad';
 import { Icon } from './Icon';
 import { PadMark } from './PadMark';
@@ -386,6 +386,16 @@ export function Name({ children, size, lines, style }: { children: string; size:
     <Text onLayout={(e) => setWidth(Math.round(e.nativeEvent.layout.width))} style={[style, { fontSize: at, lineHeight: Math.round(at * 1.22) }]} numberOfLines={lines}>
       {children}
     </Text>
+  );
+}
+
+/** A few words or a number on one line, as big as there's room for and never cut short. (Not `adjustsFontSizeToFit`: a browser hasn't got it.) */
+export function Fit({ children, size, style }: { children: string; size: number; style?: StyleProp<TextStyle> }) {
+  const [width, setWidth] = useState(0);
+  return (
+    <View onLayout={(e) => setWidth(Math.floor(e.nativeEvent.layout.width))}>
+      <Text style={[style, { fontSize: lineSize(children, size, width) }]} numberOfLines={1}>{children}</Text>
+    </View>
   );
 }
 

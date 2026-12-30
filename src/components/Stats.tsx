@@ -33,7 +33,7 @@ export const STATS: Stat[] = [
   { id: 'manaRegen', label: 'Mana back', of: (s) => s.manaRegen, show: (n) => `${n.toFixed(1)}/s`, means: 'The mana you get back every second.' },
   { id: 'power', label: 'Attack', of: (s) => s.power, show: whole, means: 'How hard your magic hits. Every spell and every weapon goes by it.' },
   { id: 'hit', label: 'Weapon hit', of: (s) => s.hit, show: whole, means: 'What a plain hit with your weapon goes by. Quick weapons hit softer.' },
-  { id: 'pace', label: 'Attacks', of: (s) => 1 / s.rate, show: (n) => `${n.toFixed(1)}/s`, means: 'How many times your weapon attacks in a second.' },
+  { id: 'pace', label: 'Attack speed', of: (s) => 1 / s.rate, show: (n) => `${n.toFixed(1)}/s`, means: 'How many times your weapon attacks in a second.' },
   { id: 'defense', label: 'Defense', of: (s) => s.defense, show: whole, means: 'The more you have, the less a hit hurts.' },
   { id: 'speed', label: 'Speed', of: (s) => s.speed, show: (n) => n.toFixed(1), means: 'How fast you run, in meters a second.' },
   { id: 'dashes', label: 'Dashes', of: (s) => s.dashes, show: whole, means: 'How many times you can dash in a row.', own: true },

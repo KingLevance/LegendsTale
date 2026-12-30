@@ -6,3 +6,9 @@ export function wholeSize(name: string, size: number, width: number): number {
   const longest = Math.max(1, ...name.split(/[\s-]+/).map((w) => w.length));
   return width > 0 ? Math.min(size, Math.max(10, Math.floor((width / (longest * LETTER)) * 4) / 4)) : size;
 }
+
+/** ...and for all of it to fit on one line of `width`. (By what's in it: a figure's twice as broad as a comma.) */
+export function lineSize(text: string, size: number, width: number): number {
+  const wide = [...text].reduce((n, c) => n + (/[.,'’ :]/.test(c) ? 0.34 : /[0-9A-Z%+−]/.test(c) ? 0.66 : 0.58), 0);
+  return width > 0 ? Math.min(size, Math.max(9, Math.floor((width / wide) * 4) / 4)) : size;
+}

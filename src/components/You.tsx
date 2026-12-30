@@ -12,7 +12,7 @@ import { goesBy, isForged, titled } from '../engine/stairgifts';
 import type { Element, Hero } from '../engine/types';
 import { Icon } from '../ui/Icon';
 import { formArt, weaponArt } from '../ui/icons';
-import { Art, Bar, Button, page } from '../ui/kit';
+import { Art, Bar, Button, Fit, page } from '../ui/kit';
 import { Press, Scroll } from '../ui/Press';
 import { fonts, paper, radius, type } from '../ui/theme';
 import { cutDef } from '../world/cutaway';
@@ -26,18 +26,17 @@ import { Breakdown, STAT, written } from './Stats';
 const num = (n: number) => n.toLocaleString('en-US');
 /** The big ones, three to a row, with gold for the last of them. */
 const BIG: [StatId, string][] = [['maxHp', 'heart'], ['maxMana', 'drop'], ['power', 'heavy'], ['defense', 'ward'], ['pace', 'lightningstep']];
-/** As short as they'll go, in the little there is over the number. */
-const SHORT: Partial<Record<StatId, string>> = { power: 'ATK', defense: 'DEF', pace: 'ATK speed' };
 /** ...and the smaller ones: fighting, casting, and getting about. (Resonance isn't one of the numbers, but it's told of among them.) */
 const REST: (StatId | 'resonance')[] = ['hit', 'resonance', 'surge', 'manaRegen', 'thrift', 'ease', 'speed', 'dashes', 'dashBack', 'guard', 'leech', 'thorns'];
 
-function Big({ icon, label, short = label, value, on, roomy, onPress }: { short?: string; roomy?: boolean; icon: string; label: string; value: string; on?: boolean; onPress?: () => void }) {
+function Big({ icon, label, value, on, roomy, onPress }: { roomy?: boolean; icon: string; label: string; value: string; on?: boolean; onPress?: () => void }) {
   const inside = (
     <>
-      {icon === 'heart' || icon === 'coin' ? <Art of={icon} w={roomy ? 28 : 24} /> : <Icon name={icon} size={roomy ? 28 : 25} />}
+      {/* (On the corner, as an element is on a weapon's card: it leaves the rest for what's to be read.) */}
+      <View pointerEvents="none" style={styles.pin}>{icon === 'heart' || icon === 'coin' ? <Art of={icon} w={21} /> : <Icon name={icon} size={22} />}</View>
       <View style={{ flex: 1 }}>
-        <Text style={[styles.bigName, roomy && { fontSize: short.length > 7 ? 11.5 : 13, lineHeight: 16 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{short}</Text>
-        <Text style={[styles.bigValue, roomy && { fontSize: value.length > 6 ? 14.5 : 20.5, lineHeight: 25 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{value}</Text>
+        <Fit size={roomy ? 13 : 11.5} style={[styles.bigName, roomy && { lineHeight: 16 }]}>{label}</Fit>
+        <Fit size={roomy ? 20.5 : 18} style={[styles.bigValue, roomy && { lineHeight: 25 }]}>{value}</Fit>
       </View>
     </>
   );
@@ -59,7 +58,7 @@ export function YouPage({ hero, stats, small, big: roomy, onShow, onWheel }: { h
   const next = nextRank(hero);
   const some = REST.filter((id) => id === 'resonance' || !STAT[id].some || STAT[id].of(stats));
   const ask = (id: StatId | 'resonance') => () => setAbout(about === id ? null : id);
-  const big = (id: StatId, icon: string) => <Big key={id} roomy={!!roomy} icon={icon} label={STAT[id].label} short={SHORT[id]} value={written(STAT[id], STAT[id].of(stats))} on={about === id} onPress={ask(id)} />;
+  const big = (id: StatId, icon: string) => <Big key={id} roomy={!!roomy} icon={icon} label={STAT[id].label} value={written(STAT[id], STAT[id].of(stats))} on={about === id} onPress={ask(id)} />;
   const why = (
     <View style={styles.why}>
       <Text style={[styles.note, { flex: 1 }]} accessibilityLiveRegion="polite">{element ? elementNote(element, stats.form) : stats.form ? `This is what your ${stats.form} form does to each kind of magic. Filled is good for you, and outlined is bad.` : formNote()}</Text>
@@ -101,9 +100,9 @@ export function YouPage({ hero, stats, small, big: roomy, onShow, onWheel }: { h
           const [label, value] = id === 'resonance' ? ['Resonance', stats.resonance ? RESONANCE_NAME[stats.resonance].slice(10) : 'None'] : [STAT[id].label, written(STAT[id], STAT[id].of(stats))];
           return (
             <React.Fragment key={id}>
-            <Press onPress={ask(id)} hitSlop={3} style={[styles.line, roomy === 2 && { flexBasis: '45%' }, about === id && styles.boxOn]} accessibilityRole="button" accessibilityLabel={`${label}: ${value}`} accessibilityState={{ expanded: about === id }}>
-              <Text style={styles.lineName}>{label}</Text>
-              <Text style={styles.lineValue}>{value}</Text>
+            <Press onPress={ask(id)} hitSlop={3} style={[styles.line, roomy === 2 && { flexBasis: '45%', paddingHorizontal: 6, gap: 3 }, about === id && styles.boxOn]} accessibilityRole="button" accessibilityLabel={`${label}: ${value}`} accessibilityState={{ expanded: about === id }}>
+              <Text style={[styles.lineName, roomy === 2 && { fontSize: 12, flexShrink: 1 }]}>{label}</Text>
+              <Text style={[styles.lineValue, roomy === 2 && { fontSize: 14 }]}>{value}</Text>
             </Press>
             {i === under && <View style={{ flexBasis: '100%' }}>{about === 'resonance' ? <Text style={styles.note}>{resonanceNote(hero)}</Text> : <Breakdown hero={hero} stats={stats} id={about as StatId} />}</View>}
             </React.Fragment>
@@ -142,9 +141,10 @@ const styles = StyleSheet.create({
   level: { ...type.title, fontSize: 19, lineHeight: 21, color: paper.head },
   rank: { ...type.name, fontSize: 14, color: paper.gold },
   xp: { ...type.small, color: paper.soft, fontSize: 12, lineHeight: 14 },
-  boxes: { flexDirection: 'row', gap: 6 },
-  box: { flex: 1, minHeight: 41, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(255,250,232,0.86)', borderWidth: 1.5, borderColor: paper.edge, borderRadius: radius.md, paddingHorizontal: 5, paddingVertical: 2 },
-  boxBig: { minHeight: 50, gap: 6, paddingHorizontal: 6 },
+  boxes: { flexDirection: 'row', gap: 9 },
+  box: { flex: 1, minHeight: 41, flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,250,232,0.86)', borderWidth: 1.5, borderColor: paper.edge, borderRadius: radius.md, paddingLeft: 17, paddingRight: 6, paddingVertical: 2 },
+  boxBig: { minHeight: 50, paddingLeft: 18 },
+  pin: { position: 'absolute', left: -7, top: -7 },
   halves: { flex: 1, flexDirection: 'row' },
   boxOn: { backgroundColor: paper.cardOn, borderColor: '#e08a00' },
   bigName: { fontFamily: fonts.heavy, fontSize: 11.5, lineHeight: 14, color: paper.soft },
