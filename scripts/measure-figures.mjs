@@ -91,6 +91,21 @@ export const FAULTS = {
   elbow: { most: 25, says: 'an elbow bent the wrong way (deg)' },
   wrist: { most: 85, says: 'a hand bent over on its wrist (deg)' },
   wrung: { most: 125, says: 'a hand turned round on its forearm, from thumb-up (deg)' },
+  kink: { most: 25, says: 'a forearm off to the side of its elbow (deg)' },
+  back: { most: 8, says: 'an elbow or a knee bent backward (deg)' },
+  folded: { most: 150, says: 'an elbow or a knee bent right up on itself (deg)' },
+  splay: { most: 12, says: 'a shin off to the side of its knee (deg)' },
+  spun: { most: 28, says: 'a shin turned round under its knee (deg)' },
+  toes: { most: 1, says: 'a foot bent past what an ankle does, up (35 deg) or down (55)' },
+  hip: { most: 1, says: 'a thigh past what a hip does (forward 125, back 40, out 50, in 30 deg)' },
+  trunk: { most: 1, says: 'the chest past what a spine does (bent 45, turned 50), or the head a neck (60)' },
+  stagger: { most: 0.2, says: 'one foot ahead of the other, stood at ease (legs)' },
+  uneven: { most: 12, says: 'one knee bent more than the other, stood at ease (deg)' },
+  toed: { most: 1, says: 'feet turned in (6) or out (26) or not alike (16), stood at ease (deg)' },
+  tilt: { most: 1, says: 'chest (9), hips (5) or head (9) off level, stood at ease (deg)' },
+  bentArm: { most: 50, says: 'the elbow of an empty arm, stood at ease (deg)' },
+  late: { most: 5, says: 'a leg still settling half a second after he stopped (deg)' },
+  pops: { most: 20, says: 'a joint turned in one frame, more than in the frame before or after (deg)' },
   snaps: { most: 34, says: 'a joint turned in one frame of sixty, outside a blow (deg)' },
   pokes: { most: 0.02, says: 'a leg through the clothes over it (legs)' },
   caped: { most: 0.02, says: 'the body through the cape at its back (legs)' },
@@ -112,6 +127,14 @@ class Gauge {
     this.body.traverse((o) => o.isSkinnedMesh && o.skeleton.bones.forEach((k, i) => (rest[k.name] ??= new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().extractRotation(new THREE.Matrix4().copy(o.skeleton.boneInverses[i]).invert())))));
     this.grip = ['l', 'r'].map((s) => rest[`hand${s}`].clone().invert().multiply(rest[`lowerarm${s}`]));
     this.fore = ['l', 'r'].map((s) => b[`wrist${s}`].position.clone().normalize());
+    // (And which way each foot points from its shin.)
+    this.folds = { leg: 1 };
+    this.toeOf = (s) => {
+      const f = v[8].set(0, 0, 1).applyQuaternion(b[`foot${s}`].getWorldQuaternion(q1).multiply(this.soleOf[s]));
+      return f.angleTo(v[9].set(0, 1, 0).applyQuaternion(b[`lowerleg${s}`].getWorldQuaternion(q1))) * DEG;
+    };
+    this.soleOf = Object.fromEntries(['l', 'r'].map((s) => [s, rest[`foot${s}`].clone().invert()]));
+    this.ankles = ['l', 'r'].map((s) => new THREE.Vector3(0, 0, 1).angleTo(new THREE.Vector3(0, 1, 0).applyQuaternion(rest[`lowerleg${s}`])) * DEG);
     ch.root.updateMatrixWorld(true);
     const s = ch.root.scale.y * this.body.scale.y;
     this.long = (b.lowerlegl.position.length() + b.footl.position.length()) * s;
@@ -140,6 +163,8 @@ class Gauge {
     this.held = [null, null];
     this.lasts = null;
     this.flew = -1;
+    this.trail = null;
+    this.lay = this.by1 = this.by2 = null;
   }
   frame(d, t, dt, end) {
     const { b, long, half } = this;
@@ -168,6 +193,31 @@ class Gauge {
       heights.push(down);
       if (!lies) this.note('sinks', -Math.min(ay + 0.004, by), t);
       feet.push(new THREE.Vector3().copy(B));
+      // The joints, by what each will do: a knee and an elbow fold one way, about the one hinge.
+      const local = (n, y = 1) => v[8].set(0, y, 0).applyQuaternion(b[n].quaternion);
+      const shin = local(`lowerleg${s}`);
+      // (Which way a knee folds, as the thigh has it: back, which is -z of it.)
+      const kneeFold = this.folds.leg;
+      this.note('splay', Math.asin(Math.min(1, Math.abs(shin.x))) * DEG, t, s);
+      const knee = Math.atan2(shin.z * kneeFold, shin.y) * DEG;
+      this.note('back', -knee, t, `knee ${s}`);
+      this.note('folded', knee, t, `knee ${s}`);
+      const kq = b[`lowerleg${s}`].quaternion;
+      let spun = Math.abs(2 * Math.atan2(kq.y, kq.w) * DEG);
+      if (spun > 180) spun = 360 - spun;
+      this.note('spun', spun, t, s);
+      const bend = this.toeOf(s) - this.ankles[i];
+      this.note('toes', bend > 0 ? bend / 35 : -bend / 55, t, `${s} ${bend.toFixed(0)}`);
+      const hq = b.hips.getWorldQuaternion(q1).invert();
+      const th = v[8].subVectors(K, H).normalize().applyQuaternion(hq);
+      const [fore, out] = [Math.atan2(th.z, -th.y) * DEG, Math.asin(Math.max(-1, Math.min(1, th.x * side))) * DEG];
+      if (Math.abs(out) < 60) this.note('hip', Math.max(fore / 125, -fore / 40, out / 50, -out / 30), t, `${s} fore ${fore.toFixed(0)} out ${out.toFixed(0)}`);
+      else this.note('hip', out / 50, t, s);
+      const lower = local(`lowerarm${s}`);
+      this.note('kink', Math.asin(Math.min(1, Math.abs(lower.z))) * DEG, t, s);
+      const el = Math.atan2(lower.x * side, lower.y) * DEG;
+      if (Math.abs(lower.z) < 0.8) this.note('back', -el, t, `elbow ${s}`);
+      this.note('folded', Math.abs(el), t, `elbow ${s}`);
       if (afoot && down < 0.02) {
         // The knee against the way the foot points.
         const lat = v[8].set(1, 0, 0).applyQuaternion(b[`foot${s}`].getWorldQuaternion(q1)).setY(0).normalize();
@@ -218,6 +268,44 @@ class Gauge {
       this.note('wide', Math.abs(v[0].subVectors(P('footl', 1), P('footr', 2)).dot(left)) / (2 * half), t);
       this.note('leans', v[0].subVectors(P('head', 1), P('hips', 2)).angleTo(UP) * DEG, t);
     }
+    // The trunk and the neck.
+    {
+      const [hq, cq, nq] = [b.hips, b.chest, b.head].map((o) => o.getWorldQuaternion(new THREE.Quaternion()));
+      const rel = hq.clone().invert().multiply(cq);
+      const bends = v[0].set(0, 1, 0).applyQuaternion(rel).angleTo(UP) * DEG;
+      let turns = Math.abs(2 * Math.atan2(rel.y, rel.w) * DEG);
+      if (turns > 180) turns = 360 - turns;
+      const neck = cq.clone().invert().multiply(nq);
+      this.note('trunk', Math.max(bends / 45, turns / 50, (2 * Math.acos(Math.min(1, Math.abs(neck.w))) * DEG) / 60), t, `bent ${bends.toFixed(0)} turned ${turns.toFixed(0)}`);
+      if (settled) {
+        const toLeft = (qq, axis) => Math.asin(Math.max(-1, Math.min(1, v[1].copy(axis).applyQuaternion(qq).y))) * DEG;
+        const X = v[2].set(1, 0, 0);
+        const Z = v[3].set(0, 0, 1);
+        const [cz, cx, hx, nx, nz] = [toLeft(cq, Z), toLeft(cq, X), toLeft(hq, X), toLeft(nq, X), toLeft(nq, Z)].map(Math.abs);
+        this.note('tilt', Math.max(cz / 9, cx / 4, hx / 5, nx / 9, nz / 16), t, `chest ${cz.toFixed(0)},${cx.toFixed(0)} hips ${hx.toFixed(0)} head ${nx.toFixed(0)},${nz.toFixed(0)}`);
+        const [A, B] = [P('footl', 4), P('footr', 5)];
+        this.note('stagger', Math.abs(v[6].subVectors(A, B).dot(ahead)) / long, t);
+        const flex = ['l', 'r'].map((s) => 180 - v[6].subVectors(P(`upperleg${s}`, 7), P(`lowerleg${s}`, 8)).angleTo(v[9].subVectors(P(`foot${s}`, 10), v[8])) * DEG);
+        this.note('uneven', Math.abs(flex[0] - flex[1]), t);
+        const toed = ['l', 'r'].map((s, i) => {
+          const f = v[6].set(1, 0, 0).applyQuaternion(b[`foot${s}`].getWorldQuaternion(q1));
+          return Math.atan2(-f.dot(ahead), f.dot(left)) * DEG * (i ? -1 : 1);
+        });
+        this.note('toed', Math.max(...toed.map((x) => Math.max(x / 26, -x / 6)), Math.abs(toed[0] - toed[1]) / 16), t, toed.map((x) => x.toFixed(0)).join());
+        if (d.ch.empty || !this.opts.weapon || this.opts.weapon === 'none') ['l', 'r'].forEach((s) => this.note('bentArm', 180 - v[6].subVectors(P(`upperarm${s}`, 7), P(`lowerarm${s}`, 8)).angleTo(v[9].subVectors(P(`wrist${s}`, 10), v[8])) * DEG, t, s));
+      }
+    }
+    // How soon he's done settling, once he's stopped: every leg joint against how it ends up.
+    if (this.way === 'stands') {
+      const v2 = Math.hypot(d.vx, d.vz);
+      if (v2 > 0.01 || !d.ground || Math.abs(d.shown - (this.faces ?? d.shown)) > 1e-3) this.trail = [];
+      this.faces = d.shown;
+      (this.trail ??= []).push([t, ['upperlegl', 'upperlegr', 'lowerlegl', 'lowerlegr', 'footl', 'footr'].map((n) => b[n].quaternion.clone())]);
+      if (t > end - 0.03 && this.trail.length > 45) {
+        const last = this.trail[this.trail.length - 1][1];
+        for (const [at, qs] of this.trail) if (at > this.trail[0][0] + 0.5) this.note('late', Math.max(...qs.map((x, i) => x.angleTo(last[i]) * DEG)), at);
+      }
+    }
     // Every joint, against where it was.
     const about = this.root.getWorldQuaternion(new THREE.Quaternion()).invert();
     // (An arm's or a leg's by the way it points: turned about its own length, it's as round as it was.)
@@ -228,7 +316,16 @@ class Gauge {
       now.forEach((r, i) => r && this.note('snaps', (across(TURNERS[i], r, this.last[i]) * DEG * (1 / 60)) / dt / (quick ? 2 : 1), t, TURNERS[i]));
     }
     this.last = now;
-    void q2;
+    // (And a jump: more in one frame than in either of those beside it.)
+    const rq = this.root.getWorldQuaternion(new THREE.Quaternion()).invert();
+    const set = TURNERS.map((n) => b[n]?.getWorldQuaternion(new THREE.Quaternion()).premultiply(rq));
+    if (this.lay) {
+      const by = set.map((x, i) => (x ? x.angleTo(this.lay[i]) * DEG : 0));
+      const [p1, p2] = [this.by1, this.by2];
+      if (p1 && p2 && t > 0.1) p1.forEach((x, i) => this.note('pops', x - Math.max(p2[i], by[i]), t - dt, TURNERS[i]));
+      [this.by2, this.by1] = [p1, by];
+    }
+    this.lay = set;
   }
   /** The skin of it. `parts`: what's leg and what's clothes, so many corners at a time. */
   skin(t) {
@@ -338,7 +435,7 @@ class Gauge {
       const l = at(S.edges[k], v[1]).distanceTo(at(S.edges[k + 1], v[2]));
       const over = l - S.rest[k / 2];
       if (over < 0.08 * this.long) continue;
-      const x = l / Math.max(S.rest[k / 2], 0.02 * this.long);
+      const x = l / Math.max(S.rest[k / 2], S.floor[k / 2] * this.long);
       if (x > worst) [worst, where] = [x, S.edges[k]];
     }
     if (worst) this.note('torn', worst, t, `${S.partOf(where)}: ${bones[si.getComponent(where, 0)].name}`);
@@ -455,21 +552,25 @@ function shapeOf(gauge, m) {
   // Every so many edges, over the whole of it.
   const edges = [];
   const long = [];
+  const floor = [];
   // (A skin's own numbers are in units of its own: how many of ours to one of them.)
   const scale = gauge.long / (jointAt('upperlegl').distanceTo(jointAt('lowerlegl')) + jointAt('lowerlegl').distanceTo(jointAt('footl')));
+  const loose = new Set(body.filter((k) => P(k).y < hipY + (chestY - hipY) * 0.2));
   const heads = new RegExp('^(head|hand[lr]|toes[lr])$');
   for (let k = 0; k + 2 < pos.count; k += 3)
     for (const [a, b] of [[k, k + 1], [k + 1, k + 2], [k + 2, k]]) {
       if (share(a, heads) > 0.95 && share(b, heads) > 0.95) continue;
       edges.push(a, b);
       long.push(P(a).distanceTo(P(b)) * scale);
+      // (Cloth has some give in it, and a stride is a stride: a short thread of a skirt's hem may be drawn out a good way.)
+      floor.push(loose.has(a) && loose.has(b) ? 0.09 : 0.03);
     }
   const used = new Set([...edges, ...cloth, ...legs.flatMap((l) => l.skin), ...back.flatMap((l) => l.skin)]);
   const partOf = (k) => {
     for (const p of g.userData.parts) if ((k -= p.count) < 0) return p.name;
     return '';
   };
-  return { legs, back, cloth, trunk, edges, rest: long, used: [...used], partOf };
+  return { legs, back, cloth, trunk, edges, rest: long, floor, used: [...used], partOf };
 }
 
 // ---------------------------------------------------------------------------------------------------------------

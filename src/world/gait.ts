@@ -6,7 +6,7 @@
    one that's reaching. As the arms are (see armswing.ts), it's worked out once for each build and written into clips: however
    many are going, there's nothing left to work out while the game runs. */
 import * as THREE from 'three';
-import { bendTo, LEG_BONES, type Lower, soleAt, SOLES } from './refit';
+import { bendTo, LEG_BONES, type Lower, soleAt, SOLES, strained } from './refit';
 
 export interface Gait {
   /** Seconds a stride (both feet), played as made. */
@@ -129,7 +129,15 @@ export function strideOf(g: Gait, to: Lower): THREE.KeyframeTrack[] {
     place.push(at.x, at.y, at.z);
     feet.forEach((f, side) => {
       across.set(1, 0, 0).applyAxisAngle(Y, f.way * g.out * 0.6);
-      bendTo(f.l, at, hips, f.to, across, f.sole, out);
+      for (let k = 0; ; k++) {
+        bendTo(f.l, at, hips, f.to, across, f.sole, out);
+        const far = strained(f.l, out[2]);
+        if (Math.abs(far) < 0.01 || k > 5) break;
+        // (No further than an ankle bends: in the air the foot goes with the shin, and on the ground the heel comes up over the ball.)
+        a.copy(f.l.ball).applyQuaternion(f.sole);
+        f.sole.premultiply(r.setFromAxisAngle(b.set(1, 0, 0).applyAxisAngle(Y, f.way * g.out), far));
+        if (f.down) f.to.add(a.sub(b.copy(f.l.ball).applyQuaternion(f.sole)));
+      }
       out.forEach((x, j) => put(1 + side * 3 + j, x));
       soles.push(f.to.y);
     });

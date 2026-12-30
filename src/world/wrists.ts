@@ -71,45 +71,70 @@ export function eased(hand: THREE.Quaternion): boolean {
   return true;
 }
 
-/** Both of a figure's hands, once everything else has had its say about them; and `undo`, before the clips next run. */
+const LEVEL = [0.09, 0.3];
+/** Both of a figure's arms, once everything else has had its say about them: every joint left where it is, and what lies between them
+    turned about its own length to what an arm is. The upper arm's rolled so that the elbow folds the way an elbow does (whatever
+    brought the hand to its place by the shortest way there was left it folding any way at all), and the hand put to what's in it. And
+    `undo`, before the clips next run. */
 export class Wrists {
-  private arms: { fore: THREE.Object3D; wrist: THREE.Object3D; hand: THREE.Object3D; slot: THREE.Object3D; left: boolean; was: [THREE.Quaternion, THREE.Quaternion]; on: boolean }[] = [];
+  private arms: { bones: THREE.Object3D[]; slot: THREE.Object3D; left: boolean; was: THREE.Quaternion[]; set: THREE.Quaternion }[] = [];
+  private on = false;
   private static r = new THREE.Quaternion();
   private static s = new THREE.Quaternion();
+  private static h = new THREE.Quaternion();
   private static fold = new THREE.Vector3();
   private static way = new THREE.Vector3();
   constructor(body: THREE.Object3D) {
     for (const s of ['r', 'l'] as const) {
-      const [fore, wrist, hand, slot] = [`lowerarm${s}`, `wrist${s}`, `hand${s}`, `handslot${s}`].map((n) => body.getObjectByName(n));
-      if (fore && wrist && hand && slot) this.arms.push({ fore, wrist, hand, slot, left: s === 'l', was: [new THREE.Quaternion(), new THREE.Quaternion()], on: false });
+      const [slot, ...bones] = ['handslot', 'upperarm', 'lowerarm', 'wrist', 'hand'].map((n) => body.getObjectByName(n + s));
+      if (slot && bones.every(Boolean)) this.arms.push({ bones: bones as THREE.Object3D[], slot, left: s === 'l', was: bones.map(() => new THREE.Quaternion()), set: new THREE.Quaternion() });
     }
   }
   undo() {
+    if (!this.on) return;
+    this.on = false;
     for (const a of this.arms) {
-      if (!a.on) continue;
-      a.on = false;
-      a.hand.quaternion.copy(a.was[0]);
-      a.slot.quaternion.copy(a.was[1]);
+      for (let i = 0; i < 4; i++) a.bones[i].quaternion.copy(a.was[i]);
+      a.slot.quaternion.copy(a.set);
     }
   }
-  /** `holding`: what's in their hands is out, and not put away. */
-  update(holding: boolean) {
-    const { r, s, fold, way } = Wrists;
+  /** `holding`: what's in their hands is out, and not put away. `follows`: somebody else will be working out where it all is. */
+  update(holding: boolean, follows = false) {
+    const { r, s, h, fold, way } = Wrists;
+    this.on = true;
     for (const a of this.arms) {
-      r.multiplyQuaternions(a.wrist.quaternion, a.hand.quaternion);
-      const full = holding && a.slot.children.length > 0;
+      const [upper, fore, wrist, hand] = a.bones;
+      for (let i = 0; i < 4; i++) a.was[i].copy(a.bones[i].quaternion);
+      a.set.copy(a.slot.quaternion);
+      // How the hand lies, as the upper arm has it, and the way the forearm goes.
+      h.multiplyQuaternions(fore.quaternion, wrist.quaternion).multiply(hand.quaternion);
+      way.set(0, 1, 0).applyQuaternion(fore.quaternion);
+      const out = Math.hypot(way.x, way.z);
+      const by = soft((out - LEVEL[0]) / (LEVEL[1] - LEVEL[0]));
+      if (by > 0) {
+        // (It's hinged on its own z: folded, the forearm comes round to the front of it, which is the x of a left arm.)
+        const off = Math.atan2(-way.z * (a.left ? 1 : -1), way.x * (a.left ? 1 : -1)) * by;
+        q.setFromAxisAngle(f, off);
+        upper.quaternion.multiply(q);
+        q.invert();
+        h.premultiply(q);
+        way.applyQuaternion(q);
+        // (And the forearm on the end of it, by the hinge and nothing else.)
+        r.setFromUnitVectors(f, way);
+        fore.quaternion.premultiply(q).slerp(r, by);
+        if (by < 1) fore.quaternion.premultiply(q.setFromUnitVectors(side.set(0, 1, 0).applyQuaternion(fore.quaternion), way));
+      }
+      r.copy(fore.quaternion).invert().multiply(h);
       s.multiplyQuaternions(r, a.slot.quaternion);
-      a.was[0].copy(a.hand.quaternion);
-      a.was[1].copy(a.slot.quaternion);
-      if (full) {
-        fold.copy(a.fore.position).negate().applyQuaternion(q.copy(a.fore.quaternion).invert());
-        if (!clasp(r, way.set(0, 1, 0).applyQuaternion(s), fold, a.left)) continue;
-      } else if (!eased(r)) continue;
-      a.on = true;
-      a.hand.quaternion.copy(a.wrist.quaternion).invert().multiply(r);
-      // (And what's in it lies as it lay.)
-      if (full) a.slot.quaternion.copy(r).invert().multiply(s);
-      a.hand.updateWorldMatrix(false, true);
+      if (holding && a.slot.children.length > 0) {
+        fold.copy(fore.position).negate().applyQuaternion(q.copy(fore.quaternion).invert());
+        // (And what's in it lies as it lay.)
+        if (clasp(r, way.set(0, 1, 0).applyQuaternion(s), fold, a.left)) a.slot.quaternion.copy(r).invert().multiply(s);
+      } else eased(r);
+      // (Half at the wrist and half at the root of the hand, that neither's wrung.)
+      wrist.quaternion.identity().slerp(r, 0.5);
+      hand.quaternion.copy(wrist.quaternion).invert().multiply(r);
+      if (!follows) upper.updateWorldMatrix(false, true);
     }
   }
 }

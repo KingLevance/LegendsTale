@@ -348,7 +348,7 @@ function prepare(name: ModelName, hero = false, worn: Worn | null = null): Prepa
     // (What carries how high the clips have its feet: see `legLift`.)
     const soles = new THREE.Object3D();
     soles.name = SOLES;
-    if (made) Object.assign(soles.userData, { flat: made.legs[0].ankleAt.y, low: made.legs[0].ballAt.y, balls: made.legs.map((l) => l.ball) });
+    if (made) Object.assign(soles.userData, { flat: made.legs[0].ankleAt.y, low: made.legs[0].ballAt.y, balls: made.legs.map((l) => l.ball), square: made.legs.map((l) => l.ballAt.clone().sub(l.ankleAt).angleTo(l.down[1])) });
     scene.getObjectByName('hips')?.parent?.add(soles);
     out = { scene, ...(plain ?? clipsFor(scene, made, moved, big)) };
   } catch (e) {
@@ -1699,10 +1699,10 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       const feet = plants && !ch.far && !ch.gait ? ((planted.dt = dt), (planted.mood = { going: going && !cutting, runs: quick, quick: !!cutting || broken > 0 || lower.busy > 0, off: !!ch.dash || fly || afloat || (!!ch.motion && !ch.motion.ground) || base === 'Jump_Idle' || (lower.held && LAID_OUT.test(lower.curName)) }), planted) : null;
       if (!feet) planted.it.forget();
       if (under || feet) (poser ??= new Poser(root, body)).apply(under ?? JOG, !!cloak && !gun && dt > 0 && (!ch.far || (idleFrames + 1) % 3 === 0), ch.stance || cutting ? undefined : loose.flung, feet);
-      if (!ch.far) wrists.update(!ch.empty);
       skirts?.();
       // (On the shoulder: wherever all that has put it.)
       gun?.update(dt, free && !ch.empty);
+      if (!ch.far) wrists.update(!ch.empty, !!cloak);
       if (cloak) {
         owed += dt;
         if (!ch.far || ++idleFrames % 3 === 0 || !owed) {

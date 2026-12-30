@@ -26,7 +26,7 @@ const qp = new THREE.Quaternion();
 const TA = new THREE.Vector3();
 const TU = new THREE.Vector3();
 const TF = new THREE.Vector3();
-const [G1, G2, G3, G4, G5, G6, S0, ELBOW] = [0, 1, 2, 3, 4, 5, 6, 7].map(() => new THREE.Vector3());
+const [G1, G2, G3, G4, G5, G6, S0, ELBOW, WAY] = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(() => new THREE.Vector3());
 /** A turn's own four numbers. (Asked for by the front door each is a call, and so's each one put back, and then another to tell
     anybody who's listening; and nobody's listening to these. The two sums done with them here are done hundreds of times a
     frame, on a phone that runs all this a step at a time.) */
@@ -148,6 +148,27 @@ function aim(bone: Joint, from: THREE.Vector3, was: THREE.Vector3, want: THREE.V
   turn(bone, q.setFromUnitVectors(c, d));
 }
 
+/** Which way an elbow points, with the hand off along `way` from its shoulder (into `out`; `trunk`: how the chest lies). Hanging, it's
+    back, and a little out; and it goes round with the arm from there: held out in front it's under it, out to the side behind it, and
+    put back behind him it's up. (Told a fixed way for every reach, there was always some reach that was straight along it, and there the
+    elbow swung from one side of the arm to the other in a frame.) */
+export function elbowTo(way: THREE.Vector3, side: number, trunk: THREE.Quaternion, out: THREE.Vector3) {
+  const to = S1.copy(way).applyQuaternion(TRUNK.copy(trunk).invert());
+  to.x *= side;
+  out.copy(HUNG).applyQuaternion(ROUND.setFromUnitVectors(DOWN, to));
+  // (Right up over his head, there's no telling by that: it's out.)
+  const over = Math.min(1, Math.max(0, (to.y - 0.55) / 0.4));
+  if (over > 0) out.lerp(OVER, over * over * (3 - 2 * over));
+  out.x *= side;
+  return out.applyQuaternion(trunk);
+}
+const S1 = new THREE.Vector3();
+const DOWN = new THREE.Vector3(0, -1, 0);
+const HUNG = new THREE.Vector3(0.42, 0, -0.9);
+const OVER = new THREE.Vector3(0.9, 0, 0.45);
+const TRUNK = new THREE.Quaternion();
+const ROUND = new THREE.Quaternion();
+
 interface Limb {
   top: Joint;
   mid: Joint;
@@ -172,6 +193,8 @@ const EASED = 0.12;
 export const sits = (drop: number, near: number) => (drop <= 0 || drop >= EASED || near >= STOCKY ? drop : drop * (drop / EASED) ** (1.5 * Math.min(1, (1 - near / STOCKY) * 2.4)));
 
 const NONE = new THREE.Quaternion();
+/** How far up toward the shin a foot goes (radians, from how it is stood). */
+const BENDS = 0.56;
 const HANG: Three = [0, 0, 0];
 const lies3 = new THREE.Matrix4();
 /** How long a foot is from the ankle to the ball of it (leg's lengths): what a raised heel lifts the ankle by. */
@@ -198,9 +221,13 @@ export class Poser {
   private low = 0;
   /** The ball of each foot, from its ankle, as the foot has it; and how high that is, stood flat. */
   private balls: THREE.Vector3[] = [];
+  /** How square each foot is to its shin, at rest (radians between the shin's way down and the foot's way on). */
+  private square: number[] = [];
   private fist = new THREE.Quaternion();
   private setIn = new THREE.Quaternion();
   private stick = new THREE.Vector3();
+  /** How a leg lay, before he'd his feet to think of. */
+  private was = [new THREE.Quaternion(), new THREE.Quaternion()];
   private wants: Want[] = [0, 1].map(() => ({ x: 0, z: 0, yaw: 0, down: false }));
 
   constructor(
@@ -237,6 +264,7 @@ export class Poser {
     this.flat = soles?.flat;
     this.low = soles?.low ?? 0;
     this.balls = this.legs.map((l) => (soles?.balls as THREE.Vector3[] | undefined)?.[l.side > 0 ? 0 : 1] ?? new THREE.Vector3());
+    this.square = this.legs.map((l) => (soles?.square as number[] | undefined)?.[l.side > 0 ? 0 : 1] ?? Math.PI / 2);
   }
 
   /** Back as the clips left it. */
@@ -359,30 +387,20 @@ export class Poser {
       if (tucked > 0) g.lerp(e.copy(a).addScaledVector(TA, w[0] * arm).addScaledVector(TU, w[1] * arm).addScaledVector(TF, w[2] * arm), tucked);
       if (swing > 0) g.lerp(at(l.end, e), swing);
       const pump = Math.min(1, s.pump);
-      const behind = s.walk > 0 ? Math.min(1, Math.max(0, -w[2] * 1.6)) * (1 - swing) * (1 - pump) * (1 - tucked) : 0;
-      if (behind > 0) {
-        // (Out behind on the run. Down to the side first and back from there, so the shoulder always rolls the same way
-        // round, wherever the stride has the arm; and the elbow, back there, points up.)
-        const to = G6.copy(g);
-        g.copy(at(l.top, a)).addScaledVector(L, 0.3 * l.side * arm).addScaledVector(U, -0.9 * arm).addScaledVector(F, -0.1 * arm);
-        this.bend(l, g, h.copy(F).multiplyScalar(-1).addScaledVector(L, 0.4 * l.side));
-        g.copy(to);
-        h.copy(F).multiplyScalar(-1).addScaledVector(L, 0.4 * l.side).lerp(d.copy(U).addScaledVector(L, 0.5 * l.side), behind);
-      } else {
-        // Down and out, as they hang; or out behind, going (and from one to the other as it gets going, not at a stroke).
-        h.copy(U).multiplyScalar(pump * 0.65 - 1).addScaledVector(L, (0.6 - 0.3 * pump) * l.side).addScaledVector(F, -0.3 - 0.7 * pump);
-        // (Behind the back it's out to the side: bent downward there, the forearm looks to have been put on the wrong way.)
-        if (tucked) h.lerp(d.copy(TA).multiplyScalar(l.side).addScaledVector(TU, -0.12).addScaledVector(TF, -0.25), tucked);
-        // (And the nearer it is to being let go of, the nearer to where it's going to be then. The hand did that and the
-        // elbow didn't: whoever put a hand out to talk had that arm bent, and straight again, all at once.)
-        const own = Math.min(1, Math.max(0, swing * 2 - 1)) * (1 - pump);
-        if (own > 0) {
-          const s0 = at(l.top, a);
-          e.subVectors(at(l.end, c), s0).normalize();
-          d.subVectors(at(l.mid, b), s0);
-          d.addScaledVector(e, -d.dot(e));
-          if (d.lengthSq() > 1e-10) h.normalize().lerp(d.normalize(), own * own * (3 - 2 * own));
-        }
+      // The way an elbow goes, for where the hand is; or out behind, pumping.
+      elbowTo(e.copy(g).sub(at(l.top, a)).normalize(), l.side, this.chest?.lies ?? this.hips.lies, h);
+      if (pump > 0) h.lerp(d.copy(U).multiplyScalar(-0.35).addScaledVector(L, 0.3 * l.side).addScaledVector(F, -1), pump);
+      // (Behind the back it's out to the side: bent downward there, the forearm looks to have been put on the wrong way.)
+      if (tucked) h.lerp(d.copy(TA).multiplyScalar(l.side).addScaledVector(TU, -0.12).addScaledVector(TF, -0.25), tucked);
+      // (And the nearer it is to being let go of, the nearer to where it's going to be then. The hand did that and the
+      // elbow didn't: whoever put a hand out to talk had that arm bent, and straight again, all at once.)
+      const own = Math.min(1, Math.max(0, swing * 2 - 1)) * (1 - pump);
+      if (own > 0) {
+        const s0 = at(l.top, a);
+        e.subVectors(at(l.end, c), s0).normalize();
+        d.subVectors(at(l.mid, b), s0);
+        d.addScaledVector(e, -d.dot(e));
+        if (d.lengthSq() > 1e-10) h.normalize().lerp(d.normalize(), own * own * (3 - 2 * own));
       }
       this.bend(l, g, h);
       if (l.side > 0 && s.both > 0.01 && this.haft.on) this.grasp(l, s.grip * arm, s.both * (1 - swing), arm, h);
@@ -505,8 +523,11 @@ export class Poser {
     it.update(dt, O.x, O.z, long, this.wants, U.y < 0.97 ? { ...mood, off: true } : mood);
     for (let i = 0; i < 2; i++) {
       const f = it.feet[i];
-      if (Math.abs(f.x) + Math.abs(f.z) < 0.002 * long && Math.abs(f.yaw) < 0.01 && f.lift < 1e-3 && f.roll < 0.01) continue;
       const l = this.legs[i];
+      // (And as he'd bend it himself even where the pose has it to a hair: one leg or the other of the two used to turn
+      // about its own length, in a frame, as a foot came to be where it was wanted.)
+      if (it.own <= 0) continue;
+      const [t0, m0] = [this.was[0].copy(l.top.lies), this.was[1].copy(l.mid.lies)];
       const sole = this.soles[i];
       sole.q.copy(l.end.lies).premultiply(q.setFromAxisAngle(U, f.yaw));
       const w = this.wants[i];
@@ -533,7 +554,22 @@ export class Poser {
       const way = a.subVectors(l.end.at, top).normalize();
       over.addScaledVector(way, -over.dot(way));
       h.copy(across).cross(U).multiplyScalar(0.1 * long).addScaledVector(F, 0.04 * long).add(over.applyAxisAngle(U, f.yaw * 0.5));
+      const knee = G6.copy(h);
       this.kneel(l, sole.to, h);
+      // (No further than an ankle bends: down over his toes with the foot flat, his heel comes up.)
+      for (let k = 0; k < 3; k++) {
+        const far = a.copy(this.balls[i]).applyQuaternion(sole.q).angleTo(b.set(0, 1, 0).applyQuaternion(l.mid.lies)) - this.square[i] - BENDS;
+        if (far < 0.02) break;
+        const by = Math.min(0.5, far);
+        if (w.down) tips(by);
+        else sole.q.premultiply(q.setFromAxisAngle(across, by));
+        this.kneel(l, sole.to, h.copy(knee));
+      }
+      if (it.own < 1) {
+        const k = it.own * it.own * (3 - 2 * it.own);
+        turn(l.mid, qp.copy(l.mid.lies).invert().premultiply(m0.slerp(l.mid.lies, k)));
+        turn(l.top, qp.copy(l.top.lies).invert().premultiply(t0.slerp(l.top.lies, k)));
+      }
       turn(l.end, qp.copy(l.end.lies).invert().premultiply(sole.q));
     }
   }
@@ -577,7 +613,22 @@ export class Poser {
     const out = Math.sqrt(Math.max(0, l1 * l1 - along * along));
     const elbow = p.copy(hint).addScaledVector(way, -hint.dot(way)).normalize().multiplyScalar(out).addScaledVector(way, along).add(s0);
     ELBOW.copy(elbow);
+    WAY.copy(way);
     aim(l.top, s0, m0, ELBOW);
     aim(l.mid, at(l.mid, a), at(l.end, b), to);
+    // (Swung there the shortest way, the arm's turned about its own length any way at all: so it's set round as an elbow would
+    // have it, folding away from where it points, and the hand left as it lay.)
+    const side = (l as { side?: number }).side ?? 1;
+    const upper = c.subVectors(l.mid.at, l.top.at).normalize();
+    p.copy(hint).addScaledVector(WAY, -hint.dot(WAY)).normalize();
+    const fold = d.copy(WAY).multiplyScalar(upper.dot(p)).addScaledVector(p, -upper.dot(WAY)).normalize().multiplyScalar(side);
+    const hinge = b.crossVectors(fold, upper);
+    const lay = qp.copy(l.end.lies);
+    const fore = a.subVectors(l.end.at, l.mid.at).normalize();
+    lies3.makeBasis(fold, upper, hinge);
+    turn(l.top, q.copy(l.top.lies).invert().premultiply(qw.setFromRotationMatrix(lies3)));
+    lies3.makeBasis(e.crossVectors(fore, hinge), fore, hinge);
+    turn(l.mid, q.copy(l.mid.lies).invert().premultiply(qw.setFromRotationMatrix(lies3)));
+    turn(l.end, q.copy(l.end.lies).invert().premultiply(lay));
   }
 }

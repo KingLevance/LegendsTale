@@ -74,9 +74,9 @@ class Foot {
     this.of = of;
     [this.sx, this.sz, this.sa] = [this.x, this.z, this.yaw];
   }
-  /** Whether it's a foot he could stand on while the other's moved. */
+  /** Whether it's a foot he could stand on while the other's moved: down, or all but. */
   get holds() {
-    return this.state === DOWN;
+    return this.state === DOWN || (this.state === STEP && this.t > 0.8 * this.of);
   }
   update(dt: number, long: number, w: Want, m: Mood, other: Foot) {
     this.roll *= Math.exp(-14 * dt);
@@ -100,7 +100,7 @@ class Foot {
       if (far < near && Math.abs(this.yaw) < faces) return;
       // (One at a time, unless there's no waiting for it.)
       if (!other.holds && far < near * 2.4 && Math.abs(this.yaw) < faces * 2) return;
-      this.step(m.quick ? 0.11 : m.going ? 0.13 : 0.24 - 0.06 * Math.min(1, far));
+      this.step(m.quick ? 0.11 : m.going ? 0.13 : 0.19 - 0.04 * Math.min(1, far));
     }
     this.t += dt;
     const u = Math.min(1, this.t / this.of);
@@ -118,6 +118,8 @@ class Foot {
 
 export class Footing {
   feet = [new Foot(), new Foot()];
+  /** How far his legs are his own to stand on, and not the pose's (0 to 1: off his feet, they're the pose's). */
+  own = 0;
   private fresh = true;
   private x = 0;
   private z = 0;
@@ -133,6 +135,7 @@ export class Footing {
     // (Or running on the spot, to have his picture taken: there the ground goes by under him.)
     const off = m.off || jumped || (m.going && dt > 0 && went < 0.12 * dt);
     [this.x, this.z] = [x, z];
+    this.own = this.fresh ? (m.off ? 0 : 1) : Math.max(0, Math.min(1, this.own + (m.off ? -7 : 7) * dt));
     if (this.fresh || off) {
       this.fresh = off && !jumped;
       return this.feet.forEach((f, i) => f.clear(wants[i]));

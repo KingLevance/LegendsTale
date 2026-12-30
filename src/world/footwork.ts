@@ -44,7 +44,7 @@ const HELD: P = { drop: 0.19, hip: -0.1, lean: -0.16, twist: 0.12, nod: 0.06, lf
 const SITS: P = { drop: 0.15, hip: -0.06, lean: 0.13, twist: 0.04, nod: 0, lf: [0.27, 0, 0.44], rf: [-0.31, 0, -0.26], rb: 0.3, l: [0.5, -0.74, 0.2], r: [-0.5, -0.74, 0.1] };
 const RISES: P = { drop: 0.06, hip: 0, lean: 0.03, lf: [0.3, 0, 0.22], rf: [-0.31, 0, -0.02], rb: 0.05, l: [0.36, -0.88, 0.12], r: [-0.36, -0.88, 0.12] };
 const LEVEL: P = { drop: 0.02, lf: [0.31, 0, 0.05], rf: [-0.31, 0, 0], l: [0.32, -0.9, 0.1], r: [-0.32, -0.9, 0.1] };
-const STOPS = both([[0, HELD], [0.09, HELD], [0.2, SITS], [0.32, RISES], [0.44, LEVEL]]);
+const STOPS = both([[0, HELD], [0.09, HELD], [0.18, SITS], [0.28, RISES], [0.36, LEVEL]]);
 
 /** Down off the left foot, out wide, the other driving away behind him. */
 const PLANTS: P = { drop: 0.32, hip: 0.1, lean: 0.36, tip: -0.12, nod: -0.24, lf: [0.42, 0, 0.36], rf: [-0.24, 0, -0.62], rb: 0.85, l: [0.5, -0.5, -0.4], r: [-0.4, -0.4, 0.5] };
@@ -54,7 +54,7 @@ const TURNS = both([[0, PLANTS], [0.05, PLANTS], [0.16, DRIVES]]);
 /** Down: into his knees, his arms still up; the weight on through him; and up again. */
 const LANDS: P = { drop: 0.34, lean: 0.24, nod: -0.12, lf: [0.36, 0, 0.18], rf: [-0.36, 0, -0.14], rb: 0.4, l: [0.6, -0.55, 0.2], r: [-0.6, -0.55, 0.2] };
 const SINKS: P = { drop: 0.44, lean: 0.36, nod: -0.18, lf: [0.36, 0, 0.18], rf: [-0.36, 0, -0.14], rb: 0.5, l: [0.44, -0.74, 0.34], r: [-0.44, -0.74, 0.34] };
-const COMES_DOWN: Line = [[0, LANDS], [0.05, SINKS], [0.1, SINKS], [0.24, RISES], [0.36, LEVEL]];
+const COMES_DOWN: Line = [[0, LANDS], [0.05, SINKS], [0.1, SINKS], [0.21, RISES], [0.29, LEVEL]];
 
 /** In the air: the legs from the hip. Going up, over the top, and coming down; standing, and at a run. */
 const UP: P = { hang: 1, lean: 0.1, nod: -0.16, lf: [0.17, -0.46, 0.46], rf: [-0.15, -0.98, -0.2], lb: 0.5, rb: 1.1 };
@@ -155,7 +155,7 @@ export class Footwork {
     const over = !this.line || this.t > this.line[this.line.length - 1][0];
     const turning = this.line === TURNS[0] || this.line === TURNS[1];
     const to = !free || over || !g.ground ? 0 : turning ? this.want * 0.8 : moving ? 0 : this.want;
-    this.share += (to - this.share) * (1 - Math.exp(-(to > this.share ? 34 : moving ? 16 : 11) * dt));
+    this.share += (to - this.share) * (1 - Math.exp(-(to > this.share ? 34 : moving ? 16 : 15) * dt));
     this.air += ((free && !g.ground ? 1 : 0) - this.air) * (1 - Math.exp(-(g.ground ? 30 : 12) * dt));
     // Round on the spot: a step to every so much of it.
     const spin = free && g.ground && speed < 0.6 ? Math.min(1, Math.max(0, (Math.abs(g.turning) - 0.7) / 2)) : 0;

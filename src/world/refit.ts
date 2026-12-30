@@ -130,6 +130,17 @@ export function soleAt(l: Limb, yaw: number, heel: number, out: THREE.Quaternion
   return out.setFromAxisAngle(Y, yaw).multiply(q[5].setFromAxisAngle(X, heel)).multiply(l.lies[2]);
 }
 
+/** How far an ankle goes, the toes up toward the shin and down away from it (radians from square). */
+const TOES_UP = 0.54;
+const TOES_DOWN = 0.86;
+/** How much too far a foot's bent at the ankle to be somebody's: + too far up toward the shin. `turn`: the foot, as the shin has it. */
+export function strained(l: Limb, turn: THREE.Quaternion): number {
+  // (Told as a turn from how it is at rest, and only what of it goes about the ankle's own hinge.)
+  const r = q[4].copy(l.lies[1]).multiply(turn).multiply(q[3].copy(l.lies[2]).invert());
+  const up = -2 * Math.atan2(r.x, r.w < 0 ? -r.w : r.w) * (r.w < 0 ? -1 : 1);
+  return up > TOES_UP ? up - TOES_UP : up < -TOES_DOWN ? up + TOES_DOWN : 0;
+}
+
 /** What turns a place, a height and a bend of the old legs' into the new ones'. */
 interface Fit {
   from: Lower;
@@ -310,9 +321,17 @@ export function refit(clip: THREE.AnimationClip, from: Lower, to: Lower): THREE.
     to.legs.forEach((l, i) => {
       const o = was[i];
       const w = now[i];
-      bendTo(l, at, Hq, w.to, w.hinge, w.sole, w.turn);
-      // (In the air a foot hangs from its shin as it did; on the ground it lies as it lay.)
-      w.turn[2].slerp(o.turn[2], (1 - o.down) * f.need);
+      for (let k = 0; ; k++) {
+        bendTo(l, at, Hq, w.to, w.hinge, w.sole, w.turn);
+        // (In the air a foot hangs from its shin as it did; on the ground it lies as it lay.)
+        w.turn[2].slerp(o.turn[2], (1 - o.down) * f.need);
+        const far = strained(l, w.turn[2]) * f.need;
+        if (Math.abs(far) < 0.02 || k > 3) break;
+        // (But only as far as an ankle goes. After that the heel comes up off the toes, if it's by the ground, or the toes come down.)
+        c.copy(l.ball).applyQuaternion(w.sole);
+        w.sole.premultiply(r1.setFromAxisAngle(b.copy(X).applyQuaternion(q[0].copy(l.lies[2]).invert()).applyQuaternion(w.sole), far));
+        w.to.addScaledVector(c.sub(b.copy(l.ball).applyQuaternion(w.sole)), 1 - between(0.02, 0.14, (w.to.y + b.y - l.ballAt.y) / to.long));
+      }
       for (let j = 0; j < 3; j++) if (free > 0) w.turn[j].slerp(o.turn[j], free);
       for (let j = 0; j < 3; j++) put(1 + i * 3 + j, w.turn[j]);
       // Where that's put the ankle.
