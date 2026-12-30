@@ -1,18 +1,18 @@
 /* Under the castle: the Concord's cells, and who ends up in them. If you bring the Concord down, Speaker Rime and Aurelia's
    adviser are down there from the Sundering on, and that's where you have it out with her about the plan. Once it's all
-   over there are five of them, on either road: the four who sat at the table, and Selwyn, who walked in by herself. They
-   aren't all kept the same way. Hers is the only door that's locked in the daytime, because she's the only one who'd do it
-   again. (On the one ending where nothing's changed there's nobody in there at all.) The room's in world/cells.ts. */
+   over there are four of them, on either road: everybody who knew how many people a lie would kill, and told it to somebody
+   who trusted them. They aren't all kept the same way. Hers is the only door that's locked in the daytime, because she's
+   the only one who'd do it again. (Selwyn and Venn aren't in here, and it's said why: see `became` in after.ts.) (On the one ending where nothing's changed there's nobody in there at all.) The room's in world/cells.ts. */
 import { free } from './after';
 import type { Adviser } from './heir';
 import { cellsWaiting, storyOf, type Voice } from './story';
 import type { Hero } from './types';
 
-export type Inmate = Adviser | 'arbiter';
+export type Inmate = Adviser;
 /** Which cell's whose, for the scene to put them in: rime's is the one facing you. */
-export const INMATES: Inmate[] = ['loom', 'vale', 'rime', 'krane', 'arbiter'];
+export const INMATES: Inmate[] = ['loom', 'vale', 'rime', 'krane'];
 
-export const SPEAKER_OF: Record<Inmate, string> = { loom: 'The League’s Adviser', vale: 'Aurelia’s Adviser', rime: 'Speaker Rime', krane: 'Drakmoor’s Adviser', arbiter: 'Arbiter Selwyn' };
+export const SPEAKER_OF: Record<Inmate, string> = { loom: 'The League’s Adviser', vale: 'Aurelia’s Adviser', rime: 'Speaker Rime', krane: 'Drakmoor’s Adviser' };
 
 export function inCells(hero: Hero): Inmate[] {
   const { ending, choice, settled } = storyOf(hero);
@@ -25,7 +25,7 @@ export const cellsOpen = (hero: Hero) => {
   return inCells(hero).length > 0 && (cellsWaiting(hero) || !!s.rime || !!s.pick || !!s.ending);
 };
 /** How far each door stands open, in turns: locked, left on the latch, or wide. */
-export const ajar = (who: Inmate | null, over: boolean) => (who === 'rime' || (who && !over) ? 0 : who === 'arbiter' ? 0.3 : who ? 0.05 : 0.22);
+export const ajar = (who: Inmate | null, over: boolean) => (who === 'rime' || (who && !over) ? 0 : who ? 0.05 : 0.22);
 
 type Talk = [Voice, string][];
 /** While it's still going on. */
@@ -48,6 +48,7 @@ const AFTER: Record<Inmate, Talk[]> = {
   ],
   vale: [
     [['vale', 'I stood next to him for thirty-four years. He wrote those orders at night, and asked me about the weather in the morning. I never noticed it was the same handwriting.'], ['you', 'Didn’t you ever ask?'], ['vale', 'Nobody asks a king about his handwriting.']],
+    [['vale', 'Venn forged the letters, and Selwyn delivered them. Neither of them is down here. I don’t think that’s fair.'], ['you', 'Venn kept the proof, and Selwyn owned up. And you knew how many people each lie would kill. You told it anyway, to a whole kingdom that trusted you.'], ['vale', 'Yes. I’d hoped you’d forgotten that part.']],
     [['vale', 'I was the one who said we should have you killed. I wanted it done before lunch.'], ['you', 'Thanks for telling me.'], ['vale', 'I’m trying to be honest now. It’s much harder than giving advice.']],
   ],
   krane: [
@@ -57,11 +58,6 @@ const AFTER: Record<Inmate, Talk[]> = {
   loom: [
     [['loom', 'I still do the League’s books from in here. Somebody checks every page.'], ['you', 'Have they found any mistakes?'], ['loom', 'Not one. It seems to worry them more.']],
     [['loom', 'I could always tell you what a war would cost, down to the last coin.'], ['you', 'And how many people?'], ['loom', 'That was on a different page. I never turned it over.']],
-  ],
-  arbiter: [
-    [['arbiter', 'The door isn’t locked. They told me it’s up to me.'], ['you', 'So you could just leave?'], ['arbiter', 'Yes. I followed orders my whole life. Staying in here is the first thing I ever decided for myself.']],
-    [['arbiter', 'I’m writing my list out again. I’d forgotten some things. Please don’t step on it.'], ['you', 'How long is it now?'], ['arbiter', 'It goes around the room twice.']],
-    [['arbiter', 'I wondered for years why he never sent for me. I worked harder than anybody.'], ['you', 'Do you still wonder?'], ['arbiter', 'No. I was very good at doing what I was told. I never once asked if I should.']],
   ],
 };
 /** What they've got to say for themselves, the `n`th time you've been up to them. */

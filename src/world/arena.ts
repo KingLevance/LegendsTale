@@ -368,6 +368,8 @@ export const BARS = 7.5;
 /** Where the way down is, in the foot of the castle's right-hand tower. */
 export const CELLS_DOOR = { x: 5.1, z: -49.9 };
 export const bayOf = (who: Inmate) => 2 + INMATES.indexOf(who);
+/** (And there's one more, with nobody in it.) */
+export const SPARE_BAY = 6;
 /** So far out towards somebody's cell, and so far to the right of the middle of it. */
 export function cellAt(who: Inmate, out: number, side = 0): [number, number] {
   const a = (bayOf(who) / 8) * Math.PI * 2;

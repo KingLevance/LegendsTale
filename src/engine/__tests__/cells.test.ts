@@ -36,18 +36,20 @@ describe('the cells', () => {
     const sim = makeCellsSim(stats, { inside: inCells(hero), over: false, asking: false });
     expect(wayOf(sim, trackedGoal(hero))!.say).toBe('Talk to Speaker Rime');
     expect(makeHubSim(stats, false, 'cells').player.z).toBeLessThan(-44);
-    expect(new Set(INMATES.map(bayOf)).size).toBe(5);
+    expect(new Set(INMATES.map(bayOf)).size).toBe(4);
   });
 
-  it('have all five of them in it once it’s over, and not only her; and nobody at all if nothing’s changed', () => {
+  it('have all four advisers in it once it’s over, and not only her; and nobody at all if nothing’s changed', () => {
     for (const [path, ending] of [['overthrow', 'finish'], ['overthrow', 'spare'], ['uphold', 'open']] as [Path, Ending][]) {
       const hero = over(path, ending);
-      expect([...inCells(hero)].sort()).toEqual(['arbiter', 'krane', 'loom', 'rime', 'vale']);
+      expect([...inCells(hero)].sort()).toEqual(['krane', 'loom', 'rime', 'vale']);
       expect(INMATES.filter((who) => !ajar(who, true))).toEqual(['rime']);
       const told = epilogue(ending, path).map((p) => p.text).join(' ');
       expect(told).toMatch(/the cells under the castle/);
-      expect(told).toMatch(/walked down to the cells by herself/);
-      for (const who of INMATES) for (const n of [0, 1, 2]) for (const [says, text] of cellTalk(hero, who, n)) {
+      // (And why the one who forged the letters and the one who carried them aren't.)
+      expect(told).toMatch(/asked to be locked up for it. The nations said no/);
+      expect(told).toMatch(/didn’t lock her up, because she never planned a war/);
+      for (const who of INMATES) for (const n of [0, 1, 2, 3]) for (const [says, text] of cellTalk(hero, who, n)) {
         expect(['you', who]).toContain(says);
         expect(text).not.toMatch(/['"—]/);
       }

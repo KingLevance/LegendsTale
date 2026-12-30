@@ -334,13 +334,15 @@ const OVERFLOW = (ending: Ending): Clue => ({
 /** The last page: what there is to do now. */
 const NOW = (ending: Ending): Clue => ({
   title: 'What’s new',
-  text: `${ending === 'sit' ? '' : 'If you want to know how Selwyn and the advisers are getting on, the way down to the cells is next to the castle door. '}Venn’s found something under the big chair in the Concord’s tower${ending === 'sit' ? ', though he can’t remember finding it' : ''}. He’s in his room, in Lantern House. And if there’s a strange animal you haven’t met yet, ask the teachers. You might end up with another pet.`,
+  text: `${ending === 'sit' ? '' : 'If you want to know how the four advisers are getting on, the way down to the cells is next to the castle door. '}Venn’s found something under the big chair in the Concord’s tower${ending === 'sit' ? ', though he can’t remember finding it' : ''}. He’s in his room, in Lantern House. And if there’s a strange animal you haven’t met yet, ask the teachers. You might end up with another pet.`,
 });
 /** What became of everyone, a page at a time; and then what's new. */
 export const epilogue = (ending: Ending, path: Path, pick?: string): Clue[] => [...became(ending, path, pick), OVERFLOW(ending), NOW(ending)];
 function became(ending: Ending, path: Path, pick?: string): Clue[] {
   const job = jobOf(path, pick);
-  const kept = 'They’re all in the cells under the castle now. Drakmoor’s adviser is let out in the mornings, to show people around the crypt and tell them what she did. The League’s adviser does its books in there, with somebody checking every page. Rime’s is the only door they keep locked, because she’s the only one who says she’d do it again.';
+  const kept = 'All four knew how many people each lie would kill, and they told it anyway, to people who trusted them. So they’re in the cells under the castle now. Drakmoor’s adviser is let out in the mornings, to show people around the crypt and tell them what she did. The League’s adviser does its books in there, with somebody checking every page. Rime’s is the only door they keep locked, because she’s the only one who says she’d do it again.';
+  // (She did carry the orders, and he did forge the letters. This is why they're neither of them down there as well.)
+  const delivers = 'They didn’t lock her up, because she never planned a war, and nobody had to catch her. But she isn’t the Arbiter anymore. She used to deliver the orders, so now she delivers Venn’s letters. She takes every one by hand, and waits at the door while they read it. Nobody told her to wait.';
   if (ending === 'sit')
     return [
       { title: 'Emeric Lorne', text: 'He’s buried in the crypt. He died thinking that it was all finally over.' },
@@ -368,13 +370,13 @@ function became(ending: Ending, path: Path, pick?: string): Clue[] {
           ? 'Perrin runs the Concord now, and has a letter in his desk that can throw you out of it. He still hasn’t forgiven you. But in the summer he went back to Eskerfell to mend the well, and he asked you to come and carry the bucket.'
           : 'Perrin looks after all thirty-one kids at the school now. He’ll still come on a job with you, if somebody else can do bedtime. In the summer they’re all going back to Eskerfell, to mend the well.',
     },
-    { title: 'Grandmaster Venn', text: 'Venn’s writing to every family that lost somebody because of a forged letter, to tell them the truth. He signs every one with his own name. It’ll take about six years.' },
+    { title: 'Grandmaster Venn', text: 'Venn forged all of those letters, and he asked to be locked up for it. The nations said no. He’d kept a copy of every one, and those copies proved what the Concord had done. So he’s writing to every family that lost somebody, to tell them the truth, and he signs each letter with his own name. It’ll take about six years.' },
     {
       title: 'Arbiter Selwyn',
       text:
         path === 'uphold'
-          ? 'Selwyn stood up at the first open meeting and read out a list of everything she’d ever done for the Concord. It took all day. Then she walked down to the cells by herself, and picked one.'
-          : 'Selwyn got as far as the border, and then she came back on her own. She handed in her staff, and a list of everything she’d ever done for the Concord. Then she walked down to the cells by herself, and picked one.',
+          ? 'Selwyn stood up at the first open meeting and read out a list of everything she’d ever done for the Concord. It took all day. ' + delivers
+          : 'Selwyn got as far as the border, and then she came back on her own. She handed in her staff, and a list of everything she’d ever done for the Concord. ' + delivers,
     },
     { title: 'The advisers', text: path === 'overthrow' ? `Two of them were caught at the Sundering, and the other two owned up. ${kept}` : `All four of them were caught within a week, because Venn had kept copies of everything. Perrin read Speaker Rime’s plan out loud to the Clans, and told them who’d really burned Eskerfell. Nobody has called her Speaker since. ${kept}` },
     ...(path === 'uphold'
@@ -411,6 +413,6 @@ export const VENN_STAIR: Record<'free' | 'told' | 'sit', string> = {
 };
 /** Venn, the rest of the time. */
 export const VENN_AFTER_ALL: Record<'free' | 'sit', string[]> = {
-  free: ['I just signed a letter “Venn”, and it really is from me! I’m Venn!', 'These are all real, you know. They’re from real people who need real help. This one’s about a goose.', 'I took the whole hour for lunch today. I didn’t know what to do with the second half, so I had another lunch.'],
+  free: ['I just signed a letter “Venn”, and it really is from me! I’m Venn!', 'These are all real, you know. They’re from real people who need real help. This one’s about a goose.', 'I took the whole hour for lunch today. I didn’t know what to do with the second half, so I had another lunch.', 'Selwyn’s just been in for this week’s letters. She takes every one herself. I told her we could post them, and she said no, that’s too easy.'],
   sit: ['Hello! I’m so sorry, I know we’ve met. I just can’t remember your name.', 'You’re the one who likes the biscuits. I’ve got that written down here. It doesn’t say who you are.', 'That’s funny. I wrote a name on this form, and it’s disappeared.'],
 };

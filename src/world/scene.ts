@@ -1301,7 +1301,7 @@ export class WorldScene {
       };
       for (const who of arena.cells.inside) {
         const [x, z] = cellAt(who, 8.9);
-        stand(who === 'arbiter' ? { ...ARBITER_LOOK, weapon: 'none', staff: undefined } : COUNCIL[who], who, [x, z], Math.atan2(-x, -z));
+        stand(COUNCIL[who], who, [x, z], Math.atan2(-x, -z));
       }
       if (arena.cells.asking) {
         const [vx, vz] = cellAt('rime', 3.7, -1.7);

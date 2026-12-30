@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ajar, INMATES, type Inmate } from '../engine/cells';
-import { BARS, bayOf } from './arena';
+import { BARS, bayOf, SPARE_BAY } from './arena';
 import { paint } from './art';
 import { box, rod, tint } from './blocks';
 import type { Glow } from './lighting';
@@ -52,6 +52,7 @@ export class Cells {
     }
 
     INMATES.forEach((who) => this.cell(lit, glows, bayOf(who), inside.includes(who) ? who : null, ajar(inside.includes(who) ? who : null, over)));
+    this.cell(lit, glows, SPARE_BAY, null, ajar(null, over));
 
     // The two sides nearest you are plain wall: a table by one, with the keys over it, and pegs and a bench by the other.
     for (const k of [-1, 1]) {
@@ -120,7 +121,7 @@ export class Cells {
     door(box(0.26, 0.34, 0.16, 1.05, 1.2, 0, open ? shade(IRON, 1.5) : GOLD));
 
     // The bed, along the wall on the left; and a stool.
-    const sheet = who === 'arbiter' ? '#f3ead6' : who === 'rime' ? '#8fb6d4' : who === 'vale' ? '#4a6fc0' : who === 'krane' ? '#a8433a' : who === 'loom' ? '#4a9a62' : '#8b8794';
+    const sheet = who === 'rime' ? '#8fb6d4' : who === 'vale' ? '#4a6fc0' : who === 'krane' ? '#a8433a' : who === 'loom' ? '#4a9a62' : '#8b8794';
     add(box(1.15, 0.16, 2.3, -2.7, 0.42, 1.35, WOOD));
     for (const x of [-3.2, -2.2]) for (const z of [0.35, 2.35]) add(box(0.12, 0.45, 0.12, x, 0.22, z, DARK));
     add(box(1.05, 0.18, 2.2, -2.7, 0.56, 1.35, '#e6e0d2'));
@@ -169,20 +170,6 @@ export class Cells {
       for (const [x, z, n] of [[3.1, 1.4, 6], [3.2, 0.6, 8], [0.7, 0.5, 5]]) for (let i = 0; i < n; i++) add(box(0.62, 0.13, 0.46, 0, 0, 0, cloth[(i * 3 + n) % 4]).rotateY(((i * 7) % 5) * 0.09 - 0.18).translate(x, 0.07 + i * 0.135, z));
       add(box(0.7, 0.04, 0.5, 1.9, 0.94, 0.75, PAPER));
       add(box(0.02, 0.05, 0.5, 1.9, 0.95, 0.75, DARK));
-    } else {
-      // Her list: off the desk, along the floor, up over the bed, and still going.
-      desk();
-      page(1.9, 0.93, 0.8, 0, '#fff8e6');
-      add(box(0.4, 0.8, 0.02, 1.9, 0.5, 1.17, '#fff8e6'));
-      let [x, z, r] = [1.9, 1.3, 0];
-      for (let i = 0; i < 26; i++) {
-        r += 0.34 * Math.sin(i * 0.55 + 0.6) - 0.1;
-        x += Math.sin(r - 0.9) * 0.24;
-        z += Math.cos(r - 0.9) * 0.14;
-        add(box(0.4, 0.015, 0.3, 0, 0, 0, i % 2 ? '#fff8e6' : '#f6ecd2').rotateY(r - 0.9).translate(Math.max(-1.7, Math.min(3, x)), 0.02 + (i % 3) * 0.006, Math.max(0.5, Math.min(2.7, z))));
-      }
-      add(rod(0.06, 0.06, 0.5, 2.4, 0.91, 0.6, '#fff0d0', 7));
-      glows.push(out(tint(new THREE.SphereGeometry(0.06, 6, 5).scale(1, 1.8, 1).translate(2.4, 1.5, 0.6), '#ffcf7a'), a, BACK));
     }
   }
 }
