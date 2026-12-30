@@ -91,12 +91,14 @@ function bladechoir() {
   ];
   pose(flow(t, mine));
 
-  // ---- The sky, and the hole in it: ahead of them and above, and it stays there while they go up toward it (kept behind
-  // them instead, it went up as they did, like something they'd brought); and last of all behind the sword.
+  // ---- The sky, and the hole in it: right over them, and it stays there while they go up to it (told from where they are
+  // instead, it went up as they did, like something they'd brought). A little behind where they stop, so it's at their back
+  // from in front, and over their head from behind. Then further off, once there's all of that to light; and last of all
+  // behind the sword.
   const over = sm(seg(S.first, S.gilt));
-  const hx = t < S.rise ? PX(46) : t < S.blow ? PX(52, 18) : PX(30, 14);
-  const hz = t < S.rise ? PZ(46) : t < S.blow ? PZ(52, 18) : PZ(30, 14);
-  const hy = t < S.rise ? g0 + HIGH + 46 : t < S.blow ? g0 + 120 : g0 + 34;
+  const hx = t < S.near ? PX(from - 3) : t < S.rise ? PX(46) : t < S.blow ? PX(52, 18) : PX(30, 14);
+  const hz = t < S.near ? PZ(from - 3) : t < S.rise ? PZ(46) : t < S.blow ? PZ(52, 18) : PZ(30, 14);
+  const hy = t < S.near ? g0 + HIGH + 4.6 : t < S.rise ? g0 + HIGH + 46 : t < S.blow ? g0 + 120 : g0 + 34;
   const sky = propTo(0, 'choirsky', p.x, g0 + HIGH - 13, p.z, hx, hy, hz, 1, sm(seg(0.05, 1.1)) * (1 - sm(seg(S.end - 0.55, S.end - 0.03))));
   sky.h = easeOut(seg(0.9, S.hole + 0.7)) * (t < S.rise ? lerp(0.24, 0.2, over) : 0.16);
   sky.k = gilt;
@@ -331,21 +333,19 @@ function bladechoir() {
   const H = g0 + HIGH;
   if (t < S.first) {
     // At their back, and one shot all the way, so there's no losing which way they're facing: everybody they're looking at,
-    // and the sky over them; up, with the one hole in it always ahead; and round to the side the finger's on
-    // (from the other, the hat's in the way of it).
+    // and the sky over them; and round them as they go up, to their face, with the one hole in all that behind it.
+    // (By the side the finger's on: from the other, the hat's in the way of it.)
     const looks = sm(seg(0.45, S.hole));
-    const round = sm(seg(S.star - 0.55, S.star + 0.55));
-    const a = -lerp(0.3, 1.95, round) - 0.12 * seg(S.star + 0.55, S.first);
-    const far = lerp(lerp(5.2, 4.6, looks), 3.7, round);
+    const round = sm(seg(S.hole - 0.1, S.star + 0.25));
+    const a = -lerp(0.3, 2.68, round) - 0.14 * seg(S.star + 0.2, S.first);
+    const far = lerp(lerp(5.2, 4.6, looks), 3.7, round) + 0.9 * Math.sin(Math.PI * round) - 0.35 * seg(S.star, S.first);
     // (A little after them, going up.)
     const late = HIGH * (0.03 * easeOut(seg(S.lift, S.hole)) + 0.97 * sm(seg(S.hole - 0.1, S.hole + 1.32)));
     const o = eye(from - Math.cos(a) * far, Math.sin(a) * far, 0.5, 0.45);
     const base = g0 + late;
-    const ahead = lerp(lerp(6, 4, looks), 0.25, round);
-    camAt(o.x, Math.max(late < 2 ? o.y : 0, base + lerp(lerp(1.9, 0.6, looks), 0.7, round)), o.z, PX(from + ahead), lerp(base, py, 0.6) + lerp(lerp(1.2, 3.3, looks), 1.75, round), PZ(from + ahead), lerp(10, 4, round), 0.04 * (1 - round));
+    const ahead = lerp(lerp(6, 4, looks), 0, round);
+    camAt(o.x, Math.max(late < 2 ? o.y : 0, base + lerp(lerp(1.9, 0.6, looks), -0.35, round)), o.z, PX(from + ahead), lerp(base, py, 0.6) + lerp(lerp(1.2, 3.3, looks), 1.85, round), PZ(from + ahead), lerp(10, 5, round), 0.04 * (1 - round));
     key(1.7, '#e4ecff', 7);
-    // (What comes down out of the hole, on their face.)
-    if (round > 0) light(PX(from + 2.4), py + 2.6, PZ(from + 2.4), 5 * round, 7, 0.08, '#e4ecff');
   } else if (t < S.near) {
     // Behind them and under, and back, and back: a few; and then no end of them.
     const k = sm(seg(S.first, S.near));
