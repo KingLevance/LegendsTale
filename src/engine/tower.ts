@@ -6,14 +6,14 @@ import type { Inmate } from './cells';
 import type { Hero } from './types';
 
 /** Who, or what, the picture's of. */
-export type View = 'venn' | 'study' | 'guest' | 'tansy' | 'up' | 'neighbor' | 'mine' | 'paper' | 'slip' | 'knock' | 'room' | 'selwyn' | 'chair' | 'vale' | 'krane' | 'loom' | 'rime' | 'you' | 'order' | 'tuck' | 'den' | 'reed' | 'reedyou' | 'reedclose' | 'dock' | 'pegs' | 'arch' | 'seal' | 'cells' | 'guests' | `cell_${Inmate}`;
+export type View = 'venn' | 'caller' | 'study' | 'guest' | 'tansy' | 'up' | 'neighbor' | 'mine' | 'paper' | 'slip' | 'knock' | 'room' | 'selwyn' | 'chair' | 'vale' | 'krane' | 'loom' | 'rime' | 'you' | 'order' | 'tuck' | 'den' | 'reed' | 'reedyou' | 'reedclose' | 'dock' | 'pegs' | 'arch' | 'seal' | 'cells' | 'guests' | `cell_${Inmate}`;
 export interface TowerLine {
   who: Voice | 'venn';
   text: string;
   view: View;
-  /** The order's here: on the chair, or in Selwyn's hand. (Or, in Lantern House, there's a note going under a door;
+  /** The order's here: on the chair, or in Selwyn's hand. (Or, in Lantern House, there's a note going under a door, or a knock at one;
       or, down in the cellar, the seal's being pressed, or broken.) */
-  order?: 'chair' | 'hand' | 'door' | 'press' | 'open';
+  order?: 'chair' | 'hand' | 'door' | 'knock' | 'press' | 'open';
 }
 
 export const TOWER: TowerLine[] = [

@@ -152,7 +152,7 @@ export interface Arena {
   cellar?: 'shut' | 'open';
   /** Down in the cells: who's in them, whether it's all over, and whether Venn and Perrin have come down with you. */
   cells?: { inside: Inmate[]; over: boolean; asking: boolean };
-  lodge?: { place: 'hall' | 'room' | 'study' | 'pets'; perrin: boolean };
+  lodge?: { place: 'hall' | 'room' | 'study' | 'pets'; perrin: boolean; /** Selwyn's on her way up to Venn's (see RETURNS in after.ts). */ caller?: boolean };
   heightAt(x: number, z: number): number;
   /** Battle: which way the ground runs there (its rise per unit along x and along z), into `out`. */
   slopeAt?(x: number, z: number, out: [number, number]): [number, number];
@@ -434,7 +434,7 @@ export function makeRoom(): Arena {
 }
 /** ...and Venn's, which is a good deal bigger. (He's only in it when he's something to tell you: the rest of the time he's at
     the board, and there's a note on the desk that says so.) */
-export function makeStudy(home = true): Arena {
+export function makeStudy(home = true, caller = false): Arena {
   const stations: Station[] = [
     !home ? { id: 'venn', name: 'Venn’s Desk', keeper: '', x: 0, z: VENN_DESK + 2.4, rot: 0, color: '#e9c46a', away: true } : { id: 'venn', name: 'Grandmaster Venn', keeper: 'Grandmaster Venn', x: 1.6, z: VENN_AT[1] + 1.8, stand: VENN_AT, rot: 0, color: '#e9c46a' },
     { id: 'leave', name: 'Lantern House', keeper: '', x: 0, z: STUDY_R - 1.6, rot: Math.PI, color: '#ffc46a' },
@@ -443,7 +443,7 @@ export function makeStudy(home = true): Arena {
   // The desk; the chairs by the fire, and the table between them; the bed, and the cupboard.
   for (const x of [-1.5, 0, 1.5]) obstacles.push(thing(x, VENN_DESK, 0.85, 1));
   obstacles.push(thing(9.6, -1.9, 0.9, 1), thing(9.6, 1.9, 0.9, 1), thing(9.9, 0, 0.5, 1), thing(-9.6, -6.6, 1.6, 1), thing(-8.6, -5.4, 1.3, 1), thing(9.8, -9, 1.1, 2));
-  return { kind: 'hub', biome: 'city', halfX: STUDY_R, halfZ: STUDY_R, round: true, walk: STUDY_R, lodge: { place: 'study', perrin: false }, contract: 'hall-study', seed: 12, heightAt: () => 0, obstacles, spawns: [{ x: 0, z: 6 }, { x: 0, z: 6 }], points: [], stations };
+  return { kind: 'hub', biome: 'city', halfX: STUDY_R, halfZ: STUDY_R, round: true, walk: STUDY_R, lodge: { place: 'study', perrin: false, caller }, contract: 'hall-study', seed: 12, heightAt: () => 0, obstacles, spawns: [{ x: 0, z: 6 }, { x: 0, z: 6 }], points: [], stations };
 }
 
 const COVER: Record<Biome, ObstacleKind[]> = {

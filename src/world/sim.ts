@@ -855,7 +855,7 @@ export interface Sim {
   /** Who in the city has something to say to you (see `waiting` in engine/quests.ts), by station and school. */
   marks?: Record<string, 'step' | 'offer' | 'busy'>;
   /** Up in the tower, while they're talking: who, who's looked at, and where the order is. */
-  council?: { n: number; who: string; view: View; order?: 'chair' | 'hand' | 'door' | 'write' | 'press' | 'open' } | null;
+  council?: { n: number; who: string; view: View; order?: 'chair' | 'hand' | 'door' | 'knock' | 'write' | 'press' | 'open' } | null;
   /** The city seen from the air, going slowly round over it, and you not in it (what came after is told over this). */
   aloft?: boolean;
   /** Perrin's gone from the fountain. */
@@ -1061,7 +1061,7 @@ export function unseal(sim: Sim) {
 /** In Lantern House: its hall, your own room, Venn's, or the pets'. */
 export const makeLodgeSim = (stats: BattleStats, perrin: boolean, from?: 'room' | 'study' | 'pets', seed = 1): Sim => visit(makeLodge(perrin, from), stats, seed);
 export const makeRoomSim = (stats: BattleStats, seed = 1): Sim => visit(makeRoom(), stats, seed);
-export const makeStudySim = (stats: BattleStats, seed = 1, home = true): Sim => visit(makeStudy(home), stats, seed);
+export const makeStudySim = (stats: BattleStats, seed = 1, home = true, caller = false): Sim => visit(makeStudy(home, caller), stats, seed);
 export const makePetroomSim = (stats: BattleStats, seed = 1): Sim => visit(makePetroom(), stats, seed);
 function visit(arena: Arena, stats: BattleStats, seed: number): Sim {
   const gate: Gate | null = arena.portal ? { ...arena.portal, sky: false, power: 0, closing: false } : null;

@@ -8,6 +8,7 @@
 
    This is only what's said, and who by. What it does to your story is in story.ts and game.ts. */
 import type { Clue, Path, Said } from './story';
+import type { TowerLine } from './tower';
 import type { SpellId, StaffId } from './types';
 
 export type Ending = 'finish' | 'spare' | 'sit' | 'open';
@@ -176,18 +177,42 @@ export const SUMMONS: Record<Path, { lines: string[]; given: Clue }> = {
   },
 };
 
+/** (Overthrow, the same evening, with the King's letter still in your hand.) Selwyn, come back by herself. Nobody's ever left
+    her to decide anything before, and this is what she decides. */
+export const RETURNS: TowerLine[] = [
+  { who: 'venn', view: 'venn', order: 'knock', text: 'Somebody’s knocking! Nobody ever knocks here. Come in!' },
+  { who: 'arbiter', view: 'caller', text: 'Good evening. I’ve left my staff downstairs with Mrs. Tansy, so nobody needs to be frightened.' },
+  { who: 'venn', view: 'venn', text: 'Selwyn! We thought you’d run away!' },
+  { who: 'arbiter', view: 'caller', text: 'I did. When I got to the border, I stopped and waited for somebody to tell me where to go next. I waited all day, and nobody came.' },
+  { who: 'arbiter', view: 'caller', order: 'hand', text: 'So I came back, and I wrote this. It’s a list of everything I ever did for the Concord. It’s forty-one pages long. I’d had the Record House burned down, so I did it all from memory.' },
+  { who: 'venn', view: 'venn', text: 'We saved most of the records, actually.' },
+  { who: 'arbiter', view: 'caller', order: 'hand', text: 'Did you? Good. Then please check it for me. I don’t want to have left anything out.' },
+  { who: 'you', view: 'guest', text: 'We know who left your orders on the chair. It was the King of Aurelia. He’s coming here tonight.' },
+  { who: 'arbiter', view: 'caller', text: 'I worked for him for twenty years, and I never asked who he was. What’s his name?' },
+  { who: 'venn', view: 'venn', text: 'Emeric Lorne. He’s three hundred years old!' },
+  { who: 'you', view: 'guest', text: 'Will you help me fight him?' },
+  { who: 'arbiter', view: 'caller', text: 'I’d better not. I’ve never said no to him. If he gave me an order tonight, I think I’d still do it.' },
+  { who: 'venn', view: 'venn', text: 'Well, somebody has to go to every house, and tell people to stay inside until it’s over.' },
+  { who: 'arbiter', view: 'caller', text: 'Is that an order?' },
+  { who: 'you', view: 'guest', text: 'No. It’s up to you.' },
+  { who: 'arbiter', view: 'caller', text: 'Then I’d like to do it. I’ll start with the houses by the square.' },
+];
+export const RETURNED: Clue = { title: 'Selwyn came back', text: 'Selwyn ran as far as the border, and then she came back on her own. She gave you a list of everything she ever did for the Concord. Then she went to every house, to tell people to stay inside until the King was gone. Nobody ordered her to.' };
+
 type KingSaid = Record<'hello' | 'pour' | 'face' | 'seal' | 'rook' | 'help' | 'fell' | 'lost' | 'won' | 'kneel', Said[]> & { rest?: Said[]; after?: Said[] };
 export const LORNE: Record<Path, KingSaid> = {
   overthrow: {
     hello: [
       ['king', 'Good evening. Thank you for clearing the square. I don’t want anybody else to get hurt.'],
-      ['you', 'We had somebody watching every gate. How did you get in?'],
+      ['you', 'That was Selwyn. She went to every house.'],
+      ['king', 'Did she? I never told her to.'],
+      ['you', 'Nobody did. And we had somebody watching every gate. How did you get in?'],
       ['king', 'I’ve always had my own way in. Magacia is my city, too.'],
       ['king', 'I’m Emeric Lorne. I founded this city. I’ve also been the last nine kings of Aurelia. Each time one of them got old, I pretended to die, and came back as the next.'],
       ['king', 'I stayed alive by taking a little magic through every license. Now you’ve stopped that, and what I’ve got left will run out by spring. I’m afraid of dying. I won’t pretend I’m not.'],
       ['you', 'Selwyn told me you started the wars to stop the nations from hunting us. Is that true?'],
       ['king', 'That’s what I’ve always written in my orders. But I can’t remember if it’s true. I lose some of my memory each time I come back. All I have is a note that I wrote to myself. It says, “If you stop, they’ll start again.” So I can’t stop.'],
-      ['king', 'I wanted you or Speaker Rime to take my place. Selwyn thought the trap at the gate was to keep you quiet. It was my test, to see if you could survive it, and you did. But then you turned against me, and now she’s in prison.'],
+      ['king', 'I wanted you or Speaker Rime to take my place. Selwyn thought the trap at the gate was to keep you quiet. It was my test, to see if you could survive it, and you did. But then you turned against me, and now Rime’s in prison.'],
       ['king', 'So I have to go on, and I need magic to do it. I’m going to take it from everybody in this city, all at once. Most of them won’t live through it. I’m so sorry.'],
       ['king', 'Be careful of my blood magic. I never taught it to anybody. Even I can’t choose which spell comes out.'],
     ],
@@ -377,7 +402,7 @@ function became(ending: Ending, path: Path, pick?: string): Clue[] {
       text:
         path === 'uphold'
           ? 'Selwyn stood up at the first open meeting and read out a list of everything she’d ever done for the Concord. It took all day. ' + delivers
-          : 'Selwyn got as far as the border, and then she came back on her own. She handed in her staff, and a list of everything she’d ever done for the Concord. ' + delivers,
+          : 'Selwyn ran as far as the border, and then she came back on her own. She handed in her staff, and a list of everything she’d ever done for the Concord. On the night the King came, she went to every house and kept people safe inside. ' + delivers,
     },
     { title: 'The advisers', text: path === 'overthrow' ? `Two of them were caught at the Sundering, and the other two owned up. ${kept}` : `All four of them were caught within a week, because Venn had kept copies of everything. ${kept}` },
     { title: 'Speaker Rime', text: `Perrin read her plan out loud to the Clans, and told them who’d really burned Eskerfell. Nobody has called her Speaker since. ${locked}` },

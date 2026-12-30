@@ -377,6 +377,11 @@ export const vennWaiting = (hero: Hero) => {
   const s = storyOf(hero);
   return !!s.choice && ((!s.heard && !(s.choice === 'uphold' && s.invited)) || (!!s.settled && !s.founder) || (s.choice !== 'uphold' && (heirWaiting(hero) || picking(hero))) || (!!s.helped && !s.summoned && (!s.stones || !!s.tombed)) || (!!s.ending && !s.cellar));
 };
+/** ...and this time somebody else will knock, before you've gone (see RETURNS in after.ts). */
+export const callerDue = (hero: Hero) => {
+  const s = storyOf(hero);
+  return s.choice === 'overthrow' && !!s.pick && !!s.tombed && !s.summoned && !s.ending && vennWaiting(hero);
+};
 /** You've been asked up to the Concord's tower, and haven't been yet (see tower.ts). */
 export const climbing = (hero: Hero) => storyOf(hero).choice === 'uphold' && !!storyOf(hero).invited && !storyOf(hero).heard;
 /** ...or it's the Concord's own business, and that's only ever talked about up there: the first order, the one about who's

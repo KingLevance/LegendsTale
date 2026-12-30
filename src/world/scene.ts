@@ -339,6 +339,9 @@ export const REED_LOOK = { outfit: 'ranger' as const, weapon: 'none' as const, d
 /** Where Selwyn stands, and where she stands to pick something up off the chair. */
 const SELWYN_AT = [2.7, -8] as const;
 const FETCH = [1.35, -8.7] as const;
+/** ...and in Venn's room, the once: from just inside the door, to where she says it. */
+const CALLS_FROM = [0.2, STUDY_R - 1.9] as const;
+const CALLS_AT = [2.7, -0.6] as const;
 /** From so far out along somebody's side of the cells (and so far to the right), looking to so far along it. */
 const overBars = (who: Inmate, from: number, side: number, up: number, to: number, side2: number, at: number): [number, number, number, number, number, number] => {
   const [[x, z], [lx, lz]] = [cellAt(who, from, side), cellAt(who, to, side2)];
@@ -367,6 +370,7 @@ const COUNCIL_VIEW: Record<View, [number, number, number, number, number, number
   // (And in Venn's room: Venn, the room, and you.)
   venn: [0.7, 1.8, VENN_AT[1] + 3.2, 2.45, 0.78, VENN_AT[1]],
   study: [4.3, 3.6, STUDY_R - 3.4, -0.7, 1.6, -6.4],
+  caller: [1.7, 1.75, CALLS_AT[1] - 3.5, CALLS_AT[0] - 0.1, 0.74, CALLS_AT[1]],
   guest: [2.3, 1.85, VENN_AT[1] + 1, -0.4, 0.78, VENN_AT[1] + 3.6],
   // (And in the Pet Room: Mr. Tuck behind his counter, and all of it.)
   tuck: [1.5, 1.85, TUCK_AT[1] + 4.8, -0.05, 0.85, TUCK_AT[1] + 0.2],
@@ -1088,6 +1092,8 @@ export class WorldScene {
   private spin: THREE.Object3D[] = [];
   private saidN = -1;
   private saidFor = 0;
+  /** Selwyn's list, in her hand. (All forty-one pages.) */
+  private pages: THREE.Mesh | null = null;
   private keepers: { body: Body; station: string; cheer: number; examiner?: boolean; lag?: number; sits?: boolean; said?: number; point?: number; turn?: number; doing?: Doing; reads?: number }[] = [];
   /** How far through the exam they'd got when they last cheered. */
   private cheered = 0;
@@ -1309,6 +1315,15 @@ export class WorldScene {
         stand(VENN_LOOK, 'venn', [vx, vz], Math.PI - 0.35);
         stand(ROOK_LOOK, 'rook', [rx, rz], Math.PI + 0.25);
       }
+    }
+    if (arena.lodge?.caller) {
+      // (Not to be seen till she's knocked. She's left her staff downstairs.)
+      const body = this.makeBody('mage', { ...ARBITER_LOOK, weapon: 'none', staff: undefined }, () => wizardRig(this.geo, '#ffffff', '#ffd36a'));
+      body.root.visible = false;
+      this.keepers.push({ body, station: 'arbiter', cheer: 0 });
+      this.pages = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.41, 0.05), new THREE.MeshBasicMaterial({ color: '#fff3d0' }));
+      this.pages.visible = false;
+      this.scene.add(body.root, this.pages);
     }
     if (arena.lodge?.perrin) {
       // (Out at their own door, to say hello.)
@@ -2607,11 +2622,11 @@ export class WorldScene {
         k.body.ch.update(dt);
         continue;
       }
-      if ((sim.arena.tower || sim.council) && k.body.ch) {
+      if ((sim.arena.tower || sim.council || (sim.arena.lodge?.caller && k.station === 'arbiter')) && k.body.ch) {
         // (Whoever's got something to say says it with their hands, too.)
         const c = sim.council;
         if (c && c.n !== k.cheer && c.who === k.station && c.order !== 'hand') {
-          if (c.order && c.order !== 'chair') k.body.ch.gesture('Spellcast_Raise', 1.7, { easy: true });
+          if (c.order && c.order !== 'chair' && c.order !== 'knock') k.body.ch.gesture('Spellcast_Raise', 1.7, { easy: true });
           else k.said ??= 0;
         }
         k.cheer = c ? c.n : -1;
@@ -2648,6 +2663,7 @@ export class WorldScene {
           at.rotation.y = !goes ? Math.atan2(-2.7, 11) : far > 0.3 ? Math.atan2(FETCH[0] - at.position.x, FETCH[1] - at.position.z) : Math.atan2(-FETCH[0], CHAIR_Z - FETCH[1]);
         }
         if (k.station === 'reed') k.body.ch.aside = withRod(k.body.ch.aside);
+        if (sim.arena.lodge?.caller && k.station === 'arbiter') walk = this.calls(at, c, dt);
         k.body.ch.locomote(walk, false, k.sits ? { idle: 'Sit_Chair_Idle' } : undefined);
         k.body.ch.update(dt);
         continue;
@@ -2738,6 +2754,7 @@ export class WorldScene {
     if (sim.council) {
       // (They're talking, up in the tower: whoever it is has the picture, closing in on them slowly.)
       if (sim.council.n !== this.saidN) [this.saidN, this.saidFor] = [sim.council.n, 0];
+      if (sim.council.order === 'knock') for (const t of [0.15, 0.37, 0.59]) if (this.saidFor < t && this.saidFor + dt >= t) this.sound('tap', p.x, p.z, 40, 1);
       this.saidFor += dt;
       const [x, y, z, lx, ly, lz] = COUNCIL_VIEW[sim.council.view];
       const k = 0.09 * (1 - Math.exp(-this.saidFor * 0.35));
@@ -3156,6 +3173,17 @@ export class WorldScene {
       if (!u.shocked || u.state === 'dead' || live > 40) continue;
       const d = Math.hypot(u.x - cam.position.x, u.z - cam.position.z);
       if (d < 45) sheathe(this.bolts, this.clock, u.uid, u.x, u.y, u.z, u.def.scale, live++ < 14 && d < 28);
+    }
+    if (this.pages) {
+      // (Held by the bottom edge, and tipped back to be read, as an order is: see chamber.ts.)
+      const her = this.keepers.find((k) => k.station === 'arbiter')!.body.root;
+      const hand = her.getObjectByName('handl');
+      this.pages.visible = sim.council?.order === 'hand' && !!hand;
+      if (this.pages.visible) {
+        hand!.getWorldPosition(this.pages.position);
+        this.pages.rotation.set(-0.55, her.rotation.y, 0, 'YXZ');
+        this.pages.position.add(this.tmp.set(0, 0.15, 0.02).applyEuler(this.pages.rotation));
+      }
     }
     if (this.chamber) {
       const her = this.keepers.find((k) => k.station === 'arbiter')?.body;
@@ -3842,6 +3870,29 @@ export class WorldScene {
     const { heightAt } = sim.arena;
     const off = m.hidden || m.high + (m.body?.air ?? 0) > 0.05 || m.y < SEA_LEVEL || floodAt(sim.flood, sim.arena, m.x, m.z) > 0.04;
     frost.update(dt, hide ? null : { x: m.x, z: m.z, speed: m.speed, phase, great: m.great, off }, heightAt);
+  }
+
+  /** Selwyn, at Venn's: in at the door once she's been asked, and out of it again when it's all been said. (How fast she's walking.) */
+  private calls(her: THREE.Object3D, c: Sim['council'], dt: number) {
+    if (!her.visible) {
+      if (c?.view !== 'caller') return 0;
+      her.visible = true;
+      // (Most of the way in already, by the time the picture gets to her.)
+      her.position.set(CALLS_AT[0] - 0.75, 0, CALLS_AT[1] + 3.3);
+    }
+    const [x, z] = c ? CALLS_AT : CALLS_FROM;
+    const [dx, dz] = [x - her.position.x, z - her.position.z];
+    const far = Math.hypot(dx, dz);
+    const walk = far > 0.05 ? Math.min(2.1, far * 3.5) : 0;
+    if (walk) {
+      const s = Math.min(1, (walk * dt) / far);
+      her.position.x += dx * s;
+      her.position.z += dz * s;
+    } else if (!c) her.visible = false;
+    // (Facing the two of them, once she's there.)
+    const to = far > 0.5 ? Math.atan2(dx, dz) : c ? Math.atan2(-1.3, -4) : her.rotation.y;
+    her.rotation.y += Math.atan2(Math.sin(to - her.rotation.y), Math.cos(to - her.rotation.y)) * Math.min(1, 7 * dt);
+    return walk;
   }
 
   private busyHands(sim: Sim, ch: Character, yaw: number, dt: number, free: boolean) {

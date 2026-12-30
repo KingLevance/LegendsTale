@@ -3,19 +3,19 @@
 import { CELLAR_TITLE } from '../../engine/cellar';
 import { describe, expect, it } from '@jest/globals';
 import { STONES, TOMBS } from '../../engine/records';
-import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, KING, KINGS_SPELL, KINGS_SWORD, LORNE, PICKING, SUMMONS } from '../../engine/after';
+import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, KING, KINGS_SPELL, KINGS_SWORD, LORNE, PICKING, RETURNS, SUMMONS } from '../../engine/after';
 import { MEMORIES } from '../../engine/mind';
 import { trackedGoal } from '../../engine/goal';
 import { HEIR, SUSPECTS } from '../../engine/heir';
 import { seated } from '../../engine/tower';
 import { CONTRACT_BY_ID } from '../../engine/content';
 import { battleStats, contractLock, newGame, reduce } from '../../engine/game';
-import { cellsWaiting, CLUES, following, heirWaiting, nightNow, LANTERN_ID, otherPath, type Path, picking, plazaTalk, rivalFor, rookInTown, type Said, storyGoal, storyOf, towerWaiting, vennHas, vennSays, vennWaiting } from '../../engine/story';
+import { callerDue, cellsWaiting, CLUES, following, heirWaiting, nightNow, LANTERN_ID, otherPath, type Path, picking, plazaTalk, rivalFor, rookInTown, type Said, storyGoal, storyOf, towerWaiting, vennHas, vennSays, vennWaiting } from '../../engine/story';
 import { deserialize, serialize } from '../../engine/saveFormat';
 import type { ContractResult, GameState, Hero } from '../../engine/types';
 import { BLOOD, BLOODS, rollBlood } from '../blood';
 import { namesLeft } from '../king';
-import { makeBattleSim } from '../sim';
+import { makeBattleSim, makeStudySim } from '../sim';
 import { GEAR, play } from './botPlay';
 
 const ROADS: Path[] = ['overthrow', 'uphold'];
@@ -70,8 +70,12 @@ describe('act five', () => {
     expect(lock(s, TOMBS)).not.toBeNull();
     expect(vennWaiting(s.hero)).toBe(true);
     expect(vennHas(s.hero)).toBe(SUMMONS[path]);
+    // (And on the one road there's a knock at the door, before you've gone.)
+    expect(callerDue(s.hero)).toBe(path === 'overthrow');
+    expect(makeStudySim(battleStats(s.hero), 1, true, callerDue(s.hero)).arena.lodge!.caller).toBe(path === 'overthrow');
     expect(lock(s, KING[path])).not.toBeNull();
     s = reduce(s, { type: 'heard' });
+    expect(callerDue(s.hero)).toBe(false);
     expect(storyGoal(s.hero)!.contract).toBe(KING[path]);
     expect(lock(s, KING[path])).toBeNull();
     expect(lock(s, KING[otherPath(path)])).not.toBeNull();
@@ -80,6 +84,14 @@ describe('act five', () => {
     expect(rivalFor(s.hero, KING.uphold, 1)?.toll).toBe(path === 'uphold' ? 'sixty-four' : undefined);
     // (Beaten, but nothing decided: it isn't over.)
     expect(storyOf(won(s, KING[path]).hero).ending).toBeUndefined();
+  });
+
+  it('lets Selwyn come back by herself, and decide what to do about it', () => {
+    // (She knocks before she's seen, and nobody tells her to go. And the King hears about it.)
+    expect(RETURNS.findIndex((l) => l.order === 'knock')).toBeLessThan(RETURNS.findIndex((l) => l.who === 'arbiter'));
+    expect(RETURNS.filter((l) => l.who === 'arbiter').every((l) => l.view === 'caller')).toBe(true);
+    expect(RETURNS.at(-1)!.who).toBe('arbiter');
+    expect(LORNE.overthrow.hello.some((l) => /Selwyn/.test(l[1]) && l[0] === 'you')).toBe(true);
   });
 
   it.each(ROADS.flatMap((path) => ENDINGS[path].map((e): [Path, Ending] => [path, e])))('ends, and stays ended: %s, %s', (path, ending) => {

@@ -4,7 +4,7 @@ import React, { memo, useEffect, useEffectEvent, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Press as Pressable, Scroll as ScrollView } from '../ui/Press';
 import { CONTRACT_BY_ID, FREE_GEAR, NATIONS, OUTFITS, RANKS, SPELLS, spellWords, STAFFS, STIPEND } from '../engine/content';
-import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, PICKING, STAMP, SUMMONS, WHOLE } from '../engine/after';
+import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, PICKING, RETURNED, RETURNS, STAMP, SUMMONS, WHOLE } from '../engine/after';
 import { boardTab, type BoardTab, boardTabs } from '../engine/board';
 import { type BoonId, BOONS, payFor, SUMMIT, TOP_GOLD } from '../engine/climb';
 import { gearRarity, inFormOf, rarityOf } from '../engine/rarity';
@@ -26,7 +26,7 @@ import { PERMISSION, selwynSays, TOWER, type TowerLine, WAR } from '../engine/to
 import { deskNote, HOSTED, hostSays } from '../engine/lodge';
 import { FOUND, HAND, MATCHED, pagesFor, STONES } from '../engine/records';
 import { playSfx } from '../audio/sound';
-import { CAUSED, cellsWaiting, CHOICE, choosing, CLUES, climbing, type Clue, comparing, NOTES, type Path, picking, plazaTalk, REVEAL, RISING, type Said, type Voice, SALLOW, sallowScroll, sallowWaiting, SETTLED_GOLD, storyOf, heirWaiting, vennHas, vennSays, vennWaiting } from '../engine/story';
+import { callerDue, CAUSED, cellsWaiting, CHOICE, choosing, CLUES, climbing, type Clue, comparing, NOTES, type Path, picking, plazaTalk, REVEAL, RISING, type Said, type Voice, SALLOW, sallowScroll, sallowWaiting, SETTLED_GOLD, storyOf, heirWaiting, vennHas, vennSays, vennWaiting } from '../engine/story';
 import type { Action, ContractDef, Element, GameState, Hero, OutfitId, Payout, SpellDef, StaffId, StairRun } from '../engine/types';
 import { Icon, Signed } from '../ui/Icon';
 import { formArt, SPELL_ICON, stationIcon, weaponArt } from '../ui/icons';
@@ -593,7 +593,7 @@ function Clues({ hero, tabs, onClose }: { hero: Hero; tabs: React.ReactNode; onC
   const { clues, revealed, rubbing, choice, invited, heard, caused, settled, founder, rime, pick, helped, summoned, ending, letters, matched, searched, saved, stones, tombed, feather, cellar } = storyOf(hero);
   const pell: Clue[] = [...(feather?.palace ? [FEATHER_NOTE.palace] : []), ...(feather?.crossed ? [FEATHER_NOTE.crossed] : [])];
   const done = helped && jobOf(choice, pick)?.done;
-  const since: Clue[] = [...(ending ? [ENDING[ending].told] : []), ...(summoned ? [SUMMONS[choice!].given] : []), ...(tombed ? [FOUND.tombed] : []), ...(stones && choice ? [STONES[choice].given] : []), ...(done ? [done] : []), ...(rime ? [HEIR[choice!].note] : []), ...(saved && choice === 'overthrow' ? [FOUND.saved] : []), ...(founder ? [NOTES.founder] : []), ...(settled ? [CHOICE[choice!].settled, NOTES.letters] : []), ...(caused ? [CAUSED[choice!]] : []), ...(choice === 'uphold' ? (heard ? [PERMISSION, NOTES.chair] : invited ? [CHOICE.uphold.given] : []) : heard ? [CHOICE[choice!].given] : [])];
+  const since: Clue[] = [...(ending ? [ENDING[ending].told] : []), ...(summoned && choice === 'overthrow' ? [RETURNED] : []), ...(summoned ? [SUMMONS[choice!].given] : []), ...(tombed ? [FOUND.tombed] : []), ...(stones && choice ? [STONES[choice].given] : []), ...(done ? [done] : []), ...(rime ? [HEIR[choice!].note] : []), ...(saved && choice === 'overthrow' ? [FOUND.saved] : []), ...(founder ? [NOTES.founder] : []), ...(settled ? [CHOICE[choice!].settled, NOTES.letters] : []), ...(caused ? [CAUSED[choice!]] : []), ...(choice === 'uphold' ? (heard ? [PERMISSION, NOTES.chair] : invited ? [CHOICE.uphold.given] : []) : heard ? [CHOICE[choice!].given] : [])];
   const left = CLUES.filter((id) => !clues.includes(id));
   const his: Clue[] = STAIR_PAGES.slice(0, hero.pages ?? 0).map((p, i) => ({ title: `The King’s page ${i + 1}`, text: `“${p.body.join(' ')}” Signed, ${p.sign}` })).reverse();
   // (As much of it as you've worked out so far.)
@@ -791,18 +791,31 @@ export function StudyPanel({ hero, away, onView, dispatch, onCells, onDone }: { 
         }}
       />
     );
-  return <VennPanel hero={hero} onSay={say} dispatch={dispatch} onClose={onDone} />;
+  return <VennPanel hero={hero} onSay={say} onView={onView} dispatch={dispatch} onClose={onDone} />;
 }
 
 /** Venn, with something for you, and what it is; or with a question, and it's yours to answer. */
-function VennPanel({ hero, onSay, dispatch, onClose }: { hero: Hero; onSay: (n: number, who: string) => void; dispatch: (a: Action) => void; onClose: () => void }) {
+function VennPanel({ hero, onSay, onView, dispatch, onClose }: { hero: Hero; onSay: (n: number, who: string) => void; onView: (c: { n: number; who: string; view: TowerLine['view']; order?: TowerLine['order'] }) => void; dispatch: (a: Action) => void; onClose: () => void }) {
   const [{ lines: said, given }] = useState(() => vennHas(hero));
   const [i, setI] = useState(0);
   // (Before there's any picking to be done, on the other road: what's to be done about the licenses.)
   const [stamp, setStamp] = useState(() => picking(hero) && storyOf(hero).choice === 'overthrow');
   const lines = stamp ? STAMP.lines : said;
+  // (And before you've gone, on that same road, there's a knock at the door.)
+  const [calls] = useState(() => callerDue(hero));
+  const [at, setAt] = useState(-1);
+  const came: TowerLine | undefined = RETURNS[at];
   const say = useEffectEvent(onSay);
-  useEffect(() => say(i + (stamp ? 0 : 50), 'venn'), [i, stamp]);
+  const view = useEffectEvent(onView);
+  useEffect(() => {
+    if (at < 0) say(i + (stamp ? 0 : 50), 'venn');
+    else if (RETURNS[at]) view({ n: at + 200, who: RETURNS[at].who, view: RETURNS[at].view, order: RETURNS[at].order });
+  }, [i, stamp, at]);
+  const go = () => {
+    dispatch({ type: 'heard' });
+    onClose();
+  };
+  if (came) return <Speech dim="transparent" who={SPEAKER[came.who].name} color={SPEAKER[came.who].color} text={came.text} onPress={() => (at < RETURNS.length - 1 ? setAt(at + 1) : go())} />;
   if (stamp && i >= lines.length)
     return (
       <Letter over={STAMP.over} title={STAMP.title}>
@@ -826,10 +839,7 @@ function VennPanel({ hero, onSay, dispatch, onClose }: { hero: Hero; onSay: (n: 
         title={given!.title}
         text={given!.text}
         button="Take it"
-        onDone={() => {
-          dispatch({ type: 'heard' });
-          onClose();
-        }}
+        onDone={() => (calls ? setAt(0) : go())}
       />
     );
   return <Speech dim="transparent" who={SPEAKER.venn.name} color={SPEAKER.venn.color} text={lines[i]} onPress={() => setI(i + 1)} />;
