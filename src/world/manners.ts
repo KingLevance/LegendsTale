@@ -264,7 +264,7 @@ export const MANNERS: Record<OutfitId, Manner> = {
   knight: {
     dash: 'charge',
     run: { lean: 0.12, nod: -0.1, bob: 0.07, sway: 0.09, twist: 0.1, sink: 0.04, arm: HEAVY_ARMS },
-    idle: { pose: { lean: -0.05, nod: 0.03, drop: 0.03, l: [0.4, -0.5, 0.12], ...WIDE, rf: [-0.34, 0, 0.1], lf: [0.34, 0, -0.04] }, breath: 0.02 },
+    idle: { pose: { lean: -0.05, nod: 0.03, drop: 0.03, l: [0.34, -0.76, 0.12], ...WIDE, rf: [-0.34, 0, 0.1], lf: [0.34, 0, -0.04] }, breath: 0.02 },
   },
   // (Its own run it had already: bent low, arms streaming. See `shinobi` in characters.ts.)
   ninja: {

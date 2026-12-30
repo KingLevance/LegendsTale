@@ -142,6 +142,35 @@ const DYE_AREAS: Partial<Record<ModelName, [number, number, number, number][]>> 
   tiefling: [[0.875, 0, 1, 0.25]],
 };
 
+/** Gloves for those whose hands come in the very same plate as their arms, with no cuff between: from any way off that's an
+    arm with no hand to it. From this part of the texture (as above), and how far over in it their own second colour is. */
+const GLOVES: Partial<Record<ModelName, { from: [number, number, number, number]; by: [number, number] }>> = {
+  knight: { from: [0.375, 0, 0.5, 0.25], by: [0.375, 0] },
+  roseknight: { from: [0.6875, 0, 0.75, 0.25], by: [-0.125, 0.25] },
+  paladin: { from: [0.375, 0, 0.5, 0.25], by: [-0.25, 0.25] },
+  hartknight: { from: [0.6875, 0, 0.75, 0.125], by: [0.1875, 0] },
+  seraph: { from: [0.375, 0, 0.5, 0.25], by: [-0.25, 0.25] },
+  thunderguard: { from: [0.1875, 0, 0.25, 0.25], by: [-0.125, 0.25] },
+};
+
+/** (A triangle at a time, so none is left half one and half the other; and any with a corner on the hand, or the edge is
+    all teeth.) */
+function gloved(mesh: THREE.SkinnedMesh, { from, by }: { from: [number, number, number, number]; by: [number, number] }) {
+  const { uv, skinIndex, skinWeight } = mesh.geometry.attributes;
+  if (!uv || !skinIndex || mesh.geometry.index) return;
+  const hand = mesh.skeleton.bones.map((b) => /^(hand|wrist)[lr]$/.test(b.name));
+  for (let i = 0; i + 2 < uv.count; i += 3) {
+    let share = 0;
+    let within = true;
+    for (let k = i; k < i + 3; k++) {
+      for (let c = 0; c < 4; c++) if (hand[skinIndex.getComponent(k, c)]) share += skinWeight.getComponent(k, c);
+      const [u, v] = [uv.getX(k), uv.getY(k)];
+      within &&= u >= from[0] && v >= from[1] && u <= from[2] && v <= from[3];
+    }
+    if (within && share > 0.5) for (let k = i; k < i + 3; k++) uv.setXY(k, uv.getX(k) + by[0], uv.getY(k) + by[1]);
+  }
+}
+
 /** Where the bare skin is, in the textures of those that show any (a mage's hands are a swatch apart from the face). */
 const SKIN_AREAS: Partial<Record<ModelName, [number, number, number, number][]>> = {
   mage: [
@@ -229,6 +258,8 @@ function prepare(name: ModelName, hero = false, worn: Worn | null = null): Prepa
     scene.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.isMesh) m.geometry = toCreasedNormals(m.geometry, (80 * Math.PI) / 180);
+      const gloves = GLOVES[name];
+      if (gloves && (m as THREE.SkinnedMesh).isSkinnedMesh) gloved(m as THREE.SkinnedMesh, gloves);
     });
     // Taller and leaner, made into the model's own rest pose (no bone is scaled, so nothing shears as it moves).
     const moved = rebuild(scene, (hero && HERO_BUILD[name]) || OWN_BUILD[name] || proportions());
