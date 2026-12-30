@@ -5,6 +5,7 @@
 import React, { memo, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Image, type ImageSourcePropType, type ImageStyle, Platform, type StyleProp, StyleSheet, Text, type TextStyle, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { wholeSize } from './whole';
 import { usePadKind } from '../pad/usePad';
 import { Icon } from './Icon';
 import { PadMark } from './PadMark';
@@ -374,6 +375,17 @@ export function Sheet({ children, style, inner, plain }: { children: React.React
         {children}
       </View>
     </View>
+  );
+}
+
+/** A name, with none of its words broken in two (see whole.ts). */
+export function Name({ children, size, lines, style }: { children: string; size: number; lines?: number; style?: StyleProp<TextStyle> }) {
+  const [width, setWidth] = useState(0);
+  const at = wholeSize(children, size, width);
+  return (
+    <Text onLayout={(e) => setWidth(Math.round(e.nativeEvent.layout.width))} style={[style, { fontSize: at, lineHeight: Math.round(at * 1.22) }]} numberOfLines={lines}>
+      {children}
+    </Text>
   );
 }
 

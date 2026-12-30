@@ -30,7 +30,7 @@ import type { Action, Appearance, Element, GameState, OutfitDef, OutfitId, Spell
 import { Glow } from '../ui/Glow';
 import { Signed } from '../ui/Icon';
 import { formArt, weaponArt } from '../ui/icons';
-import { Amount, Book, Button, Choice, Enter, page, Sheet, SideTabs } from '../ui/kit';
+import { Amount, Book, Button, Choice, Enter, Name, page, Sheet, SideTabs } from '../ui/kit';
 import { setFullBook, useFullBook } from '../ui/room';
 import { colors, fonts, INK, onPaper, paper, spacing, type } from '../ui/theme';
 import { cutDef } from '../world/cutaway';
@@ -108,7 +108,7 @@ function Named({ name, line, on, picked, big, onPress, ...card }: Omit<Parameter
     <Pressable onPress={onPress} style={[page.card, styles.named, picked && styles.namedOn]} accessibilityRole="button" accessibilityLabel={`${name}${card.rarity ? `, ${card.rarity.name}` : ''}${card.element ? `, ${card.element}` : ''}${on ? ', equipped' : ''}`} accessibilityState={{ selected: picked }}>
       <Card {...card} size={big ? 54 : 39} on={on} />
       <View style={{ flex: 1 }}>
-        <Text style={[styles.namedName, big && styles.namedBig]} numberOfLines={2}>{name}</Text>
+        <Name size={big ? 16.5 : 13} lines={2} style={styles.namedName}>{name}</Name>
         {line}
       </View>
     </Pressable>
@@ -500,7 +500,6 @@ const styles = StyleSheet.create({
   corner: { position: 'absolute', width: 6, height: 6, borderColor: colors.text },
   shown: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   pickBig: { flex: 1, fontSize: 25, lineHeight: 30 },
-  namedBig: { fontSize: 16.5, lineHeight: 20 },
   named: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4, paddingVertical: 4 },
   namedOn: { backgroundColor: paper.cardOn, borderColor: '#e08a00' },
   namedName: { ...type.name, fontSize: 13, lineHeight: 16, color: paper.text },

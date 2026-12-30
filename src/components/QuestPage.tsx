@@ -8,7 +8,7 @@ import { gearRarity } from '../engine/rarity';
 import type { Action, Hero } from '../engine/types';
 import { Icon } from '../ui/Icon';
 import { weaponArt } from '../ui/icons';
-import { Art, BANDS, Choice, page } from '../ui/kit';
+import { Art, BANDS, Choice, Name, page } from '../ui/kit';
 import { Press, Scroll } from '../ui/Press';
 import { fonts, INK, paper, radius, shade, type } from '../ui/theme';
 import { type Accept, QuestAbout } from './Board';
@@ -29,7 +29,7 @@ function One({ c, cols, onPress }: { c: QuestCard; cols: number; onPress: () => 
           <Icon name={c.face} size={tight ? 50 : 58} />
           <View style={{ flex: 1 }}>
             <Text style={styles.verb} numberOfLines={1}>{c.verb}</Text>
-            <Text style={[styles.who, tight && { fontSize: 13, lineHeight: 15.5 }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8}>{c.who}</Text>
+            <Name size={tight ? 13 : 14} lines={2} style={styles.who}>{c.who}</Name>
             <Text style={styles.place} numberOfLines={1}>{c.place}</Text>
             {c.within && <Text style={[styles.place, { color: paper.soft }]} numberOfLines={1}>{c.within}</Text>}
           </View>

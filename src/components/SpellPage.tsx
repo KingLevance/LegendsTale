@@ -12,7 +12,7 @@ import type { Action, GameState, Hero, SpellId } from '../engine/types';
 import { Glow } from '../ui/Glow';
 import { Icon, Signed } from '../ui/Icon';
 import { SPELL_ICON } from '../ui/icons';
-import { Choice, page } from '../ui/kit';
+import { Choice, Name, page } from '../ui/kit';
 import { Press, Scroll } from '../ui/Press';
 import { fonts, INK, onPaper, paper, radius, type } from '../ui/theme';
 import { Blank, Card } from './Card';
@@ -99,7 +99,7 @@ export function SpellPage({ hero, stats, only, small, big, lesson, onCarry, disp
               <View style={styles.top}>
                 <Card art={SPELL_ICON(s.id)} element={s.element} rarity={tag.rarity} size={big === 'loose' ? 58 : 46} badge />
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.name, big && { fontSize: 17, lineHeight: 21 }]}>{s.name}</Text>
+                  <Name size={big ? 17 : 14.5} style={styles.name}>{s.name}</Name>
                   <Text style={[styles.does, big && { fontSize: 15, lineHeight: 19 }]}>{tag.amount} <Text style={styles.of}>{tag.of}</Text></Text>
                   <Text style={[styles.cost, big && { fontSize: 13.5, lineHeight: 17 }]}>{s.element === weapon ? <Text style={{ color: onPaper(ELEMENT_COLOR[s.element]) }}>✦ </Text> : null}{tag.cost}</Text>
                 </View>
