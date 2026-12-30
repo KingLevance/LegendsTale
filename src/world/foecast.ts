@@ -10,6 +10,7 @@ import { SPELLS } from '../engine/content';
 import type { Element, SpellId } from '../engine/types';
 import { beats, card, defineAct, dusk, easeIn, easeOut, light, on, prop, rnd, seg, shake, sm, sound, sparks, st } from './cutaway';
 import type { Sim, Unit } from './sim';
+import { round } from './wits';
 import { felt, floor, ringOut } from './spells';
 
 /** Its school's smaller spells: how wide the ring is, how long after it's drawn the spell begins, and what it's worth (of all the
@@ -55,6 +56,8 @@ export const CALL_WIDE = 13;
 export const BREAKS = 0.05;
 /** With how much of their health left they call one: the first, and a second if they know enough. */
 const CALLS = [0.6, 0.25];
+/** ...and somebody who's more than one school's worth of mage: a great one from each. */
+const CALLS_ALL = [0.75, 0.5, 0.25];
 
 export interface FoeCast {
   stage: 'none' | 'small' | 'call';
@@ -71,6 +74,10 @@ export interface FoeCast {
   told?: boolean;
   /** What they're made of. */
   el: Element;
+  /** A mage who never kept to one school: these, turn about, with hardly a breath between, and often two at a time. */
+  schools?: Element[];
+  /** That was the first of two. */
+  again?: boolean;
 }
 export const makeCast = (el: Element): FoeCast => ({ el, stage: 'none', t: 0, wait: 6, small: null, x: 0, z: 0, hp: 0, greats: 0, n: 0 });
 
@@ -92,7 +99,7 @@ export interface CastKit {
 /** One step of it. True while they're in the middle of one (and doing nothing else). `free`: they've nothing else on just now. */
 export function stepFoeCast(sim: Sim, f: FoeCast, u: Unit, dt: number, rank: number, free: boolean, kit: CastKit): boolean {
   const p = sim.player;
-  const el = f.el;
+  const calls = f.schools ? CALLS_ALL : CALLS;
   const up = p.down <= 0 && !p.travel && !p.shade;
   const d = Math.hypot(p.x - u.x, p.z - u.z);
   f.t += dt;
@@ -113,10 +120,11 @@ export function stepFoeCast(sim: Sim, f: FoeCast, u: Unit, dt: number, rank: num
   };
   if (f.stage === 'none') {
     const ready = free && (u.state === 'move' || u.state === 'recover') && u.charge <= 0 && up && d < 30;
-    const due = rank >= 2 && f.greats < rank - 1 && u.hp / u.maxHp <= CALLS[f.greats];
+    const due = rank >= 2 && f.greats < (f.schools?.length ?? rank - 1) && u.hp / u.maxHp <= calls[f.greats];
     if (up) f.wait -= dt;
     if (!ready || sim.cut || (f.wait > 0 && !(due && f.t > 2.5))) return false;
     f.t = 0;
+    if (f.schools) f.el = f.schools[(due ? f.greats : f.n) % f.schools.length];
     if (due) {
       f.stage = 'call';
       f.greats++;
@@ -125,15 +133,18 @@ export function stepFoeCast(sim: Sim, f: FoeCast, u: Unit, dt: number, rank: num
       Object.assign(u, { state: 'windup', timer: CALL + 0.1, swing: 0 });
       u.blows++;
       kit.act('foecast.call', { x: u.x, y: u.y, z: u.z, pow: 0, rad: CALL_WIDE, targets: [u] });
-      kit.hint(`${GREAT[el].name}! Leave the ring, or hit hard to stop it!`, CALL);
+      kit.hint(`${GREAT[f.el].name}! Leave the ring, or hit hard to stop it!`, CALL);
       return true;
     }
-    const all = SMALL[el];
-    f.small = all[f.n++ % all.length];
+    const all = SMALL[f.el];
+    f.small = all[(f.schools ? Math.floor(f.n / f.schools.length) : f.n) % all.length];
+    f.n++;
     f.stage = 'small';
     // (Where you are, and a little of where you're off to.)
     f.x = p.x + p.vx * 0.25;
     f.z = p.z + p.vz * 0.25;
+    // (The best of them, if you're running one way and never stopping: where that'll have got you by the time it lands.)
+    if ((sim.battle?.hunt?.stair ?? 0) > 20 && (sim.wits?.steady ?? 0) > 0.6 && (sim.wits?.pace ?? 0) > 3) Object.assign(f, round(sim, f.small.tell + 0.3));
     if (sim.arena.ring) {
       const k = Math.min(1, (sim.arena.ring - 1) / (Math.hypot(f.x, f.z) || 1));
       f.x *= k;
@@ -154,7 +165,8 @@ export function stepFoeCast(sim: Sim, f: FoeCast, u: Unit, dt: number, rank: num
     const m = f.small!;
     if (f.t - dt < m.tell && f.t >= m.tell) kit.spell(m.id, f.x, f.z, m.wide, m.worth);
     if (f.t >= m.tell + 0.5) {
-      Object.assign(f, { stage: 'none', t: 0, wait: 11 - 2 * rank + 3 * sim.random() });
+      f.again = !!f.schools && !f.again;
+      Object.assign(f, { stage: 'none', t: 0, wait: f.again ? 0 : f.schools ? 3 + 2 * sim.random() : 11 - 2 * rank + 3 * sim.random() });
       Object.assign(u, { state: 'move', timer: 0 });
     }
     return true;
@@ -172,7 +184,7 @@ export function stepFoeCast(sim: Sim, f: FoeCast, u: Unit, dt: number, rank: num
   Object.assign(f, { stage: 'none', t: 0, wait: 9 });
   Object.assign(u, { state: 'move', timer: 0 });
   // (Gone just as it shuts counts as gone.)
-  if (up && d <= CALL_WIDE + 0.3 && !p.dash) kit.great(GREAT[el]);
+  if (up && d <= CALL_WIDE + 0.3 && !p.dash) kit.great(GREAT[f.el]);
   else {
     kit.act('foecast.lost', { x: u.x, y: u.y, z: u.z, pow: 0 });
     if (up) kit.hint('It closed on nothing! They’re wide open!', 3);

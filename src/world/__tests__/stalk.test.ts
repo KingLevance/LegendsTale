@@ -127,6 +127,12 @@ describe('Speaker Rime, by the stone', () => {
     expect(play(LANTERN_ID, back, seed, rivalFor(back, LANTERN_ID, seed), go, 400).result).toBe('defeat');
   });
 
+  it.each([3, 11])('is a hard fight, and one that can be won, for somebody who’s a bit slow and doesn’t always look (seed %i)', (seed) => {
+    const r = play(LANTERN_ID, back, seed, rivalFor(back, LANTERN_ID, seed), go, 400, 'human');
+    expect(r.result).toBe('victory');
+    expect(r.falls).toBeGreaterThan(0);
+  });
+
   it('is still there if she beats you, and you needn’t creep after her again', () => {
     const events: string[] = [];
     const weak = { ...hero, level: 1 } as Hero;

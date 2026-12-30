@@ -34,7 +34,7 @@ import { FIRST_SIGHT } from './firstsight';
 import { boosted, type Climb, type ClimbKit, hardAt, makeClimb, resumed, STAIR_R, stepClimb, wonSteps } from './climb';
 import { pullFrom } from '../engine/feather';
 import { type FeatherPost, makePost, stepPost } from './featherpost';
-import { LAIR_NEAR, makeHunt, say, shielders, stepHunt, strikeHunt, talkHunt, type Hunt } from './hunt';
+import { BROKEN, guardHunt, LAIR_NEAR, makeHunt, say, shielders, stepHunt, strikeHunt, talkHunt, type Hunt } from './hunt';
 import { calmSiege, floorOf, makeSiege, RING, SECOND_WINDS, Siege, SiegeKit, stepSiege, takeBag, warnSiege } from './siege';
 import { lastStand, lastWord, makeRival, owed, Rival, RivalKit, stepRival, warnRival } from './rival';
 import { findFeet, makeMind, RookKit, RookMind, stepRook, strikeRook } from './rook';
@@ -129,6 +129,7 @@ import './slipcut';
 import './spells13';
 import { actorOf, blankCut, caughtIn, standIn, stageFor, stepFoeCut, weaving } from './foecut';
 import { knows, makeCast, stepFoeCast, type FoeCast, type Great } from './foecast';
+import { type Gravity, HEAVY_JUMP, makeGravity, stepGravity } from './gravity';
 import { FAR, nextWay, sideOf, SLIP, type Slipping } from './slip';
 import { SHADE_AGAIN, SHADE_KEEPS, SHADE_MOST, SHADE_PACE, type Shade, type Steeped, steepedBy, SURFACES } from './shade';
 import { CAUGHT, caught, type Gather, MOTE, startGather, stepGathers } from './gather';
@@ -455,6 +456,8 @@ export interface Player {
   scales?: Scales | null;
   /** Held where you stand by the Arbiter's seal: seconds left of it. */
   bound?: number;
+  /** How much longer you're weighed down, and can't open your wings (see gravity.ts). */
+  weighed?: number;
   /** With the Tenth Step in hand: how many of its steps are lit, and how long since the last was (see stairblows.ts). */
   steps?: Lit;
 }
@@ -820,6 +823,7 @@ export interface Battle {
   night?: Night;
   /** What this contract's out to put down, if it's one of its own (see hunt.ts). */
   hunt?: Hunt;
+  gravity?: Gravity;
   /** A gate that's shut for as long as they've got hold of it: what's in your way (broken, once it's up). */
   shut?: Obstacle[];
   /** What's left of Elderhay's tree. */
@@ -1269,7 +1273,7 @@ function freeSpot(arena: Arena, x: number, z: number, radius: number): { x: numb
 }
 
 /** (`tough`: so many times the health and the blow of any other of their level.) */
-function spawnUnit(sim: Sim, team: Team, kind: UnitKind, x: number, z: number, level = levelOf(sim), tough = 1): Unit {
+export function spawnUnit(sim: Sim, team: Team, kind: UnitKind, x: number, z: number, level = levelOf(sim), tough = 1): Unit {
   const def = UNITS[kind];
   ({ x, z } = freeSpot(sim.arena, x, z, 0.5 * def.scale));
   const par = parOf(level);
@@ -2206,7 +2210,11 @@ const stalkKit = (sim: Sim, b: Battle, events: SimEvent[]): StalkKit => ({
     sim.units = sim.units.filter((o) => o !== old);
     // (By herself, with nobody watching, she doesn't hold back: she fights as they do well up the Stair. At her level, whoever
     // stands there and swings is beaten, and whoever gets out of the way isn't.)
-    squareUp(sim, b, u, fight, 2.6, 0.55, 60);
+    squareUp(sim, b, u, fight, 3.4, 0.42, 80);
+    // (She gets out of the way of things. She doesn't stand behind her arms and take them.)
+    b.hunt!.bare = true;
+    // (And nobody ever told her which school to keep to.)
+    u.casts = { ...makeCast('frost'), schools: ['frost', 'shadow', 'storm'], wait: 4 };
     return u;
   },
   giveUp: (u) => standDown(sim, b, u),
@@ -2738,6 +2746,15 @@ export function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolea
         word(sim, u, 'GUARDED', 'light');
       }
       return;
+    }
+    if (fromPlayer && sim.cut) h.struck = true;
+    if (fromPlayer && !tick && !sim.cut && (h.shut ?? 0) > 0) {
+      const s = guardHunt(h, u, amount, heavy);
+      if (s.broke) {
+        word(sim, u, 'GUARD BROKEN', 'storm');
+        foeOpen(sim, u, BROKEN);
+      }
+      amount = s.through;
     }
     amount = strikeHunt(h, u, amount, fromPlayer);
   }
@@ -3510,7 +3527,7 @@ function foeCasts(sim: Sim, u: Unit, stats: BattleStats, dt: number): boolean {
   const rank = knows(b.contract.tier, b.climb ? h?.stair : undefined);
   if (!rank) return false;
   const f = (u.casts ??= makeCast(u.element ?? h?.def.element ?? 'fire'));
-  const free = !h || (h.move === 'none' && !h.ends && (h.open ?? 0) <= 0 && !h.grasp && !h.marks.length && !h.lines.length && !h.waves.length);
+  const free = !h || (h.move === 'none' && !((h.shut ?? 0) > 0) && !h.ends && (h.open ?? 0) <= 0 && !h.grasp && !h.marks.length && !h.lines.length && !h.waves.length);
   const busy = stepFoeCast(sim, f, u, dt, rank, free, {
     spell: (id, x, z, wide, worth) => foeSpell(sim, u, f.el, id, x, z, wide, worth),
     great: (g) => beginFoeCut(sim, u, f.el, g, stats),
@@ -4689,7 +4706,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   p.winged = sim.battle?.cause?.hush ? 0 : Math.max(0, had - dt);
   if (p.onGround) p.settling = false;
   else if ((had > 0 && !p.winged && weapon.id !== 'demonblade' && !stats.flies) || (sim.battle?.cause?.hush && p.wings)) p.settling = true;
-  if (!(weapon.id === 'demonblade' || stats.flies || p.winged || p.settling) || p.onGround || p.shade || !skyOver(sim)) p.wings = null;
+  if (!(weapon.id === 'demonblade' || stats.flies || p.winged || p.settling) || p.onGround || p.shade || (p.weighed ?? 0) > 0 || !skyOver(sim)) p.wings = null;
   else p.wings ??= makeWings();
   const wings = p.wings;
   if (wings && p.settling) wings.open = false;
@@ -4843,7 +4860,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   const ground = arena.heightAt(p.x, p.z);
   if (p.early.jump > 0 && p.onGround) {
     p.early.jump = 0;
-    p.vy = JUMP_SPEED;
+    p.vy = JUMP_SPEED * ((p.weighed ?? 0) > 0 ? HEAVY_JUMP : 1);
     p.onGround = false;
   }
   if (p.plunge > 0) {
@@ -4933,6 +4950,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
       continue;
     }
     if (!id || p.spellCd[i] > 0) continue;
+    if (SPELLS[id].kind === 'wings' && (p.weighed ?? 0) > 0) continue;
     const spell = SPELLS[id];
     const cost = spellCost(sim, id, stats);
     const owed = credit(p.knack, p, cost, stats);
@@ -6856,7 +6874,7 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
   }
 
   // --- Guard up for a blow it has seen coming: squared up to whoever is throwing it, and nothing else.
-  if (u.brace > 0 && u.state !== 'windup') {
+  if (u.brace > 0 && u.state !== 'windup' && !(b.hunt?.who === u && (b.hunt.shut ?? 0) > 0)) {
     u.brace -= dt;
     const at = u.target;
     if (at && at !== 'player' && at.state === 'windup') u.yaw = Math.atan2(at.x - u.x, at.z - u.z);
@@ -6931,6 +6949,11 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
         g.element = h.def.element;
         startAct(sim, 'hunt.mark', h.def.element, { x: g.x, y: g.y, z: g.z, pow: 0 });
         return g;
+      },
+      away(dx, dz) {
+        if (u.def.scale < 2.2 && !h.def.floats) return rollAway(sim, u, dx, dz, ROLL_FAR * 1.25);
+        const l = Math.hypot(dx, dz) || 1;
+        Object.assign(u, { dodge: 0.3, dodgeX: dx / l, dodgeZ: dz / l, state: 'move', timer: 0, brace: 0 });
       },
     });
     if (busy) {
@@ -7885,6 +7908,21 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
       u.vx = u.state === 'dead' ? 0 : (u.x - x0) / udt;
       u.vz = u.state === 'dead' ? 0 : (u.z - z0) / udt;
     }
+    if (!b.exam && !sim.cut)
+      stepGravity(sim, (b.gravity ??= makeGravity()), dt, {
+        // (Any of the great ones who's here to fight you, and not in the middle of telling you something.)
+        who: () =>
+          sim.units
+            .filter((u) => u.team === 1 && u.def.kind === 'boss' && u.state !== 'dead' && !u.post && u.stun <= 0 && u.air <= 0 && (!u.rook || (u.rook.role === 'duel' && !(b.king && calmKing(b.king)))) && !(b.hunt?.who === u && b.hunt.over))
+            .sort((q, o) => Math.hypot(q.x - p.x, q.z - p.z) - Math.hypot(o.x - p.x, o.z - p.z))[0] ?? null,
+        hurt: (share, by) => damagePlayer(sim, parHere(sim).health * share, stats, by, by),
+        act: (id, o) => void startAct(sim, id, 'arcane', o),
+        hint(text, sec) {
+          if (b.hunt) Object.assign(b.hunt, { hint: text, hintLeft: sec });
+          else if (b.rival) Object.assign(b.rival, { hint: text, hintLeft: sec });
+          else feed(b, text);
+        },
+      });
     separate(sim, tac.grid);
     const staged = duel(sim, GATE_OPEN + 0.6);
     if (staged) keepClear(sim, staged, dt);

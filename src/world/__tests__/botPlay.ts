@@ -1,4 +1,5 @@
 /* The bot that plays contracts for the tests (see bot.test.ts and rival.test.ts). */
+import { CALL_WIDE } from '../foecast';
 import { STAIR } from '../../engine/climb';
 import { battleStats, newGame, reduce } from '../../engine/game';
 import { gradeOf, parDps } from '../../engine/grade';
@@ -56,6 +57,13 @@ export function wary(sim: Sim, foe: { x: number; z: number }, speed: number): { 
       }
       if (h.grasp && now(1.2 - h.grasp.t) && off(h.grasp) < 3) n++;
     }
+    // (A spell of theirs coming down, and a great one being called.)
+    for (const u of sim.units) {
+      const f = u.casts;
+      if (!f || u.team !== 1 || u.state === 'dead') continue;
+      if (f.stage === 'small' && f.small && Math.abs(t - (f.small.tell + 0.8 - f.t)) < 0.45 && off(f) < f.small.wide + 0.4) n += 0.4;
+      if (f.stage === 'call' && off(u) < CALL_WIDE + 1) n += 0.1 * (1 + CALL_WIDE + 1 - off(u));
+    }
     for (const u of sim.units) if (u.team === 1 && u.state === 'windup' && u.def.kind === 'boss' && h?.move === 'none' && now(u.timer) && off(u) < 6.4) n++;
     return n;
   };
@@ -97,7 +105,7 @@ function steer(sim: Sim, input: ReturnType<typeof makeInput>, foe: { x: number; 
 }
 
 /** Stand off from the nearest foe, face it, hold fire, throw spells when ready, blink away when crowded. */
-export function play(contract: string, hero: Hero, seed: number, call: RivalCall | null = null, watch?: (sim: Sim, t: number, events: SimEvent[]) => void, most = 600, careful = false, level?: number) {
+export function play(contract: string, hero: Hero, seed: number, call: RivalCall | null = null, watch?: (sim: Sim, t: number, events: SimEvent[]) => void, most = 600, careful: boolean | 'human' = false, level?: number) {
   const stats = battleStats(hero);
   const sim = makeBattleSim(contract, seed, stats, call, null, 1, false, undefined, level);
   deploy(sim, stats, hero.loadout); // dropped in by portal, as in the game
@@ -107,6 +115,10 @@ export function play(contract: string, hero: Hero, seed: number, call: RivalCall
   let wasDown = false;
   const was = { x: 0, z: 0, t: 0, side: 0, tries: 0 };
   let held = [0, 0];
+  // (Somebody with thumbs: a quarter of a second behind what's happening, and for a second in every three or so they're busy
+  // hitting something and don't look at all.)
+  const late: { x: number; y: number; jump: boolean; blink: boolean }[] = [];
+  const busy = () => careful === 'human' && Math.sin(Math.floor(t) * 12.9898 + seed * 78.233) > 0.4;
   for (; t < most && !sim.battle!.result; t += 1 / 30) {
     const p = sim.player;
     // (It reads as fast as anybody, and goes on.)
@@ -153,6 +165,12 @@ export function play(contract: string, hero: Hero, seed: number, call: RivalCall
       if (foe && Math.round(t * 30) % 6 === 0) steer(sim, input, foe, stats.speed);
       else if (foe) Object.assign(input, { moveX: held[0], moveY: held[1], blink: false });
       held = [input.moveX, input.moveY];
+      if (careful === 'human' && foe) {
+        late.push({ x: input.moveX, y: input.moveY, jump: input.jump, blink: input.blink });
+        const then = late.length > 8 ? late.shift()! : late[0];
+        if (busy()) Object.assign(input, { moveX: 0, moveY: nd > 9 ? 1 : 0, jump: false, blink: false });
+        else Object.assign(input, { moveX: then.x, moveY: then.y, jump: then.jump, blink: then.blink });
+      }
       const k = sim.battle!.king;
       if (p.surge >= 1 && foe && nd < 16 && (!k || k.spent > 0.2)) input.special = true;
     }
@@ -177,7 +195,7 @@ export function climber(n: number, more: Partial<Hero> = {}): Hero {
 /** Up the Stair from `from`, for `steps` steps or till they've fallen for the last time: how long each took, and how much of
     their health it cost. They keep off, go round, dash when they can and jump the waves: about as well as a careful player
     who's half watching something else. */
-export function goUp(from: number, steps: number, hero: Hero, seed = 3, careful = false) {
+export function goUp(from: number, steps: number, hero: Hero, seed = 3, careful: boolean | 'still' = false) {
   const stats = battleStats(hero);
   const sim = makeBattleSim(STAIR, seed, stats, null, null, from);
   const c = sim.battle!.climb!;
@@ -211,7 +229,9 @@ export function goUp(from: number, steps: number, hero: Hero, seed = 3, careful 
     const wave = sim.battle!.hunt?.waves.some((w) => !w.hit && w.r > 0 && Math.hypot(p.x - w.x, p.z - w.z) - w.r < 3.5 && Math.hypot(p.x - w.x, p.z - w.z) > w.r) ?? false;
     Object.assign(input, { moveX: Math.sin(t * 0.9) > 0 ? 0.8 : -0.8, moveY: nd > 14 ? 1 : nd < 8 ? -1 : 0, cast: !!near, jump: wave, blink: !!near && nd < 5 && Math.floor(t * 30) % 20 === 0, special: !!near && p.surge >= 1 });
     if (near) input.spells.fill(true);
-    if (careful && near) {
+    // (Or it stands where it is and gives them everything it has.)
+    if (careful === 'still') Object.assign(input, { moveX: 0, moveY: nd > 14 ? 1 : 0, jump: false, blink: false });
+    else if (careful && near) {
       // (It's kept for when they're open.)
       if ((sim.battle!.hunt?.open ?? 0) <= 0.2) input.special = false;
       if (Math.round(t * 30) % 6 === 0) {

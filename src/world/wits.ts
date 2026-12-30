@@ -14,6 +14,9 @@ export interface Wits {
   still: number;
   /** 0..1: how straight you've been going (0: this way and that, so there's no telling). */
   steady: number;
+  /** How fast you've been coming round, radians a second (+ to the left): going round and round them, it's hardly nought. */
+  turn: number;
+  way?: number;
   /** You've no dash left, and won't have one for a moment. */
   winded: boolean;
   /** In the middle of something: a spell, or a heavy blow being wound up. */
@@ -23,7 +26,7 @@ export interface Wits {
     never by you: get stronger, and they're the same as they were.) */
 export const keenness = (tier: number) => [0, 0, 0.12, 0.5, 0.7][Math.min(tier, 5) - 1];
 
-export const makeWits = (): Wits => ({ vx: 0, vz: 0, pace: 0, still: 0, steady: 0, winded: false, busy: false });
+export const makeWits = (): Wits => ({ vx: 0, vz: 0, pace: 0, still: 0, steady: 0, turn: 0, winded: false, busy: false });
 
 /** One step of watching you. */
 export function watch(w: Wits, p: Player, winded: boolean, dt: number) {
@@ -36,7 +39,26 @@ export function watch(w: Wits, p: Player, winded: boolean, dt: number) {
   w.vz += (p.vz - w.vz) * k;
   w.pace += (v - w.pace) * k;
   w.still += ((v < 1.5 ? 1 : 0) - w.still) * (1 - Math.exp(-dt / 1.4));
+  const way = v > 1.5 ? Math.atan2(p.vx, p.vz) : undefined;
+  const by = way !== undefined && w.way !== undefined ? Math.atan2(Math.sin(way - w.way), Math.cos(way - w.way)) / dt : 0;
+  w.turn += (Math.max(-2.5, Math.min(2.5, by)) - w.turn) * k;
+  w.way = way;
   w.steady = w.pace > 1 ? Math.min(1, Math.hypot(w.vx, w.vz) / w.pace) : 0;
+}
+
+/** ...by whoever's sharp enough to see you're going round in a circle, and where round it that'll have got you. */
+export function round(sim: Pick<Sim, 'player' | 'wits'>, t: number): { x: number; z: number } {
+  const { player: p, wits: w } = sim;
+  if (!w || Math.hypot(p.vx, p.vz) < 1) return bound(sim, t);
+  let [x, z] = [p.x, p.z];
+  const way = Math.atan2(p.vx, p.vz);
+  const v = Math.hypot(p.vx, p.vz) * w.steady;
+  for (let i = 0; i < 6; i++) {
+    const a = way + w.turn * t * ((i + 0.5) / 6);
+    x += (Math.sin(a) * v * t) / 6;
+    z += (Math.cos(a) * v * t) / 6;
+  }
+  return { x, z };
 }
 
 /** Where you'll be in `t` seconds, as far as anybody can tell: the less there is to go on, the nearer to where you are. */

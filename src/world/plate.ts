@@ -371,7 +371,7 @@ class PlateView {
     const key = `${u.def.name}|${u.level}|${u.element ?? ''}|${duel}|${locked}`;
     if (key === this.said) return;
     this.said = key;
-    const p = (this.plate = layOut(u.level ? `${u.def.name}  Lv ${u.level}` : u.def.name, u.element, duel, locked));
+    const p = (this.plate = layOut(u.level ? `${u.def.name}  Lv ${Math.round(u.level)}` : u.def.name, u.element, duel, locked));
     this.sheet.write(p.squares, p.bar);
   }
 

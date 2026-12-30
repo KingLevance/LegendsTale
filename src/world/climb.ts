@@ -93,7 +93,11 @@ export function hardAt(n: number) {
   const worn = Math.min(1, (n - 1) / 40);
   // (The middle comes down to just what the last ten start at, so it never drops.)
   const mid = lap >= ROUNDS.length - 1 ? 0 : Math.min(1, Math.max(0, (n - 54) / 8));
-  const hits = 1 + 0.1 * mid + 0.06 * middle(n);
+  // (And from the sixties up what's been won below begins to tell: more health, some of it back with every blow, and a special
+  // move that's hardly over before there's another. So they hit harder to match, and the top's for somebody near the hundredth
+  // level who doesn't stand still.)
+  const late = Math.max(0, Math.min(1, (n - 62) / 38)) ** 0.6;
+  const hits = (1 + 0.1 * mid + 0.06 * middle(n)) * (1 + 0.25 * Math.min(1, n / 20) + 1.6 * late);
   const long = 1 + 2 * (1 - Math.exp(-past / 35));
   return {
     level,

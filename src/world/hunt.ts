@@ -25,7 +25,7 @@ import { beats, card, defineAct, during, easeOut, ground, lerp, light, on, prop,
 import type { Sim, Unit } from './sim';
 import { middle } from './climb';
 import { felt, floor, ringOut } from './spells';
-import { bound, type Lore, makeLore, weigh, whole } from './wits';
+import { bound, incoming, type Lore, makeLore, round, weigh, whole } from './wits';
 
 export interface Hunt {
   def: HuntDef;
@@ -82,6 +82,17 @@ export interface Hunt {
   shown?: boolean;
   /** Up the Stair: how many they've strung together, and how long till they'll come right up to you again. */
   strung?: number;
+  /** ...and looking out for themselves (see `heedful`): how much longer their guard's up, and how long till they'll put it
+      up, or get out of the way of something, again; whether it's an answer to a blow that's coming next; and whether you've
+      been told what gets through it. */
+  shut?: number;
+  shutIn?: number;
+  slipIn?: number;
+  toldShut?: boolean;
+  /** They never put a guard up (a mage has nothing to put up). */
+  bare?: boolean;
+  /** ...and that you've just had a special move or a great spell at them: it's their turn. */
+  struck?: boolean;
   leapIn?: number;
   /** Down, and saying the last of it: the field waits for that. */
   over: boolean;
@@ -96,6 +107,9 @@ export interface HuntKit {
   hold(sec: number): void;
   /** Up beside them: one of their guards. */
   guard(x: number, z: number, name: string): Unit;
+  /** Out of the way of something, that way: over and up again, or (for the biggest of them, and whoever doesn't touch the
+      ground) one long step. */
+  away(dx: number, dz: number): void;
 }
 
 const TELL = { marks: 1.1, ring: 0.95, lines: 1.05, grasp: 1.2, rush: 0.85, leap: 1.5, bars: 1.1 };
@@ -131,8 +145,16 @@ const WITH: Record<HuntMove, HuntMove> = { marks: 'ring', ring: 'marks', lines: 
 /** ...how likely they are to go straight into another, with nothing in between (likelier, if you've no dashes left, and in
     the middle of the climb, where they'll do four in a row and not three); and
     how far off you can be, from the second time round, before they come and find you. */
-const strings = (n: number, winded: boolean) => (n < 11 ? 0 : Math.min(0.7, 0.1 + 0.003 * n + 0.25 * middle(n) + (winded ? 0.2 : 0)));
+const strings = (n: number, winded: boolean) => (n < 11 ? 0 : Math.min(0.7 + 0.1 * topmost(n), 0.1 + 0.003 * n + 0.25 * middle(n) + 0.3 * topmost(n) + (winded ? 0.2 : 0)));
 const TOO_FAR = 12;
+/** How well they look out for themselves, 0..1: the first two don't; then a bit better with every step. */
+export const heedful = (n: number) => (n < 3 ? 0 : Math.min(1, 0.3 + 0.007 * n));
+/** The last dozen steps, 0..1: the hardest there is anywhere, and meant for whoever's got as good as they'll get. */
+export const topmost = (n: number) => Math.max(0, Math.min(1, (n - 86) / 14));
+/** How long a guard's up; what gets through it; and how long they're open once it's been broken. */
+const SHUT = 1.4;
+const THROUGH = 0.25;
+export const BROKEN = 1.8;
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export function say(h: Hunt, lines: string[]) {
@@ -171,6 +193,16 @@ export function strikeHunt(h: Hunt, u: Unit, amount: number, yours: boolean): nu
   if (h.stair && u === h.who && (h.open ?? 0) > 0) amount *= WIDE;
   return amount;
 }
+/** ...and if they saw it coming, and it's landed on their guard. A heavy one goes through that, and breaks it. */
+export function guardHunt(h: Hunt, u: Unit, amount: number, heavy: boolean): { through: number; broke: boolean } {
+  if ((h.shut ?? 0) <= 0) return { through: amount, broke: false };
+  if (!heavy) {
+    u.guard = 0.35;
+    return { through: amount * THROUGH, broke: false };
+  }
+  u.brace = h.shut = 0;
+  return { through: amount * 1.4, broke: true };
+}
 
 /** What suits you, as you are now, of the things they do. */
 function suited(sim: Sim, h: Hunt, d: number, over: number): HuntMove {
@@ -191,6 +223,47 @@ function suited(sim: Sim, h: Hunt, d: number, over: number): HuntMove {
   return weigh(own, h.last, h.lore, Math.min(1, (h.half ? 0.9 : 0.6) + 0.3 * (sim.keen ?? 0)), sim.random);
 }
 
+/** Up the Stair they don't stand there and be hit. Something on its way to them, or you winding up a heavy one in front of
+    them: they get out from under it. One blow after another landing: up goes their guard, and as it comes down again
+    you've an answer coming. True while they're at that and nothing else. */
+function heed(sim: Sim, h: Hunt, u: Unit, d: number, dt: number, kit: HuntKit): boolean {
+  const p = sim.player;
+  const wit = heedful(h.stair!);
+  h.slipIn = (h.slipIn ?? 2) - dt;
+  if ((h.shut ?? 0) > 0) {
+    h.shut = Math.max(0, h.shut! - dt);
+    u.yaw += wrap(Math.atan2(p.x - u.x, p.z - u.z) - u.yaw) * Math.min(1, 9 * dt);
+    Object.assign(u, { brace: h.shut, vx: 0, vz: 0, moving: false, target: 'player' });
+    if (h.shut > 0) return true;
+    h.shutIn = 7 - 3 * wit + sim.random() * 2;
+    h.wait = Math.min(h.wait, 0.1);
+    const back: HuntMove = d < 9 ? 'ring' : 'rush';
+    if (h.def.moves.includes(back)) h.next = back;
+    return false;
+  }
+  if (u.state === 'windup' || u.charge > 0) return false;
+  h.shutIn = (h.shutIn ?? 3) - dt;
+  if (h.slipIn <= 0) {
+    const [dx, dz] = [(u.x - p.x) / d, (u.z - p.z) / d];
+    const wound = p.charge > 0.3 && d < 7 && dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw) > 0.5;
+    const way = wound ? { x: dz + dx * 0.5, z: -dx + dz * 0.5 } : incoming(sim, u);
+    if (way) {
+      const off = sim.random() < 0.25 + 0.45 * wit;
+      h.slipIn = off ? 5 - 2.6 * wit + sim.random() : 0.8;
+      if (off) {
+        kit.away(way.x, way.z);
+        return true;
+      }
+    }
+  }
+  // (Only with something landing: nobody guards against nothing.)
+  if (h.bare || h.shutIn > 0 || u.flash <= 0) return false;
+  h.shut = SHUT;
+  Object.assign(u, { state: 'move', timer: 0, brace: SHUT, target: 'player' });
+  if (!h.toldShut) Object.assign(h, { toldShut: true, hint: 'They’re guarding! A heavy blow breaks right through it.', hintLeft: 3 });
+  return true;
+}
+
 /** One step of what they do besides fight. True while they're in the middle of it (and nothing else). */
 export function stepHunt(sim: Sim, h: Hunt, u: Unit, dt: number, kit: HuntKit): boolean {
   const p = sim.player;
@@ -203,11 +276,19 @@ export function stepHunt(sim: Sim, h: Hunt, u: Unit, dt: number, kit: HuntKit): 
   const keen = sim.keen ?? 0;
   const quick = (h.half ? 0.72 : 1) * (h.quick ?? 1);
 
+  // (From the twentieth step or so, going one way and never stopping is no way out: they aim for where that's taking you. It's
+  // all on the ground to be seen; turn, or stop.)
+  const reads = !!h.stair && h.stair > 20 && (sim.wits?.steady ?? 0) > 0.6 && (sim.wits?.pace ?? 0) > 3;
+  const ahead = (t: number, else_: number) => {
+    const at = reads ? round(sim, t) : bound(sim, else_);
+    const k = sim.arena.ring ? Math.min(1, (sim.arena.ring - 2) / (Math.hypot(at.x, at.z) || 1)) : 1;
+    return { x: at.x * k, z: at.z * k };
+  };
   const markAt = (i: number) => {
     const a = sim.random() * Math.PI * 2;
     const far = i % 2 === 0 ? 0 : 3 + sim.random() * 4;
     // (On the Stair it's half of them where you're off to: running one way the whole time runs you into it.)
-    const at = i % 4 === 2 ? bound(sim, h.stair ? 1 : 0.7) : h.stair && i % 4 === 3 ? bound(sim, 0.8) : p;
+    const at = i % 4 === 2 ? bound(sim, h.stair ? 1 : 0.7) : h.stair && i % 4 === 3 ? bound(sim, 0.8) : reads && i % 4 === 0 ? ahead(TELL.marks, 0) : p;
     const x = at.x + Math.sin(a) * far;
     const z = at.z + Math.cos(a) * far;
     h.marks.push({ x, z, t: TELL.marks });
@@ -252,8 +333,9 @@ export function stepHunt(sim: Sim, h: Hunt, u: Unit, dt: number, kit: HuntKit): 
     g.t += dt;
     if (g.t < FOLLOW) {
       const k = 1 - Math.exp(-7 * dt);
-      g.x += (p.x - g.x) * k;
-      g.z += (p.z - g.z) * k;
+      const at = ahead(TELL.grasp - FOLLOW, 0);
+      g.x += (at.x - g.x) * k;
+      g.z += (at.z - g.z) * k;
     }
     if (g.t >= TELL.grasp) {
       if (up && Math.hypot(p.x - g.x, p.z - g.z) < GRASP_WIDE && over < 2.4) {
@@ -302,7 +384,8 @@ export function stepHunt(sim: Sim, h: Hunt, u: Unit, dt: number, kit: HuntKit): 
   }
 
   if (u.stun > 0 || u.air > 0) {
-    if (h.move !== 'none') Object.assign(h, { move: 'none', wait: 1.5, high: 0, rush: null, leap: null });
+    if (h.move !== 'none') Object.assign(h, { move: 'none', wait: 1.5 * (1 - heedful(h.stair ?? 0)), high: 0, rush: null, leap: null });
+    h.shut = 0;
     return false;
   }
   const cast = (time: number) => {
@@ -321,6 +404,12 @@ export function stepHunt(sim: Sim, h: Hunt, u: Unit, dt: number, kit: HuntKit): 
       return true;
     }
   }
+  // (You've had your say, with everything stopped for it: they've had all that time to think what to do about it.)
+  if (h.struck) {
+    h.struck = false;
+    if (h.stair && h.stair > 20) h.wait = Math.min(h.wait, 0.1);
+  }
+  if (h.stair && heedful(h.stair) && h.move === 'none' && up && !h.ends && (h.open ?? 0) <= 0 && heed(sim, h, u, d, dt, kit)) return true;
   if (h.move === 'none') {
     // Keeping your distance: not from them. Here they are, and straight into it.
     if (h.stair && h.stair > 10 && (h.leapIn = (h.leapIn ?? 5) - dt) <= 0 && d > TOO_FAR && up && !h.ends && (h.open ?? 0) <= 0 && u.state === 'move') {
@@ -360,7 +449,7 @@ export function stepHunt(sim: Sim, h: Hunt, u: Unit, dt: number, kit: HuntKit): 
     if (!h.stair) return;
     // (Another, straight after it; and only when they've done with all of those is there anything for you.)
     h.strung = (h.strung ?? 0) + 1;
-    if (h.strung < (middle(h.stair) > 0.3 ? 4 : 3) && sim.random() < strings(h.stair, !!sim.wits?.winded)) h.wait = 0.2;
+    if (h.strung < (topmost(h.stair) > 0.5 ? 5 : middle(h.stair) > 0.3 ? 4 : 3) && sim.random() < strings(h.stair, !!sim.wits?.winded)) h.wait = 0.2;
     else Object.assign(h, { ends: true, strung: 0 });
   };
   const y = u.y;
@@ -430,7 +519,7 @@ export function stepHunt(sim: Sim, h: Hunt, u: Unit, dt: number, kit: HuntKit): 
         rest();
         return true;
       }
-      const at = bound(sim, 0.3);
+      const at = ahead(TELL.rush * quick + d / RUSH_SPEED, 0.3);
       const yaw = Math.atan2(at.x - u.x, at.z - u.z);
       const [fx, fz] = [Math.sin(yaw), Math.cos(yaw)];
       // (Through you and out the other side; but on the Stair, not off the edge of it.)
@@ -476,7 +565,7 @@ export function stepHunt(sim: Sim, h: Hunt, u: Unit, dt: number, kit: HuntKit): 
     const k = Math.min(1, Math.max(0, (l.t - LEAP_UP) / (TELL.leap - LEAP_UP)));
     if (l.t > LEAP_UP && l.t < LEAP_SET) {
       const q = 1 - Math.exp(-9 * dt);
-      const at = bound(sim, 0.25);
+      const at = ahead(TELL.leap - LEAP_SET, 0.25);
       l.x += (at.x - l.x) * q;
       l.z += (at.z - l.z) * q;
     }
