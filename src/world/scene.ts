@@ -656,6 +656,7 @@ const CAST: Record<string, { clip: string; time: number; whole?: boolean; from?:
   tidewyrm: { clip: 'Spellcast_Raise', time: 1.2 },
   whiteout: { clip: 'Spellcast_Raise', time: 1.2 },
   stillwind: { clip: 'Idle', time: 0.6 },
+  bladechoir: { clip: 'Spellcast_Raise', time: 1.4 },
   blackpyre: { clip: 'Spellcast_Shoot', time: 0.5 },
   gravemoon: { clip: 'Spellcast_Raise', time: 1.4 },
   stormdrake: { clip: 'Spellcast_Raise', time: 1.4 },

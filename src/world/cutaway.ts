@@ -552,6 +552,27 @@ export type PropKind =
   // it isn't); `k`: how far over it's gone (radians), toward (tx,tz); `nz`: how many of its leaves it's lost; `ty`: how far the
   // moss has got; `color`: the light it's in.
   | 'greatwood'
+  // (props37.ts; bladeway.ts for when and where.) A storm over everything, `a` of it come, and one hole in it, `h` wide (radians),
+  // the way (tx,ty,tz) is from the lens; `k`: turned to gold (0..1); `m`: seen from up in it (1), with a floor of cloud at `y`; the choir the way (nx,nz) lies;
+  // `ny`: day come back through it, from the hole out (0..1).
+  | 'choirsky'
+  // Every ring of the choir, tier on tier out from (x,y,z) the way (nx,nz) lies: `h` of them open (0..1), and a sword come this
+  // far out of each (`k`, 0..1), let go of `m` seconds ago (0: not yet); `ny`: how gold the haze is.
+  | 'choir'
+  // One ring of it, close to: `r` out to its edge, its back toward (nx,ny,nz), `h` of it open (0..1).
+  | 'songring'
+  // One sword of glass from its point at (x,y,z) to its pommel at (tx,ty,tz), its flat toward (nx,ny,nz), `r` as broad as it was
+  // made (1): `h` of it there, from the point up; `k` of it gone to dust; `m`: its own light.
+  | 'glassblade'
+  // All the swords coming down round (x,z), and stood where they land: `h` seconds since the first; they come from the way
+  // (nx,ny,nz) lies; `k`: seconds since they began to go up as dust, the outermost first; `m`: their own light.
+  | 'bladerain'
+  // Swords going past on their way from (x,y,z) to (tx,ty,tz), closing on that line: `r` out from it where they begin and none
+  // nearer than `k`; `h`: how far on they are (each whole one, all the way).
+  | 'bladestream'
+  // Gold dust, `h` seconds on. `m` 0: up out of every one of those round (x,z), and together into one that's `r` long, from its
+  // point at (tx,ty,tz) toward (nx,ny,nz). `m` 1: off that one, from (x,y,z) to (tx,ty,tz), `r` across, on a wind blowing (nx,ny,nz).
+  | 'golddust'
   // Ferns and young trees from (x,z) to (tx,tz) and all round there, `r` out to either side, `h` of them up (0..1).
   | 'undergrowth';
 

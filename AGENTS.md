@@ -89,11 +89,14 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   (`OUT`, `KNEELS`), and puts people out through `damageUnit` with `faints` set, so nothing is counted as a blow: no
   damage in the report, no menace, no surge, one reserve each. `cowed` on a unit is how long it's kept on a knee. Its sounds are
   mixed by `scripts/mix-look-voice.sh`.
-- Great spells (every one of the third book but Crescent Gale) aren't Acts: each is a cutaway (`src/world/spellcuts4.ts` to `spellcuts7.ts`, `tidewyrm.ts`, `whiteout.ts`, `stillwind.ts`, `pyrebeast.ts`, `moves7.ts`), registered with
+- Great spells (every one of the third book but Crescent Gale) aren't Acts: each is a cutaway (`src/world/spellcuts4.ts` to `spellcuts7.ts`, `tidewyrm.ts`, `whiteout.ts`, `stillwind.ts`, `bladechoir.ts`, `pyrebeast.ts`, `moves7.ts`), registered with
   `defineMove` under the spell's id. `castSpell` looks for `cutDef(spell.id)` first and, finding one, plays it through
   `beginCut(..., spell = true)` like a special move (the banner says GREAT SPELL; the surge meter is untouched). A big
   spell belongs here: seen from the gameplay camera, behind the caster, it reads as small and cheap however much is
   drawn. A quick, cheap spell cast every few seconds (Crescent Gale) stays an Act so it never stops the world.
+- Choir of Blades: when each part of it comes, where every ring opens and where every sword lands and when, is `bladeway.ts`
+  (nothing in it draws, so the script and the props go by the same tables); its props are in `props37.ts`, the hundreds one
+  instanced draw each.
 - Whiteout counts who's standing in its snow and sends a creature to suit: the thresholds, what a boss counts for and
   each one's share of the damage are the tables in `src/world/snowfield.ts`; when each creature does what is in
   `snowway.ts` (timetables and poses), how its bones follow in `snowkin.ts`, its props in `props24.ts`, and the script

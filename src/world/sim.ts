@@ -72,6 +72,7 @@ import './moves7';
 import './tidewyrm';
 import './whiteout';
 import './stillwind';
+import './bladechoir';
 import { drain, type Flood, floodAt, SOAKS, waded } from './floodwater';
 import { lord, melt, type Snow } from './snowfield';
 import './spellcuts4';

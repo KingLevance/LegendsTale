@@ -77,6 +77,7 @@ export const VOICED: Record<string, { blow: number; rise: number; still?: number
   'scales.for': { blow: 5.9, rise: 0.32 },
   'scales.against': { blow: 5.62, rise: 0.32 },
   stillwind: { blow: 8.22, rise: 2.0, still: 1.2 },
+  bladechoir: { blow: 20.37, rise: 2.5 },
   'whiteout.snowman': { blow: 11.73, rise: 1.6 },
   'whiteout.snowwolf': { blow: 11.83, rise: 2.2 },
   'whiteout.yeti': { blow: 12.93, rise: 2.2 },

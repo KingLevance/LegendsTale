@@ -7,8 +7,8 @@ import { type Blood, BLOODS } from '../blood';
 import { makeInput } from '../input';
 import { makeBattleSim, Sim, step } from '../sim';
 
-/** Those that came after the books: two that hurt (tried with the rest below), and one that hurts nobody (shade.test.ts). */
-const LATER: SpellId[] = ['nestofnight', 'shadowtravel', 'quicksand', 'slipstream'];
+/** Those that came after the books: three that hurt (tried with the rest below), and one that hurts nobody (shade.test.ts). */
+const LATER: SpellId[] = ['nestofnight', 'shadowtravel', 'quicksand', 'slipstream', 'bladechoir'];
 const ALL = (Object.keys(SPELLS) as SpellId[]).filter((id) => !LATER.includes(id));
 /** The second book (spells2.ts): everything after the first fifteen. */
 const BOOK2 = ALL.slice(15, 47);
@@ -54,7 +54,7 @@ describe('the spells', () => {
     for (const n of Object.values(by)) expect(n).toBe(4);
   });
 
-  it.each([...BOOK2, ...BOOK3, 'nestofnight' as SpellId, 'quicksand' as SpellId].filter((id) => SPELLS[id].kind !== 'heal' && SPELLS[id].kind !== 'ward'))('%s: hurts the foes it is thrown at, about as much as it says', (id) => {
+  it.each([...BOOK2, ...BOOK3, 'nestofnight' as SpellId, 'quicksand' as SpellId, 'bladechoir' as SpellId].filter((id) => SPELLS[id].kind !== 'heal' && SPELLS[id].kind !== 'ward'))('%s: hurts the foes it is thrown at, about as much as it says', (id) => {
     const { sim, foes } = knot(8);
     cast(sim, id);
     // (A volley's worth is each missile's, and they may all find the same mark.)

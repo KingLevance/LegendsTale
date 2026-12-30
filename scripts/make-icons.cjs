@@ -173,6 +173,7 @@ const ICONS = {
   windborne: ['wind', ''],
   nestofnight: ['shadow', ''],
   quicksand: ['earth', ''],
+  bladechoir: ['light', ''],
   shadowtravel: ['shadow', ''],
   slipstream: ['wind', ''],
   // --- What's on the King's Stair (stairgifts.ts), besides its forms, weapons and scrolls

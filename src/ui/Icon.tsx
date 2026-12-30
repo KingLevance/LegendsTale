@@ -255,6 +255,7 @@ const ICONS: Record<string, ImageSourcePropType> = {
   windborne: require('../../assets/icons/windborne.png'),
   nestofnight: require('../../assets/icons/nestofnight.png'),
   quicksand: require('../../assets/icons/quicksand.png'),
+  bladechoir: require('../../assets/icons/bladechoir.png'),
   shadowtravel: require('../../assets/icons/shadowtravel.png'),
   slipstream: require('../../assets/icons/slipstream.png'),
   stormdrake: require('../../assets/icons/stormdrake.png'),
