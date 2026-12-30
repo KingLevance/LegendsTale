@@ -123,6 +123,10 @@ describe('Speaker Rime, by the stone', () => {
     expect(said).not.toContain(words(HEIR.uphold.face)[0]);
   });
 
+  it.each([3, 11])('beats anybody of her own level who stands there and swings (seed %i)', (seed) => {
+    expect(play(LANTERN_ID, back, seed, rivalFor(back, LANTERN_ID, seed), go, 400).result).toBe('defeat');
+  });
+
   it('is still there if she beats you, and you needn’t creep after her again', () => {
     const events: string[] = [];
     const weak = { ...hero, level: 1 } as Hero;

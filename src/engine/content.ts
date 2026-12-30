@@ -2,7 +2,10 @@
    game reads from these tables. */
 import { STAIR } from './climb';
 import { HUNTS } from './quests';
-import type { ContractDef, NationDef, NationId, RankDef, School, SpellDef, SpellId, StaffDef, StaffId, UnitDef, UnitKind } from './types';
+import { MAX_LEVEL, RANKS } from './ranks';
+import type { ContractDef, NationDef, NationId, School, SpellDef, SpellId, StaffDef, StaffId, UnitDef, UnitKind } from './types';
+
+export { MAX_LEVEL, RANKS };
 
 /** Playtesting: every weapon and outfit is free and unlocked at any rank. Set to false to bring
     back gold prices and rank locks (the prices and ranks below are kept as they are). */
@@ -38,24 +41,6 @@ export const DYES: { name: string; color: string }[] = [
   { name: 'Coal', color: '#2a2630' },
 ];
 
-/** As far as a mage can go. (Anybody who'd got further before there was an end to it keeps what they have.) */
-export const MAX_LEVEL = 100;
-/** What a mage gets better by, a step at a time, and what the guild calls them on the way. The first few steps open the next
-    contract, and what's in the shops and the schools, so they come as the story goes along; the last four are for after the
-    King, each is worth something of its own, and the last is at the top. (Two steps to a name, mostly. `rank`, on a thing or
-    a contract, is which of these it takes.) */
-export const RANKS: RankDef[] = [
-  { name: 'Novice', level: 1 },
-  { name: 'Novice', level: 3 },
-  { name: 'Novice', level: 8 },
-  { name: 'Apprentice', level: 14 },
-  { name: 'Adept', level: 25 },
-  { name: 'Adept', level: 35 },
-  { name: 'Magus', level: 50, perk: 'Your spells cost 8% less mana.' },
-  { name: 'Magus', level: 60, perk: 'Your special move is ready 15% sooner.' },
-  { name: 'Archmage', level: 75, perk: 'Your spells come back 10% sooner.' },
-  { name: 'Legend', level: MAX_LEVEL, perk: 'Everything you cast is 10% stronger.' },
-];
 /** What the ranks past Apprentice are worth, by the rank it takes (see `perk`): what's off a spell's mana and its
     cooldown, and what's added to the special move's meter and to your power. */
 export const PERKS = { thrift: { rank: 6, by: 0.08 }, surge: { rank: 7, by: 0.15 }, ease: { rank: 8, by: 0.1 }, power: { rank: 9, by: 0.1 } } as const;

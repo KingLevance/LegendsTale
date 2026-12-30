@@ -33,7 +33,8 @@ const RENOWN = [0, 120, 400, 1000, 2200, 4500, 8000, 14000, 23000, 36000];
 function promote(h: Hero & { renown?: number }) {
   if (h.renown === undefined) return;
   const had = RENOWN.filter((n) => h.renown! >= n).length - 1;
-  if (had > rankOf(h)) h.rank = had;
+  // (Or just what their level would, part of the way along: what's in the shops and the schools comes a bit at a time now.)
+  if (had > rankOf(h) || (had && had === rankOf(h) && h.level < 50)) h.rank = had;
   delete h.renown;
 }
 

@@ -2,6 +2,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { battleStats, newGame } from '../../engine/game';
 import { gradeOf } from '../../engine/grade';
+import { CONTRACT_BY_ID } from '../../engine/content';
 import { EMBERS, FIRE, HILL, RECORDS, SEARCH, TOMBS } from '../../engine/records';
 import { CLUES, rivalFor, type Said } from '../../engine/story';
 import type { ContractResult, Hero } from '../../engine/types';
@@ -16,10 +17,10 @@ import { GEAR } from './botPlay';
 import { readOn } from './readOn';
 
 const base = { ...newGame(3, 'Aria', 'fire').hero, ...GEAR[4], licensed: true } as Hero;
-const with_ = (story: Partial<NonNullable<Hero['story']>>): Hero => ({ ...base, story: { clues: [...CLUES], met: 9, beaten: 4, letters: true, matched: true, ...story } });
+const with_ = (story: Partial<NonNullable<Hero['story']>>, level = base.level): Hero => ({ ...base, level, story: { clues: [...CLUES], met: 9, beaten: 4, letters: true, matched: true, ...story } });
 const spy = with_({});
-const firefighter = with_({ searched: true, revealed: true, choice: 'overthrow', heard: true, caused: true, settled: true, founder: true });
-const climber = (path: 'overthrow' | 'uphold') => with_({ searched: true, revealed: true, choice: path, heard: true, caused: true, settled: true, founder: true, saved: true, rime: true, helped: true, pick: path === 'overthrow' ? 'crypt' : 'crypt', stones: true });
+const firefighter = with_({ searched: true, revealed: true, choice: 'overthrow', heard: true, caused: true, settled: true, founder: true }, CONTRACT_BY_ID[EMBERS].level);
+const climber = (path: 'overthrow' | 'uphold') => with_({ searched: true, revealed: true, choice: path, heard: true, caused: true, settled: true, founder: true, saved: true, rime: true, helped: true, pick: path === 'overthrow' ? 'crypt' : 'crypt', stones: true }, CONTRACT_BY_ID[TOMBS].level);
 const words = (list: Said[]) => list.map((l) => (typeof l === 'string' ? l : l[1]));
 
 function play(contract: string, hero: Hero, seed: number, drive: (sim: Sim, input: Input, t: number) => void, until = 420) {

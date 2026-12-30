@@ -1,6 +1,6 @@
 # LegendsTale: the story
 
-All five acts are built. This is the story as it is in the game.
+All five acts are built. This is the story as it is in the game, and it's the whole of Arc 1: the King's of the fiftieth level, and there's room above that for the arcs after it.
 
 **In one sentence:** you find out that the Concord starts the wars, go back to work for it so that you can get to whoever's in charge, and rewrite the rules it runs on.
 

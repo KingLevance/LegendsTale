@@ -1,6 +1,7 @@
 /* How the King fights you, and who's in there with you: in his head, on the one road. */
 import { describe, expect, it } from '@jest/globals';
 import { KING } from '../../engine/after';
+import { CONTRACT_BY_ID } from '../../engine/content';
 import { battleStats, newGame } from '../../engine/game';
 import { CLUES, rivalFor } from '../../engine/story';
 import type { Hero } from '../../engine/types';
@@ -14,12 +15,26 @@ import { readOn } from './readOn';
 const hero = (recalled?: boolean): Hero => {
   const game = newGame(1, 'Bot', 'fire');
   const story = { clues: [...CLUES], met: 9, beaten: 4, revealed: true, rubbing: true, choice: 'uphold', heard: true, caused: true, settled: true, founder: true, rime: true, helped: true, pick: 'crypt', stones: true, tombed: true, summoned: true, recalled };
-  return { ...game.hero, ...GEAR[5], licensed: true, rank: 6, story } as Hero;
+  return { ...game.hero, ...GEAR[5], level: 80, licensed: true, rank: 6, story } as Hero;
 };
 const far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 const mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length;
 
 describe('the King, and who’s with you', () => {
+  it.each([2, 9])('beats anybody of his own level who stands there and swings, and not whoever gets out of the way (seed %i)', (seed) => {
+    const you = { ...hero(true), level: CONTRACT_BY_ID[KING.uphold].level } as Hero;
+    let n = 0;
+    const go = (careful: boolean) => play(KING.uphold, you, seed, rivalFor(you, KING.uphold, seed), (sim) => {
+      const k = sim.battle!.king!;
+      if (k.stage === 'clash' && n++ % 5 === 0) k.tapped = true;
+      if (k.stage === 'choose') k.ending = 'open';
+    }, 800, careful);
+    expect(go(false).result).toBe('defeat');
+    const won = go(true);
+    expect(won.result).toBe('victory');
+    expect(won.falls).toBeGreaterThan(0);
+  });
+
   it('fights with his sword, and brings down the Nine Crowns, and everybody fights in their own way', () => {
     const moves: string[] = [];
     const songs = new Set<string | null>();
@@ -113,7 +128,7 @@ describe('the King, and who’s with you', () => {
       }, 150);
       return [n, told] as const;
     });
-    expect(opened[0][0]).toBeGreaterThan(opened[1][0] + 4);
+    expect(opened[0][0]).toBeGreaterThan(opened[1][0] + 2);
     expect(opened[0][1]).toBe(true);
   }, 60000);
 

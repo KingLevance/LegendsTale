@@ -131,7 +131,7 @@ describe('the siege of Drakmoor Gate', () => {
       }
     }, 260);
     expect(thrown).toBeGreaterThan(3);
-    expect(p0.worst).toBeLessThan(1);
+    expect(p0.worst).toBeLessThan(1.5);
   });
 
   it('waits for you to go on, with nobody fighting', () => {

@@ -12,6 +12,7 @@ import { STAIR_PAGES } from '../engine/stairpages';
 import { BREAKING, CELLAR_NOTE, RULES, SO_THATS } from '../engine/cellar';
 import { isForged, owedGifts, powerOf } from '../engine/stairgifts';
 import { trackedGoal } from '../engine/goal';
+import { newlyOpen, opened, opensAt } from '../engine/opens';
 import { battleStats, rankGift, rankOf, resonanceNote, spellLock, topLevel } from '../engine/game';
 import { GRADE_COLOR, GRADE_WORD } from '../engine/grade';
 import { bimSays, lessonFor } from '../engine/forms';
@@ -27,7 +28,7 @@ import { deskNote, HOSTED, hostSays } from '../engine/lodge';
 import { FOUND, HAND, MATCHED, pagesFor, STONES } from '../engine/records';
 import { playSfx } from '../audio/sound';
 import { callerDue, CAUSED, cellsWaiting, CHOICE, choosing, CLUES, climbing, type Clue, comparing, NOTES, type Path, picking, plazaTalk, REVEAL, RISING, type Said, type Voice, SALLOW, sallowScroll, sallowWaiting, SETTLED_GOLD, storyOf, heirWaiting, vennHas, vennSays, vennWaiting } from '../engine/story';
-import type { Action, ContractDef, Element, GameState, Hero, OutfitId, Payout, SpellDef, StaffId, StairRun } from '../engine/types';
+import type { OutfitDef, StaffDef, Action, ContractDef, Element, GameState, Hero, OutfitId, Payout, SpellDef, StaffId, StairRun } from '../engine/types';
 import { Icon, Signed } from '../ui/Icon';
 import { formArt, SPELL_ICON, stationIcon, weaponArt } from '../ui/icons';
 import { Amount, Art, Book, Button, type ButtonKind, CountUp, Enter, page as leaf, Plate, Rays, Ribbon, Rule, Scrim, Sheet, Speech, Tabs } from '../ui/kit';
@@ -66,11 +67,11 @@ function Window({ title, icon, subtitle, right, tabs, page, flat, onClose, child
 const Purse = ({ hero }: { hero: Hero }) => <Amount of="coin" size={24}>{num(hero.gold)}</Amount>;
 
 /** Buy, or say plainly why not. */
-function BuyButton({ hero, price, rank, verb = 'Buy', onBuy }: { hero: Hero; price: number; rank: number; verb?: string; onBuy: () => void }) {
+function BuyButton({ hero, of, verb = 'Buy', onBuy }: { hero: Hero; of: StaffDef | OutfitDef; verb?: string; onBuy: () => void }) {
   // While gear is free (for playtesting), everything can simply be taken.
   if (FREE_GEAR) return <Btn label={`${verb === 'Buy' ? 'Take' : verb} · free`} kind="primary" onPress={onBuy} />;
-  if (rankOf(hero) < rank) return <Signed name="lock" style={styles.locked}>Level {RANKS[rank].level}</Signed>;
-  return <Btn label={`${verb} · ${price}g`} kind="primary" disabled={hero.gold < price} onPress={onBuy} />;
+  if (!opened(hero, of)) return <Signed name="lock" style={styles.locked}>Level {opensAt(of)}</Signed>;
+  return <Btn label={`${verb} · ${of.price}g`} kind="primary" disabled={hero.gold < of.price} onPress={onBuy} />;
 }
 
 /** Be taught a spell: or see what it would take. */
@@ -167,7 +168,8 @@ function Unknowns({ needs }: { needs: string[] }) {
     </View>
   );
 }
-const rankNeed = (rank: number) => `Reach level ${RANKS[rank].level}`;
+/** What there is still to come of these, the soonest first. */
+const needed = (all: { id: string; rank: number }[]) => all.map(opensAt).sort((a, b) => a - b).map((level) => `Reach level ${level}`);
 
 /** What they've already said about a quest you're on: once for each thing there is to do on it, not every time you want a spell. */
 const heard = new Set<string>();
@@ -236,7 +238,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
     return (
       <Window title={title} icon={badge} subtitle={`${station.keeper}: “Have a swing of anything you like. A better one makes all your spells hit harder, too.”`} right={gold} tabs={<Filters on={only} onPick={setOnly} magic />} page={only} onClose={onClose}>
         <Text style={leaf.soft}>There’s more than this about. Some weapons only turn up in the spoils of a contract, and a few belong to people who’d have to be asked: try the teachers.</Text>
-        {Object.values(STAFFS).filter((s) => (((s.from ?? 'shop') === 'shop' && (FREE_GEAR || rankOf(hero) >= s.rank)) || hero.staffs.includes(s.id)) && passes(only, hero.staffs.includes(s.id), s.element)).map((s) => {
+        {Object.values(STAFFS).filter((s) => (((s.from ?? 'shop') === 'shop' && (FREE_GEAR || opened(hero, s))) || hero.staffs.includes(s.id)) && passes(only, hero.staffs.includes(s.id), s.element)).map((s) => {
           const owned = hero.staffs.includes(s.id);
           const equipped = hero.loadout.staff === s.id;
           const detail =
@@ -250,13 +252,13 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
               {equipped ? <Btn label="Equipped" kind="on" /> : owned ? <Btn label="Equip" onPress={() => dispatch({ type: 'equipStaff', id: s.id })} /> : (
                 <>
                   <Btn label="Try it" onPress={() => onTry(s.id)} />
-                  <BuyButton hero={hero} price={s.price} rank={s.rank} onBuy={() => dispatch({ type: 'buyStaff', id: s.id })} />
+                  <BuyButton hero={hero} of={s} onBuy={() => dispatch({ type: 'buyStaff', id: s.id })} />
                 </>
               )}
             </Row>
           );
         })}
-        {!FREE_GEAR && passes(only, false) && <Unknowns needs={Object.values(STAFFS).filter((s) => (s.from ?? 'shop') === 'shop' && !hero.staffs.includes(s.id) && rankOf(hero) < s.rank).sort((a, b) => a.rank - b.rank).map((s) => rankNeed(s.rank))} />}
+        {!FREE_GEAR && passes(only, false) && <Unknowns needs={needed(Object.values(STAFFS).filter((s) => (s.from ?? 'shop') === 'shop' && !hero.staffs.includes(s.id) && !opened(hero, s)))} />}
       </Window>
     );
   }
@@ -292,16 +294,16 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
     return (
       <Window title={title} icon={badge} subtitle={`${station.keeper}: “${bimSays(hero)}”`} right={gold} tabs={works} page={only} onClose={onClose}>
         <Filters on={only} onPick={setOnly} />
-        {Object.values(OUTFITS).filter((r) => ((r.from === 'shop' && (FREE_GEAR || rankOf(hero) >= r.rank)) || hero.outfits.includes(r.id)) && passes(only, hero.outfits.includes(r.id))).map((r) => {
+        {Object.values(OUTFITS).filter((r) => ((r.from === 'shop' && (FREE_GEAR || opened(hero, r))) || hero.outfits.includes(r.id)) && passes(only, hero.outfits.includes(r.id))).map((r) => {
           const owned = hero.outfits.includes(r.id);
           const equipped = hero.loadout.outfit === r.id;
           return (
             <Row key={r.id} card={{ ...formArt(r), rarity: gearRarity(r) }} name={enchantOf(hero, r.id) ? `${r.name}  ${'✦'.repeat(enchantOf(hero, r.id))}` : r.name} detail={outfitDetail(formOf(hero, r.id))} foes={<KnackLine of={r.id} />} description={r.description} active={equipped}>
-              {equipped ? <Btn label="Holding" kind="on" /> : owned ? <Btn label="Take form" onPress={() => change({ type: 'equipOutfit', id: r.id })} /> : <BuyButton hero={hero} price={r.price} rank={r.rank} verb="Learn" onBuy={() => change({ type: 'buyOutfit', id: r.id })} />}
+              {equipped ? <Btn label="Holding" kind="on" /> : owned ? <Btn label="Take form" onPress={() => change({ type: 'equipOutfit', id: r.id })} /> : <BuyButton hero={hero} of={r} verb="Learn" onBuy={() => change({ type: 'buyOutfit', id: r.id })} />}
             </Row>
           );
         })}
-        {!FREE_GEAR && passes(only, false) && <Unknowns needs={Object.values(OUTFITS).filter((r) => r.from === 'shop' && !hero.outfits.includes(r.id) && rankOf(hero) < r.rank).sort((a, b) => a.rank - b.rank).map((r) => rankNeed(r.rank))} />}
+        {!FREE_GEAR && passes(only, false) && <Unknowns needs={needed(Object.values(OUTFITS).filter((r) => r.from === 'shop' && !hero.outfits.includes(r.id) && !opened(hero, r)))} />}
       </Window>
     );
   }
@@ -329,7 +331,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
             </Row>
           );
         })}
-        {passes(only, false) && <Unknowns needs={Object.values(SPELLS).filter((s) => !s.archived && !s.secret && s.element === station.school && !hero.spells.includes(s.id) && spellLock(hero, s.id)).sort((a, b) => a.rank - b.rank).map((s) => `Reach ${spellLock(hero, s.id)}`)} />}
+        {passes(only, false) && <Unknowns needs={needed(Object.values(SPELLS).filter((s) => !s.archived && !s.secret && s.element === station.school && !hero.spells.includes(s.id) && spellLock(hero, s.id)))} />}
       </Window>
     );
   }
@@ -1112,6 +1114,14 @@ export function AfterPanel({ hero, ending, onDone }: { hero: Hero; ending: Endin
   return <EpiloguePanel pages={epilogue(ending, story.choice!, story.pick)} onDone={onDone} />;
 }
 
+/** What they can go and get now they couldn't before: by name, if it's only a thing or two. */
+function unlocked(hero: Hero, from: number): string {
+  const all = newlyOpen(from, hero.level).filter((d) => !(hero.spells as string[]).includes(d.id) && !(hero.outfits as string[]).includes(d.id) && !(hero.staffs as string[]).includes(d.id));
+  if (!all.length) return '';
+  const [a, b] = all.map((d) => d.name);
+  return `You can get ${all.length === 1 ? a : all.length === 2 ? `${a} and ${b}` : `${a}, ${b} and ${all.length - 2} more`} in the city now.`;
+}
+
 export function PayoutPanel({ hero, payout, onDone, onAfter }: { hero: Hero; payout: Payout; onDone: () => void; onAfter: () => void }) {
   const story = storyOf(hero);
   const c = CONTRACT_BY_ID[payout.contract];
@@ -1122,7 +1132,7 @@ const news = !!(payout.clue || payout.revealed || payout.quests || payout.feathe
   const drop = payout.dropId;
   const form = !!drop && drop in OUTFITS;
   const wins: Win[] = [
-    payout.levelsGained > 0 && { picture: 'level' as const, n: hero.level, over: 'LEVEL UP', name: `You’re level ${hero.level}!`, text: topLevel(hero) ? 'That’s as high as it goes.' : payout.step && !payout.rankUp ? `${rankGift(payout.step)} There’s more for you in the shops and the schools, too.` : undefined },
+    payout.levelsGained > 0 && { picture: 'level' as const, n: hero.level, over: 'LEVEL UP', name: `You’re level ${hero.level}!`, text: topLevel(hero) ? 'That’s as high as it goes.' : [payout.step && !payout.rankUp && rankGift(payout.step), unlocked(hero, hero.level - payout.levelsGained)].filter(Boolean).join(' ') || undefined },
     payout.rankUp && { picture: 'fame' as const, over: 'THE GUILD NAMES YOU', name: `${payout.rankUp}!`, text: rankGift(payout.step!) },
     payout.scroll && { card: { art: SPELL_ICON(payout.scroll), badge: true, element: SPELLS[payout.scroll].element, rarity: rarityOf(SPELLS[payout.scroll]) }, over: 'LEARNED FROM A SCROLL', name: `${SPELLS[payout.scroll].name}!`, text: 'It’s on your spell buttons.' },
     payout.drop && { card: form ? { ...formArt(OUTFITS[drop as OutfitId]), rarity: gearRarity(OUTFITS[drop as OutfitId]) } : drop && drop in STAFFS ? { ...weaponArt(STAFFS[drop as StaffId]), rarity: gearRarity(STAFFS[drop as StaffId]) } : { art: 'purse', badge: true }, over: form ? 'THE PATTERN OF A NEW FORM' : 'FOUND IN THE SPOILS', name: `${payout.drop}!`, text: form ? `${KNACKS[drop as OutfitId].does} It’s in your Inventory, back in Magacia.` : drop ? 'It’s in your Inventory, back in Magacia.' : 'It’s on your spell buttons.' },

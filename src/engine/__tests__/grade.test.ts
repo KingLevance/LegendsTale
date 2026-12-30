@@ -31,7 +31,7 @@ describe('the grade a contract ends with', () => {
   });
 
   it('asks more of you on a harder contract', () => {
-    expect(parDps({ kind: 'front', level: 15 })).toBeGreaterThan(parDps(front) * 3);
+    expect(parDps({ kind: 'front', level: 35 })).toBeGreaterThan(parDps(front) * 3);
   });
 
   it('keeps the best of two grades', () => {

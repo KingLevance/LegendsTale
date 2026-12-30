@@ -118,6 +118,8 @@ export interface King {
   caught: boolean;
   /** He's been after you once already, since he began on this. */
   chased?: boolean;
+  /** How many things he's done one straight after another, with nothing in between. */
+  strung?: number;
   shown: boolean;
   /** Seconds till the next bolt of its own accord (once there's no more King). */
   stray: number;
@@ -216,9 +218,9 @@ const LOST = 0.4;
 const WIDE = 1.75;
 const OPEN = { 1: 1.8, 2: 1.5, 3: 1.3 } as const;
 /** How much harder he hits than what's in HARM: the same from first to last, however many times you fall. (It's made for
-    somebody about his own level, in one of the better forms: ten levels short of him, you'd have to get out of the way of
-    nearly everything. See WORTH in outfits.ts.) */
-const HEAVY = 2.3;
+    somebody of his own level, in one of the better forms, who gets out of the way: whoever stands there and
+    swings is beaten. See WORTH in outfits.ts.) */
+const HEAVY = 2.9;
 const FROM = 24;
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -827,6 +829,12 @@ function mind(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit) {
       k.chased = true;
       return begin('lunge', true);
     }
+    // (And one thing straight after another, more of them the further down he is: when he's done with all of them, there's your opening.)
+    if (!['guard', 'blood', 'rest'].includes(k.move) && (k.strung ?? 0) < k.phase && sim.random() < 0.26 * (k.phase + 1)) {
+      k.strung = (k.strung ?? 0) + 1;
+      return begin(pick(k, sim, d, over), true);
+    }
+    k.strung = 0;
     // (You were out of the way of every bit of it: he's put all he had into that, and he's nowhere.)
     const missed = !k.caught && !['guard', 'arcane', 'shadow', 'blood', 'rest'].includes(k.move);
     if (missed) k.spent = Math.max(k.spent, OPEN[k.phase]);
@@ -836,7 +844,7 @@ function mind(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit) {
       k.shown = true;
     }
     k.move = 'rest';
-    k.wait = time * (k.phase === 3 ? 0.4 : k.phase === 2 ? 0.55 : 0.75);
+    k.wait = time * (k.phase === 3 ? 0.3 : k.phase === 2 ? 0.42 : 0.6);
   };
   const disc = (id: string, el: Element, x: number, z: number, wide: number, t: number, harm: number) => {
     k.discs.push({ x, z, r: wide, t, harm, by: k.move });

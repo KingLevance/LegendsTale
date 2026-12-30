@@ -14,7 +14,7 @@ import { trackedGoal } from '../engine/goal';
 import { asPosted, atLevel, rungsOf } from '../engine/harder';
 import { tuckGoal } from '../engine/petroom';
 import { PETS } from '../engine/pets';
-import { asker, giver, held, nextStep, offersOf, QUEST_LIST, questDone, type QuestDef, stepsDone, underWay, whereIs } from '../engine/quests';
+import { askedAt, asker, giver, held, nextStep, offersOf, QUEST_LIST, questDone, type QuestDef, readyFor, stepsDone, underWay, whereIs } from '../engine/quests';
 import { gearRarity } from '../engine/rarity';
 import { NIGHT_IDS, nightKind, RECORDS } from '../engine/records';
 import { perksOf } from '../engine/stairgifts';
@@ -285,10 +285,10 @@ export function QuestsPage({ hero, dispatch, onAccept, onWay }: { hero: Hero; di
   const [picked, setPicked] = useState<string | null>(following);
   const on = items.find((it) => it.id === picked)?.id ?? items[0]?.id;
   // (What's still to come, in a line: it used to be a line to each.)
-  const later = QUEST_LIST.filter((q) => stepsDone(hero, q.id) === 0 && rank < q.rank);
-  const soon = Math.min(...later.map((q) => q.rank));
-  const waits = QUEST_LIST.some((q) => stepsDone(hero, q.id) === 0 && rank >= q.rank && held(hero, q));
-  const note = [later.length > 0 && `There’ll be more when you reach level ${RANKS[soon].level}.`, waits && 'Some people are waiting till later in the story to ask you.'].filter(Boolean).join(' ');
+  const later = QUEST_LIST.filter((q) => stepsDone(hero, q.id) === 0 && !readyFor(hero, rank, q));
+  const soon = Math.min(...later.map(askedAt));
+  const waits = QUEST_LIST.some((q) => stepsDone(hero, q.id) === 0 && readyFor(hero, rank, q) && held(hero, q));
+  const note = [later.length > 0 && `There’ll be more when you reach level ${soon}.`, waits && 'Some people are waiting till later in the story to ask you.'].filter(Boolean).join(' ');
   if (!on) return <Text style={[leaf.body, { padding: 14 }]}>Nobody’s got anything to ask you just now. {note}</Text>;
 
   const follow = (id: string, go: () => void) => (busy ? null : following === id ? <Text style={styles.following}>◆ You’re following this</Text> : <Button label="Follow" says="Follow this quest" size={38} onPress={go} />);

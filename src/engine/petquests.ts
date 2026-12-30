@@ -173,7 +173,7 @@ export const PET_QUESTS: Record<`pet-${Element}`, QuestDef> = {
 
 /** What's after each of them. (Told as the rest of the hunted are: see HUNTS in quests.ts, where these are made.) */
 export const PET_HUNTS: [id: string, name: string, description: string, on: Pick<ContractDef, 'like' | 'biome' | 'tier' | 'employer' | 'level'>, h: HuntDef][] = [
-  ['coldcinder', 'The Last Warm Thing', 'Something’s going from fire to fire in the old pits, and putting them out by sitting on them.', { like: 'dunes', biome: 'desert', tier: 1, level: 8, employer: 'drakmoor' }, {
+  ['coldcinder', 'The Last Warm Thing', 'Something’s going from fire to fire in the old pits, and putting them out by sitting on them.', { like: 'dunes', biome: 'desert', tier: 1, level: 4, employer: 'drakmoor' }, {
     name: 'Cold Cinder', element: 'fire', model: 'orcBrute', as: 'champion', dye: '#7a6a66', scale: 2.3, hp: 80, moves: ['ring', 'marks', 'grasp'], at: [24, -50], seek: 'Something’s sitting on the fire in the pits', sign: '#ff8a4a',
     hello: ['I smell something warm. Is it yours?', 'Give it to me. I’ve been cold for three hundred years.'],
     half: ['It’s so little! How’s it so warm?'],
@@ -217,7 +217,7 @@ export const PET_HUNTS: [id: string, name: string, description: string, on: Pick
     half: ['Hold still! You’re casting one too!'],
     end: ['You’ve put my lantern out. It’s very dark now.', 'Do you know, I don’t hate it. It’s restful.'],
   }],
-  ['snuffer', 'Lights Out', 'Every lamp on the marsh road has gone out, one after another, and somebody’s telling them good night.', { like: 'bog', biome: 'plains', tier: 1, level: 10, employer: 'verdane' }, {
+  ['snuffer', 'Lights Out', 'Every lamp on the marsh road has gone out, one after another, and somebody’s telling them good night.', { like: 'bog', biome: 'plains', tier: 1, level: 6, employer: 'verdane' }, {
     name: 'Auntie Gloam', element: 'shadow', model: 'necromancer', as: 'boneMage', dye: '#6a4a8a', scale: 2.1, hp: 68, moves: ['marks', 'grasp', 'marks', 'lines'], at: [1, -54], seek: 'Go where the lamps have gone out', sign: '#a35ae0',
     guards: { name: 'Sleepwalker', say: 'Up you get, dears. There’s a light on.', tell: 'The sleepwalkers take your hits for Auntie Gloam! Hit hard enough and it goes right through.' },
     hello: ['Put that light out, dear. Some of us are trying to sleep.', 'I’ve nearly got them all. There’s only the little one with the legs.'],

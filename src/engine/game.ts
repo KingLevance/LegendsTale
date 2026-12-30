@@ -17,6 +17,7 @@ import { noticed, shown } from './bag';
 import { CONTRACT_BY_ID, CONTRACTS, DASH_BACK, DASH_EASE, DASHES, FREE_GEAR, MAX_LEVEL, OUTFITS, PERKS, RANKS, SCHOOLS, SPELLS, STAFFS, STIPEND, TITHE } from './content';
 import { betterGrade, gradeOf } from './grade';
 import { BASE, grow } from './levels';
+import { opened, opensAt } from './opens';
 import { asPosted, atLevel, rungsOf } from './harder';
 import { rng } from './rng';
 import type { StairRun, Loadout, TitleId, TrailId, OutfitDef, OutfitId, SpellId, StaffDef, Action, Appearance, BattleReport, ContractDef, ContractResult, Element, GameState, Hero, Payout, School } from './types';
@@ -247,8 +248,7 @@ function withLog(state: GameState, ...lines: string[]): GameState {
 
 /** Why a teacher won't teach them this yet (gold aside), or null if they will. */
 export function spellLock(hero: Pick<Hero, 'rank' | 'level'>, id: SpellId): string | null {
-  const { rank } = SPELLS[id];
-  return rankOf(hero) < rank ? `level ${RANKS[rank].level}` : null;
+  return opened(hero, SPELLS[id]) ? null : `level ${opensAt(SPELLS[id])}`;
 }
 
 /** A new spell known: it goes straight onto the wheel. */
@@ -298,11 +298,11 @@ export function scrollFor(hero: Hero, contract: string, seed: number): SpellId |
   return pool.find((_, i) => (at -= weight[i]) <= 0)?.id ?? null;
 }
 
-/** Spend gold on something not yet owned, if the hero's rank allows it. */
+/** Spend gold on something not yet owned, if they've got far enough. */
 function buy<T extends string>(state: GameState, owned: T[], def: { id: T; name: string; price: number; rank: number; from?: StaffDef['from'] }, add: (hero: Hero) => Hero, got = 'Bought'): GameState {
   const { hero } = state;
   const price = FREE_GEAR ? 0 : def.price;
-  if (owned.includes(def.id) || hero.gold < price || (!FREE_GEAR && (rankOf(hero) < def.rank || (def.from ?? 'shop') !== 'shop'))) return state;
+  if (owned.includes(def.id) || hero.gold < price || (!FREE_GEAR && (!opened(hero, def) || (def.from ?? 'shop') !== 'shop'))) return state;
   return withLog({ ...state, hero: add({ ...hero, gold: hero.gold - price }) }, `${FREE_GEAR && got === 'Bought' ? 'Took' : got} ${def.name}.`);
 }
 

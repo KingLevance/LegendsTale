@@ -304,7 +304,7 @@ const ROOK_SPENT = 1.5;
 /** Arbiter Selwyn's. */
 const ARB_HP = 100;
 /** ...and the King's, over all three parts of it. */
-const KING_HP = 700;
+const KING_HP = 750;
 const ROOK_WAR_GROW = 0.25;
 /** ...and how much harder he hits beside you, for each of those. */
 const ROOK_ALLY_GROW = 0.15;
@@ -2204,8 +2204,9 @@ const stalkKit = (sim: Sim, b: Battle, events: SimEvent[]): StalkKit => ({
     u.maxHp = u.hp = Math.round(parOf(b.contract.level).attack * fight.hp);
     Object.assign(u, { look: 'rime', element: fight.element, yaw: old.yaw, stun: 1.2, summoned: true }); // (she's no dead to call up)
     sim.units = sim.units.filter((o) => o !== old);
-    // (By herself, with nobody watching, she doesn't hold back.)
-    squareUp(sim, b, u, fight, 1.6, 0.72);
+    // (By herself, with nobody watching, she doesn't hold back: she fights as they do well up the Stair. At her level, whoever
+    // stands there and swings is beaten, and whoever gets out of the way isn't.)
+    squareUp(sim, b, u, fight, 2.6, 0.55, 60);
     return u;
   },
   giveUp: (u) => standDown(sim, b, u),
@@ -2215,9 +2216,9 @@ function standBack(sim: Sim, x: number, z: number, to: { x: number; z: number })
   Object.assign(sim.player, { x: at.x, z: at.z, y: sim.arena.heightAt(at.x, at.z), vx: 0, vz: 0, yaw: Math.atan2(to.x - at.x, to.z - at.z) });
 }
 /** Somebody in the story with a fight of their own in them: it starts. */
-function squareUp(sim: Sim, b: Battle, u: Unit, fight: HuntDef, harm = 1.25, quick = 0.85) {
+function squareUp(sim: Sim, b: Battle, u: Unit, fight: HuntDef, harm = 1.25, quick = 0.85, stair = 10) {
   // (As they fight at the bottom of the King's Stair: get clear of all of it, and there's your opening.)
-  b.hunt = { ...makeHunt({ ...b.contract, hunt: fight }, { x: u.x, z: u.z }), who: u, wait: 2.6, harm, quick, stair: 10 };
+  b.hunt = { ...makeHunt({ ...b.contract, hunt: fight }, { x: u.x, z: u.z }), who: u, wait: 2.6, harm, quick, stair };
   setLock(sim, u.uid);
   startAct(sim, 'hunt.arrive', fight.element, { x: u.x, y: u.y, z: u.z, pow: 0 });
   say(b.hunt, fight.hello);

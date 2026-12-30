@@ -4,7 +4,7 @@ import type { HuntDef } from './types';
 
 /** At Eskerfell, by the stone, with nobody else there (see world/stalk.ts). */
 export const RIME_ALONE: HuntDef = {
-  name: 'Speaker Rime', element: 'frost', model: 'necromancer', as: 'boneMage', scale: 1.15, hp: 320, moves: ['marks', 'toll', 'grasp', 'lines', 'bars'], at: [0, 0], seek: '', sign: '#5f8fb8',
+  name: 'Speaker Rime', element: 'frost', model: 'necromancer', as: 'boneMage', scale: 1.15, hp: 384, moves: ['marks', 'toll', 'grasp', 'lines', 'bars'], at: [0, 0], seek: '', sign: '#5f8fb8',
   hello: ['Do wrap up warm, dear.'],
   half: ['Oh, you’re good. The order said you were.'],
   end: ['That’s enough, dear. I’m too old to be hit that hard.'],

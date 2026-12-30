@@ -20,7 +20,7 @@ const DT = 1 / 60;
 const WHEEL = Object.keys(GREAT) as Element[];
 const loadout: Loadout = { ...GEAR[4].loadout, spells: ['slipstream', 'firebolt', 'mend'] } as Loadout;
 /** You and the boss of a step of the Stair, `far` apart, and nothing else. */
-function meet(at = 10, far = 7, el?: Element, level = 80, who?: Hero) {
+function meet(at = 10, far = 7, el?: Element, level = 95, who?: Hero) {
   const h = who ?? ({ ...newGame(1, 'Bot', 'fire').hero, ...GEAR[4], loadout, level, licensed: true } as Hero);
   const stats = battleStats(h);
   const sim = makeBattleSim(STAIR, 5, stats, null, null, at);

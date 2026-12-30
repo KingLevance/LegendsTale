@@ -10,6 +10,7 @@ import { pellWaiting } from './feather';
 import { MAGIC } from './schools';
 import { plusSnacks, type PetKind, type SnackId } from './pets';
 import { PET_HUNTS, PET_QUESTS } from './petquests';
+import { RANKS } from './ranks';
 import type { ContractDef, Element, Hero, HuntDef, OutfitId, QuestId, StaffId, Who } from './types';
 
 /** Who can be talked to: a teacher, or somebody with a stall; or Hob Merriweather, once he's down off the roof. */
@@ -485,7 +486,7 @@ const foe = (id: string, name: string, description: string, on: Pick<ContractDef
   pay: [0, 120, 260, 520, 900][on.tier], xp: 5 * Math.round((20 + 3 * on.level + 0.2 * on.level ** 2) * 0.8), hunt: h,
 });
 export const HUNTS: ContractDef[] = [
-  foe('pit', 'The Red Pit', 'Grusk has been champion here for six years, and he can’t take his gloves off. He’s expecting somebody.', { like: 'dunes', biome: 'desert', tier: 1, level: 6, employer: 'drakmoor' }, {
+  foe('pit', 'The Red Pit', 'Grusk has been champion here for six years, and he can’t take his gloves off. He’s expecting somebody.', { like: 'dunes', biome: 'desert', tier: 1, level: 5, employer: 'drakmoor' }, {
     name: 'Grusk', element: 'fire', model: 'orcBrute', as: 'champion', scale: 1.9, hp: 80, moves: ['ring', 'lines'], at: [24, -50], seek: 'Grusk is in the pit, among the old ribs', sign: '#ff8a4a',
     hello: ['Did Odile send you? Is she well? Tell her I can’t open doors!', 'We’ll still have to fight, though. There’s a crowd, and I can’t let them down.'],
     half: ['Oh, that was good! You’re really good! Do that again!'],
@@ -564,12 +565,19 @@ export const HUNTS: ContractDef[] = [
 // Where the mage has got to.
 
 type Asked = Pick<Hero, 'quests' | 'tracked' | 'story' | 'housed'>;
+/** The level they'd ask it of you at: a little short of whatever it is you'd be sent to put down. (The first few are for
+    anybody, or there'd be nobody with a pet for you when you're first told about them.) */
+export function askedAt(q: QuestDef): number {
+  const first = q.steps.find((s) => s.kind === 'hunt');
+  return q.rank ? Math.max(RANKS[q.rank].level, (first?.kind === 'hunt' ? HUNTS.find((h) => h.id === first.contract)!.level : 0) - 4) : 1;
+}
+export const readyFor = (hero: Pick<Hero, 'level' | 'rank'>, rank: number, q: QuestDef) => rank >= q.rank && (hero.level >= askedAt(q) || (hero.rank ?? 0) >= q.rank);
 export const stepsDone = (hero: Asked, id: QuestId) => hero.quests?.[id] ?? 0;
 export const questDone = (hero: Asked, id: QuestId) => stepsDone(hero, id) >= QUESTS[id].steps.length;
 /** Whether it has to wait: for the story (see `told`), or, with the pets, till you've been shown where one would live. */
 export const held = (hero: Asked, q: QuestDef) => (!!q.told && !hero.story?.revealed) || (!!q.pet && !hero.housed && !hero.story);
 /** Whether they'd ask it of you yet. */
-export const ripe = (hero: Asked, rank: number, q: QuestDef) => rank >= q.rank && (!q.after || questDone(hero, q.after)) && !held(hero, q);
+export const ripe = (hero: Asked & Pick<Hero, 'level' | 'rank'>, rank: number, q: QuestDef) => readyFor(hero, rank, q) && (!q.after || questDone(hero, q.after)) && !held(hero, q);
 /** What's next on it: undefined once it's done. (Before it's begun, that's being asked.) */
 export const nextStep = (hero: Asked, id: QuestId): Step | undefined => QUESTS[id].steps[stepsDone(hero, id)];
 /** Those under way: the one being followed first. */
