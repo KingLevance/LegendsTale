@@ -33,7 +33,7 @@ defineAct('downpour', 3, () => {
   // (And it's a storm, not a shower: it comes down out of the cloud a long way off, behind them, where it's to be seen.)
   for (const [i, at] of [0.9, 1.5].entries()) {
     if (!on(at)) continue;
-    const [fx, fz] = [-Math.sin(c.yaw), -Math.cos(c.yaw)];
+    const [fx, fz] = [Math.sin(c.yaw), Math.cos(c.yaw)];
     for (let k = 0; k < 3; k++) {
       const far = 34 + 9 * k;
       const w = (i ? -1 : 1) * (k - 0.6) * 13 + 5 * rnd(k, i);
@@ -82,7 +82,7 @@ defineAct('drought', 2.8, () => {
   }
   // The sun's a long way off, and then it isn't.
   const near = sm(seg(0.1, 0.8)) * (1 - sm(seg(1.7, 2.8)));
-  if (near > 0.01) prop(0, 'newstar', c.px - Math.sin(c.yaw) * 6, c.py + 24, c.pz - Math.cos(c.yaw) * 6, 2.4 + 2.2 * near, near, HEAT);
+  if (near > 0.01) prop(0, 'newstar', c.px + Math.sin(c.yaw) * 48, c.py + 13, c.pz + Math.cos(c.yaw) * 48, 2.5 + 3 * near, near, HEAT);
   if (on(COMES)) {
     kit.weather('drought');
     sound('blast_fire', p.x, p.z, 120, 0.7);

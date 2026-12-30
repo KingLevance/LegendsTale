@@ -66,6 +66,12 @@ void main() {
     float rim = uOpen * (0.45 + 1.0 * n1.x + 0.5 * (n2.x - 0.5) + 0.26 * (n3 - 0.5)) - a;
     vec3 white = mix(vec3(0.8, 0.87, 0.95), vec3(1.0, 0.86, 0.6), uGold) * (0.72 + 0.28 * smoothstep(0.0, 0.16, rim) + 0.12 * (n3 - 0.5));
     c += mix(vec3(0.55, 0.62, 0.7), vec3(0.7, 0.52, 0.25), uGold) * exp(-max(0.0, -rim) * 8.5) * (0.3 + 0.9 * lit) * min(1.0, uOpen * 5.0);
+    // (It's behind all this: there's cloud going by in front of it, thin enough to be lit through, and more toward the edge.)
+    vec2 w = q * 1.7 + vec2(uT * 0.055, -uT * 0.02);
+    float wisp = 0.55 * noise(w + bend, 4096.0) + 0.3 * noise(w * 2.6 + n2.yz, 4096.0) + 0.15 * noise(w * 7.0 + n1.yz, 4096.0);
+    float veil = smoothstep(0.4, 0.68, wisp + 0.16 * (1.0 - smoothstep(0.0, 0.2, rim)));
+    vec3 through1 = mix(vec3(0.36, 0.42, 0.5), vec3(0.66, 0.45, 0.2), uGold) * (0.7 + 0.6 * lit);
+    white = mix(white, through1, 0.82 * veil);
     c = mix(c, white, smoothstep(-0.05, 0.06, rim + 0.05 * (n4 - 0.5)));
     // (And its light, let down out of it in shafts.)
     vec3 side = normalize(cross(uHole, vec3(0.0, 1.0, 0.0001)));
@@ -114,7 +120,8 @@ void main() { vec4 w = modelMatrix * vec4(position, 1.0); vD = w.xyz - cameraPos
       floor.position.set(camera.position.x, pr.y, camera.position.z);
       own.uT.value = t % 1000;
       own.uA.value = pr.a;
-      own.uHole.value.set(pr.tx - camera.position.x, pr.ty - camera.position.y, pr.tz - camera.position.z).normalize();
+      // (Which way it is, and not where: the cloud's no nearer for going toward it.)
+      own.uHole.value.set(pr.tx - pr.x, pr.ty - pr.y, pr.tz - pr.z).normalize();
       own.uOpen.value = pr.h;
       own.uGold.value = pr.k;
       own.uHigh.value = pr.m;
