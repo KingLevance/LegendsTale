@@ -340,7 +340,8 @@ const NOW = (ending: Ending): Clue => ({
 export const epilogue = (ending: Ending, path: Path, pick?: string): Clue[] => [...became(ending, path, pick), OVERFLOW(ending), NOW(ending)];
 function became(ending: Ending, path: Path, pick?: string): Clue[] {
   const job = jobOf(path, pick);
-  const kept = 'All four knew how many people each lie would kill, and they told it anyway, to people who trusted them. So they’re in the cells under the castle now. Drakmoor’s adviser is let out in the mornings, to show people around the crypt and tell them what she did. The League’s adviser does its books in there, with somebody checking every page. Rime’s is the only door they keep locked, because she’s the only one who says she’d do it again.';
+  const kept = 'All four knew how many people each lie would kill, and they told it anyway, to people who trusted them. So they’re in the cells under the castle now. Drakmoor’s adviser is let out in the mornings, to show people around the crypt and tell them what she did. The League’s adviser does its books in there, with somebody checking every page.';
+  const locked = 'Hers is the only cell they keep locked all day. She picked the villages, and she’s the only one who says she’d do it again.';
   // (She did carry the orders, and he did forge the letters. This is why they're neither of them down there as well.)
   const delivers = 'They didn’t lock her up, because she never planned a war, and nobody had to catch her. But she isn’t the Arbiter anymore. She used to deliver the orders, so now she delivers Venn’s letters. She takes every one by hand, and waits at the door while they read it. Nobody told her to wait.';
   if (ending === 'sit')
@@ -378,7 +379,8 @@ function became(ending: Ending, path: Path, pick?: string): Clue[] {
           ? 'Selwyn stood up at the first open meeting and read out a list of everything she’d ever done for the Concord. It took all day. ' + delivers
           : 'Selwyn got as far as the border, and then she came back on her own. She handed in her staff, and a list of everything she’d ever done for the Concord. ' + delivers,
     },
-    { title: 'The advisers', text: path === 'overthrow' ? `Two of them were caught at the Sundering, and the other two owned up. ${kept}` : `All four of them were caught within a week, because Venn had kept copies of everything. Perrin read Speaker Rime’s plan out loud to the Clans, and told them who’d really burned Eskerfell. Nobody has called her Speaker since. ${kept}` },
+    { title: 'The advisers', text: path === 'overthrow' ? `Two of them were caught at the Sundering, and the other two owned up. ${kept}` : `All four of them were caught within a week, because Venn had kept copies of everything. ${kept}` },
+    { title: 'Speaker Rime', text: `Perrin read her plan out loud to the Clans, and told them who’d really burned Eskerfell. Nobody has called her Speaker since. ${locked}` },
     ...(path === 'uphold'
       ? [
           { title: 'Hollin', text: 'You told everybody the truth from the palace steps: that you burned Hollin, that you lied about Perrin’s page, and that you chose a war. You asked the Clans to decide your punishment. They made you rebuild Hollin with your own hands, and you did.' },
