@@ -2,6 +2,7 @@
    each arm and leg bent to bring its hand or foot to its place. Undone before the clips next run (a clip that holds
    still writes nothing, and would leave this on for good). */
 import * as THREE from 'three';
+import { clearOf, type Girth, shortOf } from './girth';
 import type { Footing, Mood, Want } from './plant';
 import { SOLES } from './refit';
 import type { Stance, Three } from './stance';
@@ -140,6 +141,46 @@ function tipped(sole: { q: THREE.Quaternion; to: THREE.Vector3 }, place: THREE.V
   sole.q.premultiply(q.setFromAxisAngle(across, by));
   sole.to.copy(place).sub(b.copy(ball).applyQuaternion(sole.q));
 }
+/** A hand's place (from the shoulder at `from`) out to the side of him, if it's in him. The way he's leaning, that's: his trunk's own
+    ways are TA, TU and TF. `more`: further, by so much. Says if it had to be. */
+function beside(girth: Girth, side: number, from: THREE.Vector3, to: THREE.Vector3, arm: number, more: number): boolean {
+  const v = c.subVectors(to, from).divideScalar(arm);
+  const [x, y, z] = [v.dot(TA), v.dot(TU), v.dot(TF)];
+  clearOf(girth, side, v.set(x, y, z), more);
+  const [ox, oz] = [v.x - x, v.z - z];
+  if (Math.abs(ox) + Math.abs(oz) < 1e-3) return false;
+  to.addScaledVector(TA, ox * arm).addScaledVector(TF, oz * arm);
+  return true;
+}
+/** Which way that arm's elbow is to go (`hint`), round the line from its shoulder to its hand, for the forearm to be clear of him as
+    well: out from where it was going to be by as much as it takes. */
+function roomy(girth: Girth, l: Limb & { side: number }, to: THREE.Vector3, hint: THREE.Vector3) {
+  const s0 = at(l.top, a);
+  const m0 = at(l.mid, b);
+  const l1 = s0.distanceTo(m0);
+  const l2 = m0.distanceTo(at(l.end, c));
+  const way = d.subVectors(to, s0);
+  const far = Math.max(1e-4, way.length());
+  way.divideScalar(far);
+  const dist = Math.min(l1 + l2 - 1e-3, Math.max(0.27 * (l1 + l2), far));
+  const along = (l1 * l1 - l2 * l2 + dist * dist) / (2 * dist);
+  const out = Math.sqrt(Math.max(0, l1 * l1 - along * along));
+  if (out < 0.08 * l1) return;
+  hint.addScaledVector(way, -hint.dot(way)).normalize();
+  const over = c.crossVectors(way, hint);
+  if (over.dot(TA) * l.side < 0) over.negate();
+  const arm = l1 + l2;
+  e.copy(hint).multiplyScalar(out).addScaledVector(way, along);
+  let short = 0;
+  for (let n = 0; n < 3; n++) {
+    p.copy(e).lerp(G2.copy(way).multiplyScalar(dist), n * 0.33);
+    short = Math.max(short, shortOf(girth, (p.dot(TA) * l.side) / arm, -p.dot(TU) / arm, p.dot(TF) / arm, girth.fore));
+  }
+  if (short <= 0) return;
+  // (By as much as it's short, near enough: looked for any finer, there'd be ways it was found and ways it wasn't, side by side.)
+  const by = Math.min(1.2, (1.3 * short * arm) / out) * Math.min(1, (out / l1 - 0.08) * 6);
+  hint.multiplyScalar(Math.cos(by)).addScaledVector(over, Math.sin(by));
+}
 /** Shift one, and all that hangs from it. */
 function shift(bone: Joint, by: THREE.Vector3) {
   bone.moved = true;
@@ -247,6 +288,8 @@ export class Poser {
   /** How high its ankles are, stood flat (as the hips' own parent has it). */
   private flat?: number;
   private low = 0;
+  /** How far out he goes, where his arms hang. */
+  private girth?: Girth;
   /** ...and how far his toes go on past them. */
   private tip = 0;
   /** The ball of each foot, from its ankle, as the foot has it; and how high that is, stood flat. */
@@ -294,10 +337,104 @@ export class Poser {
     const soles = body.getObjectByName(SOLES)?.userData;
     this.flat = soles?.flat;
     this.low = soles?.low ?? 0;
+    this.girth = soles?.girth ?? undefined;
     this.tip = soles?.tip ?? 0;
     this.balls = this.legs.map((l) => (soles?.balls as THREE.Vector3[] | undefined)?.[l.side > 0 ? 0 : 1] ?? new THREE.Vector3());
     this.fores = this.legs.map((l) => (soles?.fore as THREE.Vector3[] | undefined)?.[l.side > 0 ? 0 : 1] ?? new THREE.Vector3(0, 0, 1));
     this.square = this.legs.map((l) => (soles?.square as number[] | undefined)?.[l.side > 0 ? 0 : 1] ?? Math.PI / 2);
+  }
+
+  /** An arm left as it was, but for being let into him: out as far as the side of him is. */
+  private keepOff(girth: Girth, l: Limb & { slot: Joint; side: number }) {
+    const s0 = at(l.top, a);
+    const m0 = at(l.mid, b);
+    const e0 = at(l.end, G1);
+    const to = g.copy(e0);
+    if (!beside(girth, l.side, s0, to, s0.distanceTo(m0) + m0.distanceTo(e0), this.room(l, s0.distanceTo(m0) + m0.distanceTo(e0)))) return;
+    h.subVectors(m0, s0);
+    e.subVectors(e0, s0).normalize();
+    h.addScaledVector(e, -h.dot(e));
+    // (One that's straight has no way of its own to fold.)
+    if (h.lengthSq() < 1e-6) elbowTo(e, l.side, this.chest?.lies ?? this.hips!.lies, h);
+    const bare = l.slot !== l.end && !l.slot.o.children.length;
+    if (bare) this.stuck.copy(l.mid.lies).invert().multiply(l.end.lies);
+    // (And the elbow behind it, and not stuck out as well.)
+    h.normalize().addScaledVector(TF, -Math.min(1.5, (12 * to.distanceTo(e0)) / s0.distanceTo(e0)));
+    this.bend(l, to, h);
+    if (bare) turn(l.end, q.copy(l.end.lies).invert().premultiply(qp.copy(l.mid.lies).multiply(this.stuck)));
+  }
+
+  /** What's behind his fist, of a thing with a good length of it there: swung out to his own side of him, if it's in him; but not till
+      the other end of it is. */
+  private swingClear(girth: Girth, l: Limb & { slot: Joint; side: number }, arm: number) {
+    const ends = this.endsOf(l.slot.o);
+    const size = l.slot.on?.size.y ?? 1;
+    const [tail, tip] = [ends[0] * size, ends[1] * size];
+    if (tail < 0.12 * arm) return;
+    held(l.slot, l.slot.o.children[0], qw);
+    const way = e.set(0, 1, 0).applyQuaternion(qw);
+    const from = h.subVectors(at(l.slot, a), at(l.top, b));
+    const to = g.copy(way);
+    for (let n = 0; n < 2; n++) {
+      const by = this.within(girth, l.side, from, to, -tail, arm) - this.within(girth, l.side, from, to, Math.min(tip, arm), arm);
+      if (!by) break;
+      to.addScaledVector(TA, -l.side * Math.min(1, Math.max(-1, by))).normalize();
+    }
+    if (to.dot(way) < 0.99999) turn(l.end, q.setFromUnitVectors(way, to));
+  }
+  /** How far round a thing's to go, for as much of it as there is that way from his fist to be out of him. */
+  private within(girth: Girth, side: number, from: THREE.Vector3, way: THREE.Vector3, long: number, arm: number) {
+    let most = 0;
+    for (let k = 1; k > 0; k -= 0.4) {
+      const t = d.copy(from).addScaledVector(way, long * k);
+      const z = t.dot(TF) / arm;
+      // (Whatever it's short by is out from the middle of him: more, sideways, for what's ahead of him or behind.)
+      most = Math.max(most, (shortOf(girth, (t.dot(TA) * side) / arm, -t.dot(TU) / arm, z, 0.09) * Math.min(1.8, 1 + Math.abs(z)) * arm) / (k * Math.abs(long)));
+    }
+    return most;
+  }
+
+  /** How far what's in a hand goes on behind it, down its own length, and ahead of it. (Gone over once, when it's put there: but where
+      along it he has hold of it is another matter, and that's as it is now.) */
+  private lengths = new Map<THREE.Object3D, { of: THREE.Object3D; least: number; most: number; guard: number }>();
+  private ends: [number, number, number] = [0, 0, 0];
+  private endsOf(slot: THREE.Object3D): [number, number, number] {
+    const of = slot.children[0];
+    let it = this.lengths.get(slot);
+    if (it?.of !== of) {
+      it = { of, least: 0, most: 0, guard: 0 };
+      of.updateWorldMatrix(true, true);
+      const back = new THREE.Matrix4().copy(of.matrixWorld).invert();
+      const m = new THREE.Matrix4();
+      const v = new THREE.Vector3();
+      const hold = this.along(of) / of.scale.y;
+      of.traverse((o) => {
+        const p = (o as THREE.Mesh).isMesh ? (o as THREE.Mesh).geometry.attributes.position : null;
+        if (!p) return;
+        m.multiplyMatrices(back, o.matrixWorld);
+        for (let i = 0; i < p.count; i += Math.max(1, Math.floor(p.count / 300))) {
+          const { x, y, z } = v.fromBufferAttribute(p, i).applyMatrix4(m);
+          it!.least = Math.min(it!.least, y);
+          it!.most = Math.max(it!.most, y);
+          if (Math.abs(y - hold) < 0.16 / of.scale.y) it!.guard = Math.max(it!.guard, Math.hypot(x, z));
+        }
+      });
+      this.lengths.set(slot, it);
+    }
+    const here = this.along(of);
+    this.ends[0] = here - it!.least * of.scale.y;
+    this.ends[1] = it!.most * of.scale.y - here;
+    this.ends[2] = it!.guard * of.scale.y;
+    return this.ends;
+  }
+  /** Where along a thing the hand is. */
+  private along(of: THREE.Object3D) {
+    return -UP.dot(G4.copy(of.position).applyQuaternion(qp.copy(of.quaternion).invert()));
+  }
+  /** How much more room a hand's to have at his side for what's in it: the breadth of a sword's guard, say. */
+  private room(l: { slot: Joint; end: Joint }, arm: number) {
+    if (l.slot === l.end || !l.slot.o.children.length) return 0;
+    return Math.min(0.16, Math.max(0.05, (0.7 * this.endsOf(l.slot.o)[2] * (l.slot.on?.size.y ?? 1)) / arm - 0.05));
   }
 
   /** Back as the clips left it. */
@@ -407,7 +544,9 @@ export class Poser {
       }
     }
     if (feet) this.plant(feet.it, feet.dt, feet.mood, long);
-    if (s.back > 0) {
+    // (Near enough to be looked at, his arms are kept out of the sides of him: see girth.ts.)
+    const girth = feet && this.girth;
+    if (s.back > 0 || girth) {
       const [r, l] = [this.arms[0], this.arms[1]];
       TA.subVectors(at(l.top, a), at(r.top, b)).normalize();
       TU.addVectors(a, b).multiplyScalar(0.5).sub(at(this.hips, c));
@@ -419,7 +558,10 @@ export class Poser {
       const w = l.side < 0 ? s.r : s.l;
       const open = l.side < 0 ? s.rp : s.lp;
       const swing = l.side < 0 ? s.rs : s.ls;
-      if (swing > 0.999) continue;
+      if (swing > 0.999) {
+        if (girth) this.keepOff(girth, l);
+        continue;
+      }
       const tucked = Math.min(1, s.back) * (1 - swing) * (l.side > 0 ? 1 : Math.min(1, Math.max(0, -w[2] * 4 - 0.6)) * Math.min(1, Math.max(0, w[0] * 4 + 1)));
       const arm = at(l.top, a).distanceTo(at(l.mid, b)) + b.distanceTo(at(l.end, c));
       this.from(a, w, arm, g);
@@ -428,6 +570,7 @@ export class Poser {
       // run turned his back away from under it, and he'd his arm in it to the elbow.)
       if (tucked > 0) g.lerp(e.copy(a).addScaledVector(TA, w[0] * arm).addScaledVector(TU, w[1] * arm).addScaledVector(TF, w[2] * arm), tucked);
       if (swing > 0) arcing(g, at(l.end, e), at(l.top, d), swing);
+      if (girth && tucked < 0.5) beside(girth, l.side, at(l.top, d), g, arm, this.room(l, arm));
       const pump = Math.min(1, s.pump);
       // The way an elbow goes, for where the hand is; or out behind, pumping.
       elbowTo(e.copy(g).sub(at(l.top, a)).normalize(), l.side, this.chest?.lies ?? this.hips.lies, h);
@@ -447,6 +590,7 @@ export class Poser {
       // (With nothing in it a hand goes along with its forearm; what's held is kept lying as it lay.)
       const bare = l.slot !== l.end && !l.slot.o.children.length;
       if (bare) this.stuck.copy(l.mid.lies).invert().multiply(l.end.lies);
+      if (girth && tucked < 0.5) roomy(girth, l, g, h);
       this.bend(l, g, h);
       if (bare) turn(l.end, q.copy(l.end.lies).invert().premultiply(qp.copy(l.mid.lies).multiply(this.stuck)));
       if (l.side > 0 && s.both > 0.01 && this.haft.on) this.grasp(l, s.grip * arm, s.both * (1 - swing), arm, h);
@@ -480,6 +624,7 @@ export class Poser {
           if (e.lengthSq() > 1e-4) turn(l.end, q.setFromAxisAngle(g, Math.atan2(c.crossVectors(h, e.normalize()).dot(g), h.dot(e)) * flat));
         }
       }
+      if (girth && l.slot !== l.end && l.slot.o.children.length) this.swingClear(girth, l, arm);
       if (l.slot !== l.end && l.slot.o.children.length) {
         const [r, thing, own] = [this.fist, this.stick, this.setIn];
         const fore = qp.copy(l.mid.lies).invert();

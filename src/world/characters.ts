@@ -33,6 +33,7 @@ import { aloft, bear, CARRIES, floats, heldUp, type Kept, lower as lowered, MANN
 import { liveRing, ringInHand, type LiveRing } from './commonwood';
 import { flailHaft, liveFlail, type LiveFlail } from './holdfast';
 import { frostAxe } from './frostaxe';
+import { girthOf } from './girth';
 import { hangSkirts, skirtsOf } from './skirts';
 import { tipOf, toesOf } from './toes';
 import { DUSK_AT, longShadow, tenthStep } from './stairarms';
@@ -354,7 +355,7 @@ function prepare(name: ModelName, hero = false, worn: Worn | null = null): Prepa
     // (What carries how high the clips have its feet: see `legLift`.)
     const soles = new THREE.Object3D();
     soles.name = SOLES;
-    if (made) Object.assign(soles.userData, { tip, flat: made.legs[0].ankleAt.y, low: made.legs[0].ballAt.y, balls: made.legs.map((l) => l.ball), fore: made.legs.map((l) => new THREE.Vector3(0, 0, 1).applyQuaternion(l.lies[2].clone().invert())), square: made.legs.map((l) => l.down[1].angleTo(new THREE.Vector3(0, 0, 1))) });
+    if (made) Object.assign(soles.userData, { tip, girth: girthOf(scene), flat: made.legs[0].ankleAt.y, low: made.legs[0].ballAt.y, balls: made.legs.map((l) => l.ball), fore: made.legs.map((l) => new THREE.Vector3(0, 0, 1).applyQuaternion(l.lies[2].clone().invert())), square: made.legs.map((l) => l.down[1].angleTo(new THREE.Vector3(0, 0, 1))) });
     scene.getObjectByName('hips')?.parent?.add(soles);
     out = { scene, ...(plain ?? clipsFor(scene, made, moved, big, tip)) };
   } catch (e) {

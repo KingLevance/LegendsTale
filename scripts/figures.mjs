@@ -233,6 +233,7 @@ export function deedsOf(W, clips, weapon) {
     start: go([[0.6, {}], [0.9, { go: 0, speed: 2 }], [1.4, { go: 0, speed: 7 }]]),
     'turn.spot': go([[0.5, {}], [1.2, { lock: 1.6 }], [2, { lock: 3.1 }], [3, { lock: 1.2 }]], { way: 'stands' }),
     'turn.about': go([[1, { go: 0, speed: 7 }], [2, { go: 3.1, speed: 7 }]]),
+    taps: go([[0.3, {}], [0.42, { go: 0, speed: 7 }], [1.2, {}], [1.5, { go: 0, speed: 7 }], [2.2, {}], [2.85, { go: 1.57, speed: 7 }], [3.4, { go: -1.4, speed: 7 }], [5, {}]], { way: 'stands' }),
     circle: go(Array.from({ length: 24 }, (_, k) => [(k + 1) / 12, { go: k * 0.26, speed: 6 }])),
     left: go([[1.4, { go: 1.57, speed: 5, lock: 0 }]]),
     right: go([[1.4, { go: -1.57, speed: 5, lock: 0 }]]),

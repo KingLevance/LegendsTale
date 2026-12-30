@@ -73,6 +73,8 @@ export class Loose {
   private last = new THREE.Vector3();
   private lastYaw = 0;
   private known = false;
+  /** How far round his head's gone ahead of him, into a turn. */
+  private leads = 0;
   private vx = 0;
   private vz = 0;
   private turn = 0;
@@ -276,7 +278,9 @@ export class Loose {
     if (spine) turnIn(body, spine, this.bend.x * 0.55, this.twist.x * 0.55 - 0.07 * w1 * st, this.sway.x * 0.5 - (0.032 * w0 + 0.016 * w1) * st);
     if (chest) turnIn(body, chest, this.bend.x * 0.45 + 0.035 * breath * idle, this.twist.x * 0.45 - 0.045 * w2 * st, this.sway.x * 0.4 - 0.01 * w2 * st);
     // (The head keeps level against the lean and the knock, as heads do; and goes round a turn ahead of the rest.)
-    const leads = still ? 0 : clamp(this.turn * 0.055, -0.34, 0.34) * (1 - 0.6 * this.acting);
+    // (Quickly, but not between one frame and the next.)
+    this.leads += ((still ? 0 : clamp(this.turn * 0.055, -0.34, 0.34)) - this.leads) * (1 - Math.exp(-16 * dt));
+    const leads = this.leads * (1 - 0.6 * this.acting);
     if (head) turnIn(body, head, -this.bend.x * 0.4 - this.pitch * 0.6 - 0.015 * breath * idle - this.ahead.x * 0.12, 0.09 * Math.sin(this.t * 0.37 + this.seed * 3) * idle + leads + 0.1 * w2 * st, -this.roll * 0.5 + 0.075 * w2 * st);
 
     // The arms, by their own weight.

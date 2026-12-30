@@ -114,6 +114,7 @@ export const FAULTS = {
   pokes: { most: 0.02, says: 'a leg through the clothes over it (legs)' },
   caped: { most: 0.02, says: 'the body through the cape at its back (legs)' },
   buried: { most: 0.045, says: 'a hand or a forearm inside the body (legs)' },
+  sunk: { most: 12, says: 'a hand and forearm inside the body or what it wears (% of it)' },
   through: { most: 6, says: "what's in his hands, inside him (% of it)" },
   dug: { most: 0.06, says: "what's in his hands, under the ground (legs)" },
   torn: { most: 2.6, says: 'cloth or skin drawn out (times as long)' },
@@ -417,11 +418,23 @@ class Gauge {
     this.lay = set;
     this.lain ??= TURNERS.map((n) => b[n]?.getWorldQuaternion(new THREE.Quaternion()));
   }
+  /** Whether a place is inside what these corners are the outside of, as they stand now: gone out from it three ways, how many times
+      that's through them. */
+  within(p, tris) {
+    if (!tris.box.containsPoint(p)) return false;
+    const at = (i, out) => out.set(this.points[i * 3], this.points[i * 3 + 1], this.points[i * 3 + 2]);
+    let odd = 0;
+    for (const way of WAYS) {
+      let n = 0;
+      for (let k = 0; k < tris.length; k += 3) if (through(p, way, at(tris[k], v[9]), at(tris[k + 1], v[10]), at(tris[k + 2], v[11])) !== null) n++;
+      odd += n & 1;
+    }
+    return odd > 1;
+  }
   /** What's in his hands: how much of it's inside him, and how far under the ground. */
   carried(S, t) {
     // (Put away, there's nothing in them.)
     if (this.ch.empty) return;
-    const legs = ['l', 'r'].flatMap((s) => [[`upperleg${s}`, `lowerleg${s}`], [`lowerleg${s}`, `foot${s}`]]);
     const head = S.skull && S.skull.inv.copy(S.skull.bone.matrixWorld).invert();
     for (const s of ['l', 'r']) {
       const slot = this.b[`handslot${s}`];
@@ -437,19 +450,9 @@ class Gauge {
           const x = v[13].fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld);
           low = Math.min(low, x.y);
           // (The fist it's in, it's to be in.)
-          if (x.distanceTo(near) < 0.2 * this.long) continue;
+          if (x.distanceTo(near) < 0.16 * this.long) continue;
           n++;
-          let within = false;
-          for (const slab of S.trunk) {
-            const q = v[5].copy(x).applyMatrix4(slab.inv.copy(slab.bone.matrixWorld).invert());
-            if (q.y >= slab.lo && q.y < slab.hi && Math.hypot((q.x - slab.x) / slab.rx, (q.z - slab.z) / slab.rz) < 0.88) within = true;
-          }
-          for (const [a, b] of within ? [] : legs) {
-            const [A, B] = [this.at(a, v[6]), this.at(b, v[7])];
-            const axis = B.sub(A);
-            const u = Math.min(1, Math.max(0, v[8].subVectors(x, A).dot(axis) / axis.lengthSq()));
-            if (v[8].addScaledVector(axis, -u).length() < 0.8 * (S.thick[a] ?? 0)) within = true;
-          }
+          let within = this.within(x, S.flesh) || this.within(x, S.limbs);
           if (!within && head) {
             const q = v[5].copy(x).applyMatrix4(head).sub(S.skull.mid).divide(S.skull.half);
             if (q.length() < 0.85) within = true;
@@ -562,6 +565,14 @@ class Gauge {
           if (k < 1) this.note('buried', ((1 - k) * Math.min(slab.rx, slab.rz) * slab.size) / this.long, t);
         }
     }
+    // And in whatever he's wearing: how much of it there's skin or cloth all round.
+    for (const of of [S.flesh, S.limbs]) {
+      of.box.makeEmpty();
+      for (const i of of) of.box.expandByPoint(at(i, v[13]));
+    }
+    S.arms.forEach((pts, side) => {
+      if (pts.length) this.note('sunk', (100 * pts.filter((i) => this.within(at(i, v[13]), S.flesh)).length) / pts.length, t, 'lr'[side]);
+    });
     this.carried(S, t);
     // And how far any of it's drawn out.
     let worst = 0;
@@ -577,6 +588,7 @@ class Gauge {
   }
 }
 /** Whether a line from `o` along `w` goes through a triangle, and how far along. */
+const WAYS = [[0.577, 0.577, 0.577], [-0.801, 0.267, 0.534], [0.302, -0.905, 0.302]].map((w) => new THREE.Vector3(...w));
 const [e1, e2, h, s0, qv] = [0, 1, 2, 3, 4].map(() => new THREE.Vector3());
 function through(o, w, a, b, c) {
   e1.subVectors(b, a);
@@ -723,12 +735,29 @@ function shapeOf(gauge, m) {
       // (Cloth has some give in it, and a stride is a stride: a short thread of a skirt's hem may be drawn out a good way.)
       floor.push(loose.has(a) && loose.has(b) ? 0.09 : 0.03);
     }
-  const used = new Set([...edges, ...cloth, ...legs.flatMap((l) => l.skin), ...back.flatMap((l) => l.skin)]);
+  // What's body, for an arm to be in; and so many places on each arm.
+  const most = (k) => {
+    let j = 0;
+    for (let c = 1; c < 4; c++) if (sw.getComponent(k, c) > sw.getComponent(k, j)) j = c;
+    return bones[si.getComponent(k, j)].name;
+  };
+  const [flesh, limbs] = [/^(hips|spine|chest|skirt|hem)/, /^(upperleg|lowerleg|foot|toes)/].map((of) => {
+    const all = [];
+    for (let k = 0; k + 2 < pos.count; k += 3) if (of.test(most(k))) all.push(k, k + 1, k + 2);
+    return Object.assign(all, { box: new THREE.Box3() });
+  });
+  const arms = ['l', 'r'].map((s) => {
+    const all = [];
+    for (let k = 0; k < pos.count; k++) if (new RegExp(`^(lowerarm|wrist|hand)${s}$`).test(most(k))) all.push(k);
+    const every = Math.max(1, Math.ceil(all.length / 40));
+    return all.filter((_, k) => k % every === 0);
+  });
+  const used = new Set([...flesh, ...limbs, ...arms.flat(), ...edges, ...cloth, ...legs.flatMap((l) => l.skin), ...back.flatMap((l) => l.skin)]);
   const partOf = (k) => {
     for (const p of g.userData.parts) if ((k -= p.count) < 0) return p.name;
     return '';
   };
-  return { legs, back, cloth, trunk, thick, skull, edges, rest: long, floor, used: [...used], partOf };
+  return { legs, back, cloth, flesh, limbs, arms, trunk, thick, skull, edges, rest: long, floor, used: [...used], partOf };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
