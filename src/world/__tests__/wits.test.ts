@@ -1,6 +1,7 @@
 /* What they make of you: see wits.ts, and who uses it. */
 import { describe, expect, it } from '@jest/globals';
 import { battleStats, newGame } from '../../engine/game';
+import { parOf } from '../../engine/levels';
 import { rivalFor } from '../../engine/story';
 import type { Hero } from '../../engine/types';
 import { command } from '../command';
@@ -216,15 +217,21 @@ describe('later on', () => {
     expect(met(3)).toBeGreaterThan(0.3);
   });
 
-  it('nobody’s any tougher, or hits any harder, for your being stronger; and Perrin only for having been beaten', () => {
+  it('nobody’s any tougher, or hits any harder, for your being stronger; but for Perrin, who’s at your level, and tougher for having been beaten', () => {
     const met = (grown: number, gear: Partial<Hero>) => {
       const hero = { ...base, ...gear, licensed: true } as Hero;
       let hp = 0;
-      play('dunes', hero, 5, { ...rivalFor(hero, 'dunes', 5)!, grown }, (s) => (hp = s.battle!.rival!.rook?.maxHp ?? hp), 60);
-      return hp;
+      let men = '';
+      play('dunes', hero, 5, { ...rivalFor(hero, 'dunes', 5)!, grown }, (s) => {
+        hp = s.battle!.rival!.rook?.maxHp ?? hp;
+        men ||= [...new Set(s.units.filter((u) => u.team === 1 && !u.rook).map((u) => `${u.def.kind} ${u.level} ${u.maxHp} ${Math.round(u.harm)}`))].sort().join();
+      }, 60);
+      return { hp, men };
     };
-    expect(met(1, rich)).toBe(met(1, GEAR[2]));
-    expect(met(2, rich)).toBeGreaterThan(met(1, rich));
+    const [one, two, young] = [met(1, rich), met(2, rich), met(1, GEAR[2])];
+    expect(one.men).toBe(young.men);
+    expect(one.hp / parOf(rich.level!).attack).toBeCloseTo(young.hp / parOf(Math.max(5, GEAR[2].level!)).attack, 0);
+    expect(two.hp).toBeGreaterThan(one.hp);
     // The hunted, and what one blow of theirs costs.
     const hunted = (gear: Partial<Hero>) => {
       const s = sim('pit', gear);
