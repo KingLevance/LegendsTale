@@ -94,6 +94,11 @@ const OWN_BUILD: Partial<Record<ModelName, Proportions>> = {
   bearlord: { legs: 1.25, torso: 1, head: 1.3 },
   stitched: { legs: 1.22, torso: 0.97, head: 1.3 },
   snowchief: { legs: 1.2, torso: 0.95, head: 1.38 },
+  // (The golems, ten feet tall and hunted, are the same case: all shoulders, and a head like a pea on top of them. Drawn out as the
+  // rest are now, they'd come to be men on stilts. Yours have another build again, below.)
+  boneGolem: { legs: 1.35, torso: 1, head: 1.08 },
+  frostGolem: { legs: 1.32, torso: 1, head: 1.08 },
+  karrow: { legs: 1.35, torso: 1, head: 1.08 },
   bNurse: AS_MADE, bStove: AS_MADE, bTailor: AS_MADE, bBridge: AS_MADE, bAdmiral: AS_MADE, bMoth: AS_MADE, bToad: AS_MADE, bBell: AS_MADE, bBoar: AS_MADE, bKeeper: AS_MADE,
 };
 /** ...and these have another for when it's you in there: a golem ten feet tall can be all shoulders with a head like a
