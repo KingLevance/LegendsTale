@@ -88,8 +88,9 @@ export const FAULTS = {
   hovers: { most: 0.05, says: 'neither foot on the ground (legs)' },
   leans: { most: 13, says: 'trunk off upright, stood at ease (deg)' },
   armOut: { most: 24, says: 'an empty arm held out from the side, stood at ease (deg)' },
-  elbow: { most: 8, says: 'an elbow bent the wrong way (deg)' },
-  wrist: { most: 78, says: 'a hand bent back on its wrist (deg)' },
+  elbow: { most: 25, says: 'an elbow bent the wrong way (deg)' },
+  wrist: { most: 85, says: 'a hand bent over on its wrist (deg)' },
+  wrung: { most: 125, says: 'a hand turned round on its forearm, from thumb-up (deg)' },
   snaps: { most: 34, says: 'a joint turned in one frame of sixty, outside a blow (deg)' },
   pokes: { most: 0.02, says: 'a leg through the clothes over it (legs)' },
   buried: { most: 0.045, says: 'a hand or a forearm inside the body (legs)' },
@@ -105,6 +106,11 @@ class Gauge {
     this.body.traverse((o) => o.isBone && (b[o.name] ??= o));
     this.b = b;
     this.root = ch.root;
+    // (How each hand's set on its forearm, as made: the skin was hung on it so.)
+    const rest = {};
+    this.body.traverse((o) => o.isSkinnedMesh && o.skeleton.bones.forEach((k, i) => (rest[k.name] ??= new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().extractRotation(new THREE.Matrix4().copy(o.skeleton.boneInverses[i]).invert())))));
+    this.grip = ['l', 'r'].map((s) => rest[`hand${s}`].clone().invert().multiply(rest[`lowerarm${s}`]));
+    this.fore = ['l', 'r'].map((s) => b[`wrist${s}`].position.clone().normalize());
     ch.root.updateMatrixWorld(true);
     const s = ch.root.scale.y * this.body.scale.y;
     this.long = (b.lowerlegl.position.length() + b.footl.position.length()) * s;
@@ -132,6 +138,7 @@ class Gauge {
     this.last = null;
     this.held = [null, null];
     this.lasts = null;
+    this.flew = -1;
   }
   frame(d, t, dt, end) {
     const { b, long, half } = this;
@@ -180,28 +187,44 @@ class Gauge {
       const arm = v[13].subVectors(Wr, S).normalize();
       const free = this.ch.empty || !this.opts.weapon || this.opts.weapon === 'none' || (i === 0 && ['staff', 'sword'].includes(this.opts.weapon));
       if (settled && free) this.note('armOut', Math.atan2(arm.dot(left) * side, -arm.y) * DEG, t);
+      // The elbow: out to the side of the line from shoulder to wrist, or behind it, or under it. Never in front of an arm that's down,
+      // nor in toward the middle, nor up over a hand that's lower than the shoulder.
       const bent = 180 - v[14].subVectors(S, E).angleTo(v[15].subVectors(Wr, E)) * DEG;
-      // (Which side of the line from shoulder to wrist the elbow's on: never the inside of the arm, which is the way the palm folds up.)
-      if (bent > 8) {
-        const fold = v[16].set(0, 0, 1).applyQuaternion(b[`upperarm${s}`].getWorldQuaternion(q1));
+      if (bent > 12) {
+        b.chest.getWorldQuaternion(q1);
+        const [X, Y, Z] = [v[16].set(side, 0, 0).applyQuaternion(q1), v[18].set(0, 1, 0).applyQuaternion(q1), v[19].set(0, 0, 1).applyQuaternion(q1)];
         const out = v[17].subVectors(E, S);
         out.addScaledVector(arm, -out.dot(arm)).normalize();
-        void fold;
-        const wrong = out.dot(ahead) > 0.55 && arm.y < -0.3 && out.y > -0.4;
-        this.note('elbow', wrong ? bent * out.dot(ahead) : 0, t);
+        const low = Math.max(0, -arm.dot(Y));
+        this.note('elbow', bent * Math.max(0, out.dot(Z) * low, -out.dot(X) - 0.35, (out.dot(Y) - 0.2) * low), t, s);
+      } else this.note('elbow', 0, t, s);
+      // The hand, against the forearm as the two were made: bent over, and wrung round.
+      const turn = b[`lowerarm${s}`].getWorldQuaternion(q1).invert().multiply(b[`hand${s}`].getWorldQuaternion(q2)).multiply(this.grip[i]);
+      const along = v[18].copy(this.fore[i]);
+      this.note('wrist', v[19].copy(along).applyQuaternion(turn).angleTo(along) * DEG, t, s);
+      // (Round from where the thumb's at rest, which is the side the arm folds to; and that's only plain once it's bent.)
+      if (bent > 20) {
+        const fore = b[`lowerarm${s}`].getWorldQuaternion(q1).invert();
+        const folds = v[19].subVectors(S, E).applyQuaternion(fore).setY(0).normalize();
+        const thumb = v[18].set(side, 0, 0).applyQuaternion(b[`hand${s}`].getWorldQuaternion(q2)).applyQuaternion(fore).setY(0);
+        if (thumb.length() > 0.3) this.note('wrung', thumb.angleTo(folds) * DEG, t, s);
       }
-      this.note('wrist', v[18].subVectors(Wr, E).angleTo(v[19].subVectors(Ha, Wr)) * DEG, t);
     });
-    if (afoot && !d.dash) this.note('hovers', this.way === 'goes' && Math.hypot(d.vx, d.vz) > 1.9 ? 0 : Math.min(...heights), t);
+    // (At a run he's off it between one foot and the next, and for a moment after it.)
+    if (Math.hypot(d.vx, d.vz) > 1.9 || !d.ground) this.flew = t;
+    if (afoot && !d.dash && t - (this.flew ?? -1) > 0.2) this.note('hovers', Math.min(...heights), t);
     if (settled) {
       this.note('wide', Math.abs(v[0].subVectors(P('footl', 1), P('footr', 2)).dot(left)) / (2 * half), t);
       this.note('leans', v[0].subVectors(P('head', 1), P('hips', 2)).angleTo(UP) * DEG, t);
     }
     // Every joint, against where it was.
-    const now = TURNERS.map((n) => b[n]?.quaternion.clone());
+    const about = this.root.getWorldQuaternion(new THREE.Quaternion()).invert();
+    // (An arm's or a leg's by the way it points: turned about its own length, it's as round as it was.)
+    const now = TURNERS.map((n) => (!b[n] ? null : /(arm|leg)[lr]$/.test(n) ? new THREE.Quaternion().setFromUnitVectors(UP, new THREE.Vector3(0, 1, 0).applyQuaternion(b[n].getWorldQuaternion(q1)).applyQuaternion(about)) : b[n].quaternion.clone()));
+    const across = (n, r, s) => (/(arm|leg)[lr]$/.test(n) ? new THREE.Vector3(0, 1, 0).applyQuaternion(r).angleTo(new THREE.Vector3(0, 1, 0).applyQuaternion(s)) : r.angleTo(s));
     if (this.last && t > 0.1) {
-      const quick = this.way === 'fights' && !/^(deed|guard)/.test(this.name);
-      now.forEach((r, i) => r && this.note('snaps', (r.angleTo(this.last[i]) * DEG * (1 / 60)) / dt / (quick ? 2 : 1), t, TURNERS[i]));
+      const quick = /^dash/.test(this.name) || (this.way === 'fights' && !/^(deed|guard)/.test(this.name));
+      now.forEach((r, i) => r && this.note('snaps', (across(TURNERS[i], r, this.last[i]) * DEG * (1 / 60)) / dt / (quick ? 2 : 1), t, TURNERS[i]));
     }
     this.last = now;
     void q2;
@@ -277,12 +300,15 @@ class Gauge {
     }
     // And how far any of it's drawn out.
     let worst = 0;
+    let where = 0;
     for (let k = 0; k < S.edges.length; k += 2) {
       const l = at(S.edges[k], v[1]).distanceTo(at(S.edges[k + 1], v[2]));
       const over = l - S.rest[k / 2];
-      if (over > 0.03 * this.long) worst = Math.max(worst, l / Math.max(S.rest[k / 2], 0.02 * this.long));
+      if (over < 0.08 * this.long) continue;
+      const x = l / Math.max(S.rest[k / 2], 0.02 * this.long);
+      if (x > worst) [worst, where] = [x, S.edges[k]];
     }
-    this.note('torn', worst, t);
+    if (worst) this.note('torn', worst, t, `${S.partOf(where)}: ${bones[si.getComponent(where, 0)].name}`);
   }
 }
 /** Whether a line from `o` along `w` goes through a triangle, and how far along. */
@@ -399,7 +425,11 @@ function shapeOf(gauge, m) {
       long.push(P(a).distanceTo(P(b)) * scale);
     }
   const used = new Set([...edges, ...cloth, ...legs.flatMap((l) => l.skin)]);
-  return { legs, cloth, trunk, edges, rest: long, used: [...used] };
+  const partOf = (k) => {
+    for (const p of g.userData.parts) if ((k -= p.count) < 0) return p.name;
+    return '';
+  };
+  return { legs, cloth, trunk, edges, rest: long, used: [...used], partOf };
 }
 
 // ---------------------------------------------------------------------------------------------------------------

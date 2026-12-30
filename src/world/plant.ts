@@ -16,6 +16,8 @@ export interface Want {
 export interface Mood {
   /** On his way somewhere: the stride picks his feet up for him. */
   going: boolean;
+  /** ...at a run, when he's clear off the ground between one foot and the other. */
+  runs?: boolean;
   /** In the middle of a blow, or a dodge: his feet have to be quick. */
   quick: boolean;
   /** Off his feet altogether, or carried: they're wherever the pose has them. */
@@ -62,6 +64,16 @@ class Foot {
     this.state = w.down ? DOWN : FREE;
     [this.px, this.pz, this.pa] = [w.x + this.x, w.z + this.z, w.yaw + this.yaw];
   }
+  /** Up off it: he's gone on further than he can leave it behind. */
+  go() {
+    if (this.state === DOWN) this.step(0.12);
+  }
+  private step(of: number) {
+    this.state = STEP;
+    this.t = 0;
+    this.of = of;
+    [this.sx, this.sz, this.sa] = [this.x, this.z, this.yaw];
+  }
   /** Whether it's a foot he could stand on while the other's moved. */
   get holds() {
     return this.state === DOWN;
@@ -88,10 +100,7 @@ class Foot {
       if (far < near && Math.abs(this.yaw) < faces) return;
       // (One at a time, unless there's no waiting for it.)
       if (!other.holds && far < near * 2.4 && Math.abs(this.yaw) < faces * 2) return;
-      this.state = STEP;
-      this.t = 0;
-      this.of = m.quick ? 0.11 : m.going ? 0.13 : 0.24 - 0.06 * Math.min(1, far);
-      [this.sx, this.sz, this.sa] = [this.x, this.z, this.yaw];
+      this.step(m.quick ? 0.11 : m.going ? 0.13 : 0.24 - 0.06 * Math.min(1, far));
     }
     this.t += dt;
     const u = Math.min(1, this.t / this.of);

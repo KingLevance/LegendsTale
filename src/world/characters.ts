@@ -36,6 +36,7 @@ import { frostAxe } from './frostaxe';
 import { hangSkirts, skirtsOf } from './skirts';
 import { DUSK_AT, longShadow, tenthStep } from './stairarms';
 import { makeStaff } from './staffs';
+import { Wrists } from './wrists';
 import type { HairId, OutfitId, StaffId, WeaponKind } from '../engine/types';
 import { ModelName, modelNow } from './models';
 
@@ -1155,6 +1156,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   // (They were gold to begin with: made over, the links are white-hot and the hooks on the ends are gold.)
   const chains = held.chains && right && left ? liveChains(root, [right, left], opts.gild ? '#fff4d2' : held.chains) : null;
   if (opts.gild) chains?.meshes.slice(1).forEach(opts.gild);
+  const wrists = new Wrists(body);
   const carry = acrossHold && right ? backCarry(root, body, acrossHold, right) : null;
   if (chains) casters.push(...chains.meshes);
   const threads = held.threads && held.right && held.left ? liveThreads(root, [held.right, held.left], held.threads) : null;
@@ -1461,6 +1463,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       return upper.busy > 0 || lower.busy > 0 || lower.held || !!cutting;
     },
     update(dt) {
+      wrists.undo();
       poser?.undo();
       rest?.undo();
       loose.undo();
@@ -1693,9 +1696,10 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       if (ch.stance) into = 0;
       if (shape && into > 0.004) under = toward(dashed, under ?? JOG, shape, soft(into));
       // (Where the cloak's about to have every part of him worked out for itself, once is enough.)
-      const feet = plants && !ch.far && !ch.gait ? ((planted.dt = dt), (planted.mood = { going: going && !cutting, quick: !!cutting || broken > 0 || lower.busy > 0, off: !!ch.dash || fly || afloat || (!!ch.motion && !ch.motion.ground) || base === 'Jump_Idle' || (lower.held && LAID_OUT.test(lower.curName)) }), planted) : null;
+      const feet = plants && !ch.far && !ch.gait ? ((planted.dt = dt), (planted.mood = { going: going && !cutting, runs: quick, quick: !!cutting || broken > 0 || lower.busy > 0, off: !!ch.dash || fly || afloat || (!!ch.motion && !ch.motion.ground) || base === 'Jump_Idle' || (lower.held && LAID_OUT.test(lower.curName)) }), planted) : null;
       if (!feet) planted.it.forget();
       if (under || feet) (poser ??= new Poser(root, body)).apply(under ?? JOG, !!cloak && !gun && dt > 0 && (!ch.far || (idleFrames + 1) % 3 === 0), ch.stance || cutting ? undefined : loose.flung, feet);
+      if (!ch.far) wrists.update(!ch.empty);
       skirts?.();
       // (On the shoulder: wherever all that has put it.)
       gun?.update(dt, free && !ch.empty);

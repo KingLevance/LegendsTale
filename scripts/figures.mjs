@@ -239,7 +239,9 @@ export function deedsOf(W, clips, weapon) {
   for (const w of ['back', 'crumple', 'spun']) out[`falls.${w}`] = go([[3, {}]], { way: 'lies', on: [at(0.2, (d) => d.fall(w))] });
   for (const id of Object.keys(W.DEEDS ?? {})) {
     const o = W.blank();
-    out[`deed.${id}`] = go([[W.lasts(id), (t) => ({ stance: W.setAt(id, t, o) })]], { way: 'fights' });
+    // (One that goes round and round, till somebody calls them off: once round it, and a bit.)
+    const round = W.DEEDS[id].round;
+    out[`deed.${id}`] = go([[round ? round[1] + 0.5 : W.lasts(id), (t) => ({ stance: W.setAt(id, t, o) })]], { way: 'fights' });
   }
   // Every blow of whatever's in his hands, and every spell.
   const kind = kindOf(weapon);

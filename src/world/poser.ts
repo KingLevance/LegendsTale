@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import type { Footing, Mood, Want } from './plant';
 import { SOLES } from './refit';
 import type { Stance, Three } from './stance';
+import { clasp } from './wrists';
 
 const L = new THREE.Vector3();
 const U = new THREE.Vector3();
@@ -197,6 +198,9 @@ export class Poser {
   private low = 0;
   /** The ball of each foot, from its ankle, as the foot has it; and how high that is, stood flat. */
   private balls: THREE.Vector3[] = [];
+  private fist = new THREE.Quaternion();
+  private setIn = new THREE.Quaternion();
+  private stick = new THREE.Vector3();
   private wants: Want[] = [0, 1].map(() => ({ x: 0, z: 0, yaw: 0, down: false }));
 
   constructor(
@@ -227,7 +231,7 @@ export class Poser {
       const [lt, lm, le] = [f(`upperleg${s}`), f(`lowerleg${s}`), f(`foot${s}`)];
       if (lt && lm && le) this.legs.push({ top: lt, mid: lm, end: le, side });
     }
-    for (const o of [this.hips, this.spine, this.chest, this.head, ...this.arms.flatMap((l) => [l.top, l.mid, l.end]), ...this.legs.flatMap((l) => [l.top, l.mid, l.end])]) if (o) this.bones.push(o);
+    for (const o of [this.hips, this.spine, this.chest, this.head, ...this.arms.flatMap((l) => (l.slot === l.end ? [l.top, l.mid, l.end] : [l.top, l.mid, l.end, l.slot])), ...this.legs.flatMap((l) => [l.top, l.mid, l.end])]) if (o) this.bones.push(o);
     this.kept = this.bones.map(() => ({ q: new THREE.Quaternion(), p: new THREE.Vector3() }));
     const soles = body.getObjectByName(SOLES)?.userData;
     this.flat = soles?.flat;
@@ -412,6 +416,17 @@ export class Poser {
           if (e.lengthSq() > 1e-4) turn(l.end, q.setFromAxisAngle(g, Math.atan2(c.crossVectors(h, e.normalize()).dot(g), h.dot(e)) * flat));
         }
       }
+      if (l.slot !== l.end && l.slot.o.children.length) {
+        const [r, thing, own] = [this.fist, this.stick, this.setIn];
+        const fore = qp.copy(l.mid.lies).invert();
+        r.copy(fore).multiply(l.end.lies);
+        own.copy(l.slot.lies);
+        thing.set(0, 1, 0).applyQuaternion(own).applyQuaternion(fore);
+        if (clasp(r, thing, a.subVectors(at(l.top, b), at(l.mid, c)).applyQuaternion(fore), l.side > 0)) {
+          turn(l.end, q.copy(l.end.lies).invert().premultiply(r.premultiply(l.mid.lies)));
+          turn(l.slot, q.copy(l.slot.lies).invert().premultiply(own));
+        }
+      }
       if (l.side < 0 && s.both > 0.01) {
         held(l.slot, l.slot.o.children[0] ?? l.slot.o, qw);
         this.haft.way.set(0, 1, 0).applyQuaternion(qw);
@@ -433,7 +448,7 @@ export class Poser {
 
   /** The other hand on what the first is holding, `far` along it (or as near to that as it can reach: it slides, as a hand
       does), its thumb the way the head is; `k` of the way there. `hint`: where that elbow goes. */
-  private grasp(l: Limb & { slot: Joint }, far: number, k: number, arm: number, hint: THREE.Vector3) {
+  private grasp(l: Limb & { slot: Joint; side: number }, far: number, k: number, arm: number, hint: THREE.Vector3) {
     const { at: hold, way } = this.haft;
     const out = G1.copy(hint);
     const from = at(l.top, G2);
@@ -446,6 +461,9 @@ export class Poser {
       // (The hand first turned to it, then the arm brought so that the grip of it, and not the wrist, is where it's to be.)
       e.set(0, 1, 0).applyQuaternion(l.slot.lies);
       turn(l.end, q.setFromUnitVectors(e, way).slerp(NONE, 1 - k));
+      const fore = qp.copy(l.mid.lies).invert();
+      const r = this.fist.copy(fore).multiply(l.end.lies);
+      if (clasp(r, this.stick.copy(way).applyQuaternion(fore), a.subVectors(l.top.at, l.mid.at).applyQuaternion(fore), l.side > 0)) turn(l.end, q.copy(l.end.lies).invert().premultiply(r.premultiply(l.mid.lies)));
       const to = G3.copy(spot).sub(at(l.slot, a)).add(at(l.end, b));
       this.bend(l, to.lerp(was, i ? 0 : 1 - k), out);
       if (k < 1 && i === 0) break;
@@ -505,7 +523,9 @@ export class Poser {
         sole.to.copy(place).sub(b.copy(ball).applyQuaternion(sole.q));
       };
       if (f.roll > 0) tips(f.roll);
-      for (let k = 0; k < 12 && f.roll < 0.95 && sole.to.distanceTo(top) > 0.99 * long; k++) {
+      // (On the run he's off it before the leg's drawn out straight behind him.)
+      if (mood.runs && sole.to.distanceTo(top) > 0.975 * long) f.go();
+      for (let k = 0; k < 5 && f.roll < 0.55 && sole.to.distanceTo(top) > 0.99 * long; k++) {
         tips(0.03);
         f.roll += 0.03;
       }
