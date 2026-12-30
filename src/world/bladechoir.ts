@@ -77,9 +77,9 @@ function bladechoir() {
   dark(dim, gilt > 0.5 ? DUSK : STORM);
 
   // ---- Whoever's conducting.
-  // (And when they come down it's far enough off to be seen with it.)
+  // (And when they come down it's far enough off to be seen with it; and from right up there, in at the top of the picture.)
   const AT = t < S.blow + 0.6 ? from : Math.min(from, -9);
-  const lift = t < S.blow + 0.6 ? HIGH * (0.03 * easeOut(seg(S.lift, S.hole)) + 0.97 * sm(seg(S.hole - 0.2, S.hole + 1.2))) : HIGH * 0.35 * (1 - easeIn(seg(S.land - 0.55, S.land)));
+  const lift = t < S.blow + 0.6 ? HIGH * (0.03 * easeOut(seg(S.lift, S.hole)) + 0.97 * sm(seg(S.hole - 0.2, S.hole + 1.2))) : HIGH * (1 - seg(S.blow + 0.45, S.land) ** 1.6);
   const turned = t >= S.blow + 0.6;
   stand(PX(AT), PZ(AT), c.yaw + (turned ? Math.PI : 0), Math.max(0, lift + (t > S.hole && t < S.blow ? 0.12 * Math.sin(t * 1.7) : 0)));
   const p = st.p;
@@ -331,26 +331,27 @@ function bladechoir() {
 
   // ---- The shots.
   const H = g0 + HIGH;
-  if (t < S.first) {
+  if (t < S.near) {
     // At their back, and one shot all the way, so there's no losing which way they're facing: everybody they're looking at,
-    // and the sky over them; and round them as they go up, to their face, with the one hole in all that behind it.
-    // (By the side the finger's on: from the other, the hat's in the way of it.)
+    // and the sky over them; round them as they go up, to their face, with the one hole in all that behind it; and on round,
+    // the same way, to their back again, and off: a few rings; and then no end of them.
     const looks = sm(seg(0.45, S.hole));
     const round = sm(seg(S.hole - 0.1, S.star + 0.25));
-    const a = -lerp(0.3, 2.68, round) - 0.14 * seg(S.star + 0.2, S.first);
-    const far = lerp(lerp(5.2, 4.6, looks), 3.7, round) + 0.9 * Math.sin(Math.PI * round) - 0.35 * seg(S.star, S.first);
+    const on1 = sm(seg(S.first - 0.45, S.first + 1.25));
+    const k = sm(seg(S.first, S.near));
+    // (By the side the finger's on: from the other, the hat's in the way of it.)
+    const a = -lerp(0.3, 3.12, round) - 0.05 * seg(S.star, S.first) - lerp(0, 2.83, on1);
+    const far = lerp(lerp(lerp(5.2, 4.6, looks), 3.7, round) + 0.9 * Math.sin(Math.PI * round) - 0.35 * seg(S.star, S.first), lerp(5.7, 13.5, k), on1);
     // (A little after them, going up.)
     const late = HIGH * (0.03 * easeOut(seg(S.lift, S.hole)) + 0.97 * sm(seg(S.hole - 0.1, S.hole + 1.32)));
     const o = eye(from - Math.cos(a) * far, Math.sin(a) * far, 0.5, 0.45);
     const base = g0 + late;
-    const ahead = lerp(lerp(6, 4, looks), 0, round);
-    camAt(o.x, Math.max(late < 2 ? o.y : 0, base + lerp(lerp(1.9, 0.6, looks), -0.35, round)), o.z, PX(from + ahead), lerp(base, py, 0.6) + lerp(lerp(1.2, 3.3, looks), 1.85, round), PZ(from + ahead), lerp(10, 5, round), 0.04 * (1 - round));
-    key(1.7, '#e4ecff', 7);
-  } else if (t < S.near) {
-    // Behind them and under, and back, and back: a few; and then no end of them.
-    const k = sm(seg(S.first, S.near));
-    camAt(PX(from - lerp(5.5, 13, k), lerp(1.6, 3.6, k)), py - lerp(0.9, 3.4, k), PZ(from - lerp(5.5, 13, k), lerp(1.6, 3.6, k)), PX(from + 14), H + lerp(8.6, 9.6, k), PZ(from + 14), lerp(8, 16, k), lerp(0.05, -0.02, k));
-    key(0.4, GOLD, 10);
+    // (What's ahead of them isn't looked at till they're between it and here, or they'd be out of the picture on the way round.)
+    const past = sm(Math.max(0, (on1 - 0.55) / 0.45));
+    const ahead = lerp(lerp(lerp(6, 4, looks), 0, round), 14, past);
+    const at = lerp(lerp(base, py, 0.6) + lerp(lerp(1.2, 3.3, looks), 1.85, round), H + lerp(8.6, 9.6, k), past);
+    camAt(o.x, Math.max(late < 2 ? o.y : 0, base + lerp(lerp(lerp(1.9, 0.6, looks), -0.35, round), -lerp(0.9, 3.4, k), on1)), o.z, PX(from + ahead), at, PZ(from + ahead), lerp(lerp(10, 5, round), lerp(8, 16, k), on1), lerp(0.04 * (1 - round), -0.02 * k, on1));
+    key(lerp(1.7, 0.4, on1), on1 > 0.5 ? GOLD : '#e4ecff', 7 + 3 * on1);
   } else if (t < S.hang) {
     // Beside one, on a level with it.
     const k = sm(seg(S.near, S.hang));
