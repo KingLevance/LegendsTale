@@ -28,8 +28,12 @@ const FREE = 0;
 const DOWN = 1;
 const STEP = 2;
 /** How far a foot may be from where it's wanted before it's worth moving (leg's lengths; radians). */
-const NEAR = 0.1;
-const FACES = 0.24;
+const NEAR = 0.14;
+const FACES = 0.28;
+/** ...and just as he comes to a stand: he gets them right then, and not when he's been stood there a second. */
+const NEAR_FIRST = 0.05;
+const FACES_FIRST = 0.14;
+const FIRST = 0.42;
 const FAR_GOING = 0.34;
 const FACES_GOING = 0.6;
 
@@ -76,9 +80,10 @@ class Foot {
   }
   /** Whether it's a foot he could stand on while the other's moved: down, or all but. */
   get holds() {
-    return this.state === DOWN || (this.state === STEP && this.t > 0.88 * this.of);
+    return this.state === DOWN || (this.state === STEP && this.t > 0.8 * this.of);
   }
-  update(dt: number, long: number, w: Want, m: Mood, other: Foot, landed: boolean) {
+  /** `rests`: how long he's been stood there. */
+  update(dt: number, long: number, w: Want, m: Mood, other: Foot, landed: boolean, rests: number) {
     this.roll *= Math.exp(-14 * dt);
     if (this.state !== FREE && !w.down) this.state = FREE;
     if (this.state === FREE) {
@@ -96,11 +101,14 @@ class Foot {
       this.z = this.pz - w.z;
       this.yaw = round(this.pa - w.yaw);
       const far = Math.hypot(this.x, this.z) / long;
-      const [near, faces] = m.going ? [FAR_GOING, FACES_GOING] : [NEAR, FACES];
+      const first = rests < FIRST;
+      const near = m.going ? FAR_GOING : first ? NEAR_FIRST : NEAR;
+      const faces = m.going ? FACES_GOING : first ? FACES_FIRST : FACES;
       if (far < near && Math.abs(this.yaw) < faces) return;
       // (One at a time, unless there's no waiting for it.)
-      if (!other.holds && far < near * 2.4 && Math.abs(this.yaw) < faces * 2) return;
-      this.step(m.quick ? 0.11 : m.going || landed ? 0.13 : 0.19 - 0.04 * Math.min(1, far));
+      const pressed = far >= (m.going ? 0.8 : 0.24) || Math.abs(this.yaw) >= (m.going ? 1.2 : 0.48);
+      if (!other.holds && !(pressed && (m.going || m.quick || landed))) return;
+      this.step(m.quick ? 0.11 : m.going || landed ? 0.13 : pressed ? 0.15 : 0.19 - 0.04 * Math.min(1, far));
     }
     this.t += dt;
     const u = Math.min(1, this.t / this.of);
@@ -123,6 +131,8 @@ export class Footing {
   /** How long since he was off them. */
   private stood = 1;
   private fresh = true;
+  /** How long since he was last on his way anywhere, or at anything. */
+  private rests = 1;
   /** Off them, the last time he was looked at. */
   private lost = false;
   private x = 0;
@@ -149,8 +159,9 @@ export class Footing {
       return;
     }
     if (dt <= 0) return;
+    this.rests = m.going || m.quick ? 0 : this.rests + dt;
     // (He's come down as he could, and gets them under him at once.)
     const landed = this.stood < 0.5;
-    for (let i = 0; i < 2; i++) this.feet[i].update(dt, long, wants[i], m, this.feet[1 - i], landed);
+    for (let i = 0; i < 2; i++) this.feet[i].update(dt, long, wants[i], m, this.feet[1 - i], landed, this.rests);
   }
 }

@@ -6,6 +6,7 @@
      node scripts/measure-figures.mjs --body hero,form.witch --do run,stand
      node scripts/measure-figures.mjs --root ../other-checkout --json before.json
      node scripts/measure-figures.mjs --matrix coverage.md
+     node scripts/measure-figures.mjs --json -             just the numbers, for whoever asked (see figures.test.ts)
 
    Run it after changing the figures' build (`PROPORTIONS`), a clip, or what anybody wears: whatever it breaks is at the top. */
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -58,12 +59,12 @@ console.warn = (...a) => /texture|image|Multiple instances/i.test(String(a[0])) 
 console.error = (...a) => /texture/i.test(String(a[0])) || quiet(...a);
 const get = (f) => import(pathToFileURL(path.join(ROOT, 'src', f)).href);
 const THREE = await import('three');
-const [characters, models, cuts, footwork, falls, deeds, stance, content, ...books] = await Promise.all(['world/characters.ts', 'world/models.ts', 'world/cuts.ts', 'world/footwork.ts', 'world/falls.ts', 'world/deeds.ts', 'world/stance.ts', 'engine/content.ts', 'engine/quests.ts', 'engine/petquests.ts', 'engine/climb.ts', 'engine/rime.ts'].map(get));
+const [characters, models, cuts, footwork, falls, deeds, stance, manners, content, ...books] = await Promise.all(['world/characters.ts', 'world/models.ts', 'world/cuts.ts', 'world/footwork.ts', 'world/falls.ts', 'world/deeds.ts', 'world/stance.ts', 'world/manners.ts', 'engine/content.ts', 'engine/quests.ts', 'engine/petquests.ts', 'engine/climb.ts', 'engine/rime.ts'].map(get));
 const scene = readFileSync(path.join(ROOT, 'src/world/scene.ts'), 'utf8');
 const looks = readFileSync(path.join(ROOT, 'src/world/formwings.ts'), 'utf8');
 const figured = readFileSync(path.join(ROOT, 'src/world/characters.ts'), 'utf8');
 const ONLY = arg('body')?.split(',');
-const W = { THREE, ...characters, CUTS: cuts.CUTS, lunging: footwork.lunging, falling: falls.falling, rising: falls.rising, DEEDS: deeds.DEEDS, setAt: deeds.setAt, lasts: deeds.lasts, blank: stance.blank, STAFFS: content.STAFFS, SPELLS: content.SPELLS, SKIN_TONES: content.SKIN_TONES, CAST: constant(scene, 'CAST'), WINGS_OF: constant(looks, 'WINGS_OF'), ROSTERS: constant(figured, 'ROSTERS'), HUNTED: hunted(content, ...books) };
+const W = { THREE, ...characters, CUTS: cuts.CUTS, lunging: footwork.lunging, falling: falls.falling, rising: falls.rising, DEEDS: deeds.DEEDS, setAt: deeds.setAt, lasts: deeds.lasts, blank: stance.blank, MANNERS: manners.MANNERS, STAFFS: content.STAFFS, SPELLS: content.SPELLS, SKIN_TONES: content.SKIN_TONES, CAST: constant(scene, 'CAST'), WINGS_OF: constant(looks, 'WINGS_OF'), ROSTERS: constant(figured, 'ROSTERS'), HUNTED: hunted(content, ...books) };
 const names = Object.keys(models.MODEL_FILES).filter((n) => !/^(pet_|m[A-Z]|places)/.test(n));
 await models.preloadModels(names);
 const library = models.modelNow('anims').animations;
@@ -113,6 +114,11 @@ export const FAULTS = {
   torn: { most: 2.6, says: 'cloth or skin drawn out (times as long)' },
 };
 
+/** How far round about its own length (degrees). */
+const twistOf = (r) => {
+  const a = 2 * Math.atan2(r.y, r.w) * DEG;
+  return a > 180 ? a - 360 : a < -180 ? a + 360 : a;
+};
 class Gauge {
   constructor(W, ch, kind, opts) {
     this.ch = ch;
@@ -134,6 +140,18 @@ class Gauge {
       return f.angleTo(v[9].set(0, 1, 0).applyQuaternion(b[`lowerleg${s}`].getWorldQuaternion(q1))) * DEG;
     };
     this.soleOf = Object.fromEntries(['l', 'r'].map((s) => [s, rest[`foot${s}`].clone().invert()]));
+    // (A creature cut out of one piece has its bones where they'd go in it: how far off straight each is, as made.)
+    const joint = (n) => new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().copy(this.skinOf.skeleton.boneInverses[this.skinOf.skeleton.bones.indexOf(b[n])]).invert());
+    this.skinOf = null;
+    this.body.traverse((o) => o.isSkinnedMesh && (this.skinOf ??= o));
+    this.asMade = {};
+    for (const s of ['l', 'r']) {
+      const [H, K, A] = [joint(`upperleg${s}`), joint(`lowerleg${s}`), joint(`foot${s}`)];
+      const shin = A.clone().sub(K).normalize().applyQuaternion(rest[`lowerleg${s}`].clone().invert());
+      this.asMade[s] = { slant: Math.acos(Math.min(1, -A.clone().sub(H).normalize().y)) * DEG, bow: Math.atan2(K.clone().sub(H).addScaledVector(A.clone().sub(H), -K.clone().sub(H).dot(A.clone().sub(H)) / A.distanceToSquared(H)).x, A.distanceTo(H) / 2) * DEG, runs: new THREE.Quaternion().setFromUnitVectors(shin, new THREE.Vector3(0, 1, 0)), spun: twistOf(rest[`upperleg${s}`].clone().invert().multiply(rest[`lowerleg${s}`])) };
+    }
+    this.floats = kind === 'mage' ? !!W.MANNERS?.[opts.form]?.idle?.float : !!opts.floats;
+    this.asMade.leans = joint('head').sub(joint('hips')).angleTo(UP) * DEG;
     this.ankles = ['l', 'r'].map((s) => new THREE.Vector3(0, 0, 1).angleTo(new THREE.Vector3(0, 1, 0).applyQuaternion(rest[`lowerleg${s}`])) * DEG);
     ch.root.updateMatrixWorld(true);
     const s = ch.root.scale.y * this.body.scale.y;
@@ -175,8 +193,10 @@ class Gauge {
     const ahead = v[21].set(sin, 0, cos);
     const ground = d.y;
     const lies = this.way === 'lies';
+    // (Some have no feet on the ground whatever they're doing: nothing that's asked of a foot is asked of theirs.)
+    const floats = this.floats;
     const settled = this.way === 'stands' && t > end - 0.7;
-    const afoot = d.ground && !lies && d.fell === 0;
+    const afoot = d.ground && !lies && !floats && d.fell === 0;
     const heights = [];
     const feet = [];
     ['l', 'r'].forEach((s, i) => {
@@ -194,8 +214,8 @@ class Gauge {
       if (!lies) this.note('sinks', -Math.min(ay + 0.004, by), t);
       feet.push(new THREE.Vector3().copy(B));
       // The joints, by what each will do: a knee and an elbow fold one way, about the one hinge.
-      const local = (n, y = 1) => v[8].set(0, y, 0).applyQuaternion(b[n].quaternion);
-      const shin = local(`lowerleg${s}`);
+      const local = (n) => v[8].set(0, 1, 0).applyQuaternion(b[n].quaternion);
+      const shin = v[8].set(0, 1, 0).applyQuaternion(q1.copy(this.asMade[s].runs).invert()).applyQuaternion(b[`lowerleg${s}`].quaternion);
       // (Which way a knee folds, as the thigh has it: back, which is -z of it.)
       const kneeFold = this.folds.leg;
       this.note('splay', Math.asin(Math.min(1, Math.abs(shin.x))) * DEG, t, s);
@@ -203,9 +223,7 @@ class Gauge {
       this.note('back', -knee, t, `knee ${s}`);
       this.note('folded', knee, t, `knee ${s}`);
       const kq = b[`lowerleg${s}`].quaternion;
-      let spun = Math.abs(2 * Math.atan2(kq.y, kq.w) * DEG);
-      if (spun > 180) spun = 360 - spun;
-      this.note('spun', spun, t, s);
+      this.note('spun', Math.abs(twistOf(kq) - this.asMade[s].spun), t, s);
       const bend = this.toeOf(s) - this.ankles[i];
       this.note('toes', bend > 0 ? bend / 35 : -bend / 55, t, `${s} ${bend.toFixed(0)}`);
       const hq = b.hips.getWorldQuaternion(q1).invert();
@@ -221,10 +239,10 @@ class Gauge {
       if (afoot && down < 0.02) {
         // The knee against the way the foot points.
         const lat = v[8].set(1, 0, 0).applyQuaternion(b[`foot${s}`].getWorldQuaternion(q1)).setY(0).normalize();
-        this.note('bow', Math.abs(Math.atan2(off.dot(lat), long / 2)) * DEG, t);
+        this.note('bow', Math.abs(Math.atan2(off.dot(lat), long / 2) * DEG - this.asMade[s].bow), t);
         if (settled) {
           this.note('crouch', flex, t);
-          this.note('slant', Math.acos(Math.min(1, -line.y)) * DEG, t);
+          this.note('slant', Math.acos(Math.min(1, -line.y)) * DEG - this.asMade[s].slant, t);
         }
       }
       // The ball of a foot that's down stays where it's down, till it's picked up.
@@ -264,9 +282,9 @@ class Gauge {
     // (At a run he's off it between one foot and the next, and for a moment after it.)
     if (Math.hypot(d.vx, d.vz) > 1.9 || !d.ground) this.flew = t;
     if (afoot && !d.dash && t - (this.flew ?? -1) > 0.2) this.note('hovers', Math.min(...heights), t);
-    if (settled) {
+    if (settled && !floats) {
       this.note('wide', Math.abs(v[0].subVectors(P('footl', 1), P('footr', 2)).dot(left)) / (2 * half), t);
-      this.note('leans', v[0].subVectors(P('head', 1), P('hips', 2)).angleTo(UP) * DEG, t);
+      this.note('leans', v[0].subVectors(P('head', 1), P('hips', 2)).angleTo(UP) * DEG - this.asMade.leans, t);
     }
     // The trunk and the neck.
     {
@@ -284,19 +302,19 @@ class Gauge {
         const [cz, cx, hx, nx, nz] = [toLeft(cq, Z), toLeft(cq, X), toLeft(hq, X), toLeft(nq, X), toLeft(nq, Z)].map(Math.abs);
         this.note('tilt', Math.max(cz / 9, cx / 4, hx / 5, nx / 9, nz / 16), t, `chest ${cz.toFixed(0)},${cx.toFixed(0)} hips ${hx.toFixed(0)} head ${nx.toFixed(0)},${nz.toFixed(0)}`);
         const [A, B] = [P('footl', 4), P('footr', 5)];
-        this.note('stagger', Math.abs(v[6].subVectors(A, B).dot(ahead)) / long, t);
+        if (!floats) this.note('stagger', Math.abs(v[6].subVectors(A, B).dot(ahead)) / long, t);
         const flex = ['l', 'r'].map((s) => 180 - v[6].subVectors(P(`upperleg${s}`, 7), P(`lowerleg${s}`, 8)).angleTo(v[9].subVectors(P(`foot${s}`, 10), v[8])) * DEG);
-        this.note('uneven', Math.abs(flex[0] - flex[1]), t);
+        if (!floats) this.note('uneven', Math.abs(flex[0] - flex[1]), t);
         const toed = ['l', 'r'].map((s, i) => {
           const f = v[6].set(1, 0, 0).applyQuaternion(b[`foot${s}`].getWorldQuaternion(q1));
           return Math.atan2(-f.dot(ahead), f.dot(left)) * DEG * (i ? -1 : 1);
         });
-        this.note('toed', Math.max(...toed.map((x) => Math.max(x / 26, -x / 6)), Math.abs(toed[0] - toed[1]) / 16), t, toed.map((x) => x.toFixed(0)).join());
+        if (!floats) this.note('toed', Math.max(...toed.map((x) => Math.max(x / 26, -x / 6)), Math.abs(toed[0] - toed[1]) / 16), t, toed.map((x) => x.toFixed(0)).join());
         if (d.ch.empty || !this.opts.weapon || this.opts.weapon === 'none') ['l', 'r'].forEach((s) => this.note('bentArm', 180 - v[6].subVectors(P(`upperarm${s}`, 7), P(`lowerarm${s}`, 8)).angleTo(v[9].subVectors(P(`wrist${s}`, 10), v[8])) * DEG, t, s));
       }
     }
     // How soon he's done settling, once he's stopped: every leg joint against how it ends up.
-    if (this.way === 'stands') {
+    if (this.way === 'stands' && !floats) {
       const v2 = Math.hypot(d.vx, d.vz);
       if (v2 > 0.01 || !d.ground || Math.abs(d.shown - (this.faces ?? d.shown)) > 1e-3) this.trail = [];
       this.faces = d.shown;
@@ -626,6 +644,10 @@ for (const n of wantBodies) {
     out[name] = Object.fromEntries(Object.entries(gauge.seen).map(([k, x]) => [k, [+x.most.toFixed(3), +x.at.toFixed(2), ...(x.where ? [x.where] : [])]]));
   }
   if (!arg('quiet')) process.stderr.write(`${n} ${((Date.now() - began) / 1000).toFixed(0)}s\n`);
+}
+if (arg('json') === '-') {
+  process.stdout.write(JSON.stringify(results));
+  process.exit();
 }
 if (arg('json')) writeFileSync(arg('json'), JSON.stringify(results));
 
