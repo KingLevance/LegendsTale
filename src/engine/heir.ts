@@ -51,6 +51,9 @@ const CELL: [Voice, string][] = [
   ['you', 'And what about these four villages?'],
   ['rime', 'It was going to be on Friday. But I never told anybody which villages I’d picked, and nobody takes orders from a prison cell. So nobody’s going to burn anything, dear.'],
   ['rime', 'I feel sorry for whoever’s in charge. He only had two people who could take his place. You’ve turned against him, and I’m in here. Now he’s got nobody.'],
+  ['rook', 'What about me? I was in all the same battles. Not that I’d want to.'],
+  ['rime', 'Oh, I expect he thought about it, dear. But you’re kind, and you can’t keep a secret. And you’d never have picked a village.'],
+  ['rook', 'No. I wouldn’t.'],
   ['rook', 'She gave me my name. I can’t be down here anymore. I’m going back to the kids.'],
 ];
 export const HEIR: Record<Path, Heir> = {

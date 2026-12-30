@@ -261,6 +261,9 @@ export const LORNE: Record<Path, KingSaid> = {
     ],
     rest: [
       ['king', 'There are three of you. I tried to do it all on my own. I think that was my mistake.'],
+      'Did you ever think about picking me? I’d have said no. I’m only asking.',
+      ['king', 'I did, once. But you’re kind, you can’t keep a secret, and you’d never have done the terrible things. So I crossed out your name.'],
+      ['king', 'I should have wondered why I thought those were bad things.'],
       ['king', 'Whoever sits in this chair next takes my place, as the head of the Concord and the ruler of Aurelia. The rules are all in the city’s charter. You can change them. Here’s a pen.'],
       ['king', 'Take my sword, too. It’s the fifth weapon, the one I kept for myself. It’s called the Sword of Nine Kings, after the nine I pretended to be. My blood magic is on the scroll tied to it.'],
       ['king', 'I don’t have to do this anymore, do I? Then I’d like to go now. I’m not scared at all.'],
@@ -307,6 +310,7 @@ export const ENDING: Record<Ending, EndingSaid> = {
     said: [
       ['you', 'I’ll take the crown, and I want you to run the Concord. It’s too much for one person. He tried to do it all alone, and look what happened.'],
       ['you', 'Every nation gets a seat at the table. If one of them starts a war, it has to answer to all the others.'],
+      ['you', 'He crossed you out because you can’t keep a secret. That’s why it should be you.'],
       'Then first you tell everybody what you did. Hollin, and calling me a liar, and the war you chose. You have to say it yourself, out loud.',
       'And the licenses stop taking people’s magic. And if you ever start acting like him, I get to throw you out.',
       ['you', 'That’s why I’m asking you.'],
