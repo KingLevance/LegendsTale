@@ -346,6 +346,20 @@ The owner has given standing permission (no need to ask each time) to, once test
 
 This does not cover building or releasing a new iOS IPA, force-pushing, or deleting anything: ask first for those.
 
+## Standing rule: look at the live game before answering
+
+The owner's words: "review the live game before answering about things like this I shouldn't have to catch everything like
+this". So, before saying anything about how the game looks, plays or works now, and before showing a "now" beside a "new":
+
+1. **Run the real game and look** (a web build of what's on `main`, in the browser): the thing itself, on the screen it's
+   on. If the owner sent a screenshot, it has to match that.
+2. **Read the code that changes it on the way to the screen.** A raw file isn't what the player sees. The characters'
+   GLBs, for one, are chibi, and `rebuild` (src/world/rig.ts) draws them out as they load, by `PROPORTIONS`, `OWN_BUILD`
+   and `HERO_BUILD` in src/world/characters.ts; paint, size, hats and capes are changed after loading too.
+3. **"Now" pictures come out of the running game**, never out of Blender or the asset folder. A mock-up made anywhere else
+   is called a mock-up.
+4. **Say what wasn't checked.** Not looked at means not known: say so, rather than answer from memory.
+
 ## Standing rule: stay within the owner's Fable budget
 
 The owner pays for this work out of a fixed usage budget ("the Fable budget" / "Fable cap") and has asked, more than
