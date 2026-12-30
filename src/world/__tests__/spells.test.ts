@@ -46,12 +46,13 @@ describe('the spells', () => {
     expect(new Set(ALL.map((id) => SPELLS[id].name)).size).toBe(ALL.length);
   });
 
-  it('the second book holds thirty-two, four to each of the eight elements', () => {
+  it('the second book holds thirty-two, four to each of the eight elements but for one that went over from arcane to light', () => {
     expect(BOOK2.length).toBe(32);
     const by: Record<string, number> = {};
     for (const id of BOOK2) by[SPELLS[id].element] = (by[SPELLS[id].element] ?? 0) + 1;
     expect(Object.keys(by).length).toBe(8);
-    for (const n of Object.values(by)) expect(n).toBe(4);
+    // (Thousand Blades and Prism Ray went one way, and Starfall the other.)
+    for (const [e, n] of Object.entries(by)) expect([e, n]).toEqual([e, e === 'light' ? 5 : e === 'arcane' ? 3 : 4]);
   });
 
   it.each([...BOOK2, ...BOOK3, 'nestofnight' as SpellId, 'quicksand' as SpellId, 'bladechoir' as SpellId].filter((id) => SPELLS[id].kind !== 'heal' && SPELLS[id].kind !== 'ward'))('%s: hurts the foes it is thrown at, about as much as it says', (id) => {

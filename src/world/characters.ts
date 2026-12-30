@@ -782,6 +782,10 @@ function calmed(t: THREE.KeyframeTrack, k: number): THREE.KeyframeTrack {
 
 /** How fast each way of going covers the ground, played as made. (Measured off the foot that's down: see gait.test.ts.) */
 const BASE_SPEED = { walk: 0.95, jog: 2.6, back: 2.2, run: 4.6, aside: 3.36 };
+/** The leg the clips were made for: thigh and shin, in the smaller skeleton's own terms. */
+const CLIP_LEG = 0.376;
+/** ...and what the foot at the end of it adds to a stride, which is no longer on a longer leg. */
+const FOOT = 0.2;
 /** Above these it's a jog, and a run. Between a stroll and a sprint there was nothing: whoever closed in on you at a trot was
  *  sprinting in slow motion, or sliding along at a walk. (Whoever's at one keeps to it a little past where they'd have taken it up.) */
 const JOGS = 1.9;
@@ -1176,7 +1180,9 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const usual = kind === 'mage' ? onTheMove(opts.weapon, opts.staff) : null;
   const carried: typeof usual = way?.hold?.moving ? null : usual && way?.move ? [{ ...usual[0], ...way.move }, { ...usual[1], ...way.move }] : usual;
   const shinobi = kind === 'mage' && name === 'ninja' && !held.slung && !held.shoulder;
-  const reach = (opts.scale ?? 1) * (proportions().legs / 1.5);
+  // (Told from the leg it's got, and not from the build most are given: a troll's is its own, and so is its stride.)
+  const leg = legs.length ? (legs[0].bones[1].position.length() + legs[0].bones[2].position.length()) * MODEL_SCALE * fit : 0;
+  const reach = (opts.scale ?? 1) * (leg ? (leg + FOOT * MODEL_SCALE) / ((CLIP_LEG * 1.5 + FOOT) * MODEL_SCALE) : proportions().legs / 1.5);
   // (Standing about, no two quite in step nor at quite the same pace; on the move, the pace is the ground's.)
   const pace = 0.94 + 0.12 * (((((opts.seed ?? 0) * 0.618) % 1) + 1) % 1);
   const tick = (dt: number) => {
