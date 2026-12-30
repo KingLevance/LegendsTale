@@ -341,7 +341,7 @@ const SELWYN_AT = [2.7, -8] as const;
 const FETCH = [1.35, -8.7] as const;
 /** ...and in Venn's room, the once: from just inside the door, to where she says it. */
 const CALLS_FROM = [0.2, STUDY_R - 1.9] as const;
-const CALLS_AT = [2.7, -0.6] as const;
+const CALLS_AT = [3.9, -0.6] as const;
 /** From so far out along somebody's side of the cells (and so far to the right), looking to so far along it. */
 const overBars = (who: Inmate, from: number, side: number, up: number, to: number, side2: number, at: number): [number, number, number, number, number, number] => {
   const [[x, z], [lx, lz]] = [cellAt(who, from, side), cellAt(who, to, side2)];
@@ -370,7 +370,7 @@ const COUNCIL_VIEW: Record<View, [number, number, number, number, number, number
   // (And in Venn's room: Venn, the room, and you.)
   venn: [0.7, 1.8, VENN_AT[1] + 3.2, 2.45, 0.78, VENN_AT[1]],
   study: [4.3, 3.6, STUDY_R - 3.4, -0.7, 1.6, -6.4],
-  caller: [1.7, 1.75, CALLS_AT[1] - 3.5, CALLS_AT[0] - 0.1, 0.74, CALLS_AT[1]],
+  caller: [CALLS_AT[0] - 1, 1.75, CALLS_AT[1] - 3.5, CALLS_AT[0] - 0.1, 0.74, CALLS_AT[1]],
   guest: [2.3, 1.85, VENN_AT[1] + 1, -0.4, 0.78, VENN_AT[1] + 3.6],
   // (And in the Pet Room: Mr. Tuck behind his counter, and all of it.)
   tuck: [1.5, 1.85, TUCK_AT[1] + 4.8, -0.05, 0.85, TUCK_AT[1] + 0.2],
@@ -3890,7 +3890,7 @@ export class WorldScene {
       her.position.z += dz * s;
     } else if (!c) her.visible = false;
     // (Facing the two of them, once she's there.)
-    const to = far > 0.5 ? Math.atan2(dx, dz) : c ? Math.atan2(-1.3, -4) : her.rotation.y;
+    const to = far > 0.5 ? Math.atan2(dx, dz) : c ? Math.atan2(-2.4, -4) : her.rotation.y;
     her.rotation.y += Math.atan2(Math.sin(to - her.rotation.y), Math.cos(to - her.rotation.y)) * Math.min(1, 7 * dt);
     return walk;
   }
