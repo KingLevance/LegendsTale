@@ -43,10 +43,13 @@ const THICK = 0.24;
 /** Off his feet and onto the ground, he's come down behind where he stood by this much less than his height. */
 const DRAGGED = 0.42;
 
+const TRUNK = ['lean', 'nod', 'twist', 'tip', 'look', 'hip'] as const;
 /** A clip has the start of it: how much of him is this, `t` seconds in. */
 const taken = (s: Stance, k: number) => {
   s.walk = 1 - k;
   s.rs = s.ls = 1 - k;
+  // (His back and his neck as well: he wasn't bent over it the moment he was hit.)
+  for (const n of TRUNK) s[n] *= k;
 };
 
 /** Going down, `t` seconds after he was hit. (Good till it's next asked, as the other is.) */

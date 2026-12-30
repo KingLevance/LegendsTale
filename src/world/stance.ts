@@ -80,23 +80,31 @@ export function between(a: Stance, b: Stance, k: number): Stance {
 
 /** The same, put into `out` (which may be either of them), so that nothing's made: for what's done every frame. */
 export function toward(out: Stance, a: Stance, b: Stance, k: number): Stance {
-  // (A hand that's a long way round from where it was goes round, on the end of its arm: straight across, it'd be in at the shoulder
-  // half-way, and the arm would whip over.)
-  const [r, l] = k > 0 && k < 1 ? [bowed(a.r, b.r, k), bowed(a.l, b.l, k)] : [1, 1];
+  // (See `rounded`.)
+  const far = k > 0 && k < 1;
+  if (far) {
+    rounded(R, a.r, b.r, k, -1);
+    rounded(L, a.l, b.l, k, 1);
+  }
   for (const n of NUMS) out[n] = a[n] + (b[n] - a[n]) * k;
   for (const w of WAYS) for (let i = 0; i < 3; i++) out[w][i] = a[w][i] + (b[w][i] - a[w][i]) * k;
-  if (r !== 1) for (let i = 0; i < 3; i++) out.r[i] *= r;
-  if (l !== 1) for (let i = 0; i < 3; i++) out.l[i] *= l;
+  if (far) for (let i = 0; i < 3; i++) [out.r[i], out.l[i]] = [R[i], L[i]];
   return out;
 }
-/** How many times further out than straight across a hand is, `k` of the way round from `a` to `b`. */
-function bowed(a: Three, b: Three, k: number): number {
-  const [m, n] = [Math.hypot(...a), Math.hypot(...b)];
-  const dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-  // (Not far round; or right opposite, and there's no saying which way.)
-  if (dot > 0.5 * m * n || dot < -0.97 * m * n) return 1;
-  const across = Math.hypot(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k);
-  return Math.min(3, (m + (n - m) * k) / Math.max(1e-3, across));
+const [R, L]: Three[] = [[0, 0, 0], [0, 0, 0]];
+/** A hand `k` of the way from `a` to `b` (both from its shoulder, which is on the `side` side of him). One that's a long way round from
+    where it was goes round, on the end of its arm, and by the outside: straight across, it'd be in at the shoulder half-way, and
+    the arm would whip over. */
+function rounded(out: Three, a: Three, b: Three, k: number, side: number) {
+  const [m, n] = [Math.hypot(a[0], a[1], a[2]), Math.hypot(b[0], b[1], b[2])];
+  for (let i = 0; i < 3; i++) out[i] = a[i] + (b[i] - a[i]) * k;
+  const cos = m > 1e-4 && n > 1e-4 ? (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (m * n) : 1;
+  if (cos >= 0.5) return;
+  const wide = Math.min(1, (0.5 - cos) / 1.2);
+  out[0] += side * wide * 0.75 * (m + n) * k * (1 - k);
+  const across = Math.hypot(out[0], out[1], out[2]);
+  const by = 1 + (Math.min(3, (m + (n - m) * k) / Math.max(1e-3, across)) - 1) * Math.min(1, wide * 4);
+  for (let i = 0; i < 3; i++) out[i] *= by;
 }
 /** A stance of its own, to be written over. */
 export const blank = (from: Partial<Stance> = {}): Stance => {

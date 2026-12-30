@@ -135,6 +135,11 @@ function turn(bone: Joint, by: THREE.Quaternion) {
     p.z = oz + zx * px + zy * py + zz * pz;
   }
 }
+/** A foot with its heel up by `by` more: over the ball of it, which stays where it's to be. */
+function tipped(sole: { q: THREE.Quaternion; to: THREE.Vector3 }, place: THREE.Vector3, ball: THREE.Vector3, across: THREE.Vector3, by: number) {
+  sole.q.premultiply(q.setFromAxisAngle(across, by));
+  sole.to.copy(place).sub(b.copy(ball).applyQuaternion(sole.q));
+}
 /** Shift one, and all that hangs from it. */
 function shift(bone: Joint, by: THREE.Vector3) {
   bone.moved = true;
@@ -251,8 +256,6 @@ export class Poser {
   private setIn = new THREE.Quaternion();
   private stuck = new THREE.Quaternion();
   private stick = new THREE.Vector3();
-  /** How a leg lay, before he'd his feet to think of. */
-  private was = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()];
   private wants: Want[] = [0, 1].map(() => ({ x: 0, z: 0, yaw: 0, down: false }));
   private ground = { x: 0, z: 0, ox: 0, oz: 0 };
 
@@ -397,7 +400,7 @@ export class Poser {
           turn(l.end, qp.copy(l.end.lies).invert().premultiply(qw));
         }
         if (sole.up) turn(l.end, q.setFromAxisAngle(e.copy(L).applyAxisAngle(U, s.hip * s.hang + sole.out), sole.up));
-        this.ease(l, i, h, s.hang < 0.5 && (l.side < 0 ? s.rf : s.lf)[1] < 0.04, 1 - s.walk);
+        this.ease(l, i, h, s.walk < 0.5 && s.hang < 0.5 && (l.side < 0 ? s.rf : s.lf)[1] < 0.04);
       }
     }
     if (feet) this.plant(feet.it, feet.dt, feet.mood, long);
@@ -575,7 +578,6 @@ export class Poser {
       // (And as he'd bend it himself even where the pose has it to a hair: one leg or the other of the two used to turn
       // about its own length, in a frame, as a foot came to be where it was wanted.)
       if (it.own <= 0) continue;
-      const [t0, m0] = [this.was[0].copy(l.top.lies), this.was[1].copy(l.mid.lies)];
       const sole = this.soles[i];
       sole.q.copy(l.end.lies).premultiply(q.setFromAxisAngle(U, f.yaw));
       const w = this.wants[i];
@@ -587,46 +589,35 @@ export class Poser {
       place.z += f.z;
       // (And never under it, whichever way the pose has it tipped.)
       const deep = (this.low * size + f.lift * long) - b.subVectors(place, O).dot(U);
-      if (deep > 0) place.addScaledVector(U, deep);
+      if (deep > 0) place.addScaledVector(U, deep * Math.min(1, it.own * 2.5));
       const top = at(l.top, G3);
       const over = G4.copy(l.mid.at).sub(top);
       sole.to.copy(place).sub(b.copy(ball).applyQuaternion(sole.q));
       // (Too far off to reach flat, he's up on the ball of it: that's how a foot's left behind.)
       const across = G5.set(1, 0, 0).applyQuaternion(sole.q);
-      const tips = (by: number) => {
-        sole.q.premultiply(q.setFromAxisAngle(across, by));
-        sole.to.copy(place).sub(b.copy(ball).applyQuaternion(sole.q));
-      };
-      if (f.roll > 0) tips(f.roll);
+      if (f.roll > 0) tipped(sole, place, ball, across, f.roll);
       // (On the run he's off it before the leg's drawn out straight behind him.)
       if (mood.runs && sole.to.distanceTo(top) > 0.975 * long) f.go();
       // (Nor is it left behind across the other: a hip hasn't that in it.)
-      if (mood.going && b.subVectors(sole.to, top).dot(d.set(-l.side, 0, 0).applyQuaternion(this.hips!.lies)) > 0.36 * long) f.go();
+      if (mood.going && b.subVectors(sole.to, top).dot(d.set(-l.side, 0, 0).applyQuaternion(this.hips!.lies)) > 0.3 * long) f.go();
       for (let k = 0; k < 5 && f.roll < 0.55 && sole.to.distanceTo(top) > 0.99 * long; k++) {
         // (Or till he's on tiptoe: then it's time it was picked up.)
         if (b.copy(this.fores[i]).applyQuaternion(sole.q).angleTo(d.subVectors(sole.to, top)) < this.square[i] - POINTS) {
           f.go();
           break;
         }
-        tips(0.03);
+        tipped(sole, place, ball, across, 0.03);
         f.roll += 0.03;
       }
-      // The knee the way it went, and round with the foot.
+      // The knee the way it went, and round with the foot. (Just down on them again, all but the way the pose has it bent.)
       const way = a.subVectors(l.end.at, top).normalize();
       over.addScaledVector(way, -over.dot(way));
-      h.copy(across).cross(U).multiplyScalar(0.1 * long).addScaledVector(F, 0.04 * long).add(over.applyAxisAngle(U, f.yaw * 0.5));
-      const f0 = this.was[2].copy(l.end.lies);
+      h.copy(across).cross(U).multiplyScalar(0.1 * long).addScaledVector(F, 0.04 * long).multiplyScalar(it.own).add(over.applyAxisAngle(U, f.yaw * 0.5));
+      if (it.own < 1) h.addScaledVector(over.set(1, 0, 0).applyQuaternion(qp.copy(l.runs[0]).invert()).applyQuaternion(l.top.lies).cross(way).negate(), 0.3 * long * (1 - it.own));
       this.kneel(l, sole.to, h);
       turn(l.end, qp.copy(l.end.lies).invert().premultiply(sole.q));
       // (Up on the very tips of his toes, it's time that one was picked up.)
-      if (this.ease(l, i, h, w.down) < 0 && w.down) f.go();
-      if (it.own < 1) {
-        const k = it.own * it.own * (3 - 2 * it.own);
-        turn(l.mid, qp.copy(l.mid.lies).invert().premultiply(m0.slerp(l.mid.lies, k)));
-        const last = f0.slerp(l.end.lies, k);
-        turn(l.top, qp.copy(l.top.lies).invert().premultiply(t0.slerp(l.top.lies, k)));
-        turn(l.end, qp.copy(l.end.lies).invert().premultiply(last));
-      }
+      if (this.ease(l, i, h, w.down, it.own) < 0 && w.down) f.go();
     }
   }
 
@@ -662,7 +653,7 @@ export class Poser {
     if (far < 1e-5 || l1 < 1e-5 || l2 < 1e-5) return;
     way.divideScalar(far);
     // (A knee folds till the calf's against the thigh, and no more.)
-    const dist = Math.min((l1 + l2) * 0.9995, Math.max(Math.abs(l1 - l2) + 1e-3, 0.31 * (l1 + l2), far));
+    const dist = Math.min((l1 + l2) * 0.9995, Math.max(Math.abs(l1 - l2) + 1e-3, 0.35 * (l1 + l2), far));
     const along = (l1 * l1 - l2 * l2 + dist * dist) / (2 * dist);
     const front = p.copy(hint).addScaledVector(way, -hint.dot(way)).normalize();
     const hinge = c.crossVectors(front, way).normalize();

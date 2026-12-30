@@ -1265,6 +1265,8 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const upper = new Layer(mixer, prep.upper);
   const lower = new Layer(mixer, prep.lower);
   let base = '';
+  /** Which way he's going, if it's not the way he's facing. */
+  let sidelong: keyof typeof SIDELONG | undefined;
   let baseSpeed = 1;
   const stance = kind === 'mage' && opts.weapon ? STANCE[opts.weapon] : undefined;
   // The clips set the hips' height each frame (or leave it, if it's no different): take off our lift, let them, then put it back.
@@ -1350,7 +1352,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   // A form's own way of going about (see manners.ts): how much of its run there is just now, how much of its standing about,
   // and how much of the arms and the trunk it has; and how far into a dash's own shape the body is.
   const now: Now = { t: (opts.seed ?? 0) * 3.7, f: 0, df: 0, moving: 0, still: 0, arms: 0, trunk: 1, right: !kept, left: !kept || ONE_HANDED.has(kept), both: !!kept && !ONE_HANDED.has(kept), slim: legs.length === 2 ? slimness(hipsOf(legs)) : 0 };
-  const share = { moving: 0, still: 0, arms: 0, air: 0 };
+  const share = { moving: 0, still: 0, arms: 0, air: 0, steps: 0 };
   // Off the ground: which arms are free to go out for balance, which way what's in the right hand points meanwhile, and
   // whether it's on its way up.
   const held2 = !!hold?.moving || !!stance?.air;
@@ -1420,9 +1422,10 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       let clip = how?.idle && upper.has(how.idle) ? how.idle : (!ch.empty && stance?.idle) || 'Idle';
       let rate = pace;
       if (airborne) clip = 'Jump_Idle';
-      else if (how?.dir && speed > 0.4) {
+      else if ((sidelong = speed > 0.4 ? how?.dir ?? (speed < 1.2 ? sidelong : undefined) : undefined)) {
+        // (And so to a stand: he doesn't turn to walk the last foot of it.)
         // (Facing one way and going another: at a shuffle, or at a run.)
-        const [slow, fast] = SIDELONG[how.dir];
+        const [slow, fast] = SIDELONG[sidelong];
         clip = speed > SHUFFLES * Math.sqrt(reach) + (base === fast ? -0.3 : 0.1) ? fast : slow;
         rate = Math.min(1.9, Math.max(0.4, speed / covers(clip as keyof typeof GAITS)));
       } else if (speed > RUNS * Math.sqrt(reach) + (base === 'Running_A' ? -0.3 : 0.1)) {
@@ -1439,7 +1442,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       if (opts.floats) [clip, rate] = [how?.idle && upper.has(how.idle) ? how.idle : stance?.idle || 'Idle', pace];
       base = clip;
       baseSpeed = rate;
-      if (lower.busy <= 0 && !lower.held) lower.play(clip, { loop: true, speed: rate, fade: 0.26, at: (STRIDES.has(clip) && STRIDES.has(lower.curName)) || (how?.dir && SIDELONG[how.dir].includes(lower.curName)) ? inStep(lower.curName, lower.time(), clip) : undefined });
+      if (lower.busy <= 0 && !lower.held) lower.play(clip, { loop: true, speed: rate, fade: 0.26, at: (STRIDES.has(clip) && STRIDES.has(lower.curName)) || (sidelong && SIDELONG[sidelong].includes(lower.curName)) ? inStep(lower.curName, lower.time(), clip) : undefined });
       if (upper.busy <= 0 && !upper.held) {
         // A long weapon is carried in both hands while the legs run under it; anything else swings with the stride.
         if (!ch.empty && (airborne ? stance?.air : stance?.carry) && upper.has(stance!.idle)) upper.play(stance!.idle, { loop: true, fade: 0.25 });
@@ -1680,8 +1683,11 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         const turned = strides ? (lower.time() / Math.max(0.01, lower.length(base))) * Math.PI * 2 - (STRIDE[base] ?? 0) : 0;
         // (Out of its stride, the swing it had dies away: it isn't dropped.)
         const dying = Math.exp(-9 * dt);
-        now.f = strides ? Math.cos(turned) : now.f * dying;
-        now.df = strides ? -Math.sin(turned) : now.df * dying;
+        share.steps = nearer(share.steps, strides ? 1 : 0, 11, dt);
+        // (And into it he goes by degrees too, wherever in it his legs already are.)
+        const taken = strides ? soft(share.steps) : 0;
+        now.f = now.f * dying * (1 - taken) + Math.cos(turned) * taken;
+        now.df = now.df * dying * (1 - taken) - Math.sin(turned) * taken;
         share.air = nearer(share.air, own && base === 'Jump_Idle' ? 1 : 0, own ? 13 : 18, dt);
         const y = root.position.y;
         balance.up = nearer(balance.up, y >= balance.y ? 1 : 0, 6, dt);
@@ -1751,7 +1757,8 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
           if (upper.curName === lower.curName) upper.seek(lower.time());
         }
       }
-      into += ((ch.dash && !ch.stance ? 1 : 0) - into) * (1 - Math.exp(-(ch.dash ? 28 : 9) * dt));
+      // (A tenth of a second to get down into it: no quicker than that, or he's bent double between one frame and the next.)
+      into = ch.dash && !ch.stance ? Math.min(1, into + dt * 10) : into * Math.exp(-9 * dt);
       if (ch.stance) into = 0;
       if (shape && into > 0.004) under = toward(dashed, under ?? JOG, shape, soft(into));
       // (Taken hold of by a script, he goes into it out of the way he was standing, and out of it again: neither's done between one
@@ -1770,7 +1777,8 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       skirts?.();
       // (On the shoulder: wherever all that has put it.)
       gun?.update(dt, free && !ch.empty);
-      if (!ch.far) wrists.update(!ch.empty, !!cloak);
+      if (ch.far) wrists.forget();
+      else wrists.update(!ch.empty, !!cloak, dt, !!cutting);
       if (cloak) {
         owed += dt;
         if (!ch.far || ++idleFrames % 3 === 0 || !owed) {

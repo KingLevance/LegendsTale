@@ -110,7 +110,7 @@ function laid(d: THREE.Vector3, n: THREE.Vector3, d0: THREE.Vector3, n0: THREE.V
 export function bendTo(l: Limb, at: THREE.Vector3, lies: THREE.Quaternion, to: THREE.Vector3, across: THREE.Vector3, sole: THREE.Quaternion, out: THREE.Quaternion[]) {
   const hip = v[0].copy(l.hip).applyQuaternion(lies).add(at);
   const way = v[1].subVectors(to, hip);
-  const far = clamp(way.length(), Math.max(Math.abs(l.thigh - l.shin) * 1.02 + 1e-4, (l.thigh + l.shin) * 0.29), (l.thigh + l.shin) * 0.9995);
+  const far = clamp(way.length(), Math.max(Math.abs(l.thigh - l.shin) * 1.02 + 1e-4, (l.thigh + l.shin) * 0.35), (l.thigh + l.shin) * 0.9995);
   way.normalize();
   const n = v[2].copy(across).addScaledVector(way, -across.dot(way)).normalize();
   // (Hinge across, the leg's own line down: what's out in front is the one across the other.)

@@ -49,6 +49,9 @@ class Spring {
   }
 }
 
+/** As quick as a back gives (radians a second). */
+const GIVES = 8;
+
 export class Loose {
   private trails: Trail[] = [];
   private spine?: THREE.Object3D;
@@ -134,8 +137,9 @@ export class Loose {
 
   /** A knock to the spine: `k` > 0 throws it forward, < 0 back; `side` > 0 to its right. */
   jolt(k: number, side = 0) {
-    this.bend.v += k * 9;
-    this.sway.v += side * 9;
+    // (However hard, a back's only so quick to give: past this it was bent one frame and hadn't been the last.)
+    this.bend.v = clamp(this.bend.v + k * 9, -GIVES, GIVES);
+    this.sway.v = clamp(this.sway.v + side * 9, -GIVES, GIVES);
   }
 
   /** A blow of its own, landing `windup` seconds from now: drawn back meanwhile, then driven through. */

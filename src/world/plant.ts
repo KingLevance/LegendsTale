@@ -31,7 +31,7 @@ const STEP = 2;
 const NEAR = 0.1;
 const FACES = 0.24;
 const FAR_GOING = 0.34;
-const FACES_GOING = 0.8;
+const FACES_GOING = 0.6;
 
 const round = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -123,11 +123,14 @@ export class Footing {
   /** How long since he was off them. */
   private stood = 1;
   private fresh = true;
+  /** Off them, the last time he was looked at. */
+  private lost = false;
   private x = 0;
   private z = 0;
   /** Not to be gone by any more: he's somewhere else, or it's a while since he was looked at. */
   forget() {
     this.fresh = true;
+    this.lost = false;
   }
   /** `x`, `z`: where he is; `long`: his leg. After it, each of `feet` says how far from where it's wanted it is. */
   update(dt: number, x: number, z: number, long: number, wants: readonly Want[], m: Mood) {
@@ -137,7 +140,8 @@ export class Footing {
     // (Or running on the spot, to have his picture taken: there the ground goes by under him.)
     const off = m.off || jumped || (m.going && dt > 0 && went < 0.12 * dt);
     [this.x, this.z] = [x, z];
-    this.own = this.fresh ? (m.off ? 0 : 1) : Math.max(0, Math.min(1, this.own + (m.off ? -7 : 7) * dt));
+    this.own = this.fresh && !this.lost ? (m.off ? 0 : 1) : Math.max(0, Math.min(1, this.own + (m.off ? -7 : 9) * dt));
+    this.lost = off;
     this.stood = off ? 0 : this.stood + dt;
     if (this.fresh || off) {
       this.fresh = off && !jumped;
