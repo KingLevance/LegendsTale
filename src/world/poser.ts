@@ -283,7 +283,7 @@ export class Poser {
     this.head = f('head');
     for (const [s, side] of [['r', -1], ['l', 1]] as const) {
       const [top, mid, end, slot] = [f(`upperarm${s}`), f(`lowerarm${s}`), f(`hand${s}`), f(`handslot${s}`)];
-      if (top && mid && end) this.arms.push({ top, mid, end, slot: slot ?? end, side, runs: trued(mid.o, body.getObjectByName(`wrist${s}`)) });
+      if (top && mid && end) this.arms.push({ top, mid, end, slot: slot ?? end, side, runs: trued(mid.o, body.getObjectByName(`wrist${s}`) ?? end.o) });
       const [lt, lm, le] = [f(`upperleg${s}`), f(`lowerleg${s}`), f(`foot${s}`)];
       if (lt && lm && le) this.legs.push({ top: lt, mid: lm, end: le, side, runs: trued(lm.o, le.o) });
     }

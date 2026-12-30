@@ -1594,7 +1594,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       }
       const free = ch.ease && !cutting && !ch.stance && !lower.held && upper.busy <= 0 && lower.busy <= 0;
       // (A bow's kept upright off the ground too: let go with the arm, it lies across his middle.)
-      rest?.update(dt, free && !ch.empty, going && !(opts.weapon === 'bow' && base === 'Jump_Idle'), leisurely);
+      rest?.update(dt, (free || (!!hold?.always && !!cutting && !ch.stance)) && !ch.empty, going && !(opts.weapon === 'bow' && base === 'Jump_Idle'), leisurely);
       for (const s of spin) {
         s.t += dt;
         s.o.rotation.y = s.t * s.rate;

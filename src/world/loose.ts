@@ -319,9 +319,10 @@ export class Loose {
       l.at.add(v1.copy(l.foot.position).applyQuaternion(l.lay));
       l.lay.multiply(l.foot.quaternion);
     }
-    // (Not far: a twentieth of the leg or so. Any more, and both legs slant the one way with the rest leaning off the top.)
+    // (Not far: a fifth of the way to being over that foot, or so. Any more, and both legs slant the one way with the rest leaning
+    // off the top.)
     inParent(body, hips);
-    hips.position.add(v1.set(Math.sin(0.026 * w) * long, 0, 0).applyQuaternion(q1.invert()));
+    hips.position.add(v1.set(Math.min(0.046 * long, 0.215 * Math.abs(this.legs[0].up.position.x)) * w, 0, 0).applyQuaternion(q1.invert()));
     const rises = v5.set(0, 1, 0).applyQuaternion(q1);
     turnIn(body, hips, 0, 0.05 * w, 0.022 * w);
     // How high he's stood is for the leg with his weight on it, which is all but straight; so long as the other still reaches.

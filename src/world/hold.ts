@@ -17,6 +17,8 @@ export interface Hold {
   l?: Arm;
   /** Kept up on the move too, and not only standing. */
   moving?: boolean;
+  /** Never let go of, not in the middle of a blow either: there's something in the way of where his hands would hang. */
+  always?: boolean;
   /** How far what's in the right hand is slid along its own length while it's held so. */
   slip?: number;
 }
@@ -51,7 +53,7 @@ export const HOLDS: Record<string, Hold> = {
   // A hand of cards, held up to choose from.
   talismans: { r: { at: [-0.44, -0.56, 0.6], thumb: [-0.25, 0.9, 0.36], fist: [0.8, 0.1, 0.6] }, moving: true },
   // Both sticks up over the skin, ready.
-  drum: { r: { at: [-0.14, -0.5, 0.62], thumb: [0.42, 0.32, 0.72], fist: [0.2, -0.95, 0.2] }, l: { at: [0.14, -0.42, 0.62], thumb: [-0.42, 0.42, 0.7], fist: [-0.2, -0.95, 0.2] }, moving: true },
+  drum: { always: true, r: { at: [-0.14, -0.46, 0.62], thumb: [0.42, 0.32, 0.72], fist: [0.2, -0.95, 0.2] }, l: { at: [0.14, -0.39, 0.62], thumb: [-0.42, 0.42, 0.7], fist: [-0.2, -0.95, 0.2] }, moving: true },
   // Before you, its back to your hand and its face to them, and its rim under your chin. (A left hand's own x runs back up
   // the arm: given the other way, the glass faced you and the fist came out through it.)
   mirror: { l: { at: [0.24, -0.68, 0.66], thumb: [-0.08, 0.95, 0.3], fist: [0.97, 0.08, 0.05] }, moving: true },
@@ -112,7 +114,7 @@ export function holder(root: THREE.Object3D, body: THREE.Object3D, hold: Hold, h
     /** `free`: nothing else has a claim on the arms; `going`: on the move; `easy`: whatever has a claim on them is in no hurry. */
     update(dt: number, free: boolean, going: boolean, easy = false) {
       calm = free ? calm + dt : 0;
-      const want = calm > 0.25 && (hold.moving || !going) ? 1 : 0;
+      const want = (hold.always ? free : calm > 0.25) && (hold.moving || !going) ? 1 : 0;
       on += (want - on) * Math.min(1, dt * (want ? 7 : free || easy ? 9 : 30));
       const k = on * on * (3 - 2 * on);
       if (held && hold.slip) held.position.y = hold.slip * k;
