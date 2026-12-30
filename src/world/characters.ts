@@ -2621,11 +2621,11 @@ function aimBone(bone: THREE.Object3D, from: THREE.Vector3, cur: THREE.Vector3, 
 
 /** Where the right hand takes the shaft of a scythe carried across the shoulders, from the right shoulder's joint
     (toward the other shoulder, up, forward), and the way the shaft runs from there (the same three). */
-const CARRY_GRIP = [-0.19, 0.045, -0.165];
+const CARRY_GRIP = [-0.36, 0.018, -0.143];
 const CARRY_RUN = [1, 0.16, -0.13];
 /** And how far the shaft is let slip through that hand toward its foot, so that most of it and all of the blade stand
     out past the other shoulder. */
-const CARRY_SLIP = 0.42;
+const CARRY_SLIP = 0.62;
 
 /** A scythe at rest, carried the way a reaper carries one: across the back of the shoulders, the right hand up on its
     shaft, the blade hanging down past the other shoulder. It rides on the shoulders whatever the body is doing (the
@@ -2683,7 +2683,7 @@ function backCarry(root: THREE.Group, body: THREE.Object3D, holder: THREE.Group,
         const d = Math.min(l1 + l2 - 1e-3, Math.max(Math.abs(l1 - l2) + 1e-3, far));
         const a = (l1 * l1 - l2 * l2 + d * d) / (2 * d);
         const h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
-        kP.set(0, 0, 0).addScaledVector(kY, -1).addScaledVector(kX, -0.6).addScaledVector(kZ, 0.25);
+        kP.set(0, 0, 0).addScaledVector(kY, -1).addScaledVector(kX, -0.75).addScaledVector(kZ, 0.3);
         kP.addScaledVector(kD, -kP.dot(kD)).normalize();
         kP.multiplyScalar(h).addScaledVector(kD, a).add(kS); // (the elbow)
         aimBone(upper, kS, kE, kP);
