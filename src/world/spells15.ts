@@ -1,6 +1,6 @@
 /* The weather being called: Downpour, Snowstorm and Drought. Each is a hand put up, the sky doing as it's told, and then it's
    there; from then on it's kept in sim.ts and drawn by weatherview.ts. */
-import { card, defineAct, easeOut, flash, light, on, prop, rnd, seg, shake, sm, sound, sparks, st } from './cutaway';
+import { bolt, card, defineAct, easeOut, flash, light, on, prop, rnd, seg, shake, sm, sound, sparks, st } from './cutaway';
 import { casting, floor, hand, ringOut, smoke } from './spells';
 
 const TAU = Math.PI * 2;
@@ -29,6 +29,16 @@ defineAct('downpour', 3, () => {
     kit.weather('downpour');
     ringOut(p.x, p.z, 1.5, 26, 0.9, { tile: 'ripples', color: RAIN });
     shake(0.2);
+  }
+  // (And it's a storm, not a shower: it goes from one end of the cloud to the other, over their heads.)
+  for (const [i, at] of [0.9, 1.5].entries()) {
+    if (!on(at)) continue;
+    const [fx, fz] = [-Math.sin(c.yaw), -Math.cos(c.yaw)];
+    for (let k = 0; k < 3; k++) {
+      const far = 14 + 5 * k;
+      const w = (i ? -1 : 1) * (9 + 4 * rnd(k, i));
+      bolt(p.x + fx * far + fz * w, y - 3, p.z + fz * far - fx * w, p.x + fx * far - fz * w * 0.7, y - 6 - 3 * rnd(k, i + 5), p.z + fz * far + fx * w * 0.7, 0.45 - 0.1 * k, 0.32, c.color);
+    }
   }
   if (on(0.9)) {
     flash(0.22);

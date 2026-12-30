@@ -95,7 +95,7 @@ const ICONS = {
   grudgestar: ['storm', ''],
   locustswarm: ['earth', ''],
   parasite: ['shadow', ''],
-  downpour: ['frost', ''],
+  downpour: ['storm', ''],
   snowstorm: ['frost', ''],
   drought: ['fire', ''],
   blooddraw: ['bloodink', ''],
