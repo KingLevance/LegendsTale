@@ -19,7 +19,13 @@ const SWINGS: Record<string, Swing> = {
   Jogging: { back: [0.32, -0.62, -0.4], mid: [0.27, -0.78, 0.1], front: [0.2, -0.52, 0.54], twist: 0.13 },
   // (Elbows bent to a right angle, near enough: fists from the hip to the chest, and never up in front of the face.)
   Running_A: { back: [0.34, -0.5, -0.44], mid: [0.28, -0.7, 0.14], front: [0.2, -0.38, 0.62], twist: 0.14 },
+  // (Aside, or backing off: up off the hips and a little in front of him, and not swung so much as carried.)
+  Running_Strafe_Left: { back: [0.34, -0.7, 0.02], mid: [0.33, -0.7, 0.2], front: [0.29, -0.62, 0.38], twist: 0.04 },
+  Running_Strafe_Right: { back: [0.34, -0.7, 0.02], mid: [0.33, -0.7, 0.2], front: [0.29, -0.62, 0.38], twist: 0.04 },
+  Backpedal: { back: [0.32, -0.76, -0.12], mid: [0.3, -0.78, 0.12], front: [0.26, -0.7, 0.34], twist: 0.06 },
 };
+/** Those that go the way he faces. */
+const AHEAD = new Set(['Walking_A', 'Jogging', 'Running_A']);
 /** Standing: the clip's arms were held out round a barrel of a body with hardly an arm's length to it, and on anybody else they
  *  stick out from the sides like a scarecrow's. They hang, a little bent and a little to the front, with a breath in them. */
 const AT_EASE: Swing = { back: [0.19, -0.935, 0.07], mid: [0.2, -0.925, 0.11], front: [0.215, -0.91, 0.15], twist: 0 };
@@ -70,7 +76,7 @@ export function swingArms(scene: THREE.Object3D, upper: Library, lower: Library)
       cos += (l - r) * Math.cos(a);
     }
     const size = Math.hypot(sin, cos) || 1;
-    if (!still) STRIDE[name] ??= Math.atan2(sin, cos);
+    if (AHEAD.has(name)) STRIDE[name] ??= Math.atan2(sin, cos);
     const poser = new Poser(scene, scene);
     const values = BONES.map(() => [] as number[]);
     const times: number[] = [];

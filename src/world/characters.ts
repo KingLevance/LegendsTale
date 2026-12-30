@@ -796,6 +796,13 @@ export function twistOf(clip: string): number {
 
 /** The ninja's run: bent low into it, both arms streaming out behind, down and a little apart (the legs, and with JOG
  *  everything, left as the clip has them). They get there down past the hips (DROP), never straight through. */
+/** How slight a figure is for the length of its legs (see `Now` in manners.ts): the larger ones aren't at all. */
+const slimness = (legs: Leg[]) => {
+  if (legs.length < 2) return 0;
+  const [thigh, shin, foot] = legs[0];
+  const near = Math.abs(thigh.position.x - legs[1][0].position.x) / 2 / (shin.position.length() + foot.position.length());
+  return Math.min(1, Math.max(0, (0.28 - near) / 0.12));
+};
 const JOG: Stance = { ...REST, drop: 0, walk: 1, rs: 1, ls: 1 };
 /** A walk with a wand: down at the side and swinging a little, its tip ahead (the clip would have it up on the shoulder
  *  like a hoe). */
@@ -1278,7 +1285,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   let open = 0;
   // A form's own way of going about (see manners.ts): how much of its run there is just now, how much of its standing about,
   // and how much of the arms and the trunk it has; and how far into a dash's own shape the body is.
-  const now: Now = { t: (opts.seed ?? 0) * 3.7, f: 0, df: 0, moving: 0, still: 0, arms: 0, trunk: 1, right: !kept, left: !kept || ONE_HANDED.has(kept), both: !!kept && !ONE_HANDED.has(kept) };
+  const now: Now = { t: (opts.seed ?? 0) * 3.7, f: 0, df: 0, moving: 0, still: 0, arms: 0, trunk: 1, right: !kept, left: !kept || ONE_HANDED.has(kept), both: !!kept && !ONE_HANDED.has(kept), slim: slimness(legs) };
   const share = { moving: 0, still: 0, arms: 0, air: 0 };
   // Off the ground: which arms are free to go out for balance, which way what's in the right hand points meanwhile, and
   // whether it's on its way up.
