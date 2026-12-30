@@ -8,6 +8,7 @@ import { rng } from '../engine/rng';
 import type { Element } from '../engine/types';
 import { HALL_R } from './arena';
 import { paint } from './art';
+import { box, rod, tint } from './blocks';
 import { crest } from './crest';
 import type { Glow } from './lighting';
 import type { Coat } from './places';
@@ -34,26 +35,6 @@ const ROOMS: Record<Element, Room> = {
   light: { wall: '#ece0c6', trim: '#fffaf0', floor: ['#f4eee0', '#dfd3ba'], pane: '#fffbe0', coat: 'gilt' },
   arcane: { wall: '#7e6699', trim: '#5e4836', floor: ['#c0a688', '#a68c70'], pane: '#ffe08a' },
 };
-
-/** A shape in one colour, darker toward its foot. */
-export function tint(g: THREE.BufferGeometry, color: string, low = 1): THREE.BufferGeometry {
-  const o = g.index ? g.toNonIndexed() : g;
-  for (const a of Object.keys(o.attributes)) if (a !== 'position') o.deleteAttribute(a);
-  o.computeVertexNormals();
-  o.computeBoundingBox();
-  const { min, max } = o.boundingBox!;
-  const p = o.getAttribute('position');
-  const c = new THREE.Color(color);
-  const C = new Float32Array(p.count * 3);
-  for (let i = 0; i < p.count; i++) {
-    const k = low + (1 - low) * ((p.getY(i) - min.y) / (max.y - min.y || 1));
-    C.set([c.r * k, c.g * k, c.b * k], i * 3);
-  }
-  o.setAttribute('color', new THREE.BufferAttribute(C, 3));
-  return o;
-}
-export const box = (w: number, h: number, d: number, x: number, y: number, z: number, c: string, low = 1) => tint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c, low);
-export const rod = (r0: number, r1: number, h: number, x: number, y: number, z: number, c: string, n = 12, low = 1) => tint(new THREE.CylinderGeometry(r1, r0, h, n).translate(x, y + h / 2, z), c, low);
 
 export class Hall {
   readonly group = new THREE.Group();

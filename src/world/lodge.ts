@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BED, DESK_Z, HALL_R, MINE, NEIGHBOR, PETROOM, ROOM_R, STUDY, STUDY_R, VENN_DESK } from './arena';
 import { paint } from './art';
-import { box, rod, tint } from './halls';
+import { box, rod, tint } from './blocks';
 import type { Glow } from './lighting';
 import type { Sim } from './sim';
 

@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ELEMENT_COLOR } from '../engine/content';
 import { CELLAR_GATE, CELLAR_R } from './arena';
 import { gateStones, type HubPortal, paint } from './art';
-import { box, rod, tint } from './halls';
+import { box, rod, tint } from './blocks';
 import type { Glow } from './lighting';
 import type { Sim } from './sim';
 import type { Particles } from './vfx';

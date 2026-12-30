@@ -7,7 +7,7 @@ import { ELEMENT_COLOR } from '../engine/content';
 import { PET_ELEMENT, PET_KINDS, type PetKind } from '../engine/pets';
 import { paint } from './art';
 import { crest } from './crest';
-import { box, rod, tint } from './halls';
+import { box, rod, tint } from './blocks';
 import type { Glow } from './lighting';
 import { against, bead, CREAM, DARK, DOORS, type Geo, GOLD, inside, lamp, paw, shade, TAU, WOOD } from './lodge';
 import { BALL_R, BED_AT, BED_OUT, BOX, COUNTER_Z, type Den, PAD, PERCH, PETS_R, SWING, TUCK_AT } from './petroom';

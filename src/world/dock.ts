@@ -10,7 +10,7 @@ import { type Catch, type JunkId, ROD_IDS, type RodId, RODS } from '../engine/fi
 import { paint } from './art';
 import { DOCK, DOCK_THINGS, DOCK_YAW, dockAt, type Fish, REED_AT } from './fishing';
 import { CloudFish } from './cloudfish';
-import { box, rod, tint } from './halls';
+import { box, rod, tint } from './blocks';
 import { bead, type Geo, GOLD, lamp, shade } from './lodge';
 import type { Particles } from './vfx';
 

@@ -15,7 +15,7 @@ import { cocked, CUTS, cutAt, type CutName, LETTING_GO, roundAt } from './cuts';
 import { Footwork, type Going, LEAVES } from './footwork';
 import { makeGaits } from './gait';
 import { gownOn } from './gown';
-import { tint } from './halls';
+import { tint } from './blocks';
 import { headOf } from './hair';
 import { flat } from './quick';
 import { Leg, legLift, rebuild } from './rig';

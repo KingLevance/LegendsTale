@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { NATIONS } from '../engine/content';
 import { CHAIR_Z, HALL_R, PUSHED, SEATS, STAIRS_DOWN, TABLE } from './arena';
 import { paint } from './art';
-import { box, rod, tint } from './halls';
+import { box, rod, tint } from './blocks';
 import type { Glow } from './lighting';
 import type { Sim } from './sim';
 

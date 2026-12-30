@@ -12,7 +12,7 @@ import { glint, METAL, SHINE } from './shine';
 import { snowy } from './snow';
 import { Arena, CELLS_DOOR, Obstacle, PORTAL_AT } from './arena';
 import { buildCastleDoor } from './castledoor';
-import { buildCellsDoor } from './cells';
+import { buildCellsDoor } from './cellsdoor';
 import { CASTLE } from './places';
 
 /**
