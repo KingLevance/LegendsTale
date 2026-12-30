@@ -4,8 +4,8 @@
 
      overthrow    she's already locked up, and finding her out leaves him with nobody. You go down to the cells to ask her
                   (see cells.ts)
-     uphold       if you don't choose the next war, hers is the one they'll use. You follow her to find out where it's
-                  to be, and find out where she goes instead (world/stalk.ts)
+     uphold       she's gone off into the hills by herself. You follow her to see where she goes (world/stalk.ts), and she
+                  tells you there: choose the next war, or hers is the one they'll use
 
    This is only what's said, and who by. */
 import type { Clue, Path, Said, Voice } from './story';
@@ -33,7 +33,7 @@ export const SUSPECTS: { id: Adviser; name: string; means: string; no?: string }
 ];
 
 /** (Uphold: what you decide to do about it, and don't tell Selwyn.) */
-export const AFTER_HER = { over: 'WHAT YOU DON’T TELL SELWYN', title: 'Follow her', text: 'Rime might be going to look at the four villages she picked. If you follow her lantern without being seen, you could find out which ones they are, and warn them in time.', button: 'Go after her' };
+export const AFTER_HER = { over: 'WHAT YOU DON’T TELL SELWYN', title: 'Follow her', text: 'Speaker Rime has gone up into the hills by herself, in the middle of the night. Follow her lantern without being seen, and find out where she goes.', button: 'Go after her' };
 
 export interface Heir {
   /** How you come to have it; what's at the bottom of it; and having it out with her. */
@@ -76,10 +76,8 @@ export const HEIR: Record<Path, Heir> = {
   uphold: {
     before: [
       ['arbiter', 'Shut the door, please. I’ve sent the four advisers out, so nobody can hear us.'],
-      ['arbiter', 'There was a new order on the chair this morning. Whoever’s in charge wants somebody to take his place. I don’t know who he is. I’ve never met him.'],
-      ['arbiter', 'He’s picked two people from the Concord, and you’re one of them. He’ll take whichever of you plans the next war. I’m not allowed to tell you who the other person is.'],
-      ['arbiter', 'This is the other person’s plan. I’ve covered up their name. You get to go first, but if you don’t choose a war, we’ll use this one.'],
-      ['arbiter', 'I’d rather use yours, to be honest. Burning four villages makes people angry for a year, and then we have to do it all again. One big war lasts much longer.'],
+      ['arbiter', 'There was a new order on the chair this morning. Whoever’s in charge wants somebody to take his place. He’s picked two people, and you’re one of them.'],
+      ['arbiter', 'Whichever of you plans the next war gets the chair. The other person’s written a plan already. I’m not allowed to say who it is, so I’ve covered up the name.'],
     ],
     sign: 'The name has been covered up',
     follow: [
@@ -89,18 +87,17 @@ export const HEIR: Record<Path, Heir> = {
     ],
     face: [
       ['rime', 'Hello, dear. I thought I heard somebody. Come into the light, so I can see you.'],
-      ['you', 'This isn’t one of the four villages. This is Eskerfell, where Perrin grew up.'],
-      ['rime', 'That’s right. I’d never go near the four villages, in case somebody followed me. I come here every month to clean the memorial stone. The snow gets into the letters.'],
-      ['you', 'The plan to burn four villages is yours. So was Hollin. And so was this.'],
-      ['rime', 'Yes, I planned all of them. I wondered if anybody would ever notice.'],
-      ['you', 'You cried at the funeral! Perrin told me. We thought the Concord had only told you what to say afterwards.'],
-      ['rime', 'I did cry. I’d named most of those children. But somebody had to choose a village, and I thought it should be somebody who’d be sorry about it.'],
+      ['you', 'This is Eskerfell, where Perrin grew up. What are you doing here?'],
+      ['rime', 'I come here every month to clean the memorial stone. The snow gets into the letters.'],
+      ['you', 'You planned this, didn’t you? And Hollin. And now you want to burn four more villages.'],
+      ['rime', 'Yes, dear, I planned all of them. I’d named most of these children, and I cried at the funeral. But somebody had to choose a village, and I thought it should be somebody who’d be sorry about it.'],
       ['rime', 'See the space at the bottom of the stone? That was for Perrin’s name. They’d already carved the P when I heard that one child had lived.'],
-      ['you', 'Tell me which four villages. I could stop you right now.'],
-      ['rime', 'You won’t, dear. We’re on the same side. We both want to keep mages safe, and the Concord doesn’t hurt its own people.'],
-      ['rime', 'If you hurt me, they’d throw you out, and you’d never meet whoever’s in charge. So, will you choose the next war, or shall I? I don’t mind.'],
+      ['you', 'I could stop you right now.'],
+      ['rime', 'You could, dear. But then the Concord would throw you out, and you’d never meet whoever’s in charge.'],
+      ['rime', 'So you’d better choose a war. If you haven’t by Friday, we’ll burn my four villages, and I’ll get the chair. And I won’t tell you which villages, so you can’t warn them.'],
+      ['you', '(Then I’ll have to choose one. At least I’ll know where it is, so I can warn people.)'],
     ],
-    note: { title: 'You or Speaker Rime', text: 'Whoever’s in charge wants somebody to take his place, and it will be you or Speaker Rime. She planned the burning of Eskerfell and Hollin, and she wants to burn four more villages. She won’t say which, so nobody can warn them. If you don’t choose the next war, the Concord will use her plan, and she’ll be the one in charge.' },
+    note: { title: 'You or Speaker Rime', text: 'Whoever’s in charge wants somebody to take his place, and it will be you or Speaker Rime. She planned the burning of Eskerfell and Hollin. If you don’t choose the next war by Friday, the Concord will burn four more villages for her, and she’ll be the one in charge. She won’t say which villages, so nobody can warn them.' },
   },
 };
 

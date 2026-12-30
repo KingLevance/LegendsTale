@@ -501,8 +501,8 @@ type SunderSaid = Record<'hello' | 'last' | 'read' | 'first' | 'second' | 'arriv
 export const SUNDER: Record<Path, SunderSaid> = {
   overthrow: {
     hello: [
-      ['arbiter', 'Good morning. I’d hoped it wouldn’t be you. Both armies believe what we’ve told them, and I need it to stay that way.'],
-      ['arbiter', 'Advisers, keep that mage away from the soldiers, please.'],
+      ['arbiter', 'Good morning. I’m up here on the hill, where I can see everybody. I’d hoped it wouldn’t be you.'],
+      ['arbiter', 'Both armies believe what we’ve told them, and I need it to stay that way. Advisers, keep that mage away from the soldiers, please.'],
     ],
     last: [['arbiter', 'Oh dear. It took us forty years to get those advisers in place. I’ll have to send in my guards.']],
     read: [
@@ -512,7 +512,7 @@ export const SUNDER: Record<Path, SunderSaid> = {
       ['captain', 'They’re both fakes. Somebody tricked us into fighting each other!'],
     ],
     first: [['warden', 'By order of the Concord, go back to your places and fight!'], ['captain', 'No. We’re not fighting for you anymore. Shields up, everyone, and protect that mage!']],
-    second: [['warden', 'This is your last warning! Go back and fight!'], ['soldier', 'You go and fight!']],
+    second: [['warden', 'This is your last warning! Go back and fight!'], ['soldier', 'You go and fight!'], ['arbiter', 'Nobody’s doing what I tell them. I don’t know what happens now. I think I’d better go.']],
     arrive: [
       'Hi. They gave me a Concord coat. It’s really itchy.',
       'I know what the Concord did. I know it better than anybody. But now every soldier here knows that mages did it. Once they’ve had time to think, they’ll come for us, and for the kids.',
@@ -740,8 +740,8 @@ export function storyGoal(hero: Hero): { title: string; goal: string; contract?:
   if (nightNow(hero) === EMBERS) return { title: 'Burning the Records', goal: 'Selwyn’s people are burning the Record House. Help Venn save the Concord’s records.', contract: EMBERS };
   if (heirWaiting(hero)) return { title: 'Who Else Was Chosen?', goal: up ? 'Selwyn has a new order for you, up in the Concord’s tower.' : 'Venn’s found a plan for the next war. Go to Venn’s room, in Lantern House.' };
   if (cellsWaiting(hero)) return { title: 'Who Else Was Chosen?', goal: 'Go down to the cells, next to the castle door, and ask Speaker Rime about her plan.' };
-  if (following(hero)) return { title: 'After Speaker Rime', goal: 'Follow her into the hills without being seen, and find out which villages she’s going to burn.', contract: LANTERN_ID };
-  if (!s.pick) return { title: up ? 'Choose a War' : 'Three Real Letters', goal: up ? 'Choose the next war, up in the Concord’s tower.' : 'Venn has letters for you from three nations. Go to Venn’s room, in Lantern House.' };
+  if (following(hero)) return { title: 'After Speaker Rime', goal: 'She’s gone up into the hills by herself. Follow her without being seen, and find out where she goes.', contract: LANTERN_ID };
+  if (!s.pick) return { title: up ? 'Choose a War' : 'Three Real Letters', goal: up ? 'Choose the next war, up in the Concord’s tower, or Speaker Rime will burn four villages on Friday.' : 'Venn has letters for you from three nations. Go to Venn’s room, in Lantern House.' };
   if (!s.helped) return { title: up ? 'The Next War' : 'Work That Isn’t War', goal: up ? `Fight in the war you chose: ${jobOf(s.choice, s.pick)!.label}.` : `${jobOf(s.choice, s.pick)!.label}.`, contract: s.pick };
   if (!s.stones && !s.summoned) return { title: 'Nine Tombs', goal: 'Venn’s found something strange. Go to Venn’s room, in Lantern House.' };
   if (nightNow(hero) === TOMBS) return { title: 'The Kings’ Hill', goal: up ? 'Go up the Kings’ Hill by yourself, and read the stone on every tomb.' : 'Meet Perrin on the Kings’ Hill, and read the stone on every tomb.', contract: TOMBS };

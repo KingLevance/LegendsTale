@@ -17,7 +17,7 @@ export const MEMORIES = {
       'Stop! Don’t you dare sit in that chair! I followed you all the way here! I had a whole speech ready, and now I’m out of breath!',
     ],
     arbiter: [
-      ['arbiter', 'Perrin Rook, you’re under arrest. I followed you here, and I’ve got the form. Wait. Is that the King of Aurelia?'],
+      ['arbiter', 'Perrin Rook, you’re under arrest, for stopping a war without permission. I’ve filled in the form. Wait. Is that the King of Aurelia?'],
       ['king', 'You must be Arbiter Selwyn. I’m the one who leaves your orders on the chair. It’s nice to meet you at last.'],
       ['arbiter', 'Then it’s you I’ve served for twenty years, Your Majesty, and I never knew your name. It’s the greatest honor of my life to meet you.'],
       ['king', 'Please, stand up. When you’ve seen what those orders were for, you may wish you’d never knelt to me.'],

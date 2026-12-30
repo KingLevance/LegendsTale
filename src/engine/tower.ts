@@ -38,9 +38,8 @@ export const PERMISSION: Clue = { title: 'Permission from the Arbiter', text: 'T
 export const WAR: TowerLine[] = [
   { who: 'arbiter', view: 'room', text: 'Come in. We have to decide on the next war, and this time it’s up to you.' },
   { who: 'krane', view: 'krane', text: 'There are three to choose from. We know where and when each one will happen, and we’ve written all of it down.' },
-  { who: 'rime', view: 'rime', text: 'There’s always the other plan, dear, if you can’t make up your mind. Four villages, and nobody knows which ones.' },
-  { who: 'arbiter', view: 'chair', text: 'If you don’t choose, we’ll use that plan. Then whoever wrote it gets that chair, and you don’t.' },
-  { who: 'you', view: 'you', text: '(Nobody can warn those four villages. But if I choose one of the other wars, I’ll know where it is, and I can warn people.)' },
+  { who: 'rime', view: 'rime', text: 'Or there’s mine, dear, if you can’t make up your mind.' },
+  { who: 'you', view: 'you', text: '(Nobody can warn those four villages. But whichever of these I choose, I can warn people.)' },
 ];
 
 /** Selwyn, if you go back up. */
