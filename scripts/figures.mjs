@@ -1,0 +1,238 @@
+/* Every body there is in the game, and everything each of them does: what `measure-figures.mjs` goes through. A body's driven here
+   as the scene drives it (hurried along, turned, struck, knocked down), so that what's measured is what's played, with everything
+   that's laid over the clips on the way. `W`: the world's own modules (characters.ts, cuts.ts and so on), however they were got. */
+
+/** A constant out of a source that can't be brought in here whole (scene.ts has the whole of the app behind it). */
+export function constant(source, name, scope = {}) {
+  const at = source.search(new RegExp(`^(export )?const ${name}\\b`, 'm'));
+  if (at < 0) return undefined;
+  const from = source.indexOf(' = ', at) + 3;
+  let depth = 0;
+  let i = from;
+  for (; i < source.length; i++) {
+    const c = source[i];
+    if (c === "'" || c === '"' || c === '`') {
+      const close = c;
+      for (i++; source[i] !== close; i++) if (source[i] === '\\') i++;
+    } else if (c === '/' && source[i + 1] === '/') i = source.indexOf('\n', i);
+    else if (c === '/' && source[i + 1] === '*') i = source.indexOf('*/', i) + 1;
+    else if ('{[('.includes(c)) depth++;
+    else if ('}])'.includes(c)) depth--;
+    else if (c === ';' && !depth) break;
+  }
+  const text = source
+    .slice(from, i)
+    .replace(/ as const\b/g, '')
+    .replace(/ as \[string, string\]/g, '')
+    .replace(/ satisfies [^;]*$/, '');
+  return new Function(...Object.keys(scope), `return (${text});`)(...Object.values(scope));
+}
+
+/** Which weapon a kind of it's looked at with. */
+export const WEAPONS = { staff: 'archstaff', wand: 'wand', sword: 'manasword', kingsword: 'ninecrown', spear: 'skypiercer', scythe: 'longshadow', hammer: 'worldbreaker', axe: 'winterkeep', flail: 'holdfast', ring: 'commonwood', bow: 'dawnbow', gauntlets: 'titanfists', daggers: 'twinfangs', fans: 'galefans', chains: 'spiritchains', talismans: 'sealtags', cannon: 'aethercannon', drum: 'wardrum', mirror: 'dawnmirror', strings: 'heartstrings', none: undefined };
+const kindOf = (weapon) => (weapon === 'wand' ? 'staff' : weapon === 'kingsword' ? 'sword' : weapon);
+
+/** Name: [kind of character, what it's asked for as, what it's called for by]. */
+export function bodiesOf(W, scene) {
+  const { STAFFS, SKIN_TONES } = W;
+  const armed = (weapon) => ({ weapon: kindOf(weapon), staff: WEAPONS[weapon], blade: STAFFS[WEAPONS[weapon]]?.color ?? '#c9a8ff', trim: STAFFS[WEAPONS[weapon]]?.trim ?? '#e0b13c', tip: '#c9a8ff' });
+  const out = {};
+  const robe = { dye: '#c9ccd2', capeDye: '#c9ccd2', skin: '#7a4a2c', hat: false, cape: false, form: 'wizard' };
+  out.hero = ['mage', { ...robe, ...armed('wand') }];
+  for (const [form, outfit] of Object.entries(constant(scene, 'OUTFIT_MODEL'))) out[`form.${form}`] = ['mage', { dye: '#5b6fd8', capeDye: '#8c1f3c', form, outfit, ...armed('wand'), wings: W.WINGS_OF?.[form] }];
+  for (const weapon of Object.keys(WEAPONS)) out[`arms.${weapon}`] = ['mage', { ...robe, cape: true, ...armed(weapon) }];
+  const looks = ['ROOK_LOOK', 'ARBITER_LOOK', 'KING_LOOK', 'LORNE_LOOK', 'RIME_LOOK', 'FRIEND_LOOK', 'TUCK_LOOK', 'REED_LOOK', 'VENN_LOOK', 'KID_LOOK'];
+  const scope = { STAFFS, SKIN_TONES };
+  for (const n of looks) {
+    const look = constant(scene, n, scope);
+    if (look) out[`folk.${n.replace('_LOOK', '').toLowerCase()}`] = ['mage', look];
+    scope[n] = look;
+  }
+  for (const kind of ['knight', 'archer', 'champion', 'minion', 'boneMage', 'warlord', 'warMage']) {
+    out[`foe.${kind}`] = [kind, { dye: '#c8472f' }];
+    for (const [who, roster] of Object.entries(W.ROSTERS)) if (roster[kind]) out[`foe.${kind}.${roster[kind]}`] ??= [kind, { dye: '#c8472f', outfit: roster[kind] }, who];
+  }
+  for (const [outfit, as] of [['karrow', 'warlord'], ['boneGolem', 'warlord'], ['frostGolem', 'warlord'], ['bNurse', 'warlord'], ['bStove', 'warlord'], ['bTailor', 'warlord'], ['bBridge', 'warlord'], ['bAdmiral', 'warlord'], ['bMoth', 'warlord'], ['bToad', 'warlord'], ['bBell', 'warlord'], ['bBoar', 'warlord'], ['bKeeper', 'warlord']]) out[`boss.${outfit}`] ??= [as, { outfit }];
+  return out;
+}
+
+/** One body, driven as the scene drives it. */
+export class Driven {
+  x = 0;
+  z = 0;
+  y = 0;
+  vx = 0;
+  vz = 0;
+  vy = 0;
+  yaw = 0;
+  shown = 0;
+  faced = 0;
+  ground = true;
+  air = false;
+  dash = null;
+  fell = 0;
+  way = 'back';
+  stance = null;
+  t = 0;
+  constructor(W, ch, foe = false) {
+    this.W = W;
+    this.ch = ch;
+    this.foe = foe;
+    this.root = new W.THREE.Group();
+    this.root.add(ch.root);
+  }
+  /** `go`: the way he's sent (radians), and how fast; `lock`: the way he's to face meanwhile; `jump`; `stance`: what a script has him in. */
+  step(i, dt) {
+    const { ch, W } = this;
+    this.t += dt;
+    if (i.go !== undefined) {
+      const v = i.speed ?? 7;
+      const k = this.dash ? 0 : 1 - Math.exp(-16 * dt);
+      this.vx += (Math.sin(i.go) * v - this.vx) * k;
+      this.vz += (Math.cos(i.go) * v - this.vz) * k;
+      if (i.lock === undefined) this.yaw = i.go;
+    } else if (!this.dash) {
+      const k = 1 - Math.exp(-(this.ground ? 20 : 2.5) * dt);
+      this.vx -= this.vx * k;
+      this.vz -= this.vz * k;
+      if (Math.hypot(this.vx, this.vz) < 0.15) this.vx = this.vz = 0;
+    }
+    if (i.lock !== undefined) this.yaw = i.lock;
+    if (i.jump && this.ground) {
+      this.vy = 9;
+      this.ground = false;
+    }
+    if (!this.ground) {
+      this.vy -= 24 * dt;
+      this.y += this.vy * dt;
+      if (this.y <= 0) {
+        this.y = this.vy = 0;
+        this.ground = true;
+      }
+    }
+    if (this.dash && (this.dash.t += dt) > 0.24) this.dash = null;
+    const d = this.dash;
+    this.x += (d ? d.x * 27 : this.vx) * dt;
+    this.z += (d ? d.z * 27 : this.vz) * dt;
+    this.shown += Math.atan2(Math.sin(this.yaw - this.shown), Math.cos(this.yaw - this.shown)) * (1 - Math.exp(-20 * dt));
+    this.root.position.set(this.x, this.y, this.z);
+    this.root.rotation.set(0, this.shown + (ch.round ?? 0), 0, 'XYZ');
+    if (this.ground && this.air) ch.jolt(0.7);
+    this.air = !this.ground;
+    const v = Math.hypot(this.vx, this.vz);
+    let dir;
+    if (i.lock !== undefined && v > 1) {
+      const fwd = (this.vx * Math.sin(this.yaw) + this.vz * Math.cos(this.yaw)) / v;
+      const left = (this.vx * Math.cos(this.yaw) - this.vz * Math.sin(this.yaw)) / v;
+      if (fwd < -0.75) dir = 'back';
+      else if (Math.abs(left) > 0.7) dir = left > 0 ? 'left' : 'right';
+    }
+    this.stance = i.stance ?? null;
+    if (this.fell > 0) {
+      this.fell += dt;
+      const up = this.fell - 1.6;
+      const f = up > 0 ? W.rising(Math.min(1, up / 0.62)) : W.falling(this.way, this.fell);
+      this.root.rotation.set(f.tilt, this.shown + f.turn, 0, 'YXZ');
+      this.root.position.x += Math.sin(this.shown) * f.along;
+      this.root.position.z += Math.cos(this.shown) * f.along;
+      this.root.position.y += f.up;
+      this.stance = f.stance;
+      if (up > 0.62) {
+        this.fell = 0;
+        this.stance = null;
+        ch.release();
+      }
+    }
+    if (this.fell === 0) ch.locomote(v, !this.ground, { dir, idle: i.idle ?? (this.foe && i.lock !== undefined ? 'Unarmed_Idle' : undefined) });
+    ch.stance = this.stance;
+    ch.dash = d ? W.lunging(d.x * Math.sin(this.shown) + d.z * Math.cos(this.shown), d.x * Math.cos(this.shown) - d.z * Math.sin(this.shown), d.t / 0.24) : null;
+    if (this.fell > 0 || i.stance) ch.motion = null;
+    else {
+      const m = (ch.motion ??= { ahead: 0, left: 0, up: 0, ground: true, turning: 0 });
+      const [s, c] = [Math.sin(this.shown), Math.cos(this.shown)];
+      [m.ahead, m.left, m.up, m.ground] = [this.vx * s + this.vz * c, this.vx * c - this.vz * s, this.vy, this.ground];
+      m.turning = Math.atan2(Math.sin(this.shown - this.faced), Math.cos(this.shown - this.faced)) / dt;
+    }
+    this.faced = this.shown;
+    ch.ease = this.fell === 0 && !i.stance;
+    ch.update(dt);
+    this.root.updateMatrixWorld(true);
+  }
+  dashTo(a) {
+    this.dash = { x: Math.sin(a), z: Math.cos(a), t: 0 };
+    this.ch.stride();
+  }
+  fall(way) {
+    this.fell = 1e-6;
+    this.way = way;
+    this.ch.whole('Idle', 1, true);
+    this.ch.jolt(-1.6);
+  }
+  /** A blow or a spell, as the scene has him make it. */
+  cast(as) {
+    const { CUTS, CAST } = this.W;
+    const { ch } = this;
+    const c = CAST[as] ?? CAST[as.replace(/\d$/, '')] ?? CAST.staff;
+    const cut = CUTS[as];
+    if (cut) {
+      if (cut.over && c.hold !== undefined) ch.wind(c.clip, c.time, c.hold);
+      else if (cut.over) ch.gesture(c.clip, c.time, { from: c.from, then: c.then });
+      ch.cut(as, undefined, 1);
+    } else if (c.hold !== undefined) ch.wind(c.clip, c.time, c.hold);
+    else if (c.whole) ch.whole(c.clip, c.time, false, c.from);
+    else ch.gesture(c.clip, c.time, { from: c.from, then: c.then });
+  }
+}
+
+/** One thing somebody does. `line`: what he's told, each till so many seconds in; `on`: what's done to him, and when; `way`: how it's
+    to be judged (`stands`: on his feet and at his ease by the end; `goes`; `fights`; `lies`: off his feet altogether). */
+const go = (line, more = {}) => ({ line, way: 'goes', ...more });
+export function deedsOf(W, clips, weapon) {
+  const at = (t, f) => [t, f];
+  const out = {
+    stand: go([[3, {}]], { way: 'stands' }),
+    'stand.empty': go([[2, {}]], { way: 'stands', on: [at(0, (d) => (d.ch.empty = true))] }),
+    walk: go([[2.6, { go: 0, speed: 1.4 }]]),
+    jog: go([[2.2, { go: 0, speed: 3.2 }]]),
+    run: go([[2.2, { go: 0, speed: 7 }]]),
+    sprint: go([[1.8, { go: 0, speed: 9.8 }]]),
+    'walk.stop': go([[1.35, { go: 0, speed: 1.6 }], [3.2, {}]], { way: 'stands' }),
+    'run.stop': go([[1.3, { go: 0, speed: 7 }], [3.6, {}]], { way: 'stands' }),
+    'run.stop.empty': go([[1.42, { go: 0, speed: 7 }], [3.6, {}]], { way: 'stands', on: [at(0, (d) => (d.ch.empty = true))] }),
+    start: go([[0.6, {}], [0.9, { go: 0, speed: 2 }], [1.4, { go: 0, speed: 7 }]]),
+    'turn.spot': go([[0.5, {}], [1.2, { lock: 1.6 }], [2, { lock: 3.1 }], [3, { lock: 1.2 }]], { way: 'stands' }),
+    'turn.about': go([[1, { go: 0, speed: 7 }], [2, { go: 3.1, speed: 7 }]]),
+    circle: go(Array.from({ length: 24 }, (_, k) => [(k + 1) / 12, { go: k * 0.26, speed: 6 }])),
+    left: go([[1.4, { go: 1.57, speed: 5, lock: 0 }]]),
+    right: go([[1.4, { go: -1.57, speed: 5, lock: 0 }]]),
+    back: go([[1.4, { go: 3.14, speed: 4, lock: 0 }]]),
+    jump: go([[0.3, {}], [0.34, { jump: true }], [2.2, {}]], { way: 'stands' }),
+    leap: go([[0.8, { go: 0, speed: 7 }], [0.84, { go: 0, speed: 7, jump: true }], [2.2, { go: 0, speed: 7 }]]),
+    'dash.ahead': go([[1.4, {}]], { on: [at(0.3, (d) => d.dashTo(0))] }),
+    'dash.aside': go([[1.4, { lock: 0 }]], { on: [at(0.3, (d) => d.dashTo(1.57))] }),
+    'dash.back': go([[1.4, { lock: 0 }]], { on: [at(0.3, (d) => d.dashTo(3.14))] }),
+    guard: go([[1.6, { lock: 0, idle: 'Unarmed_Idle' }]], { way: 'fights' }),
+    blocks: go([[1.6, {}]], { way: 'fights', on: [at(0.3, (d) => d.ch.gesture('Block', 0.3))] }),
+    blocking: go([[1.8, {}]], { way: 'fights', on: [at(0.2, (d) => d.ch.whole('Blocking', 1, true)), at(0.9, (d) => d.ch.whole('Block_Hit', 0.4, true)), at(1.3, (d) => d.ch.release())] }),
+  };
+  for (const w of ['ahead', 'behind', 'left', 'right']) out[`hurt.${w}`] = go([[1.1, {}]], { way: 'fights', on: [at(0.2, (d) => d.ch.cut(`hurt.${w}`))] });
+  for (const w of ['back', 'crumple', 'spun']) out[`falls.${w}`] = go([[3, {}]], { way: 'lies', on: [at(0.2, (d) => d.fall(w))] });
+  for (const id of Object.keys(W.DEEDS ?? {})) {
+    const o = W.blank();
+    out[`deed.${id}`] = go([[W.lasts(id), (t) => ({ stance: W.setAt(id, t, o) })]], { way: 'fights' });
+  }
+  // Every blow of whatever's in his hands, and every spell.
+  const kind = kindOf(weapon);
+  const blows = Object.keys(W.CUTS).filter((n) => (kind && (n.replace(/\d$/, '') === kind || n.endsWith(`.${kind}`))) || n.startsWith('foe.'));
+  for (const n of blows) out[`cut.${n}`] = go([[1.7, {}]], { way: 'fights', on: [at(0.25, (d) => d.cast(n))] });
+  if (kind === 'staff' || kind === 'none')
+    for (const n of Object.keys(W.CUTS).filter((k) => W.SPELLS[k])) out[`spell.${n}`] = go([[2.2, {}]], { way: 'fights', on: [at(0.25, (d) => d.cast(n))] });
+  // And every clip there is, as it's played whole.
+  for (const n of clips) out[`clip.${n}`] = go([[2, {}]], { way: /^(Lie|Death|Sit)/.test(n) ? 'lies' : 'fights', on: [at(0.15, (d) => d.ch.whole(n, Math.min(1.5, Math.max(0.5, W.lengthOf(n))), /^(Lie|Death|Sit)/.test(n)))] });
+  return out;
+}
+/** What he's told at `t`. */
+export const toldAt = (line, t) => {
+  const i = (line.find(([u]) => t < u) ?? line[line.length - 1])[1];
+  return typeof i === 'function' ? i(t) : i;
+};

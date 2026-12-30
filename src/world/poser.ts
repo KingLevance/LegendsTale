@@ -2,6 +2,7 @@
    each arm and leg bent to bring its hand or foot to its place. Undone before the clips next run (a clip that holds
    still writes nothing, and would leave this on for good). */
 import * as THREE from 'three';
+import { SOLES } from './refit';
 import type { Stance, Three } from './stance';
 
 const L = new THREE.Vector3();
@@ -151,7 +152,21 @@ interface Limb {
   end: Joint;
 }
 
+/** The stances were set down for a stockier figure, whose hips are as far apart (leg's lengths, either side of the middle) as this:
+    a foot at 0.32 was under its hip, or as good as. */
+const STOCKY = 0.35;
+const UNDER = 0.32;
+/** How far to the side a foot goes on a figure whose hips are `near` apart, where the stance has it at `x`: under him it's under
+    him still, and set wide it's as much wider than that as it was, less what the leg's leaner by. */
+export function footing(x: number, near: number): number {
+  const k = Math.min(1, near / STOCKY) ** 0.75;
+  const far = Math.abs(x);
+  return Math.sign(x) * (Math.min(far, UNDER) * k + Math.max(0, far - UNDER) * (0.35 + 0.65 * k));
+}
+
 const NONE = new THREE.Quaternion();
+const HANG: Three = [0, 0, 0];
+const lies3 = new THREE.Matrix4();
 /** How long a foot is from the ankle to the ball of it (leg's lengths): what a raised heel lifts the ankle by. */
 const BALL = 0.2;
 /** How near its shoulder's full reach a second hand will go along what it's holding before it slides down it instead. */
@@ -170,7 +185,9 @@ export class Poser {
   private legs: (Limb & { side: number })[] = [];
   /** Where the right hand's grip is, and the way what's in it lies: for the left to take hold of as well. */
   private haft = { at: new THREE.Vector3(), way: new THREE.Vector3(), on: false };
-  private soles = [0, 1].map(() => ({ at: new THREE.Vector3(), q: new THREE.Quaternion() }));
+  private soles = [0, 1].map(() => ({ at: new THREE.Vector3(), q: new THREE.Quaternion(), to: new THREE.Vector3(), out: 0, up: 0 }));
+  /** How high its ankles are, stood flat (as the hips' own parent has it). */
+  private flat?: number;
 
   constructor(
     private root: THREE.Object3D,
@@ -202,6 +219,7 @@ export class Poser {
     }
     for (const o of [this.hips, this.spine, this.chest, this.head, ...this.arms.flatMap((l) => [l.top, l.mid, l.end]), ...this.legs.flatMap((l) => [l.top, l.mid, l.end])]) if (o) this.bones.push(o);
     this.kept = this.bones.map(() => ({ q: new THREE.Quaternion(), p: new THREE.Vector3() }));
+    this.flat = body.getObjectByName(SOLES)?.userData.flat;
   }
 
   /** Back as the clips left it. */
@@ -251,28 +269,54 @@ export class Poser {
       if (s.twist || s.lean || s.tip) turn(bone, q.setFromAxisAngle(U, s.twist * 0.5).premultiply(qw.setFromAxisAngle(L, s.lean * 0.5)).premultiply(qp.setFromAxisAngle(F, s.tip * 0.5)));
     }
     if (this.head && (s.look || s.nod)) turn(this.head, q.setFromAxisAngle(U, s.look).premultiply(qw.setFromAxisAngle(L, s.nod)));
-    if (s.walk < 0.999 || s.sink || s.rh || s.lh) for (let i = 0; i < 2; i++) {
-      const l = this.legs[i];
-      const w = l.side < 0 ? s.rf : s.lf;
-      const sole = this.soles[i];
-      const lift = b.subVectors(sole.at, O).dot(U);
-      const high = l.side < 0 ? s.rh : s.lh;
-      if (high) sole.at.addScaledVector(U, high * s.walk * long);
-      // On the floor, or hanging from the hip.
-      // (Its heel up: over the ball of the foot, which stays where it was.)
-      const bent = (l.side < 0 ? s.rb : s.lb) * (1 - s.walk);
-      const up = bent > 0 ? Math.sin(bent) * BALL : 0;
-      const on = bent > 0 ? (1 - Math.cos(bent)) * BALL : 0;
-      g.copy(O).addScaledVector(L, w[0] * long).addScaledVector(F, (w[2] + on) * long).addScaledVector(U, lift + (w[1] + up) * long);
-      if (s.hang > 0) g.lerp(this.from(at(l.top, a), w, long, e), s.hang);
-      if (s.walk > 0) g.lerp(sole.at, s.walk);
-      h.copy(F).addScaledVector(L, 0.35 * l.side * (1 - s.walk)).addScaledVector(U, 0.2);
-      this.bend(l, g, h);
-      if (s.hang < 1) {
-        qw.copy(l.end.lies).slerp(sole.q, 1 - s.hang);
-        turn(l.end, qp.copy(l.end.lies).invert().premultiply(qw));
+    if (s.walk < 0.999 || s.sink || s.rh || s.lh) {
+      const near = Math.abs(at(this.legs[0].top, a).sub(at(this.legs[1].top, b)).dot(L)) / (2 * long);
+      const floor = this.flat === undefined ? undefined : this.flat * (this.hips.on?.size.y ?? 1);
+      let short = 0;
+      for (let i = 0; i < 2; i++) {
+        const l = this.legs[i];
+        const w = l.side < 0 ? s.rf : s.lf;
+        const sole = this.soles[i];
+        const lift = floor ?? b.subVectors(sole.at, O).dot(U);
+        const high = l.side < 0 ? s.rh : s.lh;
+        if (high) sole.at.addScaledVector(U, high * s.walk * long);
+        const g = sole.to;
+        // On the floor, or hanging from the hip.
+        // (Its heel up: over the ball of the foot, which stays where it was.)
+        const bent = (l.side < 0 ? s.rb : s.lb) * (1 - s.walk);
+        const up = bent > 0 ? Math.sin(bent) * BALL : 0;
+        const on = bent > 0 ? (1 - Math.cos(bent)) * BALL : 0;
+        const x = footing(w[0], near);
+        sole.up = bent;
+        // (Set well out to the side, or back with the weight on it, a foot's turned out: nobody stands in a lunge with both pointing
+        // the way he's looking.)
+        sole.out = l.side * (1 - s.walk) * (1 - s.hang) * Math.max(0, 1 - Math.abs(bent) * 2) * Math.min(0.6, Math.max(0, x * l.side - 0.2) * 1.5 + Math.max(0, -w[2] - 0.16) * 1.1);
+        g.copy(O).addScaledVector(L, x * long).addScaledVector(F, (w[2] + on) * long).addScaledVector(U, lift + (w[1] + up) * long);
+        if (s.hang > 0) g.lerp(this.from(at(l.top, a), HANG, long, e).addScaledVector(L, footing(w[0], near * 1.6) * long).addScaledVector(U, w[1] * long).addScaledVector(F, w[2] * long), s.hang);
+        if (s.walk > 0) g.lerp(sole.at, s.walk);
+        // (How far out of his reach that is.)
+        const off = b.subVectors(g, at(l.top, a));
+        const down = -off.dot(U);
+        const aside = off.lengthSq() - down * down;
+        short = Math.max(short, (down - Math.sqrt(Math.max(0, (0.993 * long) ** 2 - aside))) * (1 - s.hang));
       }
-      if (bent) turn(l.end, q.setFromAxisAngle(e.copy(L).applyAxisAngle(U, s.hip), bent));
+      // (Then he gets down to it: a foot a long way off isn't left hanging in the air over the place.)
+      if (short > 1e-4) shift(this.hips, a.copy(U).multiplyScalar(-short));
+      for (let i = 0; i < 2; i++) {
+        const l = this.legs[i];
+        const sole = this.soles[i];
+        if (sole.out) sole.q.premultiply(q.setFromAxisAngle(U, sole.out));
+        // (The knee goes the way the toes do.)
+        const own = 1 - s.hang;
+        h.set(1, 0, 0).applyQuaternion(sole.q).cross(U).multiplyScalar(0.7 * own).addScaledVector(F, 1 - 0.7 * own).addScaledVector(L, 0.12 * l.side * s.hang).addScaledVector(U, 0.1 * s.hang);
+        if (h.dot(F) < 0) h.copy(F);
+        this.kneel(l, sole.to, h);
+        if (s.hang < 1) {
+          qw.copy(l.end.lies).slerp(sole.q, 1 - s.hang);
+          turn(l.end, qp.copy(l.end.lies).invert().premultiply(qw));
+        }
+        if (sole.up) turn(l.end, q.setFromAxisAngle(e.copy(L).applyAxisAngle(U, s.hip * s.hang + sole.out), sole.up));
+      }
     }
     if (s.back > 0) {
       const [r, l] = [this.arms[0], this.arms[1]];
@@ -408,6 +452,29 @@ export class Poser {
 
   private from(o: THREE.Vector3, w: Three, len: number, out: THREE.Vector3) {
     return out.copy(o).addScaledVector(L, w[0] * len).addScaledVector(U, w[1] * len).addScaledVector(F, w[2] * len);
+  }
+
+  /** A leg bent to bring its foot to `to`, its knee toward `hint`: and the thigh turned with it, so that the knee bends the way a
+      knee does. (Swung there by the shortest way, as an arm is, it'd be bent across itself and the cloth wrung round it.) */
+  private kneel(l: Limb, to: THREE.Vector3, hint: THREE.Vector3) {
+    const from = at(l.top, S0);
+    const l1 = from.distanceTo(l.mid.at);
+    const l2 = l.mid.at.distanceTo(l.end.at);
+    const way = d.subVectors(to, from);
+    const far = way.length();
+    if (far < 1e-5 || l1 < 1e-5 || l2 < 1e-5) return;
+    way.divideScalar(far);
+    const dist = Math.min((l1 + l2) * 0.9995, Math.max(Math.abs(l1 - l2) + 1e-3, far));
+    const along = (l1 * l1 - l2 * l2 + dist * dist) / (2 * dist);
+    const front = p.copy(hint).addScaledVector(way, -hint.dot(way)).normalize();
+    const hinge = c.crossVectors(front, way).normalize();
+    const knee = b.copy(way).multiplyScalar(along).addScaledVector(front, Math.sqrt(Math.max(0, l1 * l1 - along * along)));
+    const ankle = way.multiplyScalar(dist).sub(knee).normalize();
+    // (A leg's bones run down along their own y, and turn at the knee about their own x.)
+    lies3.makeBasis(hinge, knee.normalize(), e.crossVectors(hinge, knee));
+    turn(l.top, q.copy(l.top.lies).invert().premultiply(qp.setFromRotationMatrix(lies3)));
+    lies3.makeBasis(hinge, ankle, e.crossVectors(hinge, ankle));
+    turn(l.mid, q.copy(l.mid.lies).invert().premultiply(qp.setFromRotationMatrix(lies3)));
   }
 
   /** Bend a limb to bring its end to `to`, its joint toward `hint`. */

@@ -20,9 +20,9 @@ const SWINGS: Record<string, Swing> = {
   // (Elbows bent to a right angle, near enough: fists from the hip to the chest, and never up in front of the face.)
   Running_A: { back: [0.34, -0.5, -0.44], mid: [0.28, -0.7, 0.14], front: [0.2, -0.38, 0.62], twist: 0.14 },
 };
-/** Standing, for the larger figures: the clip's arms, on shoulders that broad, are held right out from the sides. In, and
- *  a little to the front, with a breath in them. */
-const AT_EASE: Swing = { back: [0.2, -0.93, 0.08], mid: [0.21, -0.92, 0.12], front: [0.23, -0.9, 0.16], twist: 0 };
+/** Standing: the clip's arms were held out round a barrel of a body with hardly an arm's length to it, and on anybody else they
+ *  stick out from the sides like a scarecrow's. They hang, a little bent and a little to the front, with a breath in them. */
+const AT_EASE: Swing = { back: [0.19, -0.935, 0.07], mid: [0.2, -0.925, 0.11], front: [0.215, -0.91, 0.15], twist: 0 };
 /** How much of it the right does (there's something in it, as a rule). */
 const RIGHT = 0.85;
 const FRAMES = 16;
@@ -38,15 +38,20 @@ export function handAt(s: Swing, f: number, side: number): Three {
   return [v[0] * side, v[1], v[2]];
 }
 
+/** Clips by name. */
+interface Library {
+  get(name: string): THREE.AnimationClip | undefined;
+  set(name: string, clip: THREE.AnimationClip): unknown;
+}
 /** Put arms to these clips (in their two halves), on this figure. It's left standing as it was. */
-export function swingArms(scene: THREE.Object3D, upper: Map<string, THREE.AnimationClip>, lower: Map<string, THREE.AnimationClip>, large = false) {
+export function swingArms(scene: THREE.Object3D, upper: Library, lower: Library) {
   const feet = ['footl', 'footr'].map((n) => scene.getObjectByName(n));
   const bones = BONES.map((n) => scene.getObjectByName(n));
   if (feet.some((o) => !o) || bones.some((o) => !o)) return;
   const was: { o: THREE.Object3D; p: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3 }[] = [];
   scene.traverse((o) => was.push({ o, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() }));
   const v = new THREE.Vector3();
-  for (const [name, swing] of Object.entries(large ? { ...SWINGS, Idle: AT_EASE } : SWINGS)) {
+  for (const [name, swing] of Object.entries({ ...SWINGS, Idle: AT_EASE })) {
     const still = swing === AT_EASE;
     const [up, low] = [upper.get(name), lower.get(name)];
     if (!up || !low) continue;

@@ -255,36 +255,26 @@ export function rebuild(scene: THREE.Object3D, build: Build): Map<string, THREE.
   return moved;
 }
 
-/** A leg's thigh, shin and foot, and how far the rebuild moved the shin's and the foot's joints (in their parents'
-    terms), and the thigh's. */
-export interface Leg {
-  bones: [THREE.Object3D, THREE.Object3D, THREE.Object3D];
-  moved: [THREE.Vector3, THREE.Vector3, THREE.Vector3];
-}
+/** A leg's thigh, shin and foot. */
+export type Leg = [THREE.Object3D, THREE.Object3D, THREE.Object3D];
 
 const a1 = new THREE.Vector3();
-const a2 = new THREE.Vector3();
 
-/** How far to raise the hips this frame so the longer legs stand where the clip put the feet: the clips set the hips
-    for the models' own short legs, and the longer ones would put the feet through the ground. The lowest ankle as the
-    clip made it, less the lowest as it hangs now (worked out with the very same turns of every joint). */
-export function legLift(hips: THREE.Object3D, legs: Leg[]): number {
-  let lowNow = Infinity;
-  let lowWas = Infinity;
-  for (const { bones, moved } of legs) {
-    const [thigh, shin, foot] = bones;
-    for (const now of [true, false]) {
-      const p = now ? a1 : a2;
-      p.copy(foot.position);
-      if (!now) p.sub(moved[2]);
-      p.applyQuaternion(shin.quaternion).add(shin.position);
-      if (!now) p.sub(moved[1]);
-      p.applyQuaternion(thigh.quaternion).add(thigh.position);
-      if (!now) p.sub(moved[0]);
-      p.applyQuaternion(hips.quaternion);
-    }
-    lowNow = Math.min(lowNow, a1.y);
-    lowWas = Math.min(lowWas, a2.y);
-  }
-  return Math.max(0, lowWas - lowNow);
+/** How far to raise the hips this frame so that the feet are as high as the clips have them. In any one clip they are already;
+    half-way from one to another they're not (a knee half as bent as in the one and half as bent as in the other doesn't leave
+    the foot half-way between), and the whole figure bobbed into the ground and out as it went from running to standing. `soles`:
+    what carries how high each ankle's to be (see `refit` in refit.ts), the left's in x and the right's in y. */
+export function legLift(hips: THREE.Object3D, legs: Leg[], soles: THREE.Object3D): number {
+  const least = Math.min(soles.position.x, soles.position.y);
+  let sum = 0;
+  let all = 0;
+  legs.forEach(([thigh, shin, foot], i) => {
+    const y = a1.copy(foot.position).applyQuaternion(shin.quaternion).add(shin.position).applyQuaternion(thigh.quaternion).add(thigh.position).applyQuaternion(hips.quaternion).y + hips.position.y;
+    const want = i ? soles.position.y : soles.position.x;
+    // (By whichever's on the ground; by both, if they are.)
+    const k = Math.exp((least - want) / (0.12 * shin.position.length()));
+    sum += (want - y) * k;
+    all += k;
+  });
+  return sum / all;
 }

@@ -92,8 +92,6 @@ export class Loose {
   readonly flung: [Three, Three] = [[0, 0, 0], [0, 0, 0]];
   private vy = 0;
   private stood = 0;
-  /** ...and up straight (see settleOn). */
-  private tall = 0;
   /** 1 while a blow or a cast plays (the limbs then go where the clip has them at once: trailing, a quick swing would
       never get out to its full reach), easing back to 0 after. */
   private acting = 0;
@@ -161,9 +159,8 @@ export class Loose {
   }
 
   /** After the clips have posed it. `root`: what carries the figure about (its place and facing); `still`: held in a
-      pose (lying down, a scripted hold), when it shouldn't lean or breathe; `stands`: it's on its own two feet (`tall`: how
-      far up straight, 0 to 1: less on its guard than at its ease); `both`: both its hands are on the one thing, and mustn't come off it. */
-  update(dt: number, root: THREE.Object3D, still = false, busy = false, stands = true, both = false, tall = stands ? 1 : 0) {
+      pose (lying down, a scripted hold), when it shouldn't lean or breathe; `stands`: it's on its own two feet; `both`: both its hands are on the one thing, and mustn't come off it. */
+  update(dt: number, root: THREE.Object3D, still = false, busy = false, stands = true, both = false) {
     if (dt <= 0) return;
     this.t += dt;
     this.on = true;
@@ -267,10 +264,9 @@ export class Loose {
     const breath = Math.sin(this.t * (1.9 + 0.3 * frac(this.seed * 0.37)));
     // (Its weight's on one leg a while, and then quite quickly on the other. The hips go first.)
     this.stood += ((stands && !still && speed < 0.35 && Math.abs(this.vy) < 0.6 ? 1 : 0) - this.stood) * (1 - Math.exp(-(busy ? 9 : 4) * dt));
-    this.tall += (tall * this.stood - this.tall) * (1 - Math.exp(-9 * dt));
     const st = this.stood * (1 - 0.7 * this.acting);
     const [w0, w1, w2] = [this.weight(0), this.weight(0.2), this.weight(0.42)];
-    if (this.hips && st > 0.01) this.settleOn(w0 * st, this.tall);
+    if (this.hips && st > 0.01) this.settleOn(w0 * st);
     const { spine, chest, head, body } = this;
     if (spine) turnIn(body, spine, this.bend.x * 0.55, this.twist.x * 0.55 - 0.07 * w1 * st, this.sway.x * 0.5 - (0.06 * w0 + 0.03 * w1) * st);
     if (chest) turnIn(body, chest, this.bend.x * 0.45 + 0.035 * breath * idle, this.twist.x * 0.45 - 0.045 * w2 * st, this.sway.x * 0.4 - 0.02 * w2 * st);
@@ -306,10 +302,8 @@ export class Loose {
   }
 
   /** The hips over on to one leg, the feet staying exactly where they are: the legs lean with them, and the knee it's not on
-      bends as that hip drops. (All of it as the hips' own parent has it.) `tall`: up straight, with its feet under it. The
-      clips stand with their knees bent and their feet twice as far apart as their hips, which on the short legs they were
-      made for is standing, and on longer ones is knock-kneed. */
-  private settleOn(w: number, tall: number) {
+      bends as that hip drops. (All of it as the hips' own parent has it.) */
+  private settleOn(w: number) {
     const { hips, body, long } = this;
     if (!hips || !long || this.legs.length < 2) return;
     for (const l of this.legs) {
@@ -323,23 +317,6 @@ export class Loose {
     // (Not far: a twentieth of the leg or so. Any more, and both legs slant the one way with the rest leaning off the top.)
     const over = 0.06 * w;
     inParent(body, hips);
-    if (tall > 0.01) {
-      const aside = v2.set(1, 0, 0).applyQuaternion(q2.copy(q1).invert());
-      const up = v3.set(0, 1, 0).applyQuaternion(q2);
-      let rise = Infinity;
-      for (const l of this.legs) {
-        const hip = v1.copy(l.up.position).applyQuaternion(hips.quaternion);
-        const out = hip.dot(aside);
-        const to = v4.copy(l.at).sub(hips.position);
-        l.at.addScaledVector(aside, (out * 1.25 - to.dot(aside)) * 0.8 * tall);
-        // (As high as leaves the knee just off straight.)
-        to.copy(l.at).sub(hips.position).sub(hip);
-        const down = to.dot(up);
-        const reach = 0.985 * (l.low.position.length() + l.foot.position.length());
-        rise = Math.min(rise, Math.sqrt(Math.max(0, reach * reach - (to.lengthSq() - down * down))) + down);
-      }
-      hips.position.addScaledVector(up, clamp(rise, 0, 0.12 * long) * tall);
-    }
     hips.position.add(v1.set(Math.sin(over) * long, -(1 - Math.cos(over) + 0.03 * Math.abs(w)) * long, 0).applyQuaternion(q1.invert()));
     turnIn(body, hips, 0, 0.07 * w, 0.06 * w);
     for (const { up, low, foot, at, lay } of this.legs) {

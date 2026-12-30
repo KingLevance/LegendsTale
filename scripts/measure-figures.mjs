@@ -1,0 +1,465 @@
+/* Goes through every body in the game doing everything it does (see figures.mjs), and measures what a careful eye would catch:
+   knees bowed out or in, feet that slide or sink or hover, arms stuck out, joints that snap, legs through the front of a robe,
+   hands inside a chest. Writes a table of the worst, and a matrix of every body by everything it does.
+
+     node scripts/measure-figures.mjs                      all of them (some minutes)
+     node scripts/measure-figures.mjs --body hero,form.witch --do run,stand
+     node scripts/measure-figures.mjs --root ../other-checkout --json before.json
+     node scripts/measure-figures.mjs --matrix coverage.md
+
+   Run it after changing the figures' build (`PROPORTIONS`), a clip, or what anybody wears: whatever it breaks is at the top. */
+import { readFileSync, writeFileSync } from 'node:fs';
+import { createRequire, registerHooks } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { bodiesOf, constant, deedsOf, Driven, toldAt } from './figures.mjs';
+
+const arg = (n) => {
+  const i = process.argv.indexOf(`--${n}`);
+  return i < 0 ? undefined : process.argv[i + 1];
+};
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(arg('root') ?? path.join(HERE, '..'));
+
+// ---------------------------------------------------------------------------------------------------------------
+// The game's own modules, as they are: put into plain JavaScript as they're asked for, with the phone's parts left out.
+const ts = createRequire(path.join(HERE, '..', 'package.json'))('typescript');
+const STUBS = {
+  'expo-asset': 'export const Asset = { fromModule: (m) => ({ uri: m, hash: null, downloadAsync: async () => {} }) };',
+  'expo-file-system': 'export class Directory {} export class File {} export const FileMode = {}, Paths = {};',
+  'react-native': "export const Platform = { OS: 'web' };",
+};
+registerHooks({
+  resolve(what, context, next) {
+    if (STUBS[what]) return { url: `stub:${what}`, shortCircuit: true };
+    if (/\.(glb|png|jpg|webp|mp3)$/.test(what)) return { url: `asset:${path.resolve(path.dirname(fileURLToPath(context.parentURL)), what)}`, shortCircuit: true };
+    if (/^\.\.?\//.test(what) && context.parentURL?.endsWith('.ts')) return { url: pathToFileURL(path.resolve(path.dirname(fileURLToPath(context.parentURL)), `${what.replace(/\.ts$/, '')}.ts`)).href, shortCircuit: true };
+    return next(what, context);
+  },
+  load(url, context, next) {
+    if (url.startsWith('stub:')) return { format: 'module', source: STUBS[url.slice(5)], shortCircuit: true };
+    if (url.startsWith('asset:')) return { format: 'module', source: `export default ${JSON.stringify(url.slice(6))};`, shortCircuit: true };
+    if (!url.endsWith('.ts')) return next(url, context);
+    const source = readFileSync(fileURLToPath(url), 'utf8')
+      // (A picture or a model asked for in passing.)
+      .replace(/\brequire\(('[^']+')\)/g, (_, f) => JSON.stringify(path.resolve(path.dirname(fileURLToPath(url)), f.slice(1, -1))));
+    return { format: 'module', source: ts.transpileModule(source, { compilerOptions: { target: 'ES2022', module: 'ESNext', isolatedModules: true, verbatimModuleSyntax: false } }).outputText, shortCircuit: true };
+  },
+});
+globalThis.self = globalThis;
+globalThis.__DEV__ = false;
+globalThis.requestAnimationFrame ??= (f) => setTimeout(f, 0);
+globalThis.fetch = async (file) => {
+  const b = readFileSync(file);
+  return { arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) };
+};
+const quiet = console.warn;
+console.warn = (...a) => /texture|image|Multiple instances/i.test(String(a[0])) || quiet(...a);
+console.error = (...a) => /texture/i.test(String(a[0])) || quiet(...a);
+const get = (f) => import(pathToFileURL(path.join(ROOT, 'src', f)).href);
+const THREE = await import('three');
+const [characters, models, cuts, footwork, falls, deeds, stance, content, spells, hair] = await Promise.all(['world/characters.ts', 'world/models.ts', 'world/cuts.ts', 'world/footwork.ts', 'world/falls.ts', 'world/deeds.ts', 'world/stance.ts', 'engine/content.ts', 'engine/content.ts', 'engine/content.ts'].map(get));
+const scene = readFileSync(path.join(ROOT, 'src/world/scene.ts'), 'utf8');
+const looks = readFileSync(path.join(ROOT, 'src/world/formwings.ts'), 'utf8');
+const { bodies: ONLY, tones } = { bodies: arg('body')?.split(','), tones: Object.values({ ...content, ...hair }).find((o) => Array.isArray(o) && o[4]?.color && o[0]?.color) };
+const W = { THREE, ...characters, CUTS: cuts.CUTS, lunging: footwork.lunging, falling: falls.falling, rising: falls.rising, DEEDS: deeds.DEEDS, setAt: deeds.setAt, lasts: deeds.lasts, blank: stance.blank, STAFFS: content.STAFFS, SPELLS: spells.SPELLS, SKIN_TONES: tones ?? Array.from({ length: 12 }, () => ({ color: '#c2855a' })), CAST: constant(scene, 'CAST'), WINGS_OF: constant(looks, 'WINGS_OF') };
+const names = Object.keys(models.MODEL_FILES).filter((n) => !/^(pet_|m[A-Z]|places)/.test(n));
+await models.preloadModels(names);
+const library = models.modelNow('anims').animations;
+W.lengthOf = (n) => library.find((c) => c.name === n)?.duration ?? 1;
+
+// ---------------------------------------------------------------------------------------------------------------
+// What's wrong with one frame. Every length is in legs (thigh and shin), every angle in degrees.
+const v = Array.from({ length: 24 }, () => new THREE.Vector3());
+const q1 = new THREE.Quaternion();
+const q2 = new THREE.Quaternion();
+const DEG = 180 / Math.PI;
+const UP = new THREE.Vector3(0, 1, 0);
+const TURNERS = ['hips', 'spine', 'chest', 'head', 'upperarml', 'upperarmr', 'lowerarml', 'lowerarmr', 'upperlegl', 'upperlegr', 'lowerlegl', 'lowerlegr', 'footl', 'footr'];
+/** How far over a joint may be before it's worth saying (as each is measured below), and how it's to be read. */
+export const FAULTS = {
+  bow: { most: 11, says: 'knee out of line with the foot, sideways (deg)' },
+  wide: { most: 1.75, says: 'feet apart, stood at ease (hip widths)' },
+  crouch: { most: 24, says: 'knees bent, stood at ease (deg)' },
+  slant: { most: 9, says: 'leg off upright, stood at ease (deg)' },
+  slide: { most: 0.09, says: 'a planted foot dragged along the ground (legs)' },
+  sinks: { most: 0.035, says: 'a foot under the ground (legs)' },
+  hovers: { most: 0.05, says: 'neither foot on the ground (legs)' },
+  leans: { most: 13, says: 'trunk off upright, stood at ease (deg)' },
+  armOut: { most: 24, says: 'an empty arm held out from the side, stood at ease (deg)' },
+  elbow: { most: 8, says: 'an elbow bent the wrong way (deg)' },
+  wrist: { most: 78, says: 'a hand bent back on its wrist (deg)' },
+  snaps: { most: 34, says: 'a joint turned in one frame of sixty, outside a blow (deg)' },
+  pokes: { most: 0.02, says: 'a leg through the clothes over it (legs)' },
+  buried: { most: 0.045, says: 'a hand or a forearm inside the body (legs)' },
+  torn: { most: 2.6, says: 'cloth or skin drawn out (times as long)' },
+};
+
+class Gauge {
+  constructor(W, ch, kind, opts) {
+    this.ch = ch;
+    this.opts = opts;
+    this.body = ch.root.children[0];
+    const b = {};
+    this.body.traverse((o) => o.isBone && (b[o.name] ??= o));
+    this.b = b;
+    this.root = ch.root;
+    ch.root.updateMatrixWorld(true);
+    const s = ch.root.scale.y * this.body.scale.y;
+    this.long = (b.lowerlegl.position.length() + b.footl.position.length()) * s;
+    this.half = Math.abs(b.upperlegl.position.x) * s;
+    this.seen = {};
+    this.skins = [];
+    this.body.traverse((o) => o.isSkinnedMesh && o.visible && this.skins.push(o));
+    this.flat = null;
+  }
+  at(n, out) {
+    return out.setFromMatrixPosition(this.b[n].matrixWorld);
+  }
+  note(fault, x, t) {
+    const s = (this.seen[fault] ??= { most: -Infinity, at: 0 });
+    if (x > s.most) [s.most, s.at] = [x, t];
+  }
+  /** How high its ankles and the balls of its feet are, stood flat: as made. */
+  stood(flat) {
+    this.flat = flat;
+  }
+  begin(way, name) {
+    this.seen = {};
+    this.way = way;
+    this.name = name;
+    this.last = null;
+    this.held = [null, null];
+    this.lasts = null;
+  }
+  frame(d, t, dt, end) {
+    const { b, long, half } = this;
+    const P = (n, i) => this.at(n, v[i]);
+    const yaw = d.root.rotation.y;
+    const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
+    const left = v[20].set(cos, 0, -sin);
+    const ahead = v[21].set(sin, 0, cos);
+    const ground = d.y;
+    const lies = this.way === 'lies';
+    const settled = this.way === 'stands' && t > end - 0.7;
+    const afoot = d.ground && !lies && d.fell === 0;
+    const heights = [];
+    const feet = [];
+    ['l', 'r'].forEach((s, i) => {
+      const side = i ? -1 : 1;
+      const [H, K, A, B] = [P(`upperleg${s}`, 0), P(`lowerleg${s}`, 1), P(`foot${s}`, 2), b[`toes${s}`] ? P(`toes${s}`, 3) : v[3].copy(v[2])];
+      const line = v[4].subVectors(A, H);
+      const far = line.length();
+      line.divideScalar(far || 1);
+      const off = v[5].subVectors(K, H);
+      off.addScaledVector(line, -off.dot(line));
+      const flex = 180 - v[6].subVectors(H, K).angleTo(v[7].subVectors(A, K)) * DEG;
+      const [ay, by] = [(A.y - ground) / long - this.flat.ankle, (B.y - ground) / long - this.flat.ball];
+      const down = Math.max(0, Math.min(ay, by));
+      heights.push(down);
+      if (!lies) this.note('sinks', -Math.min(ay + 0.004, by), t);
+      feet.push(new THREE.Vector3().copy(B));
+      if (afoot && down < 0.02) {
+        // The knee against the way the foot points.
+        const lat = v[8].set(1, 0, 0).applyQuaternion(b[`foot${s}`].getWorldQuaternion(q1)).setY(0).normalize();
+        this.note('bow', Math.abs(Math.atan2(off.dot(lat), long / 2)) * DEG, t);
+        if (settled) {
+          this.note('crouch', flex, t);
+          this.note('slant', Math.acos(Math.min(1, -line.y)) * DEG, t);
+        }
+      }
+      // The ball of a foot that's down stays where it's down, till it's picked up.
+      const on = afoot && !d.dash && by < 0.012;
+      const h = this.held[i];
+      if (!on) this.held[i] = null;
+      else if (!h) this.held[i] = { x: B.x, z: B.z };
+      else this.note('slide', Math.hypot(B.x - h.x, B.z - h.z) / long, t);
+      // The arm.
+      const [S, E, Wr, Ha] = [P(`upperarm${s}`, 9), P(`lowerarm${s}`, 10), P(`wrist${s}`, 11), P(`hand${s}`, 12)];
+      const arm = v[13].subVectors(Wr, S).normalize();
+      const free = this.ch.empty || !this.opts.weapon || this.opts.weapon === 'none' || (i === 0 && ['staff', 'sword'].includes(this.opts.weapon));
+      if (settled && free) this.note('armOut', Math.atan2(arm.dot(left) * side, -arm.y) * DEG, t);
+      const bent = 180 - v[14].subVectors(S, E).angleTo(v[15].subVectors(Wr, E)) * DEG;
+      // (Which side of the line from shoulder to wrist the elbow's on: never the inside of the arm, which is the way the palm folds up.)
+      if (bent > 8) {
+        const fold = v[16].set(0, 0, 1).applyQuaternion(b[`upperarm${s}`].getWorldQuaternion(q1));
+        const out = v[17].subVectors(E, S);
+        out.addScaledVector(arm, -out.dot(arm)).normalize();
+        void fold;
+        const wrong = out.dot(ahead) > 0.55 && arm.y < -0.3 && out.y > -0.4;
+        this.note('elbow', wrong ? bent * out.dot(ahead) : 0, t);
+      }
+      this.note('wrist', v[18].subVectors(Wr, E).angleTo(v[19].set(0, 1, 0).applyQuaternion(b[`hand${s}`].getWorldQuaternion(q1))) * DEG, t);
+      void Ha;
+    });
+    if (afoot && !d.dash) this.note('hovers', this.way === 'goes' && Math.hypot(d.vx, d.vz) > 1.9 ? 0 : Math.min(...heights), t);
+    if (settled) {
+      this.note('wide', Math.abs(v[0].subVectors(P('footl', 1), P('footr', 2)).dot(left)) / (2 * half), t);
+      this.note('leans', v[0].subVectors(P('head', 1), P('hips', 2)).angleTo(UP) * DEG, t);
+    }
+    // Every joint, against where it was.
+    const now = TURNERS.map((n) => b[n]?.quaternion.clone());
+    if (this.last && t > 0.1) {
+      const quick = this.way === 'fights' && !/^(deed|guard)/.test(this.name);
+      now.forEach((r, i) => r && this.note('snaps', (r.angleTo(this.last[i]) * DEG * (1 / 60)) / dt / (quick ? 2 : 1), t));
+    }
+    this.last = now;
+    void q2;
+  }
+  /** The skin of it. `parts`: what's leg and what's clothes, so many corners at a time. */
+  skin(t) {
+    const m = this.skins.find((s) => s.geometry.userData.parts);
+    if (!m) return;
+    const g = m.geometry;
+    const { position: pos, skinIndex: si, skinWeight: sw } = g.attributes;
+    const S = (this.shape ??= shapeOf(this, m));
+    const bones = m.skeleton.bones;
+    const inv = m.skeleton.boneInverses;
+    const mats = bones.map((o, i) => new THREE.Matrix4().multiplyMatrices(o.matrixWorld, inv[i]).multiply(m.bindMatrix));
+    const P = (this.points ??= new Float32Array(pos.count * 3));
+    for (const i of S.used) {
+      const p = v[0].fromBufferAttribute(pos, i);
+      let [x, y, z] = [0, 0, 0];
+      for (let k = 0; k < 4; k++) {
+        const w = sw.getComponent(i, k);
+        if (!w) continue;
+        const e = mats[si.getComponent(i, k)].elements;
+        x += w * (e[0] * p.x + e[4] * p.y + e[8] * p.z + e[12]);
+        y += w * (e[1] * p.x + e[5] * p.y + e[9] * p.z + e[13]);
+        z += w * (e[2] * p.x + e[6] * p.y + e[10] * p.z + e[14]);
+      }
+      P[i * 3] = x;
+      P[i * 3 + 1] = y;
+      P[i * 3 + 2] = z;
+    }
+    const at = (i, out) => out.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]);
+    // A leg through the clothes: from the middle of the leg out to its skin, there's to be none of them in the way.
+    const L = S.legs;
+    for (const s of L) {
+      const [top, low] = [this.at(s.top, v[1]), this.at(s.low, v[2])];
+      const axis = v[3].subVectors(low, top);
+      const len2 = axis.lengthSq();
+      // (Only the clothes near this leg.)
+      const near = [];
+      const reach = s.thick * 1.6;
+      for (let k = 0; k < S.cloth.length; k += 3) {
+        const c = at(S.cloth[k], v[4]).sub(top);
+        const u = c.dot(axis) / len2;
+        if (u < -0.35 || u > 1.35) continue;
+        if (c.addScaledVector(axis, -u).lengthSq() < reach * reach * 4) near.push(k);
+      }
+      for (const i of s.skin) {
+        const p = at(i, v[5]);
+        const u = Math.min(1, Math.max(0, v[6].subVectors(p, top).dot(axis) / len2));
+        const from = v[7].copy(top).addScaledVector(axis, u);
+        const way = v[8].subVectors(p, from);
+        const far = way.length();
+        way.divideScalar(far || 1);
+        for (const k of near) {
+          const hit = through(from, way, at(S.cloth[k], v[9]), at(S.cloth[k + 1], v[10]), at(S.cloth[k + 2], v[11]));
+          if (hit !== null && hit > far * 0.15 && hit < far) this.note('pokes', (far - hit) / this.long, t);
+        }
+      }
+    }
+    // A hand or a forearm in the body: against how thick it is at that height.
+    for (const s of ['l', 'r']) {
+      const pts = [this.at(`hand${s}`, v[1]), this.at(`wrist${s}`, v[2]), v[3].addVectors(v[2], this.at(`lowerarm${s}`, v[4])).multiplyScalar(0.5)];
+      for (const p of pts)
+        for (const slab of S.trunk) {
+          const o = slab.bone;
+          const q = v[5].copy(p).applyMatrix4(slab.inv.copy(o.matrixWorld).invert());
+          if (q.y < slab.lo || q.y >= slab.hi) continue;
+          const [x, z] = [(q.x - slab.x) / slab.rx, (q.z - slab.z) / slab.rz];
+          const k = Math.hypot(x, z);
+          if (k < 1) this.note('buried', ((1 - k) * Math.min(slab.rx, slab.rz) * slab.size) / this.long, t);
+        }
+    }
+    // And how far any of it's drawn out.
+    let worst = 0;
+    for (let k = 0; k < S.edges.length; k += 2) {
+      const l = at(S.edges[k], v[1]).distanceTo(at(S.edges[k + 1], v[2]));
+      const over = l - S.rest[k / 2];
+      if (over > 0.03 * this.long) worst = Math.max(worst, l / Math.max(S.rest[k / 2], 0.02 * this.long));
+    }
+    this.note('torn', worst, t);
+  }
+}
+/** Whether a line from `o` along `w` goes through a triangle, and how far along. */
+const [e1, e2, h, s0, qv] = [0, 1, 2, 3, 4].map(() => new THREE.Vector3());
+function through(o, w, a, b, c) {
+  e1.subVectors(b, a);
+  e2.subVectors(c, a);
+  h.crossVectors(w, e2);
+  const det = e1.dot(h);
+  if (Math.abs(det) < 1e-12) return null;
+  s0.subVectors(o, a);
+  const u = s0.dot(h) / det;
+  if (u < 0 || u > 1) return null;
+  qv.crossVectors(s0, e1);
+  const y = w.dot(qv) / det;
+  if (y < 0 || u + y > 1) return null;
+  const t = e2.dot(qv) / det;
+  return t > 0 ? t : null;
+}
+/** What's what in a figure's skin, as it's stood at rest. */
+function shapeOf(gauge, m) {
+  const g = m.geometry;
+  const { position: pos, skinIndex: si, skinWeight: sw } = g.attributes;
+  const bones = m.skeleton.bones;
+  const rest = bones.map((_, i) => m.skeleton.boneInverses[i].clone().invert());
+  const jointAt = (n) => new THREE.Vector3().setFromMatrixPosition(rest[bones.findIndex((o) => o.name === n)]);
+  const bind = m.bindMatrix;
+  const P = (i) => new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(bind);
+  const legs = [];
+  const cloth = [];
+  const body = [];
+  let i = 0;
+  const share = (k, re) => {
+    let w = 0;
+    for (let c = 0; c < 4; c++) if (re.test(bones[si.getComponent(k, c)].name)) w += sw.getComponent(k, c);
+    return w;
+  };
+  const hipY = jointAt('hips').y;
+  const kneeY = jointAt('lowerlegl').y;
+  const chestY = jointAt('chest').y;
+  const legParts = [];
+  for (const p of g.userData.parts) {
+    const isLeg = /Leg(Left|Right)|_Leg_?[LR]/i.test(p.name);
+    for (let k = i; k < i + p.count; k++) {
+      if (isLeg) legParts.push(k);
+      else if (/Body|Skirt|Armor|Robe|Coat|Belt|Tabard|Cloth/i.test(p.name)) body.push(k);
+    }
+    if (!isLeg && /Body|Skirt|LegArmor|Robe|Coat|Tabard/i.test(p.name))
+      for (let k = i; k < i + p.count; k += 3) if (Math.min(P(k).y, P(k + 1).y, P(k + 2).y) < hipY + (chestY - hipY) * 0.35) cloth.push(k, k + 1, k + 2);
+    i += p.count;
+  }
+  // The skin of each leg that's under the clothes as he stands: what there's cloth outside of.
+  for (const s of ['l', 'r'])
+    for (const [top, low] of [['upperleg', 'lowerleg'], ['lowerleg', 'foot']]) {
+      const [a, b] = [jointAt(top + s), jointAt(low + s)];
+      const axis = b.clone().sub(a);
+      const skin = [];
+      let thick = 0;
+      for (const k of legParts) {
+        if (share(k, new RegExp(`^${top}${s}$`)) < 0.5) continue;
+        const p = P(k);
+        const u = p.clone().sub(a).dot(axis) / axis.lengthSq();
+        const from = a.clone().addScaledVector(axis, Math.min(1, Math.max(0, u)));
+        const way = p.clone().sub(from);
+        const far = way.length();
+        thick = Math.max(thick, far);
+        way.normalize();
+        let [covered, already] = [false, false];
+        for (let c = 0; c < cloth.length; c += 3) {
+          const hit = through(from, way, P(cloth[c]), P(cloth[c + 1]), P(cloth[c + 2]));
+          if (hit === null) continue;
+          if (hit > far && hit < far + axis.length() * 0.6) covered = true;
+          if (hit < far && hit > far * 0.15) already = true;
+        }
+        if (covered && !already) skin.push(k);
+      }
+      if (skin.length) legs.push({ top: top + s, low: low + s, skin, thick });
+    }
+  void kneeY;
+  // The trunk, in slabs across the spine and the chest: how far it goes either way.
+  const trunk = [];
+  for (const n of ['hips', 'spine', 'chest']) {
+    const o = bones.find((b) => b.name === n);
+    const inv = m.skeleton.boneInverses[bones.indexOf(o)];
+    const pts = body.filter((k) => share(k, new RegExp(`^${n}$`)) > 0.5).map((k) => P(k).applyMatrix4(inv));
+    if (pts.length < 12) continue;
+    const [lo, hi] = [Math.min(...pts.map((p) => p.y)), Math.max(...pts.map((p) => p.y))];
+    for (let k = 0; k < 4; k++) {
+      const [y0, y1] = [lo + ((hi - lo) * k) / 4, lo + ((hi - lo) * (k + 1)) / 4];
+      const at = pts.filter((p) => p.y >= y0 - (hi - lo) * 0.06 && p.y <= y1 + (hi - lo) * 0.06);
+      if (at.length < 6) continue;
+      const xs = at.map((p) => p.x).sort((x, y) => x - y);
+      const zs = at.map((p) => p.z).sort((x, y) => x - y);
+      const pick = (a, f) => a[Math.round((a.length - 1) * f)];
+      const [x0, x1, z0, z1] = [pick(xs, 0.06), pick(xs, 0.94), pick(zs, 0.06), pick(zs, 0.94)];
+      trunk.push({ bone: o, lo: y0, hi: y1, x: (x0 + x1) / 2, z: (z0 + z1) / 2, rx: (x1 - x0) / 2 || 1e-3, rz: (z1 - z0) / 2 || 1e-3, size: gauge.body.scale.y * gauge.root.scale.y, inv: new THREE.Matrix4() });
+    }
+  }
+  // Every so many edges, over the whole of it.
+  const edges = [];
+  const long = [];
+  const scale = gauge.body.scale.y * gauge.root.scale.y;
+  const heads = new RegExp('^(head|hand[lr]|toes[lr])$');
+  for (let k = 0; k + 2 < pos.count; k += 3)
+    for (const [a, b] of [[k, k + 1], [k + 1, k + 2], [k + 2, k]]) {
+      if (share(a, heads) > 0.95 && share(b, heads) > 0.95) continue;
+      edges.push(a, b);
+      long.push(P(a).distanceTo(P(b)) * scale);
+    }
+  const used = new Set([...edges, ...cloth, ...legs.flatMap((l) => l.skin)]);
+  return { legs, cloth, trunk, edges, rest: long, used: [...used] };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+const bodies = bodiesOf(W, scene);
+const wantBodies = Object.keys(bodies).filter((n) => !ONLY || ONLY.some((o) => n === o || (o.endsWith('*') && n.startsWith(o.slice(0, -1)))));
+const wantDeeds = arg('do')?.split(',');
+const STEP = 1 / 60;
+const SKIN_EVERY = +(arg('skin') ?? 6);
+const results = {};
+const clips = library.map((c) => c.name).filter((n) => !/_Pose$|Spawn_Air/.test(n));
+/** What a small skeleton's ankles and the balls of its feet stand at, for its size: every figure's soles are as they were made. */
+const flatOf = (name) => {
+  const g = models.modelNow(name).scene;
+  g.updateMatrixWorld(true);
+  const y = (n) => new THREE.Vector3().setFromMatrixPosition(g.getObjectByName(n).matrixWorld).y;
+  return { ankle: y('footl'), ball: g.getObjectByName('toesl') ? y('toesl') : 0 };
+};
+const modelOf = (kind, opts) => opts.outfit ?? characters.rosterModel(undefined, kind);
+const began = Date.now();
+for (const n of wantBodies) {
+  const [kind, opts] = bodies[n];
+  const make = () => characters.makeCharacter(kind, { ...opts, seed: 0.3 });
+  let ch = make();
+  if (!ch) {
+    console.log(`${n}: no such body`);
+    continue;
+  }
+  const weapon = n.startsWith('arms.') ? n.slice(5) : opts.weapon === 'staff' && opts.staff === 'wand' ? 'wand' : (opts.weapon ?? 'none');
+  const all = deedsOf(W, clips, kind === 'mage' ? weapon : 'none');
+  const out = (results[n] = {});
+  for (const [name, deed] of Object.entries(all)) {
+    if (wantDeeds && !wantDeeds.some((o) => name === o || (o.endsWith('*') && name.startsWith(o.slice(0, -1))))) continue;
+    // (Each begun afresh, so that nothing's left over from the last.)
+    ch = make();
+    const d = new Driven(W, ch, kind !== 'mage');
+    const gauge = new Gauge(W, ch, kind, opts);
+    const f = flatOf(modelOf(kind, opts));
+    const s = ch.root.scale.y * gauge.body.scale.y;
+    gauge.stood({ ankle: (f.ankle * s) / gauge.long, ball: (f.ball * s) / gauge.long });
+    gauge.begin(deed.way, name);
+    const end = deed.line[deed.line.length - 1][0];
+    const due = [...(deed.on ?? [])];
+    for (let i = 0, t = 0; t < end; i++, t += STEP) {
+      while (due[0] && t >= due[0][0]) due.shift()[1](d);
+      d.step(toldAt(deed.line, t), STEP);
+      if (t > 0.05) gauge.frame(d, t, STEP, end);
+      if (SKIN_EVERY && i % SKIN_EVERY === 0 && t > 0.05) gauge.skin(t);
+    }
+    out[name] = Object.fromEntries(Object.entries(gauge.seen).map(([k, x]) => [k, [+x.most.toFixed(3), +x.at.toFixed(2)]]));
+  }
+  if (!arg('quiet')) process.stderr.write(`${n} ${((Date.now() - began) / 1000).toFixed(0)}s\n`);
+}
+if (arg('json')) writeFileSync(arg('json'), JSON.stringify(results));
+
+// The worst of each, and how many are over.
+const say = [];
+for (const [fault, { most, says }] of Object.entries(FAULTS)) {
+  const all = [];
+  for (const [b, r] of Object.entries(results)) for (const [d, x] of Object.entries(r)) if (x[fault]) all.push([x[fault][0], b, d, x[fault][1]]);
+  if (!all.length) continue;
+  all.sort((a, b) => b[0] - a[0]);
+  const over = all.filter((a) => a[0] > most);
+  say.push(`${fault.padEnd(7)} ${String(over.length).padStart(6)} of ${all.length} over ${most}: ${says}`);
+  for (const [x, b, d, t] of all.slice(0, +(arg('top') ?? 6))) say.push(`          ${x > most ? '!' : ' '} ${x.toFixed(3).padStart(8)}  ${b} ${d} @${t}`);
+}
+console.log(say.join('\n'));
+if (arg('matrix')) {
+  const { matrix } = await import('./figures.mjs');
+  writeFileSync(arg('matrix'), matrix(results, FAULTS));
+}
