@@ -10,7 +10,7 @@ import { CONTRACTS, SPELLS } from './content';
 import { featherLeft, hangsAt, pellWaiting, type Feather } from './feather';
 import { HEIR } from './heir';
 import { BELL, EMBERS, FOUND, HAND, MATCHED, RECORDS, STONES, TOMBS, TRUCE } from './records';
-import type { Hero, SpellId } from './types';
+import type { Hero, HuntDef, SpellId } from './types';
 
 export interface Clue {
   title: string;
@@ -567,13 +567,22 @@ export const SUNDER: Record<Path, SunderSaid> = {
   },
 };
 
+/** She's who else he'd have in his chair: nobody but Emeric's a better mage, and it takes twice what it does to beat Selwyn
+    (`hp`, in blows of your weapon, as theirs are). */
+const RIME_FIGHT: HuntDef = {
+  name: 'Speaker Rime', element: 'frost', model: 'necromancer', as: 'boneMage', scale: 1.15, hp: 210, moves: ['marks', 'toll', 'grasp', 'lines'], at: [0, 0], seek: '', sign: '#5f8fb8',
+  guards: { name: 'Clan Guard', say: 'Come along, dears. Stand in front of me.', tell: 'The guards take your hits for Rime! Big hits go through.' },
+  hello: ['Hello, dear. I know what’s in those letters. I helped to write them.', 'I can’t let you read them out. I’m so sorry about this.'],
+  half: ['Oh, you’re good. He said you were.'],
+  end: ['That’s enough, dear. I’m too old to be hit that hard.'],
+};
 /** Each of the three command posts at the Sundering, in the order they stand up the field: who's there, and what's said
     when you've seen to it. */
-export const POSTS: Record<Path, { keeper: string; voice?: Voice; done: Said[] }[]> = {
+export const POSTS: Record<Path, { keeper: string; voice?: Voice; fight?: HuntDef; done: Said[] }[]> = {
   overthrow: [
     { keeper: 'Aurelia’s Adviser', done: [['vale', 'That letter’s a forgery! I have served this crown for thirty-four years!'], ['captain', 'Then why’s it in the same handwriting as the orders you gave me this morning?']] },
     { keeper: 'The King’s Messenger', done: [['soldier', 'That’s our king’s messenger, and he’s wearing the enemy’s coat under his own. He’s been lying to both sides!']] },
-    { keeper: 'Speaker Rime', done: [['rime', 'I’ve known most of you since the day you were born. Would I lie to you?'], ['soldier', 'It says here you did, Speaker. It’s got your name on it, right next to Eskerfell.']] },
+    { keeper: 'Speaker Rime', fight: RIME_FIGHT, done: [['rime', 'I’ve known most of you since the day you were born. Would I lie to you?'], ['soldier', 'It says here you did, Speaker. It’s got your name on it, right next to Eskerfell.']] },
   ],
   uphold: [
     { keeper: 'Aurelian Captain', done: [['vale', 'You’ve been tricked! Those letters are fake, and the Clans made them! They wanted you to put your swords down, so they could attack!'], ['soldier', 'I knew it. I knew they were being too nice.']] },

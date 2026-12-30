@@ -95,8 +95,8 @@ export const LEFT_OUT: StairStep[] = [
 ];
 /** The one he only thought of late: his other choice, on the step before yours from the sixth time round. (You might have
     stopped him, and she never would: he was scared of both.) */
-export const RIME = on({ name: 'Speaker Rime', grand: 'Everybody’s Speaker', element: 'frost', model: 'necromancer', as: 'boneMage', scale: 1.6, hp: 88, person: 'rime', from: 5, moves: ['marks', 'toll', 'grasp', 'lines'],
-  guards: { name: 'Clan Guard', say: 'Come along, dears. Stand in front of me.', tell: 'The guards take your hits for Rime! Hit hard enough and it goes right through.' },
+export const RIME = on({ name: 'Speaker Rime', grand: 'Everybody’s Speaker', element: 'frost', model: 'necromancer', as: 'boneMage', scale: 1.6, hp: 91, person: 'rime', from: 5, moves: ['marks', 'toll', 'grasp', 'lines', 'bars'],
+  guards: { name: 'Clan Guard', say: 'Come along, dears. Stand in front of me.', tell: 'The guards take your hits for Rime! Big hits go through.' },
   hello: ['He was choosing between the two of us, dear.', 'He was scared of you, because you might stop him. He was scared of me, because I never would.'], half: ['I’m sorry about this, dear. I always am.'], end: ['He always liked you best. Go on, you’re up next.'],
   again: ['I named all the echoes, dear. Somebody had to.', 'It’s down to the two of us again.', 'You’ll catch a cold up here, dear.'] });
 const LATER = [...LEFT_OUT.slice(0, -2), RIME, LEFT_OUT[LEFT_OUT.length - 1]];

@@ -16,7 +16,8 @@
      out      and the armies go home; or back to it
 
    The sim runs it (`stepSunder`), with what the siege already had (see siege.ts). */
-import { POSTS, SUNDER, type Path } from '../engine/story';
+import { POSTS, SUNDER, type Path, type Said } from '../engine/story';
+import type { HuntDef } from '../engine/types';
 import { GOLD, STAR_TELL, STAR_WIDE } from './arbiter';
 import { SPEAKER } from './exam';
 import { beats, card, defineAct, during, easeOut, ground, lerp, light, on, prop, propTo, rnd, scorch, seg, shake, sound, sparks, st, streak } from './cutaway';
@@ -102,6 +103,8 @@ export interface SunderKit extends SiegeKit {
   walk(u: Unit, dx: number, dz: number): void;
   /** They've had enough: down on one knee, and no more to do with it. */
   giveUp(u: Unit): void;
+  /** Whoever keeps this one has a fight of their own in them (see hunt.ts): it starts, if it hasn't. */
+  face(u: Unit, fight: HuntDef): void;
   /** One of the Concord's own, back where they were. */
   adviser(name: string, x: number, z: number): void;
   /** The same, out of the crowd to where everybody can see them. */
@@ -112,6 +115,8 @@ const NEAR = 4.4;
 const HOLD = 1.3;
 /** Whoever's keeping a post stays about it. */
 const TIED = 9;
+/** ...and this near, one with a fight of their own comes at you. */
+const FACE = 22;
 const WAVES = 2;
 /** Perrin's new trick comes at this share of their health; the last of it at this (the further past it a blow of yours has
     put them, the better you start); and this is what's left after. Put there by the blow itself, there's no last of it. */
@@ -264,12 +269,15 @@ export function stepSunder(s: Sunder, r: Rival, sim: Sim, dt: number, kit: Sunde
     }
     if (!here) return null;
     const n0 = s.posts.indexOf(near);
-    const { keeper, done } = POSTS[s.path][n0];
+    const { keeper, fight: own, done } = POSTS[s.path][n0];
     const boss = near.by[0];
+    // (Once whoever was talking has finished; or you're right in front of them.)
+    if (own && boss && !near.beaten && nd < FACE && (quiet(r) || nd < TIED)) kit.face(boss, own);
     if (boss && !near.beaten && (boss.hp <= 1 || boss.state === 'dead')) {
       near.beaten = true;
       kit.feed(`${keeper} gives up.`);
       if (boss.state !== 'dead') kit.giveUp(boss);
+      if (own) say(r, own.end.map((line): Said => ['rime', line]));
     }
     const far = Math.round(nd / 5) * 5;
     if (nd > 16) hint(r, `Get to the command post, in the ${up ? 'violet' : 'gold'} light · ${far} m`, 0.5);

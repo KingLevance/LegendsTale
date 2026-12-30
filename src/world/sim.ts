@@ -2214,12 +2214,18 @@ function startSunder(sim: Sim, b: Battle, stats: BattleStats, call: RivalCall) {
     const kinds: UnitKind[] = up ? ['brute', 'archer', 'soldier'] : ['mage', 'brute', 'soldier'];
     q.by = kinds.map((k, i) => {
       const a = (i / 3) * Math.PI * 2 + 0.6;
-      const u = spawnUnit(sim, 1, k, q.x + Math.sin(a) * 3, q.z + Math.cos(a) * 3, contract.level, i ? 0.9 : up ? 1.5 : 3.2);
+      const { fight } = POSTS[call.path!][n];
+      const u = spawnUnit(sim, 1, fight && !i ? 'boss' : k, q.x + Math.sin(a) * 3, q.z + Math.cos(a) * 3, contract.level, i ? 0.9 : fight ? 1 : up ? 1.5 : 3.2);
       u.def = { ...u.def, name: i ? (up ? u.def.name : 'Royal Guard') : POSTS[call.path!][n].keeper };
       u.keeper = true;
       // (Aurelia's at your end of the field, the Clans at the other, and some of each in the middle.)
       if (n < 2 && (n === 0 || i % 2)) u.side = 0;
       if (!up && !i) Object.assign(u, { warden: true, element: CONCORD });
+      if (fight && !i) {
+        u.def = { ...u.def, scale: fight.scale };
+        u.maxHp = u.hp = Math.round(parOf(contract.level).attack * fight.hp);
+        Object.assign(u, { look: 'rime', element: fight.element });
+      }
       return u;
     });
   }
@@ -2334,7 +2340,16 @@ function sunderKit(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout): S
       men.slice(0, Math.ceil(men.length * share)).forEach((u) => turn(u, 0));
       for (const q of s.posts) if (q.done) for (const u of q.by.slice(1)) if (u.state !== 'dead') turn(u, 0);
     },
+    face(u, fight) {
+      if (b.hunt) return;
+      // (As they fight at the bottom of the King's Stair: get clear of all of it, and there's your opening.)
+      b.hunt = { ...makeHunt({ ...b.contract, hunt: fight }, { x: u.x, z: u.z }), who: u, wait: 2.6, harm: 1.25, quick: 0.85, stair: 10 };
+      setLock(sim, u.uid);
+      startAct(sim, 'hunt.arrive', fight.element, { x: u.x, y: u.y, z: u.z, pow: 0 });
+      say(b.hunt, fight.hello);
+    },
     giveUp(u) {
+      if (b.hunt?.who === u) b.hunt = undefined;
       turn(u, 0);
       Object.assign(u, { hp: Math.max(1, u.maxHp * 0.1), cheer: 0, down: 2.4, post: { x: u.x, z: u.z } });
       if (sim.lock === u.uid) sim.lock = null;
@@ -3433,8 +3448,8 @@ function foeCasts(sim: Sim, u: Unit, stats: BattleStats, dt: number): boolean {
   const b = sim.battle!;
   const h = b.hunt;
   const mine = h?.who === u;
-  if (u.team !== 1 || u.def.kind !== 'boss' || b.result || (h ? !mine || h.over : b.contract.kind !== 'raid') || b.king || b.sunder) return false;
-  const rank = knows(b.contract.tier, h?.stair);
+  if (u.team !== 1 || u.def.kind !== 'boss' || b.result || (h ? !mine || h.over : b.contract.kind !== 'raid') || b.king || (b.sunder && !mine)) return false;
+  const rank = knows(b.contract.tier, b.climb ? h?.stair : undefined);
   if (!rank) return false;
   const f = (u.casts ??= makeCast(u.element ?? h?.def.element ?? 'fire'));
   const free = !h || (h.move === 'none' && !h.ends && (h.open ?? 0) <= 0 && !h.grasp && !h.marks.length && !h.lines.length && !h.waves.length);
@@ -3815,7 +3830,7 @@ export function duelFoe(sim: Sim): Unit | null {
   const hunted = b.hunt?.who && !b.hunt.over ? b.hunt.who : null;
   const r = b.rival;
   const rook = r && r.call.side === 'foe' && (r.stage === 'here' || r.stage === 'arrive') ? r.rook : null;
-  const u = b.exam ? (stageOf(b.exam).id === 'duel' ? b.exam.rook : null) : b.night && hunted ? hunted : r ? (b.king ? (kingFights(b.king) ? b.king.who : rook) : b.siege?.stage === 'duel' ? b.siege.boss : rook) : hunted;
+  const u = b.exam ? (stageOf(b.exam).id === 'duel' ? b.exam.rook : null) : b.night && hunted ? hunted : r ? (b.king ? (kingFights(b.king) ? b.king.who : rook) : b.siege?.stage === 'duel' ? b.siege.boss : b.sunder && hunted ? hunted : rook) : hunted;
   return u && u.state !== 'dead' ? u : null;
 }
 

@@ -10,7 +10,7 @@ import { trackedGoal } from '../../engine/goal';
 import type { GameState, Hero } from '../../engine/types';
 import { GEAR, play } from './botPlay';
 import { SPEAKER } from '../exam';
-import { damageUnit } from '../sim';
+import { damageUnit, duelFoe } from '../sim';
 
 const base = newGame(1, 'Bot', 'fire').hero;
 const asked = { ...base, ...GEAR[5], licensed: true, renown: 9000, story: { clues: [...CLUES], met: 7, beaten: 3, revealed: true } } as Hero;
@@ -135,6 +135,7 @@ describe('the Sundering', () => {
     let result: unknown;
     let n = 0;
     const over: number[] = [];
+    const rime: { from?: number; to?: number; falls: number; down?: boolean; great?: boolean; said: string[] } = { falls: 0, said: [] };
     let glided = 0;
     let walked = 0;
     const w = { x: 0, z: 0 };
@@ -168,11 +169,25 @@ describe('the Sundering', () => {
         if (next && (next.beaten || Math.hypot(p.x - next.x, p.z - next.z) > 14)) Object.assign(p, { x: next.x + (next.beaten ? 1 : 7), z: next.z });
         over[s.posts.filter((q) => q.done).length] = sim.units.filter((u) => u.team === 0 && u.state !== 'dead').length;
       }
+      // (Speaker Rime is herself, with a fight of her own, till she gives up; and on the other road she's not to be fought.)
+      const foe = b.hunt?.who;
+      if (foe) {
+        rime.from ??= t;
+        rime.to = t;
+        rime.falls += p.down > 0 && !rime.down ? 1 : 0;
+        rime.down = p.down > 0;
+        rime.great ||= !!sim.cut?.foe;
+        expect([foe.def.name, foe.look, foe.element, foe.def.kind, s.stage]).toEqual(['Speaker Rime', 'rime', 'frost', 'boss', 'posts']);
+        expect(duelFoe(sim)).toBe(foe);
+        if (b.hunt!.line && !rime.said.includes(b.hunt!.line)) rime.said.push(b.hunt!.line);
+      } else if (rime.from !== undefined && s.stage === 'posts') expect(s.posts[2].beaten).toBe(true);
       if (s.stage === 'clash' && n++ % 5 === 0) s.tapped = true;
       for (const e of events) if (e.type === 'finished') result = e.result;
     });
-    if (process.env.BOT_REPORT) console.log(path, JSON.stringify({ ...r, at, over }), said.join(' | '));
+    if (process.env.BOT_REPORT) console.log(path, JSON.stringify({ ...r, at, over, rime }), said.join(' | '));
     expect(r.result).toBe('victory');
+    expect(rime.from !== undefined).toBe(path === 'overthrow');
+    if (path === 'overthrow') for (const line of [...POSTS.overthrow[2].fight!.hello, POSTS.overthrow[2].fight!.end[0]]) expect([...rime.said, ...said]).toContain(line);
     expect([glided < 1 + walked * 0.05, walked > 20]).toEqual([true, path === 'uphold']);
     expect(result).toMatchObject({ rival: 'beaten', victory: true });
     const all = SUNDER[path];

@@ -125,7 +125,7 @@ export function stepFoeCast(sim: Sim, f: FoeCast, u: Unit, dt: number, rank: num
       Object.assign(u, { state: 'windup', timer: CALL + 0.1, swing: 0 });
       u.blows++;
       kit.act('foecast.call', { x: u.x, y: u.y, z: u.z, pow: 0, rad: CALL_WIDE, targets: [u] });
-      kit.hint(`${GREAT[el].name}! Get out of the ring, or hit them hard enough to stop it!`, CALL);
+      kit.hint(`${GREAT[el].name}! Leave the ring, or hit hard to stop it!`, CALL);
       return true;
     }
     const all = SMALL[el];
