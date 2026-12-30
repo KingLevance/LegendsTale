@@ -833,7 +833,7 @@ export interface Battle {
 }
 
 
-export type SimEvent = { type: 'interact'; station: Station } | { type: 'hooked' } | { type: 'finished'; result: ContractResult } | { type: 'departed' } | { type: 'scroll'; id: SpellId } | { type: 'stepWon'; step: number; run: StairRun } | { type: 'watch'; x: number; z: number; now?: boolean } | { type: 'recalled' };
+export type SimEvent = { type: 'interact'; station: Station } | { type: 'hooked' } | { type: 'finished'; result: ContractResult } | { type: 'departed' } | { type: 'scroll'; id: SpellId } | { type: 'stepWon'; step: number; run: StairRun } | { type: 'watch'; x: number; z: number; now?: boolean } | { type: 'recalled' } | { type: 'trailed' };
 
 export interface Sim {
   /** The pet that's with you, if one is; and one that's waiting in the city to be made friends with (see pet.ts). */
@@ -1931,7 +1931,7 @@ function startNight(sim: Sim, b: Battle, call: RivalCall | null) {
 function nightKit(sim: Sim, b: Battle, stats: BattleStats): NightKit {
   const { arena } = sim;
   return {
-    ...stalkKit(sim),
+    ...sneakKit(sim),
     rook(x, z) {
       const at = freeSpot(arena, x, z, 0.6);
       const u = spawnRook(sim, 0, at.x, at.z, 50, rivalLevel(sim));
@@ -2112,7 +2112,7 @@ function causeKit(sim: Sim, b: Battle, stats: BattleStats): CauseKit {
   const s = b.cause!;
   const up = s.path === 'uphold';
   return {
-    ...stalkKit(sim),
+    ...sneakKit(sim),
     hold: (sec) => void (sim.player.bound = Math.max(sim.player.bound ?? 0, sec)),
     alone() {
       sim.units = sim.units.filter((u) => u === b.rival!.rook);
@@ -2171,7 +2171,7 @@ function causeKit(sim: Sim, b: Battle, stats: BattleStats): CauseKit {
 }
 
 /** The road up to Eskerfell: Speaker Rime with her lantern, you some way behind, and nobody else. */
-function startStalk(sim: Sim, b: Battle, stats: BattleStats) {
+function startStalk(sim: Sim, b: Battle, _: BattleStats, call: RivalCall) {
   const { arena } = sim;
   b.feed = [];
   sim.units = [];
@@ -2182,20 +2182,66 @@ function startStalk(sim: Sim, b: Battle, stats: BattleStats) {
     delete o.burns;
   }
   const stops = arena.place!.holds.map(([x, z]) => freeSpot(arena, x, z, 0.6));
-  const u = spawnUnit(sim, 0, 'mage', stops[0].x, stops[0].z, 1);
+  sim.player.lives = LIVES;
+  // (Been here before? She's where you left her, and you're on the road up to it.)
+  const from = stops[call.trailed ? stops.length - 1 : 0];
+  const u = spawnUnit(sim, 0, 'mage', from.x, from.z, 1);
   Object.assign(u, { def: { ...u.def, name: SPEAKER.rime.name, speed: 3.5 }, look: 'rime', screen: undefined, torch: true, going: { x: u.x, z: u.z - 0.5, near: 1 } });
-  b.stalk = makeStalk(u, stops);
-  stalkKit(sim).back(behind(b.stalk).x, behind(b.stalk).z, u);
+  b.stalk = makeStalk(u, stops, call.trailed);
+  const back = call.trailed ? stops[stops.length - 2] : behind(b.stalk);
+  standBack(sim, back.x, back.z, u);
 }
-/** What following her asks of the world. */
-const stalkKit = (sim: Sim): StalkKit => ({
+/** What going unseen asks of the world, whoever it's from. */
+const sneakKit = (sim: Sim): Pick<StalkKit, 'put' | 'back' | 'clear'> => ({
   put: (u, x, z) => putDown(sim, u, x, z),
-  back(x, z, to) {
-    const at = freeSpot(sim.arena, x, z, PLAYER_RADIUS);
-    Object.assign(sim.player, { x: at.x, z: at.z, y: sim.arena.heightAt(at.x, at.z), vx: 0, vz: 0, yaw: Math.atan2(to.x - at.x, to.z - at.z) });
-  },
+  back: (x, z, to) => standBack(sim, x, z, to),
   clear: (a, b) => clearShot(sim.arena, a.x, a.z, b.x, b.z),
 });
+/** What following her does, and what comes of it. */
+const stalkKit = (sim: Sim, b: Battle, events: SimEvent[]): StalkKit => ({
+  ...sneakKit(sim),
+  found: () => void events.push({ type: 'trailed' }),
+  square(old, fight) {
+    const u = spawnUnit(sim, 1, 'boss', old.x, old.z, b.contract.level);
+    u.def = { ...u.def, name: fight.name, scale: fight.scale };
+    u.maxHp = u.hp = Math.round(parOf(b.contract.level).attack * fight.hp);
+    Object.assign(u, { look: 'rime', element: fight.element, yaw: old.yaw, stun: 1.2, summoned: true }); // (she's no dead to call up)
+    sim.units = sim.units.filter((o) => o !== old);
+    // (By herself, with nobody watching, she doesn't hold back.)
+    squareUp(sim, b, u, fight, 1.6, 0.72);
+    return u;
+  },
+  giveUp: (u) => standDown(sim, b, u),
+});
+function standBack(sim: Sim, x: number, z: number, to: { x: number; z: number }) {
+  const at = freeSpot(sim.arena, x, z, PLAYER_RADIUS);
+  Object.assign(sim.player, { x: at.x, z: at.z, y: sim.arena.heightAt(at.x, at.z), vx: 0, vz: 0, yaw: Math.atan2(to.x - at.x, to.z - at.z) });
+}
+/** Somebody in the story with a fight of their own in them: it starts. */
+function squareUp(sim: Sim, b: Battle, u: Unit, fight: HuntDef, harm = 1.25, quick = 0.85) {
+  // (As they fight at the bottom of the King's Stair: get clear of all of it, and there's your opening.)
+  b.hunt = { ...makeHunt({ ...b.contract, hunt: fight }, { x: u.x, z: u.z }), who: u, wait: 2.6, harm, quick, stair: 10 };
+  setLock(sim, u.uid);
+  startAct(sim, 'hunt.arrive', fight.element, { x: u.x, y: u.y, z: u.z, pow: 0 });
+  say(b.hunt, fight.hello);
+}
+/** Over to the other side, and on their feet. */
+function turnCoat(u: Unit, team: Team) {
+  if (u.strung) unstring(u);
+  u.side ??= u.team;
+  Object.assign(u, { team, target: null, retarget: 0, stun: 0, retreat: 0, charge: 0 });
+  if (u.state !== 'dead') Object.assign(u, { state: 'move', timer: 0.4, hp: u.maxHp, cheer: 1.2 });
+}
+/** ...and they've had enough: down on one knee for a moment, and nobody's enemy. */
+function standDown(sim: Sim, b: Battle, u: Unit) {
+  if (b.hunt?.who === u) b.hunt = undefined;
+  // (Counted, either way.)
+  if (u.state === 'dead') u.state = 'move';
+  else b.kills++;
+  turnCoat(u, 0);
+  Object.assign(u, { hp: Math.max(1, u.maxHp * 0.1), cheer: 0, down: 2.4 });
+  if (sim.lock === u.uid) sim.lock = null;
+}
 
 /** The Sundering, on the road you've chosen: who keeps each seal, and who's on whose side to begin with. */
 function startSunder(sim: Sim, b: Battle, stats: BattleStats, call: RivalCall) {
@@ -2323,13 +2369,6 @@ function kingKit(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout, even
 function sunderKit(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout): SunderKit {
   const { arena } = sim;
   const s = b.sunder!;
-  /** Over to the other side, and on their feet. */
-  const turn = (u: Unit, team: Team) => {
-    if (u.strung) unstring(u);
-    u.side ??= u.team;
-    Object.assign(u, { team, target: null, retarget: 0, stun: 0, retreat: 0, charge: 0 });
-    if (u.state !== 'dead') Object.assign(u, { state: 'move', timer: 0.4, hp: u.maxHp, cheer: 1.2 });
-  };
   return {
     ...siegeKit(sim, b, stats),
     act: (id, x, z, u) => void startAct(sim, id, id.startsWith('rook') || id === 'sunder.bolt' ? 'storm' : id === 'sunder.clash' ? STAFFS[loadout.staff].element : 'light', { x, y: arena.heightAt(x, z), z, pow: 0, targets: u ? [u] : undefined }),
@@ -2342,22 +2381,15 @@ function sunderKit(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout): S
     over(share) {
       // (The blue ones first, on the road where they'd joined up: it's the same war again, then.)
       const men = sim.units.filter((u) => u.team === 1 && !u.rook && !u.keeper && !u.warden && !u.sworn).sort((q, w) => (q.side ?? 1) - (w.side ?? 1) || ((q.uid * 7919) % 101) - ((w.uid * 7919) % 101));
-      men.slice(0, Math.ceil(men.length * share)).forEach((u) => turn(u, 0));
-      for (const q of s.posts) if (q.done) for (const u of q.by.slice(1)) if (u.state !== 'dead') turn(u, 0);
+      men.slice(0, Math.ceil(men.length * share)).forEach((u) => turnCoat(u, 0));
+      for (const q of s.posts) if (q.done) for (const u of q.by.slice(1)) if (u.state !== 'dead') turnCoat(u, 0);
     },
     face(u, fight) {
-      if (b.hunt) return;
-      // (As they fight at the bottom of the King's Stair: get clear of all of it, and there's your opening.)
-      b.hunt = { ...makeHunt({ ...b.contract, hunt: fight }, { x: u.x, z: u.z }), who: u, wait: 2.6, harm: 1.25, quick: 0.85, stair: 10 };
-      setLock(sim, u.uid);
-      startAct(sim, 'hunt.arrive', fight.element, { x: u.x, y: u.y, z: u.z, pow: 0 });
-      say(b.hunt, fight.hello);
+      if (!b.hunt) squareUp(sim, b, u, fight);
     },
     giveUp(u) {
-      if (b.hunt?.who === u) b.hunt = undefined;
-      turn(u, 0);
-      Object.assign(u, { hp: Math.max(1, u.maxHp * 0.1), cheer: 0, down: 2.4, post: { x: u.x, z: u.z } });
-      if (sim.lock === u.uid) sim.lock = null;
+      standDown(sim, b, u);
+      u.post = { x: u.x, z: u.z };
     },
     adviser(name, x, z) {
       const at = freeSpot(arena, x, z, 0.6);
@@ -3858,7 +3890,7 @@ export function duelFoe(sim: Sim): Unit | null {
   const hunted = b.hunt?.who && !b.hunt.over ? b.hunt.who : null;
   const r = b.rival;
   const rook = r && r.call.side === 'foe' && (r.stage === 'here' || r.stage === 'arrive') ? r.rook : null;
-  const u = b.exam ? (stageOf(b.exam).id === 'duel' ? b.exam.rook : null) : b.night && hunted ? hunted : r ? (b.king ? (kingFights(b.king) ? b.king.who : rook) : b.siege?.stage === 'duel' ? b.siege.boss : b.sunder && hunted ? hunted : rook) : hunted;
+  const u = b.exam ? (stageOf(b.exam).id === 'duel' ? b.exam.rook : null) : b.night && hunted ? hunted : r ? (b.king ? (kingFights(b.king) ? b.king.who : rook) : b.siege?.stage === 'duel' ? b.siege.boss : (b.sunder || b.stalk) && hunted ? hunted : rook) : hunted;
   return u && u.state !== 'dead' ? u : null;
 }
 
@@ -7635,10 +7667,11 @@ function stepBattle(sim: Sim, b: Battle, stats: BattleStats, own: BattleStats, l
     else if (p.lives <= 0 && p.hp <= 0 && p.travel?.kind !== 'up') b.result = 'defeat';
   } else if (b.stalk) {
     if (!b.result) {
-      const look = stepStalk(b.stalk, b.rival!, sim, dt, stalkKit(sim));
+      const look = stepStalk(b.stalk, b.rival!, sim, dt, stalkKit(sim, b, events));
       if (look) events.push({ type: 'watch', ...look });
     }
     if (b.stalk.stage === 'done') b.result = 'victory';
+    else if (p.lives <= 0 && p.hp <= 0 && p.travel?.kind !== 'up') b.result = 'defeat';
   } else if (b.king) {
     if (p.lives <= 0 && p.hp <= 0 && p.travel?.kind !== 'up') b.result = 'defeat';
     else if (b.king.stage === 'done') b.result = 'victory';
@@ -7728,7 +7761,7 @@ function stepBattle(sim: Sim, b: Battle, stats: BattleStats, own: BattleStats, l
     }
   }
   if (!b.result) return events;
-  const calm = b.stalk || night?.kind === 'records';
+  const calm = (b.stalk && b.result === 'victory') || night?.kind === 'records';
   if (!calm) feed(b, b.result === 'victory' ? 'Victory!' : 'Defeat.');
   return [...events, { type: 'finished', result: { contract: b.contract.id, victory: b.result === 'victory', kills: b.kills, loot: b.loot, ...(b.harder && { level: b.harder }), ...(!calm && { report: { ...b.report } }), ...(b.climb && { climb: { from: b.climb.from, to: wonSteps(b.climb) } }), rival: b.rival?.outcome, papers: b.siege?.read, ...(b.feather && b.feather.read >= 0 && { feather: true }), ending: b.king?.ending ?? undefined, scroll: b.scroll && (b.scroll.is === 'read' || (b.scroll.is === 'lying' && b.result === 'victory')) ? b.scroll.id : undefined } }];
 }

@@ -506,7 +506,7 @@ export interface Payout {
   /** Hollin's burned, or hasn't; and the Sundering's settled: on which road. */
   caused?: Path;
   settled?: Path;
-  /** You've followed Speaker Rime to where she was going. */
+  /** You've followed Speaker Rime to where she was going, and beaten her. */
   followed?: boolean;
   /** The job you picked, done (which); and how all of it ended. */
   helped?: string;
@@ -551,6 +551,7 @@ export type Action =
   /** Playtesting: a pet at any age you like. */
   | { type: 'petAge'; id: PetKind; age: PetAge }
   | { type: 'recalled' }
+  | { type: 'trailed' }
   /** Sky fishing: Reed's spare rod, what's come up, and what's bought and used (see fishing.ts). */
   | { type: 'firstRod' }
   | { type: 'caught'; what: Catch }

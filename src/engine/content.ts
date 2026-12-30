@@ -283,7 +283,7 @@ export const NIGHTS: ContractDef[] = [
 
 /** Speaker Rime, off up the road with a lantern (see LANTERN in heir.ts): only while there's somebody to follow. */
 export const LANTERNS: ContractDef[] = [
-  c({ id: 'lantern', name: 'After Speaker Rime', description: 'Speaker Rime wants to burn four villages, and nobody knows which. She’s gone up into the Frostmark hills by herself tonight. Follow her lantern, and find out where she’s going. There’s no fighting in this one: stay back, and don’t let her see you.', from: 'Nobody’s hired you for this one', kind: 'raid', tier: 3, rank: 0, employer: 'frostmark', biome: 'snow', like: 'eskerfell', allies: 0, enemies: 0, reserves: 1, level: 8, pay: 0, renown: 300, xp: 500 }),
+  c({ id: 'lantern', name: 'After Speaker Rime', description: 'Speaker Rime wants to burn four villages, and nobody knows which. She’s gone up into the Frostmark hills by herself tonight. Follow her lantern, and find out where she’s going. Stay back, and don’t let her see you. She’s one of the strongest mages alive, so be ready in case she does.', from: 'Nobody’s hired you for this one', kind: 'raid', tier: 5, rank: 0, employer: 'frostmark', biome: 'snow', like: 'eskerfell', allies: 0, enemies: 0, reserves: 1, level: 15, pay: 0, renown: 800, xp: 1500 }),
 ];
 
 /** Emeric Lorne, King of Aurelia (see after.ts): in the square, or at his own empty tomb, once he's sent word. */

@@ -4,6 +4,7 @@ import type { Goal } from '../engine/goal';
 import { whoAt } from './arena';
 import { chaseWay } from './chase';
 import { nightWay } from './night';
+import { hushed } from './stalk';
 import type { Sim } from './sim';
 
 export interface Way {
@@ -43,7 +44,7 @@ export function wayOf(sim: Sim, goal: Goal | null): Way | null {
   // (Not in the exam, where you're told; nor after Speaker Rime, where finding her's the point; nor with the King, who's
   // in front of you.)
   // (Nor on the King's Stair, where there's only the one of them.)
-  if (!b || b.result || b.exam || b.stalk || b.king || b.climb) return null;
+  if (!b || b.result || b.exam || hushed(b.stalk) || b.king || b.climb) return null;
   // (Your blood's being read, where the arrow would be.)
   if (sim.acts?.some((a) => a.id === 'blooddraw')) return null;
   const to = (o: { x: number; z: number }, near: number, say: string): Way => ({ x: o.x, z: o.z, say, near });

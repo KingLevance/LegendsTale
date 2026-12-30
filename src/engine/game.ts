@@ -521,6 +521,9 @@ function act(state: GameState, action: Action): GameState {
       const grew = `${PETS[action.id].name} has grown! ${now === 'teen' ? 'Not a baby any more.' : 'All the way.'}`;
       return was === now ? { ...state, hero: next } : withLog({ ...state, hero: next }, grew);
     }
+    case 'trailed':
+      // (That far's yours, even if she beats you.)
+      return storyOf(hero).trailed || !following(hero) ? state : { ...state, hero: { ...hero, story: { ...storyOf(hero), trailed: true } } };
     case 'recalled':
       // (However it goes from here, you needn't be shown it all twice.)
       return storyOf(hero).recalled ? state : { ...state, hero: { ...hero, story: { ...storyOf(hero), recalled: true } } };
@@ -665,7 +668,7 @@ function act(state: GameState, action: Action): GameState {
       }
       const quests = payout.victory ? questsWon(told.hero, c.id) : { hero: told.hero, moved: [] };
       Object.assign(payout, told.note, last && { scroll: last }, quests.moved.length && { quests: quests.moved });
-      const lines = payout.followed ? ['You followed Speaker Rime to Eskerfell.'] : payout.found === 'searched' ? ['You got into the Concord’s Record House, and out again.'] : payout.climb ? [`You won ${payout.climb.to - payout.climb.from + 1} ${payout.climb.to === payout.climb.from ? 'step' : 'steps'} of the King’s Stair: +${payout.gold} gold, +${payout.renown} renown.`] : [`${payout.victory ? 'Victory' : 'Defeat'} at ${c.name}: +${payout.gold} gold, +${payout.renown} renown.`];
+      const lines = payout.followed ? ['You followed Speaker Rime to Eskerfell, and beat her.'] : payout.found === 'searched' ? ['You got into the Concord’s Record House, and out again.'] : payout.climb ? [`You won ${payout.climb.to - payout.climb.from + 1} ${payout.climb.to === payout.climb.from ? 'step' : 'steps'} of the King’s Stair: +${payout.gold} gold, +${payout.renown} renown.`] : [`${payout.victory ? 'Victory' : 'Defeat'} at ${c.name}: +${payout.gold} gold, +${payout.renown} renown.`];
       if (payout.drop) lines.push(payout.dropId && payout.dropId in OUTFITS ? `Got the pattern of a new shape: ${payout.drop}.` : `Found in the spoils: ${payout.drop}.`);
       if (payout.rankUp) lines.push(`The guild names you ${payout.rankUp}.`);
       if (payout.caused) lines.push(payout.caused === 'overthrow' ? 'Hollin’s safe. The clans are marching anyway.' : 'Hollin’s burned, and the clans think Aurelia did it.');

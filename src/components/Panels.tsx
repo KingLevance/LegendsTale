@@ -1116,7 +1116,7 @@ export function PayoutPanel({ hero, payout, onDone, onAfter }: { hero: Hero; pay
   const story = storyOf(hero);
   const c = CONTRACT_BY_ID[payout.contract];
   const told = payout.settled ? CHOICE[payout.settled].settled : payout.caused ? CAUSED[payout.caused] : payout.followed ? HEIR.uphold.note : payout.helped ? (jobOf(story.choice, payout.helped)?.done ?? null) : payout.ended ? ENDING[payout.ended].told : payout.found ? FOUND[payout.found] : null;
-  const calm = !!payout.followed || payout.found === 'searched';
+  const calm = payout.found === 'searched';
 const news = !!(payout.clue || payout.revealed || payout.quests || payout.feather || payout.climb?.gifts || payout.climb?.snacks || told);
   const title = payout.climb ? (payout.climb.to >= payout.climb.from ? `STEP ${payout.climb.to}` : 'BACK DOWN') : payout.followed ? 'ESKERFELL' : calm ? 'NOBODY SAW YOU' : payout.victory ? 'VICTORY' : 'DEFEAT';
   const drop = payout.dropId;

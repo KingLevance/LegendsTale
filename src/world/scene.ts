@@ -22,6 +22,7 @@ import { between, blank, kneeling, type Stance, tending } from './stance';
 import { ROLL_TIME, rolledOver, rolling } from './roll';
 import type { Tome } from './tome';
 import { ELEMENT_COLOR, ELEMENT_CORE, HAIR_COLORS, HAIRED, OUTFITS, SKIN_TONES, SPELLS, STAFFS } from '../engine/content';
+import { hushed } from './stalk';
 import type { Appearance, Biome, ContractDef, HatId, OutfitId, StaffId, TrailId, UnitKind, WeaponKind } from '../engine/types';
 import { DockView } from './dock';
 import { DOCK, DOCK_YAW, dockAt } from './fishing';
@@ -2743,7 +2744,7 @@ export class WorldScene {
     const pitch = (input.camPitch + (0.95 - input.camPitch) * this.dropView + (0.2 - input.camPitch) * up) * (1 - sv) + spinPitch * sv;
     const d = (this.camDistance + (13 - this.camDistance) * this.dropView) * (1 - sv) + 6.5 * sv;
     // (Following somebody, it stands further out to the side, so you're not in the way of them.)
-    const side = (sim.battle?.stalk || sim.battle?.night?.kind === 'records' ? Math.min(2.5, d * 0.27) : Math.min(1.4, d * 0.14)) * (1 - this.dropView) * (1 - up);
+    const side = (hushed(sim.battle?.stalk) || sim.battle?.night?.kind === 'records' ? Math.min(2.5, d * 0.27) : Math.min(1.4, d * 0.14)) * (1 - this.dropView) * (1 - up);
     const cx = f.x + sy * Math.cos(pitch) * d + cy * side;
     const cz = f.z + cy * Math.cos(pitch) * d - sy * side;
     const camY = Math.max(f.y + 1.7 + Math.sin(pitch) * d, sim.arena.heightAt(cx, cz) + 0.8 + 0.5 * floodAt(sim.flood, sim.arena, cx, cz));
@@ -3241,9 +3242,10 @@ export class WorldScene {
     if (trI?.kind === 'drop' && trI.intro !== undefined && trI.intro < INTRO_TIME && trI.intro > LOOK_UP - 0.15 && sim.witness !== null)
       glows.push({ x: this.introPair.x, y: sim.arena.heightAt(this.introPair.x, this.introPair.z) + 5, z: this.introPair.z, color: '#b48cff', power: 26 * smooth01((trI.intro - (LOOK_UP - 0.15)) / 0.3), reach: 13 });
     // Speaker Rime's lantern: a warm light that can be followed from a long way back.
-    const lit = sim.battle?.stalk?.who;
+    const { who: lit, lamp } = sim.battle?.stalk ?? {};
     if (lit) {
-      const at = { x: lit.x + Math.sin(lit.yaw) * 0.7 + Math.cos(lit.yaw) * 0.5, y: lit.y + 1.5, z: lit.z + Math.cos(lit.yaw) * 0.7 - Math.sin(lit.yaw) * 0.5 };
+      // (Put down in the snow, once she's better things to do with her hands.)
+      const at = lamp ? { x: lamp.x, y: sim.arena.heightAt(lamp.x, lamp.z) + 0.45, z: lamp.z } : { x: lit.x + Math.sin(lit.yaw) * 0.7 + Math.cos(lit.yaw) * 0.5, y: lit.y + 1.5, z: lit.z + Math.cos(lit.yaw) * 0.7 - Math.sin(lit.yaw) * 0.5 };
       glows.push({ ...at, color: '#ffb858', power: 55, reach: 16 });
       if (dt > 0 && this.clock > this.lanternAt) {
         this.lanternAt = this.clock + 0.05;

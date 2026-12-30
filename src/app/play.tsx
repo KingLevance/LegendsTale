@@ -346,7 +346,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
       locked: !!hud.lock,
       clash: hud.clash !== null && !hud.over,
       near: !!hud.near && !contract && !hud.travel,
-      noFight: hud.unarmed || contract?.id === LANTERN_ID,
+      noFight: hud.unarmed,
       noDash: hud.noDash,
       quiet: hud.travel !== null || !!hud.cut,
       asked: !!hud.duet?.some((d) => !d.taken),
@@ -378,7 +378,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
           world mounted, still running and drawing underneath the new one.) */}
       <GameCanvas key={world.id} runtime={runtime} look={look} onLoad={loaded} onReady={ready} />
       <DamageNumbers key={`n${world.id}`} runtime={runtime} />
-      {!talking && !telling && !heeding && <TouchControls key={`t${world.id}`} input={runtime.input} hud={hud.fishing ? { ...hud, wheel: 0, special: '' } : hud} spellIcons={hud.fishing ? NO_SPELLS : spellIcons} tags={hud.fishing ? undefined : tags} peekIcons={peekIcons} castIcon={hud.fishing ? 'rod_earth' : weaponIcon(STAFFS[staff])} calls={hud.fishing?.does === 'pull'} onTap={(x, y) => runtime.tap(x, y)} onLock={() => runtime.toggleLock()} onFlick={(side) => runtime.switchLock(side)} lookOnly={wardrobe} noFight={hud.unarmed || contract?.id === LANTERN_ID} noDash={hud.noDash} />}
+      {!talking && !telling && !heeding && <TouchControls key={`t${world.id}`} input={runtime.input} hud={hud.fishing ? { ...hud, wheel: 0, special: '' } : hud} spellIcons={hud.fishing ? NO_SPELLS : spellIcons} tags={hud.fishing ? undefined : tags} peekIcons={peekIcons} castIcon={hud.fishing ? 'rod_earth' : weaponIcon(STAFFS[staff])} calls={hud.fishing?.does === 'pull'} onTap={(x, y) => runtime.tap(x, y)} onLock={() => runtime.toggleLock()} onFlick={(side) => runtime.switchLock(side)} lookOnly={wardrobe} noFight={hud.unarmed} noDash={hud.noDash} />}
       {hud.cut?.name ? <MoveBanner key={hud.cut.key} icon={hud.cut.icon} name={hud.cut.name} note={hud.cut.note} combo={hud.cut.combo} spell={hud.cut.spell} color={hud.cut.color} seconds={hud.cut.dur} hits={hud.cut.hits} dealt={hud.cut.dealt} total={hud.cut.total} /> : null}
       {hud.clash !== null && !hud.over ? <PushBack k={hud.clash} them={contract && isKing(contract.id) ? 'EMERIC' : 'PERRIN'} icon={weaponIcon(STAFFS[staff])} onPush={() => runtime.pushBack()} /> : null}
       {hud.duet && !hud.over ? hud.duet.map((d, i) => <DuetPrompt key={d.key} duet={d} along={d.taken ? 0 : i} onTake={() => runtime.duet(d.key)} />) : null}

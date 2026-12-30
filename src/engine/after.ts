@@ -57,9 +57,9 @@ export const JOBS: Record<Path, Job[]> = {
       hello: ['Hello. Wren said you’d gone out on your own, so I came to help.', 'I brought sandwiches again. I’m not dropping them this time.', ...SORRY],
       waves: {
         2: ['See those carts waiting behind us? They’re full of food. There aren’t any weapons in there, I checked.'],
-        3: ['That’s the League’s adviser driving the first one! He stood up and told them he’s been working for the Concord for nineteen years. Now he wants to help put it right.'],
+        3: ['That’s Mr. Loom driving the first one, the League’s adviser! He stood up and told them he’s been working for the Concord for nineteen years. Now he wants to help put it right.'],
       },
-      done: { title: 'The marsh road, open', text: 'Food is getting through to Drakmoor for the first time in nineteen years. The League’s adviser confessed everything, and drove the first cart himself. They’ve let him go on doing the books, with somebody watching him.' },
+      done: { title: 'The marsh road, open', text: 'Food is getting through to Drakmoor for the first time in nineteen years. Mr. Loom, the League’s adviser, confessed everything, and drove the first cart himself. They’ve let him go on doing the books, with somebody watching him.' },
       later: 'There’s an inn on the marsh road now. They’ve named it after you, and the soup’s terrible.',
     },
     {
@@ -69,10 +69,10 @@ export const JOBS: Record<Path, Job[]> = {
       hello: ['I still hate this place. I’m back on your side, though, so that’s something.', ...SORRY],
       waves: {
         2: ['There’s a line of people outside, waiting to see the carvings. They’re soldiers from every nation, all standing around together!'],
-        3: ['Drakmoor’s adviser brought them here. She stood up in front of everybody and told her King that she’d been spying on him for the Concord for twenty-six years.'],
+        3: ['Lady Krane, Drakmoor’s adviser, brought them here. She stood up in front of everybody and told her King that she’d been spying on him for the Concord for twenty-six years.'],
         4: ['He’s making her show people around and explain what it all means. After that, he’ll decide what to do with her.'],
       },
-      done: { title: 'The crypt, open to visitors', text: 'People come from every nation to see the carvings and learn what really happened. Drakmoor’s adviser confessed to her King, and now she gives the tours. Mr. Sallow’s copy hangs where the smashed picture used to be.' },
+      done: { title: 'The crypt, open to visitors', text: 'People come from every nation to see the carvings and learn what really happened. Lady Krane, Drakmoor’s adviser, confessed to her King, and now she gives the tours. Mr. Sallow’s copy hangs where the smashed picture used to be.' },
       later: 'The crypt gets so many visitors that they’ve put in a second staircase. Mr. Sallow brings the biscuits.',
     },
     {
@@ -235,7 +235,7 @@ export const LORNE: Record<Path, KingSaid> = {
       ['king', 'I remember all of it now. I remember Eskerfell. You had a well there, Perrin, and the bucket hung crooked.'],
       'Don’t. You don’t get to talk about our well.',
       'Why were they wearing your coats? You’re the King of Aurelia! Why didn’t you just send your own soldiers?',
-      ['king', 'Because my soldiers had to believe that Aurelia was innocent. Nobody marches off to war over something they did themselves. Even my own adviser never knew it was me.'],
+      ['king', 'Because my soldiers had to believe that Aurelia was innocent. Nobody marches off to war over something they did themselves. Even Lord Vale, my own adviser, never knew it was me.'],
       ['king', 'Look, people are coming out of their houses. There are soldiers here, too. Some of mine must have followed me from Aurelia. They all know what mages did. They’ve known since the Sundering. And nobody’s hunting you.'],
       ['king', 'My note was wrong. I was so sure they’d start again that I never stopped to find out. And you all stood up to me, even Mr. Sallow. You never needed me to protect you.'],
       'You stole magic from little kids! I fought for the Concord because I thought it was keeping them safe!',
@@ -368,7 +368,7 @@ const NOW = (ending: Ending): Clue => ({
 export const epilogue = (ending: Ending, path: Path, pick?: string): Clue[] => [...became(ending, path, pick), OVERFLOW(ending), NOW(ending)];
 function became(ending: Ending, path: Path, pick?: string): Clue[] {
   const job = jobOf(path, pick);
-  const kept = 'All four knew how many people each lie would kill, and they told it anyway, to people who trusted them. So they’re in the cells under the castle now. Drakmoor’s adviser is let out in the mornings, to show people around the crypt and tell them what she did. The League’s adviser does its books in there, with somebody checking every page.';
+  const kept = 'All four knew how many people each lie would kill, and they told it anyway, to people who trusted them. So they’re in the cells under the castle now. Lady Krane is let out in the mornings, to show people around the crypt and tell them what she did. Mr. Loom does the League’s books in there, with somebody checking every page.';
   const locked = 'Hers is the only cell they keep locked all day. She picked the villages, and she’s the only one who says she’d do it again.';
   // (She did carry the orders, and he did forge the letters. This is why they're neither of them down there as well.)
   const delivers = 'They didn’t lock her up, because she never planned a war, and nobody had to catch her. But she isn’t the Arbiter anymore. She used to deliver the orders, so now she delivers Venn’s letters. She takes every one by hand, and waits at the door while they read it. Nobody told her to wait.';

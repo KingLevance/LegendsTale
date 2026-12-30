@@ -6,16 +6,21 @@
      look    ...and then she looks round. Stand still, or have something between you.
      caught  she's seen you (or you've lost her): it goes dark, and you try that stretch again. It gets easier each time.
      stone   she's where she was going. Go up to her, and have it out.
+     fight   she won't say which villages are next, so it comes to that (she fights as the hunted do: see hunt.ts).
+     after   she's beaten, and tells you why it doesn't help.
 
-   Nobody fights anybody. The sim runs it (`stepStalk`). */
+   Lose to her and she's still there, by the stone: you needn't creep after her again (`known`). The sim runs it
+   (`stepStalk`). */
 import { HEIR, LANTERN } from '../engine/heir';
+import { RIME_ALONE } from '../engine/rime';
+import type { HuntDef } from '../engine/types';
 import { say, sayNext, type Rival } from './rival';
 import type { Sim, Unit } from './sim';
 import { landed } from './wings';
 
 type Spot = { x: number; z: number };
 export interface Stalk {
-  stage: 'walk' | 'stop' | 'look' | 'caught' | 'stone' | 'talk' | 'done';
+  stage: 'walk' | 'stop' | 'look' | 'caught' | 'stone' | 'talk' | 'fight' | 'after' | 'done';
   t: number;
   who: Unit;
   /** Where she starts, everywhere she stops, and the stone; and which of them she's making for. */
@@ -33,6 +38,10 @@ export interface Stalk {
   told: number;
   /** The two of you are still talking: she's in no hurry to be off. */
   hello?: boolean;
+  /** You've been here before. */
+  known: boolean;
+  /** Where she's put her lantern down. */
+  lamp?: Spot;
   /** It's gone dark (while you're both put back). */
   dark: boolean;
 }
@@ -42,6 +51,11 @@ export interface StalkKit {
   back(x: number, z: number, to: Spot): void;
   /** Nothing stands between two spots. */
   clear(a: Spot, b: Spot): boolean;
+  /** You've found where she goes. */
+  found(): void;
+  /** She's up against you, and there's a fight in her; and she's had enough of it. */
+  square(u: Unit, fight: HuntDef): Unit;
+  giveUp(u: Unit): void;
 }
 
 const NEAR = 8;
@@ -52,11 +66,13 @@ const LOOK = 3;
 const GRACE = 0.5;
 const BEHIND = 17;
 
-export const makeStalk = (who: Unit, stops: Spot[]): Stalk => ({ stage: 'walk', t: 0, who, stops, at: 1, yaw: Math.atan2(stops[1].x - stops[0].x, stops[1].z - stops[0].z), seen: 0, lost: 0, far: 0, again: 0, told: 0, dark: false });
+export const makeStalk = (who: Unit, stops: Spot[], known = false): Stalk => ({ stage: known ? 'stone' : 'walk', t: 0, who, stops, known, at: known ? stops.length - 1 : 1, yaw: Math.atan2(stops[1].x - stops[0].x, stops[1].z - stops[0].z), seen: 0, lost: 0, far: 0, again: 0, told: 0, dark: false });
 const quiet = (r: Rival) => !r.line && !r.queue.length;
 const toward = (a: Spot, b: Spot) => Math.atan2(b.x - a.x, b.z - a.z);
 /** She's stopped, and out of earshot; or it's the two of you talking. */
-export const calmStalk = (s: Stalk) => !!s.hello || s.stage === 'stop' || s.stage === 'stone' || s.stage === 'talk';
+export const calmStalk = (s: Stalk) => !!s.hello || s.stage === 'stop' || s.stage === 'stone' || s.stage === 'talk' || s.stage === 'after';
+/** You're not to be seen, or it's only talk: nobody's fighting. */
+export const hushed = (s: Stalk | undefined) => !!s && s.stage !== 'fight';
 /** How far back down the road you're put, from where she sets off. */
 export function behind(s: Stalk): Spot {
   const from = s.stops[s.at - 1];
@@ -77,7 +93,7 @@ export function stepStalk(s: Stalk, r: Rival, sim: Sim, dt: number, kit: StalkKi
   };
   s.t += dt;
   s.far = Math.hypot(u.x - p.x, u.z - p.z);
-  if (r.said === 0) {
+  if (r.said === 0 && !s.known) {
     face(s.yaw);
     if (!here || s.t < 1.2 || !landed(p)) return null;
     r.said = 1;
@@ -165,18 +181,32 @@ export function stepStalk(s: Stalk, r: Rival, sim: Sim, dt: number, kit: StalkKi
       return null;
     }
     r.hintLeft = 0;
-    r.outcome = 'met';
-    say(r, HEIR.uphold.face);
+    say(r, s.known ? LANTERN.back : HEIR.uphold.face);
+    kit.found();
     to('talk');
     return { x: u.x, z: u.z };
   } else if (s.stage === 'talk') {
     face(s.t < 1.2 ? s.yaw : toward(u, p), 3);
+    if (s.t < 1.5 || !quiet(r)) return null;
+    s.lamp = { x: u.x, z: u.z };
+    s.who = kit.square(u, RIME_ALONE);
+    to('fight');
+  } else if (s.stage === 'fight') {
+    if (u.hp > 1 && u.state !== 'dead') return null;
+    kit.giveUp(u);
+    r.outcome = 'met';
+    say(r, [...RIME_ALONE.end.map((line): ['rime', string] => ['rime', line]), ...LANTERN.after]);
+    to('after');
+    return { x: u.x, z: u.z };
+  } else if (s.stage === 'after') {
+    face(toward(u, p), 3);
     if (s.t > 1.5 && quiet(r)) to('done');
   }
   return null;
 }
 
 export function stalkLabel(s: Stalk): string {
-  if (s.stage === 'stone' || s.stage === 'talk' || s.stage === 'done') return 'Eskerfell';
+  if (s.stage === 'fight') return 'Between the two of you';
+  if (['stone', 'talk', 'after', 'done'].includes(s.stage)) return 'Eskerfell';
   return `Speaker Rime: ${Math.round(s.far)} m ahead`;
 }

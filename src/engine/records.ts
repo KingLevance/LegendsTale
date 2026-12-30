@@ -29,14 +29,14 @@ export const gatePapers = (): Paper[] => [
     over: 'COPY · ORDERS FROM THE KING OF DRAKMOOR',
     title: 'Hold the gate until the evening bell tomorrow',
     body: ['Keep fighting until the bell, and don’t fall back. When the bell rings, stop fighting and open the second letter.'],
-    sign: 'Copy for the Record House. Drakmoor’s adviser will say it’s from the King. Expected deaths: four hundred, which is the number we agreed on.',
+    sign: 'Copy for the Record House. Lady Krane, the King of Drakmoor’s adviser, will say it’s from him. Expected deaths: four hundred, which is the number we agreed on.',
     rook: 'This is the Concord’s own copy of what Drakmoor’s army was sent this morning. Drakmoor thinks it’s from their King, but he didn’t write it. It’s a fake!',
   },
   {
     over: 'COPY · ORDERS FROM THE COUNCIL OF THE VERDANE LEAGUE',
     title: 'Attack the gate until the evening bell tomorrow',
     body: ['Keep fighting until the bell, and don’t fall back. When the bell rings, stop fighting and open the second letter.'],
-    sign: 'Copy for the Record House. The League’s adviser will say it’s from the Council. Expected deaths: four hundred, which is the number we agreed on.',
+    sign: 'Copy for the Record House. Mr. Loom, the League’s adviser, will say it’s from the Council. Expected deaths: four hundred, which is the number we agreed on.',
     rook: 'And this is what our side was sent. It’s word for word the same, with the same note at the bottom! And I’ve seen this handwriting before. It’s the same as the letter from the barrow.',
   },
 ];
@@ -94,7 +94,7 @@ export function searchPapers(hero: Hero): Paper[] {
     {
       over: 'THE CONCORD · OUR SECRET AGENTS',
       title: 'Beside the four rulers',
-      body: ['King Anselm of Aurelia’s adviser has worked for us for 34 years. The King of Drakmoor’s adviser, 26 years. The Verdane League’s adviser, 19 years. The Frostmark Clans’ adviser, Speaker Rime, 40 years.', 'Their rulers do whatever they suggest.'],
+      body: ['Lord Vale, who advises King Anselm of Aurelia: 34 years with us. Lady Krane, who advises the King of Drakmoor: 26 years. Mr. Loom, who advises the Verdane League: 19 years. Speaker Rime, who advises the Frostmark Clans: 40 years.', 'Their rulers do whatever they suggest.'],
       sign: 'Copied out by Venn, Grandmaster',
       rook: 'Every ruler’s closest adviser secretly works for the Concord. And Speaker Rime’s one of them! She was a friend of my family. She gave me my name!',
     },

@@ -8,7 +8,7 @@ import { nightLabel } from './night';
 import { COUNTER_Z } from './petroom';
 import { siegeLabel } from './siege';
 import { causeLabel } from './cause';
-import { stalkLabel } from './stalk';
+import { hushed, stalkLabel } from './stalk';
 import { TINT } from './mind';
 import { dashless, kingFights, kingLabel } from './king';
 import { sunderLabel } from './sunder';
@@ -252,7 +252,7 @@ export function moodOf(b: Sim['battle']): HudSnapshot['mood'] {
   // sneaking music, silence sounds like something's broken.)
   if (b?.cause?.stage === 'hunt') return 'sneak';
   if (b?.cause && ['held', 'after', 'done'].includes(b.cause.stage)) return 'memory';
-  if (b?.stalk) return ['stone', 'talk', 'done'].includes(b.stalk.stage) ? 'memory' : 'sneak';
+  if (b?.stalk) return b.stalk.stage === 'fight' ? 'boss' : ['stone', 'talk', 'after', 'done'].includes(b.stalk.stage) ? 'memory' : 'sneak';
   if (b?.night?.kind === 'embers') return 'sundering';
   if (b?.night?.kind === 'tombs') return b.night.stage === 'keeper' ? 'boss' : 'memory';
   const s = b?.siege;
@@ -763,7 +763,7 @@ export class WorldRuntime {
         this.dispatch({ type: 'caught', what });
       } else if (e.type === 'scroll') this.dispatch({ type: 'foundScroll', id: e.id });
       else if (e.type === 'stepWon') this.dispatch({ type: 'stepWon', step: e.step, run: e.run });
-      else if (e.type === 'recalled') this.dispatch({ type: 'recalled' });
+      else if (e.type === 'recalled' || e.type === 'trailed') this.dispatch({ type: e.type });
       else if (e.type === 'watch') {
         this.watch = { x: e.x, z: e.z, time: 1.5 };
         if (e.now) i.camYaw = Math.atan2(p.x - e.x, p.z - e.z);
@@ -982,7 +982,7 @@ export class WorldRuntime {
       used: this.sim.used ?? null,
       exam: b?.exam ? examView(b.exam) : null,
       scroll: b?.scroll?.is === 'read' && this.sim.time - b.scroll.at < 5 ? b.scroll.id : null,
-      rival: (b?.night || b?.sunder) && b.hunt?.who && !b.result ? huntTalk(b.rival!, huntView(b.hunt, ELEMENT_COLOR[b.hunt.def.element])!) : b?.rival && !b.result ? (b.king ? rivalView(b.rival, kingFights(b.king) ? b.king.who : null, b.king.mind ? 'husk' : 'king') : rivalView(b.rival, b.siege?.stage === 'duel' ? b.siege.boss : null)) : b?.hunt ? huntView(b.hunt, ELEMENT_COLOR[b.hunt.def.element]) : null,
+      rival: (b?.night || b?.sunder || b?.stalk) && b.hunt?.who && !b.result ? huntTalk(b.rival!, huntView(b.hunt, ELEMENT_COLOR[b.hunt.def.element])!) : b?.rival && !b.result ? (b.king ? rivalView(b.rival, kingFights(b.king) ? b.king.who : null, b.king.mind ? 'husk' : 'king') : rivalView(b.rival, b.siege?.stage === 'duel' ? b.siege.boss : null)) : b?.hunt ? huntView(b.hunt, ELEMENT_COLOR[b.hunt.def.element]) : null,
       siege: ((s) => (b?.climb ? { label: climbLabel(b.climb), reading: null } : b?.night ? { label: nightLabel(b.night), reading: b.night.page } : b?.king ? { label: kingLabel(b.king), reading: null } : b?.cause ? { label: causeLabel(b.cause), reading: null } : b?.stalk ? { label: stalkLabel(b.stalk), reading: null } : b?.hunt && !b.sunder ? { label: huntLabel(b.hunt, foes()), reading: null } : s?.turned || (s && !b?.result) ? { label: siegeLabel(s, foes()), reading: s.stage === 'reading' && !s.read ? 'gate' : null } : b?.sunder ? { label: sunderLabel(b.sunder, foes()), reading: null } : null))(b?.siege),
       clash: ((c) => (c && c.won === null ? Math.round(c.k * 50) / 50 : null))(b?.sunder?.clash ?? b?.king?.clash),
       // (It goes by slower and slower, till it stops.)
@@ -990,12 +990,12 @@ export class WorldRuntime {
       drawn: drawnNow(this.sim),
       scales: p.scales ? { lean: Math.round(lean(p.scales) * 40) / 40, left: Math.max(0, Math.ceil(WEIGHING - p.scales.t)) } : null,
       dark: !!b?.stalk?.dark || !!b?.cause?.chase?.dark || !!b?.night?.dark || !!(b?.king?.mind?.veil && !b.king.mind.veil.over),
-      guides: !b?.stalk && !b?.king && !b?.climb,
+      guides: !hushed(b?.stalk) && !b?.king && !b?.climb,
       way: ((w) => (w && Math.hypot(w.x - p.x, w.z - p.z) > w.near + 0.75 ? w.say : null))(this.way()),
       mood: moodOf(b),
-      sneaking: !!b?.stalk || b?.cause?.stage === 'hunt' || b?.cause?.stage === 'held' || b?.night?.kind === 'records' || b?.king?.stage === 'mind' || beaten,
+      sneaking: hushed(b?.stalk) || b?.cause?.stage === 'hunt' || b?.cause?.stage === 'held' || b?.night?.kind === 'records' || b?.king?.stage === 'mind' || beaten,
       noDash: !!b && dashless(b),
-      unarmed: !!b?.stalk || !!b?.cause?.hush || b?.night?.kind === 'records' || (b?.king?.stage === 'mind' && !b.king.mind!.armed) || beaten,
+      unarmed: hushed(b?.stalk) || !!b?.cause?.hush || b?.night?.kind === 'records' || (b?.king?.stage === 'mind' && !b.king.mind!.armed) || beaten,
       tint: b?.king?.mind ? TINT[b.king.mind.room] : null,
       climb: b?.climb && !b.result ? climbView(b.climb) : null,
       page: b?.climb && !b.result ? (b.climb.page ?? null) : null,

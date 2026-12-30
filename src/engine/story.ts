@@ -10,6 +10,7 @@ import { CONTRACTS, SPELLS } from './content';
 import { hangsAt, type Feather } from './feather';
 import { HEIR } from './heir';
 import { BELL, EMBERS, FOUND, HAND, MATCHED, RECORDS, STONES, TOMBS, TRUCE } from './records';
+import { RIME_FIGHT } from './rime';
 import type { Hero, HuntDef, SpellId } from './types';
 
 export interface Clue {
@@ -148,6 +149,8 @@ export interface Story {
       sent word; and how it ended. */
   /** You know whose plan it is. (Uphold: and she's gone off up the road with a lantern. Overthrow: and she's to be asked, down in the cells.) */
   traced?: boolean;
+  /** (Uphold: you've followed her to where she goes, and needn't creep after her a second time.) */
+  trailed?: boolean;
   /** (Uphold: you've been in Emeric's head, as far as what's waiting there.) */
   recalled?: boolean;
   rime?: boolean;
@@ -182,6 +185,8 @@ export interface RivalCall {
   road?: Path;
   /** You've been through what he remembers, and needn't again (see mind.ts). */
   recalled?: boolean;
+  /** You know where she goes, and she's there (see stalk.ts). */
+  trailed?: boolean;
   /** What the war you picked came to, for when you're asked. */
   toll?: string;
 }
@@ -204,7 +209,7 @@ export function rivalFor(hero: Hero, contract: string, seed: number, other = fal
     if (!s.choice || !s.summoned || (!s.ending && KING[s.choice] !== contract)) return null;
     return { contract, side: 'foe', again: !!s.ending, grown: 3, seed, path: contract === KING.uphold ? 'uphold' : 'overthrow', toll: jobOf('uphold', s.pick)?.toll, recalled: s.recalled };
   }
-  if (contract === LANTERN_ID) return following(hero) ? { contract, side: 'ally', again: false, grown: 3, seed, path: 'uphold' } : null;
+  if (contract === LANTERN_ID) return following(hero) ? { contract, side: 'ally', again: false, grown: 3, seed, path: 'uphold', trailed: s.trailed } : null;
   if (s.choice && s.pick === contract && !s.helped) return { contract, side: s.choice === 'overthrow' ? 'ally' : 'foe', again: false, grown: 3, seed, job: s.choice };
   const m = RISING[contract];
   if (!m) return null;
@@ -306,7 +311,7 @@ export interface Paper {
 export const REVEAL: Clue = { title: 'The Concord starts the wars', text: 'Venn forges orders for both armies, and each ruler’s adviser hands them over as if they were real. The advisers secretly work for the Concord. The rulers have no idea, and neither did the soldiers who were told to kill you.' };
 export const NOTES = {
   sundering: { title: 'The Sundering', text: 'The Sundering is the dry valley between Aurelia and the Frostmark Clans, and the Concord’s next war will be fought there. To start it, Concord mages will burn a Frostmark village while they’re dressed as Aurelian soldiers.' },
-  courts: { title: 'The four advisers', text: 'Every ruler has one adviser they trust the most, and all four of those advisers secretly work for the Concord. The Frostmark Clans’ adviser is Speaker Rime, who gave Perrin his name.' },
+  courts: { title: 'The four advisers', text: 'Every ruler has one adviser they trust the most, and all four of those advisers secretly work for the Concord. Lord Vale advises Aurelia, Lady Krane advises Drakmoor, and Mr. Loom advises the Verdane League. Speaker Rime advises the Frostmark Clans, and she gave Perrin his name.' },
   eskerfell: { title: 'Eskerfell', text: 'This was Perrin’s village. The Concord burned it eleven years ago to start a war, and blamed Aurelia. Perrin was nine, and has believed it ever since.' },
   selwyn: { title: 'Why the Concord does it', text: 'All the nations used to hunt mages together. Mages tricked them into fighting each other instead, and the Concord has kept it going ever since. Selwyn says it can never stop: if people find out that mages started the wars, they’ll hunt mages again.' },
   rubbing: { title: 'What the missing picture showed', text: 'Mr. Sallow copied the crypt’s smashed carving a week before somebody destroyed it. It shows the mages who founded Magacia on their knees, giving a weapon to the leader of every nation. It looks like they’re giving up. But in the very next picture, the nations have stopped hunting mages and started fighting each other. Why would a present do that?' },
@@ -468,7 +473,7 @@ export const CHOICE: Record<Path, Choice> = {
     ],
     venn: ['Here’s this week’s jobs. If you want to talk about anything else, come up to my room.', 'Are you going today? You don’t have to tell me. Just let me know when you’re back safe, would you?', 'I’ve had two lunches today. I eat when I’m nervous.'],
     posted: 'Aurelia and the Clans are about to go to war over Hollin, in the valley they call the Sundering. The Concord’s advisers have told each army that the other one did it. You have Venn’s copies in your bag, and they prove it’s all a lie.',
-    settled: { title: 'The Sundering, called off', text: 'You showed both armies their letters, and they saw that one person had written both. They chased off the Concord’s guards, and then they went home. Speaker Rime and Aurelia’s adviser have been arrested. The Concord’s people have run away from their castle in Magacia, and the teachers have taken it over. Perrin is still afraid of what will happen to mages now.' },
+    settled: { title: 'The Sundering, called off', text: 'You showed both armies their letters, and they saw that one person had written both. They chased off the Concord’s guards, and then they went home. Speaker Rime and Lord Vale, Aurelia’s adviser, have been arrested. The Concord’s people have run away from their castle in Magacia, and the teachers have taken it over. Perrin is still afraid of what will happen to mages now.' },
     paid: 'Both armies chipped in to pay you. There’s a button in there.',
   },
   uphold: {
@@ -576,20 +581,11 @@ export const SUNDER: Record<Path, SunderSaid> = {
   },
 };
 
-/** She's who else he'd have in his chair: nobody but Emeric's a better mage, and it takes twice what it does to beat Selwyn
-    (`hp`, in blows of your weapon, as theirs are). */
-const RIME_FIGHT: HuntDef = {
-  name: 'Speaker Rime', element: 'frost', model: 'necromancer', as: 'boneMage', scale: 1.15, hp: 210, moves: ['marks', 'toll', 'grasp', 'lines'], at: [0, 0], seek: '', sign: '#5f8fb8',
-  guards: { name: 'Clan Guard', say: 'Come along, dears. Stand in front of me.', tell: 'The guards take your hits for Rime! Big hits go through.' },
-  hello: ['Hello, dear. I know what’s in those letters. I helped to write them.', 'I can’t let you read them out. I’m so sorry about this.'],
-  half: ['Oh, you’re good. He said you were.'],
-  end: ['That’s enough, dear. I’m too old to be hit that hard.'],
-};
 /** Each of the three command posts at the Sundering, in the order they stand up the field: who's there, and what's said
     when you've seen to it. */
 export const POSTS: Record<Path, { keeper: string; voice?: Voice; fight?: HuntDef; done: Said[] }[]> = {
   overthrow: [
-    { keeper: 'Aurelia’s Adviser', done: [['vale', 'That letter’s a forgery! I have served this crown for thirty-four years!'], ['captain', 'Then why’s it in the same handwriting as the orders you gave me this morning?']] },
+    { keeper: 'Lord Vale', done: [['vale', 'That letter’s a forgery! I have served this crown for thirty-four years!'], ['captain', 'Then why’s it in the same handwriting as the orders you gave me this morning?']] },
     { keeper: 'The King’s Messenger', done: [['soldier', 'That’s our king’s messenger, and he’s wearing the enemy’s coat under his own. He’s been lying to both sides!']] },
     { keeper: 'Speaker Rime', fight: RIME_FIGHT, done: [['rime', 'I’ve known most of you since the day you were born. Would I lie to you?'], ['soldier', 'It says here you did, Speaker. It’s got your name on it, right next to Eskerfell.']] },
   ],
@@ -735,7 +731,7 @@ export function storyGoal(hero: Hero): { title: string; goal: string; contract?:
   if (nightNow(hero) === EMBERS) return { title: 'Burning the Records', goal: 'Selwyn’s people are burning the Record House. Help Venn save the Concord’s records.', contract: EMBERS };
   if (heirWaiting(hero)) return { title: up ? 'A New Order' : 'Who Else Was Chosen?', goal: up ? 'Selwyn has a new order for you, up in the Concord’s tower.' : 'Venn’s found a plan for the next war. Go to Venn’s room, in Lantern House.' };
   if (cellsWaiting(hero)) return { title: 'Who Else Was Chosen?', goal: 'Go down to the cells, next to the castle door, and ask Speaker Rime about her plan.' };
-  if (following(hero)) return { title: 'After Speaker Rime', goal: 'She’s gone up into the hills by herself. Follow her without being seen, and find out where she goes.', contract: LANTERN_ID };
+  if (following(hero)) return { title: 'After Speaker Rime', goal: s.trailed ? 'Speaker Rime’s still up at Eskerfell, by the stone. Go back and beat her.' : 'She’s gone up into the hills by herself. Follow her without being seen, and find out where she goes.', contract: LANTERN_ID };
   if (!s.pick) return { title: up ? 'Choose a War' : 'Three Real Letters', goal: up ? 'Choose the next war, up in the Concord’s tower, or Speaker Rime will burn four villages on Friday.' : 'Venn has letters for you from three nations. Go to Venn’s room, in Lantern House.' };
   if (!s.helped) return { title: up ? 'The Next War' : 'Work That Isn’t War', goal: up ? `Fight in the war you chose: ${jobOf(s.choice, s.pick)!.label}.` : `${jobOf(s.choice, s.pick)!.label}.`, contract: s.pick };
   if (!s.stones && !s.summoned) return { title: 'Nine Tombs', goal: 'Venn’s found something strange. Go to Venn’s room, in Lantern House.' };

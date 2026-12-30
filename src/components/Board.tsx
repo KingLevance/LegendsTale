@@ -88,7 +88,7 @@ const peaceful = (hero: Hero) => {
 /** What sort of a fight it is. */
 function sortOf(hero: Hero, c: ContractDef): string {
   if (NIGHT_IDS.includes(c.id)) return nightKind(c.id, storyOf(hero).choice);
-  if (c.id === LANTERN_ID) return 'No fighting. Nobody’s hired you for this one.';
+  if (c.id === LANTERN_ID) return 'On your own, at night';
   if (c.hunt) return 'A hunt, on your own';
   if (c.kind !== 'front') return 'A raid, with a small warband';
   return peaceful(hero) ? 'A practice battle. Both armies use blunted swords.' : 'A battle, with an army';
@@ -123,7 +123,7 @@ function Contract({ hero, c: posted, onAccept }: { hero: Hero; c: ContractDef; o
   const lock = contractLock(hero, c);
   const wins = hero.completed[c.id] ?? 0;
   const best = hero.grades?.[c.id];
-  const plain = c.id === LANTERN_ID || c.id === RECORDS;
+  const plain = c.id === RECORDS;
   const who = c.from ?? (c.enemy ? `${NATIONS[c.employer].name} vs ${NATIONS[c.enemy].name}` : `For the ${NATIONS[c.employer].name}`);
   return (
     <About
@@ -227,7 +227,7 @@ export function StoryPage({ hero, dispatch, onAccept, onJobs, onExam }: { hero: 
           {hero.licensed === false && <Text style={leaf.body}>{EXAM.description}</Text>}
           {c && (
             <>
-              <Text style={leaf.link}>{[c.name, c.id !== LANTERN_ID && c.id !== RECORDS && `Level ${c.level}`, sortOf(hero, c)].filter(Boolean).join(' · ')}</Text>
+              <Text style={leaf.link}>{[c.name, c.id !== RECORDS && `Level ${c.level}`, sortOf(hero, c)].filter(Boolean).join(' · ')}</Text>
               <Particulars hero={hero} c={c} lock={lock} />
             </>
           )}

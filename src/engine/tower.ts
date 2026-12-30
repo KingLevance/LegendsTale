@@ -18,7 +18,10 @@ export interface TowerLine {
 
 export const TOWER: TowerLine[] = [
   { who: 'arbiter', view: 'room', text: 'Come in. This is where the Concord decides everything. You’re the first mage for hire who’s ever been in this room.' },
-  { who: 'arbiter', view: 'selwyn', text: 'You know who these four are. They advise the rulers of all four nations, and they all work for us.' },
+  { who: 'arbiter', view: 'rime', text: 'These four advise the rulers of the four nations, and they all work for us. Speaker Rime advises the Frostmark Clans.' },
+  { who: 'arbiter', view: 'loom', text: 'Mr. Loom looks after the Verdane League, and all of its money.' },
+  { who: 'arbiter', view: 'krane', text: 'Lady Krane advises the King of Drakmoor.' },
+  { who: 'arbiter', view: 'vale', text: 'And Lord Vale advises the King of Aurelia.' },
   { who: 'vale', view: 'vale', text: 'I’ll be honest with you. We all wanted you dead. Then we were told to give you one more chance.' },
   { who: 'you', view: 'you', text: 'Who told you that? Which one of you is in charge?' },
   { who: 'arbiter', view: 'chair', text: 'None of us. Whoever that chair belongs to is in charge. Nobody has ever seen them sit in it.' },
@@ -38,6 +41,7 @@ export const PERMISSION: Clue = { title: 'Permission from the Arbiter', text: 'T
 export const WAR: TowerLine[] = [
   { who: 'arbiter', view: 'room', text: 'Come in. We have to decide on the next war, and this time it’s up to you.' },
   { who: 'krane', view: 'krane', text: 'There are three to choose from. We know where and when each one will happen, and we’ve written all of it down.' },
+  { who: 'loom', view: 'loom', text: 'I’ve worked out what each of them will cost, down to the last coin.' },
   { who: 'rime', view: 'rime', text: 'Or there’s mine, dear, if you can’t make up your mind.' },
   { who: 'you', view: 'you', text: '(Nobody can warn those four villages. But whichever of these I choose, I can warn people.)' },
 ];

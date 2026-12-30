@@ -12,7 +12,7 @@ export type Inmate = Adviser;
 /** Which cell's whose, for the scene to put them in: rime's is the one facing you. */
 export const INMATES: Inmate[] = ['loom', 'vale', 'rime', 'krane'];
 
-export const SPEAKER_OF: Record<Inmate, string> = { loom: 'The League’s Adviser', vale: 'Aurelia’s Adviser', rime: 'Speaker Rime', krane: 'Drakmoor’s Adviser' };
+export const SPEAKER_OF: Record<Inmate, string> = { loom: 'Mr. Loom', vale: 'Lord Vale', rime: 'Speaker Rime', krane: 'Lady Krane' };
 
 export function inCells(hero: Hero): Inmate[] {
   const { ending, choice, settled } = storyOf(hero);

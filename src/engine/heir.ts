@@ -25,10 +25,10 @@ export const PLAN = {
 export const ASK = 'Whose plan is it?';
 /** The four it could be; and what's wrong with it, if it isn't them. */
 export const SUSPECTS: { id: Adviser; name: string; means: string; no?: string }[] = [
-  { id: 'vale', name: 'Aurelia’s adviser', means: 'He’s advised the King of Aurelia for thirty-four years.', no: 'He’s hardly left the palace in thirty-four years. He wouldn’t know the names of any village children.' },
-  { id: 'krane', name: 'Drakmoor’s adviser', means: 'She’s advised the King of Drakmoor for twenty-six years.', no: 'She’s never lived anywhere but Drakmoor. She wouldn’t know the names of the Frostmark children.' },
+  { id: 'vale', name: 'Lord Vale', means: 'He’s advised the King of Aurelia for thirty-four years.', no: 'He’s hardly left the palace in thirty-four years. He wouldn’t know the names of any village children.' },
+  { id: 'krane', name: 'Lady Krane', means: 'She’s advised the King of Drakmoor for twenty-six years.', no: 'She’s never lived anywhere but Drakmoor. She wouldn’t know the names of the Frostmark children.' },
   { id: 'rime', name: 'Speaker Rime', means: 'She’s spoken for the Frostmark Clans for forty years.' },
-  { id: 'loom', name: 'The League’s adviser', means: 'He’s looked after the Verdane League’s money for nineteen years.', no: 'He lives in the League. Whoever wrote this knows the Frostmark children by name, so it isn’t him.' },
+  { id: 'loom', name: 'Mr. Loom', means: 'He’s looked after the Verdane League’s money for nineteen years.', no: 'He lives in the League. Whoever wrote this knows the Frostmark children by name, so it isn’t him.' },
 ];
 
 /** (Uphold: what you decide to do about it, and don't tell Selwyn.) */
@@ -64,7 +64,7 @@ export const HEIR: Record<Path, Heir> = {
     before: [
       ['venn', 'I’ve been thinking about that order we saved. Whoever’s in charge is watching two people, and one of them is you.'],
       ['venn', 'The other one has a plan for the next war. And I think I’ve found it.'],
-      ['venn', 'The teachers are running the castle now. They’ve locked up Speaker Rime and Aurelia’s adviser underneath it. The two of them had one bag, and neither will say whose it is. This was inside.'],
+      ['venn', 'The teachers are running the castle now. They’ve locked up Speaker Rime and Lord Vale underneath it. The two of them had one bag, and neither will say whose it is. This was inside.'],
       ['venn', 'It’s a plan for a war, and there’s no name on it. Could you read it, and work out who wrote it? I couldn’t get past the number of deaths.'],
     ],
     sign: 'In capital letters, with no name',
@@ -93,22 +93,30 @@ export const HEIR: Record<Path, Heir> = {
       ['you', 'You planned this, didn’t you? And Hollin. And now you want to burn four more villages.'],
       ['rime', 'Yes, dear, I planned all of them. I’d named most of these children, and I cried at the funeral. But somebody had to choose a village, and I thought it should be somebody who’d be sorry about it.'],
       ['rime', 'See the space at the bottom of the stone? That was for Perrin’s name. They’d already carved the P when I heard that one child had lived.'],
-      ['you', 'I could stop you right now.'],
-      ['rime', 'You could, dear. But then the Concord would throw you out, and you’d never meet whoever’s in charge.'],
-      ['rime', 'So you’d better choose a war. If you haven’t by Friday, we’ll burn my four villages, and I’ll get the chair. And I won’t tell you which villages, so you can’t warn them.'],
-      ['you', '(Then I’ll have to choose one. At least I’ll know where it is, so I can warn people.)'],
+      ['you', 'Which four villages are next? I’m not leaving until you tell me.'],
+      ['rime', 'Then we’ll have to fight, dear. Mind the stone, please. It’s got the children’s names on it.'],
     ],
-    note: { title: 'You or Speaker Rime', text: 'Whoever’s in charge wants somebody to take his place, and it will be you or Speaker Rime. She planned the burning of Eskerfell and Hollin. If you don’t choose the next war by Friday, the Concord will burn four more villages for her, and she’ll be the one in charge. She won’t say which villages, so nobody can warn them.' },
+    note: { title: 'You or Speaker Rime', text: 'Whoever’s in charge wants somebody to take his place. It’ll be you, or Speaker Rime, who planned the burning of Eskerfell and Hollin. You beat her in a fight, but her orders to burn four more villages have already gone out, and she won’t say which villages. The only way to cancel them is to choose a different war by Friday.' },
   },
 };
 
 /** Following her: what you say to yourself, and what she says at each place she stops (she thinks she's by herself). */
-export const LANTERN: { hello: Said[]; stops: { said: Said[]; then?: Said[] }[]; caught: Said[][]; lost: Said[] } = {
+export const LANTERN: { hello: Said[]; back: Said[]; after: Said[]; stops: { said: Said[]; then?: Said[] }[]; caught: Said[][]; lost: Said[] } = {
   hello: [['you', 'There’s her lantern. I’ll stay well back and see where she goes.']],
   stops: [
     { said: [['rime', 'Good evening, Marta. I named all three of your children, do you remember? The little one sneezed on me.']] },
     { said: [['rime', 'This was the bakery. Nobody’s come to clean it up. I’ll have to ask somebody.']], then: [['you', 'She’s talking to people who aren’t there. Nobody lives here. All the houses have burned down.']] },
     { said: [['rime', 'That bucket always did hang crooked. Everybody complained about it.']], then: [['you', 'A well with a crooked bucket. Perrin told me about that. This is Eskerfell!']] },
+  ],
+  // (If you've been here before, and it went badly; and once she's beaten.)
+  back: [['rime', 'You’re back, dear. I haven’t finished the stone yet.'], ['you', 'Tell me which four villages.'], ['rime', 'No, dear. But you’re welcome to try again.']],
+  after: [
+    ['you', 'You lost. Now tell me which four villages!'],
+    ['rime', 'It wouldn’t do any good. The orders went out this morning, in sealed envelopes. They’ll be opened on Friday, whether I’m there or not.'],
+    ['you', 'Then cancel them!'],
+    ['rime', 'I can’t. The Concord only drops a war if there’s a better one. If you choose one before Friday, they’ll use yours, and you’ll get the chair. If you don’t, they’ll use mine.'],
+    ['rime', 'I won’t tell Selwyn you hit me. Now, would you pass me that brush? I haven’t finished the stone.'],
+    ['you', '(Then I’ll have to choose a war. At least I’ll know where it is, so I can warn people.)'],
   ],
   caught: [
     [['rime', 'Is somebody there? You’ll catch a cold out here, whoever you are.']],
