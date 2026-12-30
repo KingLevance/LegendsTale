@@ -3,17 +3,20 @@ from lib import *
 SKIN=hexc('#f6cdb0'); WARM=hexc('#ee9d86'); UNDER=hexc('#3a3f5c'); UND2=hexc('#565d84')
 GOLD=hexc('#f0b63e'); CLO1=hexc('#5a35a8'); CLO2=hexc('#3558b8'); LIN=hexc('#efe3cc'); LEA=hexc('#7a4a2c'); LEA2=hexc('#50301f'); INK=hexc('#2c2440'); LINE2=hexc('#d9a24a')*.75; CAPE=hexc('#f3e9f7')
 SH={
- 'fem':dict(tor=[(.84,.140,.080,.090),(.90,.150,.088,.108),(.96,.143,.090,.104),(1.03,.122,.082,.082),(1.13,.098,.072,.066),(1.21,.104,.080,.068),(1.30,.119,.098,.076),(1.37,.127,.100,.080),(1.44,.134,.074,.078),(1.485,.130,.056,.066),(1.52,.098,.046,.056),(1.55,.062,.040,.050),(1.58,.044,.037,.044),(1.62,.034,.030,.034),(1.65,.030,.026,.030)],
-  arm=[(.12,.052),(.18,.049),(.24,.043),(.33,.038),(.41,.0335),(.45,.034),(.51,.0345),(.58,.029),(.66,.0215),(.70,.021)],leg=[(1.04,.030),(1.00,.058),(.95,.077),(.90,.083),(.86,.083),(.78,.077),(.68,.066),(.60,.054),(.552,.050),(.50,.0475),(.42,.050),(.34,.044),(.24,.033),(.15,.029),(.10,.030)],hand=1.0,jaw=1.0),
- 'masc':dict(tor=[(.84,.140,.085,.088),(.90,.146,.092,.100),(.96,.139,.092,.098),(1.03,.130,.088,.084),(1.13,.124,.083,.074),(1.21,.132,.090,.078),(1.30,.148,.102,.088),(1.37,.158,.104,.092),(1.44,.166,.086,.090),(1.485,.158,.064,.076),(1.52,.122,.056,.066),(1.55,.082,.050,.060),(1.58,.058,.047,.053),(1.62,.044,.038,.042),(1.65,.040,.034,.038)],
-  arm=[(.12,.062),(.18,.062),(.24,.056),(.33,.049),(.41,.0415),(.45,.043),(.51,.0445),(.58,.037),(.66,.0275),(.70,.027)],leg=[(1.04,.034),(1.00,.062),(.95,.080),(.90,.086),(.86,.087),(.78,.084),(.68,.073),(.60,.061),(.552,.057),(.50,.054),(.42,.058),(.34,.051),(.24,.038),(.15,.034),(.10,.035)],hand=1.18,jaw=1.12)}
+ 'fem':dict(tor=[(.84,.138,.080,.090),(.90,.147,.086,.106),(.96,.142,.085,.102),(1.03,.121,.077,.082),(1.10,.097,.068,.063),(1.16,.089,.069,.060),(1.23,.101,.080,.066),(1.30,.115,.094,.074),(1.37,.120,.096,.077),(1.44,.119,.072,.074),(1.485,.108,.056,.064),(1.512,.082,.050,.056),(1.532,.050,.040,.046),(1.552,.0385,.034,.038),(1.60,.0355,.032,.035),(1.69,.0350,.031,.034)],
+  arm=[(.12,.043),(.18,.044),(.24,.041),(.33,.038),(.41,.0335),(.45,.034),(.51,.0345),(.58,.029),(.66,.0215),(.70,.021)],leg=[(1.04,.030),(1.00,.054),(.95,.071),(.90,.078),(.86,.078),(.78,.073),(.68,.0625),(.60,.050),(.552,.0455),(.50,.0435),(.42,.0480),(.34,.0415),(.24,.0295),(.15,.0255),(.10,.027)],hand=1.0,jaw=1.0),
+ 'masc':dict(tor=[(.84,.126,.084,.084),(.90,.129,.088,.091),(.96,.127,.088,.087),(1.03,.124,.085,.079),(1.10,.123,.082,.074),(1.16,.127,.084,.075),(1.23,.142,.093,.082),(1.30,.159,.103,.090),(1.37,.168,.103,.094),(1.44,.163,.083,.090),(1.485,.136,.063,.075),(1.512,.103,.058,.066),(1.532,.064,.047,.054),(1.552,.0490,.041,.046),(1.60,.0455,.039,.043),(1.69,.0445,.038,.042)],
+  arm=[(.12,.050),(.18,.054),(.24,.053),(.33,.049),(.41,.0415),(.45,.043),(.51,.0445),(.58,.037),(.66,.0275),(.70,.027)],leg=[(1.04,.030),(1.00,.050),(.95,.064),(.90,.071),(.86,.075),(.78,.075),(.68,.071),(.60,.058),(.552,.0535),(.50,.051),(.42,.057),(.34,.049),(.24,.035),(.15,.031),(.10,.033)],hand=1.18,jaw=1.12)}
 armY=curve([.12,.17,.435,.677,.90],[0,0,.012,.002,0]); legY=curve([0.0,.133,.30,.42,.552,.75,.961],[.052,.050,.030,.016,-.014,-.004,0])
 def bodyf(sh,hands=True,feet=True,grow=0):
     T=sh['tor']; z=[t[0] for t in T]; A,Bn,Bp=(curve(z,[t[i] for t in T]) for i in (1,2,3)); ar=curve(*zip(*sh['arm'])); lr=curve(*zip(*sh['leg'])); H=sh['hand']
     def f(X,Y,Z):
-        d=loft(X,Y,Z,.84,1.65,A,Bn,Bp,lambda w:0*w,2.25)
+        lean=lambda w:.010*ss(1.54,1.66,w); d=loft(X,Y,Z,.84,1.69,A,Bn,Bp,lean,2.25)
+        # what a neck stands in: the slope off its back to each shoulder, a collarbone each side, and the dip between them
+        d=smin(d,seg(X,Y,Z,(.012,.030,1.572 if H<1.1 else 1.584),(.125,.014,1.500),.020*H,.022*H),.030)
+        d=smin(d,seg(X,Y,Z,(.015,-.046*(1+(H-1)*.6),1.506),(.115,-.022*H,1.520),.0085*H,.0070*H),.010); d=smax(d,-seg(X,Y,Z,(0,-.066*(1+(H-1)*.5),1.532),(0,-.062*(1+(H-1)*.5),1.522),.013,.011),.012); d=smax(d,-seg(X,Y,Z,(.040,-.052*H,1.537),(.085,-.040*H,1.541),.011,.009),.014)
         a=loft(Z-1.482,Y,X,.10,.70,ar,ar,ar,armY); d=smin(d,a,.045)
-        l=loft(X-.089,Y,Z,.11,1.04,lr,lr,lambda w:lr(w)*(1+.10*np.exp(-((w-.42)/.07)**2)),legY); d=smin(d,l,.03)
+        l=loft(X-.089,Y,Z,.11,1.04,lr,lr,lambda w:lr(w)*(1+.20*np.exp(-((w-.42)/.07)**2)),legY); d=smin(d,l,.03)
         if feet:
             q=smin(seg(X,Y,Z,(.089,.066,.036),(.092,-.060,.026),.036,.035,(1,1,.9)),seg(X,Y,Z,(.088,.045,.10),(.090,-.045,.034),.030,.026),.03); q=smin(q,seg(X,Y,Z,(.094,-.06,.024),(.096,-.108,.019),.034,.024,(1.05,1,.8)),.02); d=smin(d,q,.025)
         if hands:
@@ -23,36 +26,49 @@ def bodyf(sh,hands=True,feet=True,grow=0):
             d=smin(d,smin(seg(X,Y,Z,(.705,-.018*H,1.476),(.738,-.050*H,1.468),.0125*H,.0115*H),seg(X,Y,Z,(.738,-.050*H,1.468),(.772,-.064*H,1.460),.0115*H,.0085*H),.006),.012)
         return np.maximum(d,-Z)-grow
     return f
-LO=(0,-.18,-.01); HI=(.90,.18,1.70)
+LO=(0,-.18,-.01); HI=(.90,.18,1.72)
 def skincol(P):
     x,y,z=P.T; ax=np.abs(x); w=np.zeros(len(P)); w+=.5*np.exp(-((ax-.435)/.03)**2)*(z>1.3)*(ss(-.01,.03,y)); w+=.45*np.exp(-((z-.552)/.05)**2)*ss(.0,-.05,y)*(ax<.25); w+=.55*ss(.79,.86,ax)+.35*ss(-.06,-.12,y)*(z<.08)
-    return mixc(SKIN,WARM,np.clip(w,0,.6))
+    c=mixc(SKIN,WARM,np.clip(w,0,.6)); k=ss(1.602,1.6055,z+.55*y)*ss(.09,.07,ax)+.75*np.exp(-((z-1.527)/.007)**2-(ax/.011)**2)*(y<0); return mixc(c,SKIN*WARM**.55*[.80,.72,.80],np.clip(k,0,1)*.62)
+def strokes(shape):
+    """the line drawn under each collarbone, and up the side of the throat"""
+    f=bodyf(SH[shape],hands=False,feet=False); out=[]; g=np.linspace(-.12,.02,280); w=1 if shape=='fem' else 1.16
+    for s in (1,-1):
+        for pth in ([(.017,1.503),(.040,1.4985),(.058,1.5005),(.074,1.5035)],[(.012,1.531),(.019,1.546),(.0255,1.562)]):
+            q=np.array(pth); u=np.linspace(0,1,9); X=np.interp(u,np.linspace(0,1,len(q)),q[:,0])*w; Z=np.interp(u,np.linspace(0,1,len(q)),q[:,1]); Y=[]
+            for a,b in zip(X,Z): v=f(g*0+a,g,g*0+b); Y.append(g[np.argmax(v<0)])
+            P=np.stack([X*s,np.array(Y),Z],1); k=np.sin(np.pi*np.clip(u*.86+.10,0,1)); o=tube('ink',P,.0021*k+.0003,.0011,mat('Painted'),SKIN*WARM*[.74,.60,.66],6,np.tile([0,-1.,.15],(9,1))); groups(o,bodyw(pts(o))); g2=o.vertex_groups.new(name='ink'); g2.add(range(len(o.data.vertices)),1,'REPLACE'); out.append(o)
+    return out
 def body(shape):
     V,Q=field(bodyf(SH[shape]),LO,HI,.0052); m=mat('Painted'); o=mesh('Body',V,Q,[m]); relax(o,3); fewer(o,8200); relax(o,1,.3)
     sx=.146 if shape=='fem' else .170
-    for co,no in (((0,0,.74),(0,0,1)),((0,0,1.538),(0,0,1))): cut(o,co,no)
+    cut(o,(0,0,.74),(0,0,1)); W=.088 if shape=='fem' else .102; NL=[(0,1.462),(.045,1.468),(.074,1.488),(W,1.522),(W+.004,1.60)]
+    cut(o,(0,0,1.520),(0,0,1),only=lambda c:c.y>.004 and abs(c.x)<W+.02); cut(o,(0,0,1.602),(0,.55,1),only=lambda c:c.z>1.56 and abs(c.x)<.08); cut(o,(0,0,1.6055),(0,.55,1),only=lambda c:c.z>1.56 and abs(c.x)<.08); cut(o,(0,.004,0),(0,1,0),only=lambda c:c.z>1.45 and abs(c.x)<W+.03)
+    for (x0,z0),(x1,z1) in zip(NL,NL[1:]):
+        for s in (1,-1): cut(o,(s*x0,0,z0),(-s*(z1-z0),0,x1-x0),only=lambda c,a=x0,b=x1,s=s,e=z0:c.y<.06 and a-.012<c.x*s<b+.012 and c.z>e-.03)
+    nl=lambda x,y,z:(z<1.520 or abs(x)>W+.004*(z-1.522)/.078) if y>.004 else z<np.interp(abs(x),[q[0] for q in NL],[q[1] for q in NL]) or abs(x)>W+.004*(z-1.522)/.078 and z>1.522
     for s in (1,-1): cut(o,(s*sx,0,0),(s,0,0),only=lambda c:c.z>1.38 and c.x*s>.08)
     me=o.data; me.materials.append(mat('Under')); u=[]
     for p in me.polygons:
-        x,y,z=p.center; u.append(1 if .74<z<1.538 and (abs(x)<sx or (z<1.40 and abs(x)<.2)) else 0)
+        x,y,z=p.center; u.append(1 if z>.74 and nl(x,y,z) and (abs(x)<sx or (z<1.40 and abs(x)<.2)) else 0)
     me.polygons.foreach_set('material_index',u); split(o)
     ui=np.zeros(len(me.vertices)); 
     for p in o.data.polygons:
         if p.material_index==1:
             for v in p.vertices: ui[v]=1
     paint(o,lambda P:np.where(ui[:,None]>0,mixc(UNDER,UND2,ss(.75,1.5,P[:,2])),skincol(P)))
-    groups(o,bodyw(pts(o))); return o
+    groups(o,bodyw(pts(o))); return join('Body',[o]+strokes(shape))
 def split(o):
     """apart along where two paints meet, so that neither runs into the other"""
     b=bmesh.new(); b.from_mesh(o.data); bmesh.ops.split_edges(b,edges=[e for e in b.edges if len(e.link_faces)==2 and e.link_faces[0].material_index!=e.link_faces[1].material_index]); b.to_mesh(o.data); b.free()
 # ------------------------------------------------------------------ the head
 HZ=[(1.652,.012,-.088,-.062),(1.662,.030,-.0955,-.040),(1.680,.050,-.0995,-.010),(1.705,.069,-.1020,.030),(1.735,.0855,-.1035,.066),(1.765,.0975,-.1040,.096),(1.80,.1055,-.1055,.118),(1.835,.1085,-.1060,.127),(1.87,.1055,-.101,.126),(1.90,.0955,-.089,.115),(1.928,.076,-.067,.093),(1.950,.045,-.035,.058),(1.960,.014,-.005,.022)]
 def headf(jaw,grow=0):
-    nk=.0375 if jaw<1.05 else .048
+    nk=.0290 if jaw<1.05 else .0375
     z=[t[0] for t in HZ]; j=[1+(jaw-1)*(1 if t[0]<1.74 else .35 if t[0]<1.8 else .1) for t in HZ]; A=curve(z,[t[1]*k for t,k in zip(HZ,j)]); yf=curve(z,[t[2] for t in HZ]); yb=curve(z,[t[3] for t in HZ]); c=lambda w:yf(w)*.45+yb(w)*.55; Bn=lambda w:np.maximum(c(w)-yf(w),.004); Bp=lambda w:np.maximum(yb(w)-c(w),.004)
     def f(X,Y,Z):
         d=loft(X,Y,Z,1.652,1.960,A,Bn,Bp,c,2.15)
-        d=smin(d,seg(X,Y,Z,(0,.003,1.555),(0,.012,1.72),nk,.040),.02)
+        d=smin(d,seg(X,Y,Z,(0,.003,1.555),(0,.012,1.72),nk,nk),.02)
         d=smin(d,seg(X,Y,Z,(0,-.100,1.762),(0,-.1115,1.7415),.003,.0062),.012)       # nose
         d=smax(d,-seg(X,Y,Z,(.030,-.122,1.774),(.064,-.114,1.774),.0135,.0135),.014)     # where the eyes sit
         e=seg(X,Y,Z,(.100,.016,1.752),(.113,.028,1.790),.011,.017,(.55,1,1)); d=smin(d,e,.006)
@@ -160,7 +176,7 @@ def thick(o,t): s=o.modifiers.new('s','SOLIDIFY'); s.thickness=t; s.offset=1; ap
 def ringpts(z,a,bn,bp,ph,cy=0): return np.stack([a*np.sin(ph),np.where(np.cos(ph)>0,-bn*np.cos(ph),-bp*np.cos(ph))+cy,np.full_like(ph,z)],1)
 def trim(path,up,w=.007,h=.004,closed=False,col=GOLD): return tube('trim',path,w,h,mat('Gold',.35,.6),col,5,up=up,closed=closed)
 def skirtw(P):
-    x,y,z=P.T; W=bodyw(np.stack([x*0,y*0,np.full_like(x,1.06)],1)); W={k:v*0 for k,v in W.items()}; leg=ss(1.04,.80,z)*.92; low=ss(.60,.42,z)*.55
+    x,y,z=P.T; W=bodyw(np.stack([x*0,y*0,np.full_like(x,1.06)],1)); W={k:v*0 for k,v in W.items()}; leg=ss(1.07,.82,z)*.92; low=ss(.60,.42,z)*.55
     s=ss(-.05,.05,x); W['hips']=1-leg
     for n,m in (('.l',s),('.r',1-s)): W['upperleg'+n]=leg*m*(1-low); W['lowerleg'+n]=leg*m*low
     return norm(W)
@@ -170,17 +186,17 @@ def robe(shape):
     sh=SH[shape]; T=sh['tor']; z=[t[0] for t in T]; A,Bn,Bp=(curve(z,[t[i] for t in T]) for i in (1,2,3)); parts=[]
     o=off(shape,.013,(0,-.18,.98),(.48,.18,1.70),.006,2300,'bod',hands=False,feet=False)
     v0,z0=.052,1.335; nn=np.array([1.545-z0,0,-v0]); nn/=np.linalg.norm(nn)
-    cut(o,(0,0,1.035),(0,0,1)); cut(o,(.40,0,0),(1,0,0)); cut(o,(-.40,0,0),(1,0,0)); cut(o,(0,0,1.552),(0,0,1),only=lambda c:abs(c.x)<.10); cut(o,(0,0,z0),tuple(nn)); cut(o,(0,0,z0),(-nn[0],0,nn[2]))
-    drop(o,lambda c:c.z<1.035 or (c.z>1.552 and abs(c.x)<.10) or abs(c.x)>.40 or (c.y<0 and c.z>z0 and abs(c.x)/v0<(c.z-z0)/(1.545-z0))); thick(o,.005); paint(o,cloth); groups(o,bodyw(pts(o))); parts.append(o)
-    g=.020; a0,bn0,bp0=A(1.05)+g,Bn(1.05)+g,Bp(1.05)+g; hem=.33
-    R,Cn=12,55; rows=[]; zs=np.linspace(1.062,hem,R)
+    cut(o,(0,0,1.075),(0,0,1)); cut(o,(.40,0,0),(1,0,0)); cut(o,(-.40,0,0),(1,0,0)); cut(o,(0,0,1.552),(0,0,1),only=lambda c:abs(c.x)<.10); cut(o,(0,0,z0),tuple(nn)); cut(o,(0,0,z0),(-nn[0],0,nn[2]))
+    drop(o,lambda c:c.z<1.075 or (c.z>1.552 and abs(c.x)<.10) or abs(c.x)>.40 or (c.y<0 and c.z>z0 and abs(c.x)/v0<(c.z-z0)/(1.545-z0))); drop(o,lambda c:abs(c.x)<.280 and c.z>max(1.33+.62*abs(c.x) if c.z<1.42 else 0,1.32) and not (c.y<.02 and abs(c.x)<.115) and not (c.z>1.50 and abs(c.x)<.125)); thick(o,.005); paint(o,cloth); groups(o,bodyw(pts(o))); parts.append(o)
+    g=.020; a0,bn0,bp0=A(1.09)+g,Bn(1.09)+g,Bp(1.09)+g; hem=.33
+    R,Cn=12,55; rows=[]; zs=np.linspace(1.100,hem,R)
     for zz in zs:
-        t=(1.062-zz)/(1.062-hem); op=.10+.42*t**1.1; ph=np.linspace(op,2*np.pi-op,Cn); fold=1+.15*t**1.3*(np.abs(np.cos(4.5*(ph-np.pi)))**.8-.55); hipa=max(A(zz) if zz>.86 else 0,0)+.03
-        lg=(.089+SH[shape]['leg'][4][1]+.026)*(.62+.38*ss(1.062,.90,zz)); a=a0+(.300-a0)*t**.85; a=float(np.logaddexp(a*90,lg*90)/90)-.006*(1-t)*ss(0,.1,t); bn=bn0+(.235-bn0)*t**.8+.012*ss(0,.12,t); bp=bp0+(.275-bp0)*t**.8+.020*ss(0,.12,t); q=ringpts(zz,a*fold,bn*fold,bp*fold,ph); q[:,2]+=.030*t*np.cos(ph)*-1*.6; rows.append(q)
+        t=(1.100-zz)/(1.100-hem); op=.10+.42*t**1.1; ph=np.linspace(op,2*np.pi-op,Cn); fold=1+.15*t**1.3*(np.abs(np.cos(4.5*(ph-np.pi)))**.8-.55); hipa=max(A(zz) if zz>.86 else 0,0)+.03
+        lg=(.089+SH[shape]['leg'][4][1]+.026)*(.62+.38*ss(1.100,.93,zz)); a=a0+(.300-a0)*t**.85; a=float(np.logaddexp(a*90,lg*90)/90)-.006*(1-t)*ss(0,.1,t); bn=bn0+(.235-bn0)*t**.8+.012*ss(0,.12,t); bp=bp0+(.275-bp0)*t**.8+.020*ss(0,.12,t); q=ringpts(zz,a*fold,bn*fold,bp*fold,ph); q[:,2]+=.030*t*np.cos(ph)*-1*.6; rows.append(q)
     G=np.array(rows); o=sheet('skirt',G,mat('Painted'),lambda P,t:cloth(P)*np.tile(.74+.26*np.abs(np.cos(4.5*(np.linspace(0,1,Cn)*5.6-2.8)))**.6,R)[:,None],.007,lining=LINE2); groups(o,skirtw(pts(o))); parts.append(o)
     out=lambda q:q*[1,1,0]/np.linalg.norm(q*[1,1,0],axis=1)[:,None]
     for path in (G[-1],G[:,0],G[:,-1]): t=trim(path,out(path),.010,.0065); groups(t,skirtw(pts(t))); parts.append(t)
-    band=G[-2]*.35+G[-3]*.65; t=trim(band,out(band),.0035,.0055); groups(t,skirtw(pts(t))); parts.append(t)
+    band=G[-2]; t=trim(band,out(band),.0050,.0085); groups(t,skirtw(pts(t))); parts.append(t)
     for sg in (1,-1):       # sleeves
         xs=np.linspace(.36,.700,9); ph=np.linspace(0,2*np.pi,21)[:-1]; ar=curve(*zip(*sh['arm'])); rows=[]
         for x in xs:
@@ -188,12 +204,12 @@ def robe(shape):
         G2=np.array(rows)[:, ::sg]; o=sheet('sleeve',G2,mat('Painted'),lambda P,t:mixc(CLO1,CLO2,t),.006,True,lining=LINE2*.8); groups(o,sleevew(pts(o))); parts.append(o)
         c0=np.array([0,armY(.7),1.47]); up=(G2[-1]-c0)*[0,1,1]; t=trim(G2[-1],up/np.linalg.norm(up,axis=1)[:,None],.010,.0065,True); groups(t,sleevew(pts(t))); parts.append(t); up=(G2[0]-c0)*[0,1,1]; t=trim(G2[0]+up*.05,up/np.linalg.norm(up,axis=1)[:,None],.009,.005,True); groups(t,sleevew(pts(t))); parts.append(t)
     # a short cape over the shoulders
-    o=off(shape,.026,(0,-.18,1.25),(.40,.18,1.70),.006,1500,'cape',hands=False,feet=False); ct=lambda c:1.372+.055*min(abs(c.x)/.2,1)**2
-    cut(o,(0,0,1.372),(0,0,1)); cut(o,(.318,0,0),(1,0,0)); cut(o,(-.318,0,0),(1,0,0)); cut(o,(0,0,1.556),(0,0,1),only=lambda c:abs(c.x)<.10); m2=np.array([1.545-z0+.02,0,-v0-.012]); m2/=np.linalg.norm(m2)
+    o=off(shape,.0235,(0,-.18,1.20),(.40,.18,1.70),.006,1900,'cape',hands=False,feet=False); ct=lambda c:1.372+.055*min(abs(c.x)/.2,1)**2
+    [cut(o,(0,0,1.285),(-.62*s,0,1),only=lambda c:c.x*s>-.002 and c.z<1.42) for s in (1,-1)]; cut(o,(.318,0,0),(1,0,0)); cut(o,(-.318,0,0),(1,0,0)); cut(o,(0,0,1.556),(0,0,1),only=lambda c:abs(c.x)<.10); m2=np.array([1.545-z0+.02,0,-v0-.012]); m2/=np.linalg.norm(m2)
     for s in (1,-1): cut(o,(0,0,z0-.02),(s*m2[0],0,m2[2]),only=lambda c:c.y<0 and abs(c.x)<.14)
-    drop(o,lambda c:c.z<1.372 or abs(c.x)>.318 or (c.z>1.556 and abs(c.x)<.10) or (c.y<0 and abs(c.x)/(v0+.012)<(c.z-z0+.02)/(1.545-z0+.02)))
+    drop(o,lambda c:c.z<1.285+.62*abs(c.x) and c.z<1.42 or abs(c.x)>.318 or (c.z>1.556 and abs(c.x)<.10) or (c.y<0 and abs(c.x)/(v0+.012)<(c.z-z0+.02)/(1.545-z0+.02)))
     for P0,N0 in edges(o):
-        P0,N0=even(P0,N0,.016); low=(P0[:,2]<1.40)&(np.abs(P0[:,0])<.29); shut=P0[:,2].max()<1.53 and np.abs(P0[:,0]).min()>.2
+        P0,N0=even(P0,N0,.016); low=(P0[:,2]<1.44)&(np.abs(P0[:,0])<.20)&((np.abs(P0[:,0])>.03)|(P0[:,1]>0)|(P0[:,2]<1.31)); shut=P0[:,2].max()<1.53 and np.abs(P0[:,0]).min()>.2
         if not shut:
             if not (~low).any(): continue
             k=int(np.nonzero(~low)[0][0]); P0,N0,low=[np.roll(q,-k,0) for q in (P0,N0,low)]; run=[];runs=[]
@@ -205,8 +221,8 @@ def robe(shape):
             continue
         t=trim(P0,N0,.0065,.0045,True); groups(t,bodyw(pts(t))); parts.append(t)
     thick(o,.004); paint(o,lambda P:mixc(CAPE,CAPE*.82,ss(1.52,1.38,P[:,2]))); groups(o,bodyw(pts(o))); parts.append(o)
-    ph=np.linspace(0,2*np.pi,41)[:-1]; bl=ringpts(1.062,a0+.006,bn0+.006,bp0+.006,ph); t=tube('belt',bl,.022,.008,mat('Painted'),LEA,8,up=out(bl),closed=True); parts.append(t); groups(t,bodyw(pts(t)))
-    y=-bn0-.018; bk=[(x*.026,y,1.062+q*.026) for x,q in ((0,1.25),(1.15,0),(0,-1.25),(-1.15,0))]; t=trim(bk,[[0,-1,0]]*4,.006,.007,True); groups(t,bodyw(pts(t))); parts.append(t)
+    ph=np.linspace(0,2*np.pi,41)[:-1]; bl=ringpts(1.100,a0+.006,bn0+.006,bp0+.006,ph); t=tube('belt',bl,.022,.008,mat('Painted'),LEA,8,up=out(bl),closed=True); parts.append(t); groups(t,bodyw(pts(t)))
+    y=-bn0-.018; bk=[(x*.026,y,1.100+q*.026) for x,q in ((0,1.25),(1.15,0),(0,-1.25),(-1.15,0))]; t=trim(bk,[[0,-1,0]]*4,.006,.007,True); groups(t,bodyw(pts(t))); parts.append(t)
     gem=tube('gem',[(0,y0-.012,z0-.022),(0,y0-.018,z0-.004),(0,y0-.012,z0+.014)] if (y0:=-Bn(z0)-.022) else 0,[.006,.017,.006],[.004,.010,.004],mat('Painted'),hexc('#46d3e6'),8,up=[[0,-1,0]]*3); groups(gem,bodyw(pts(gem))); parts.append(gem); t=trim([(.022*math.sin(a),y0-.010,z0-.004+.026*math.cos(a)) for a in np.linspace(0,2*np.pi,13)[:-1]],[[0,-1,0]]*12,.006,.006,True); groups(t,bodyw(pts(t))); parts.append(t)
     # a collar that stands
     ph=np.linspace(.62,2*np.pi-.62,25); rows=[]
@@ -220,7 +236,7 @@ def robe(shape):
         t=trim(path,[[0,-1,.2]]*12,.008,.005); groups(t,bodyw(pts(t))); parts.append(t)
     return join('Wear_Robe',parts)
 def trousers(shape):
-    o=off(shape,.0065,(0,-.18,.20),(.26,.18,1.14),.0062,2600,'Wear_Trousers',hands=False,feet=False); cut(o,(0,0,1.07),(0,0,1)); cut(o,(0,0,.27),(0,0,1)); drop(o,lambda c:c.z>1.07 or c.z<.27); paint(o,lambda P:mixc(INK*1.3,hexc('#4a4878'),ss(.3,1.0,P[:,2]))); groups(o,bodyw(pts(o))); return o
+    o=off(shape,.0065,(0,-.18,.20),(.26,.18,1.18),.0062,2600,'Wear_Trousers',hands=False,feet=False); cut(o,(0,0,1.10),(0,0,1)); cut(o,(0,0,.27),(0,0,1)); drop(o,lambda c:c.z>1.10 or c.z<.27); paint(o,lambda P:mixc(INK*1.3,hexc('#4a4878'),ss(.3,1.0,P[:,2]))); groups(o,bodyw(pts(o))); return o
 def boots(shape):
     o=off(shape,.0135,(0,-.19,-.02),(.26,.18,.60),.0058,2600,'b',hands=False); cut(o,(0,0,.405),(0,0,1)); drop(o,lambda c:c.z>.405); P=pts(o); P[:,2]=np.where(P[:,2]<.012,.004+P[:,2]*.2,P[:,2]); put(o,P); paint(o,lambda P:mixc(LEA2,LEA,ss(.0,.10,P[:,2])*.6+ss(.1,.4,P[:,2])*.4)); groups(o,bodyw(pts(o))); parts=[o]; lr=curve(*zip(*SH[shape]['leg']))
     ph=np.linspace(0,2*np.pi,25)[:-1]
@@ -243,10 +259,17 @@ def hat():
         s=np.cross(tg[i],[0,1,0.001]); s=np.array([1,0,0]) if i<3 else np.cross([0,1,0],tg[i])/np.linalg.norm(np.cross([0,1,0],tg[i])); f=np.cross(tg[i],s); rr=r*(1+(.05*np.sin(3*ph+i) if 2<i<9 else 0)); rows.append(T(base+cs[i]+np.outer(np.sin(ph)*rr,s)-np.outer(np.cos(ph)*rr*1.06,f)))
     o=sheet('cone',np.array(rows),m,lambda P,t:mixc(CLO1*1.05,CLO2,ss(.3,1,t)),0,True); b=bmesh.new(); b.from_mesh(o.data); bmesh.ops.recalc_face_normals(b,faces=b.faces); b.to_mesh(o.data); b.free(); parts.append(o)
     r=(rows[1]*.75+rows[2]*.25); c=r.mean(0); u=r-c; u/=np.linalg.norm(u,axis=1)[:,None]; parts.append(tube('band',r,.017,.007,mat('Gold',.35,.6),GOLD,6,up=u,closed=True)); o=join('Wear_Hat',parts); o['bone']='head'; return o
+ZM=([0,.133,.552,.921,1.059,1.292,1.40,1.56,1.655],[0,.135,.612,1.030,1.150,1.327,1.414,1.570,1.634]); HEAD=-.021
+def warp(P,rigid=False):
+    P=np.array(P,float); 
+    if rigid: P[:,2]+=HEAD; return P
+    z=P[:,2]; P[:,2]=np.where(z>1.655,z+HEAD,np.interp(z,*ZM)); ax=np.abs(P[:,0]); hi=ss(1.05,1.30,z); P[:,0]=np.sign(P[:,0])*(ax-.018*np.minimum(ax/.17,1)*hi); return P
 def build(shape):
     p=PAL[shape]; body(shape); H=[head(shape),hairA(p),hairB(p),hairC(p),hat()]; robe(shape); trousers(shape); boots(shape)
     for o in H:
         P=pts(o); k=ss(1.60,1.66,P[:,2]) if o.name.startswith('Head') else np.ones(len(P)); s=np.array([1.09,1.07,1.07]); f=ss(-.02,-.08,P[:,1])*o.name.startswith('Head'); P2=P.copy(); P2[:,2]+=np.maximum(1.765-P[:,2],0)*.11*np.maximum(f,o.name.startswith('Head')*.6); q=(P2-[0,.012,1.94])*s+[0,.004,1.930]; put(o,P*(1-k[:,None])+q*k[:,None])
+    for o in bpy.context.scene.collection.objects:
+        if o.type=='MESH' and o.name.split('.')[0] in ('Body','Head','Hair_A','Hair_B','Hair_C','Wear_Robe','Wear_Hat','Wear_Trousers','Wear_Boots') and not o.get('done'): o['done']=1; put(o,warp(pts(o),o.name.startswith(('Hair','Wear_Hat'))))
 
 LOOKS={'violet':('#5a35a8','#3558b8','#f3e9f7','#d9a24a'),'ember':('#a3242e','#d8571f','#3a2230','#f2b84a'),'frost':('#e8f2fb','#6fb6e6','#2f5f9e','#9fd8f2'),'grove':('#2f6b45','#7fae3c','#f0e4bd','#c98a3c'),'night':('#23233f','#4b3f86','#8d1f3c','#b04060')}
 SKINS={'rose':('#f6cdb0','#ee9d86'),'tan':('#dca27a','#c4785a'),'deep':('#8a5638','#6e3b28'),'pale':('#fbe3d6','#f2ab9e')}

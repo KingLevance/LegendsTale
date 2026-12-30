@@ -94,7 +94,7 @@ def norm(W):
     s=sum(W.values()); return {k:v/np.maximum(s,1e-6) for k,v in W.items()}
 def bodyw(P):
     x,y,z=P.T; ax=np.abs(x); W={}
-    arm=ss(.115,.205,ax)*ss(1.32,1.42,z); leg=ss(1.0,.87,z)*(1-arm); tor=1-arm-leg
+    arm=ss(.085,.225,ax)*ss(1.30,1.43,z); leg=ss(1.0,.87,z)*(1-arm); tor=1-arm-leg
     a=ss(1.0,1.12,z); b=ss(1.23,1.35,z); c=ss(1.595,1.675,z); W['hips']=tor*(1-a); W['spine']=tor*a*(1-b); W['chest']=tor*b*(1-c); W['head']=tor*c
     e=ss(.39,.48,ax); w=ss(.645,.705,ax); h=ss(.712,.75,ax); k=ss(.61,.49,z); f=ss(.175,.10,z); t=ss(-.005,-.045,y)*f
     for s,m in (('.l',x>=0),('.r',x<0)):
