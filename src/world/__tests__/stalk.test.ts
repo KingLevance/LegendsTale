@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 import { HEIR, LANTERN } from '../../engine/heir';
 import { battleStats, newGame, reduce } from '../../engine/game';
 import { LANTERN_ID, rivalFor, type Said } from '../../engine/story';
-import type { Hero } from '../../engine/types';
+import type { ContractResult, Hero } from '../../engine/types';
 import { RIME_ALONE } from '../../engine/rime';
 import { makeInput, type Input } from '../input';
 import { moodOf } from '../runtime';
@@ -136,5 +136,32 @@ describe('Speaker Rime, by the stone', () => {
     const s = reduce({ ...newGame(3, 'Aria', 'fire'), hero: ready }, { type: 'trailed' });
     expect(s.hero.story!.trailed).toBe(true);
     expect(rivalFor(s.hero, LANTERN_ID, 1)).toMatchObject({ trailed: true });
+  });
+
+  it.each([[undefined, 'again'], ['open', 'out']] as const)('can be fought again, at any level, with only a word said about it (ending: %s)', (ending, hi) => {
+    const won = { ...ready, story: { ...back.story!, rime: true, ...(ending && { ending }) } } as Hero;
+    const said: string[] = [];
+    const levels = new Set<number>();
+    let result: ContractResult | undefined;
+    const r = play(LANTERN_ID, won, 6, rivalFor(won, LANTERN_ID, 6), (sim, _, ev) => {
+      go(sim);
+      const { stalk, rival } = sim.battle!;
+      if (rival!.line && !said.includes(rival!.line)) said.push(rival!.line);
+      if (stalk!.stage === 'fight') {
+        levels.add(stalk!.who.level!);
+        if (stalk!.t > 1) stalk!.who.hp = 1;
+      }
+      for (const e of ev) if (e.type === 'finished') result = e.result;
+    }, 120, false, 50);
+    expect(r.result).toBe('victory');
+    expect([...levels]).toEqual([50]);
+    expect(said).toEqual([...words(LANTERN[hi]), ...RIME_ALONE.end, ...words(LANTERN.bye)]);
+    const state = { ...newGame(3, 'Aria', 'fire'), hero: { ...won, completed: { [LANTERN_ID]: 1 } } };
+    const after = reduce(state, { type: 'contractFinished', result: result! });
+    expect(after.lastPayout).toMatchObject({ victory: true, level: 50 });
+    expect(after.lastPayout!.grade).toBeDefined();
+    expect(after.lastPayout!.followed).toBeUndefined();
+    expect(after.hero.harder).toMatchObject({ [LANTERN_ID]: 50 });
+    expect(after.hero.story).toEqual(won.story);
   });
 });

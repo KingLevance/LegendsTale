@@ -187,6 +187,8 @@ export interface RivalCall {
   recalled?: boolean;
   /** You know where she goes, and she's there (see stalk.ts). */
   trailed?: boolean;
+  /** (Her again, and it's all over: she's let out for it.) */
+  over?: boolean;
   /** What the war you picked came to, for when you're asked. */
   toll?: string;
 }
@@ -209,6 +211,8 @@ export function rivalFor(hero: Hero, contract: string, seed: number, other = fal
     if (!s.choice || !s.summoned || (!s.ending && KING[s.choice] !== contract)) return null;
     return { contract, side: 'foe', again: !!s.ending, grown: 3, seed, path: contract === KING.uphold ? 'uphold' : 'overthrow', toll: jobOf('uphold', s.pick)?.toll, recalled: s.recalled };
   }
+  // (She'll have another go, any time. There's nobody to follow, then.)
+  if (contract === LANTERN_ID && rematch(hero)) return { contract, side: 'ally', again: true, grown: 3, seed, path: 'uphold', trailed: true, over: !!s.ending };
   if (contract === LANTERN_ID) return following(hero) ? { contract, side: 'ally', again: false, grown: 3, seed, path: 'uphold', trailed: s.trailed } : null;
   if (s.choice && s.pick === contract && !s.helped) return { contract, side: s.choice === 'overthrow' ? 'ally' : 'foe', again: false, grown: 3, seed, job: s.choice };
   const m = RISING[contract];
@@ -404,8 +408,10 @@ export const towerOpen = (hero: Hero) => {
 };
 /** ...and it's a plan, with nobody's name on it (see heir.ts). */
 export const heirWaiting = (hero: Hero) => (storyOf(hero).choice === 'uphold' ? !!storyOf(hero).settled : !!storyOf(hero).founder && !!storyOf(hero).saved) && !storyOf(hero).traced && !storyOf(hero).rime && !storyOf(hero).pick;
-/** She's on her way up into the hills, and you could go after her (see world/stalk.ts). */
 export const LANTERN_ID = 'lantern';
+/** You've beaten Speaker Rime at Eskerfell, and can go back and do it again. */
+export const rematch = (hero: Hero) => storyOf(hero).choice === 'uphold' && !!storyOf(hero).rime;
+/** She's on her way up into the hills, and you could go after her (see world/stalk.ts). */
 export const following = (hero: Hero) => storyOf(hero).choice === 'uphold' && !!storyOf(hero).traced && !storyOf(hero).rime && !storyOf(hero).pick;
 /** ...or she's in a cell already, and it's down there you ask her (see cells.ts). */
 export const cellsWaiting = (hero: Hero) => storyOf(hero).choice === 'overthrow' && !!storyOf(hero).traced && !storyOf(hero).rime && !storyOf(hero).pick;

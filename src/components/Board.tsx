@@ -97,6 +97,7 @@ const wordsFor = (hero: Hero, c: ContractDef) => {
   const s = storyOf(hero);
   const picked = !s.helped && jobOf(s.choice, s.pick);
   if (picked && c.id === picked.id) return picked.means;
+  if (c.id === LANTERN_ID && s.rime) return 'Speaker Rime goes up to Eskerfell once a month, to clean the stone. She says you’re welcome to come and fight her again.';
   if (c.id !== SUNDERING || !s.revealed) return c.description;
   return s.settled ? CHOICE[s.choice!].settled.text : s.caused ? CHOICE[s.choice!].posted : 'This went up this morning, for a war nobody’s started yet. You’ve seen the other copy.';
 };
@@ -171,7 +172,7 @@ export function ContractsPage({ hero, onAccept }: { hero: Hero; onAccept: Accept
 
 /** Everything that's been done once: the story's own fights, the hunts, and the exam. */
 export function AgainPage({ hero, onAccept, onExam }: { hero: Hero; onAccept: Accept; onExam: () => void }) {
-  const row = (c: ContractDef): Item => ({ id: c.id, icon: iconOf(c), name: c.name, sub: c.id === LANTERN_ID || c.id === RECORDS ? 'From the story' : `Level ${c.level}` });
+  const row = (c: ContractDef): Item => ({ id: c.id, icon: iconOf(c), name: c.name, sub: c.id === RECORDS ? 'From the story' : `Level ${c.level}` });
   const items = [
     ...againContracts(hero).map((c, i) => ({ ...row(c), head: i ? undefined : 'FROM THE STORY' })),
     ...oldHunts(hero).map((c, i) => ({ ...row(c), head: i ? undefined : 'HUNTS' })),

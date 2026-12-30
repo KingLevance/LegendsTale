@@ -181,7 +181,7 @@ export function stepStalk(s: Stalk, r: Rival, sim: Sim, dt: number, kit: StalkKi
       return null;
     }
     r.hintLeft = 0;
-    say(r, s.known ? LANTERN.back : HEIR.uphold.face);
+    say(r, r.call.over ? LANTERN.out : r.call.again ? LANTERN.again : s.known ? LANTERN.back : HEIR.uphold.face);
     kit.found();
     to('talk');
     return { x: u.x, z: u.z };
@@ -195,7 +195,7 @@ export function stepStalk(s: Stalk, r: Rival, sim: Sim, dt: number, kit: StalkKi
     if (u.hp > 1 && u.state !== 'dead') return null;
     kit.giveUp(u);
     r.outcome = 'met';
-    say(r, [...RIME_ALONE.end.map((line): ['rime', string] => ['rime', line]), ...LANTERN.after]);
+    say(r, [...RIME_ALONE.end.map((line): ['rime', string] => ['rime', line]), ...(r.call.again ? LANTERN.bye : LANTERN.after)]);
     to('after');
     return { x: u.x, z: u.z };
   } else if (s.stage === 'after') {

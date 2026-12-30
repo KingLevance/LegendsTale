@@ -7670,6 +7670,7 @@ function stepBattle(sim: Sim, b: Battle, stats: BattleStats, own: BattleStats, l
       const look = stepStalk(b.stalk, b.rival!, sim, dt, stalkKit(sim, b, events));
       if (look) events.push({ type: 'watch', ...look });
     }
+    if (b.stalk.stage !== 'fight') b.report.time -= counted;
     if (b.stalk.stage === 'done') b.result = 'victory';
     else if (p.lives <= 0 && p.hp <= 0 && p.travel?.kind !== 'up') b.result = 'defeat';
   } else if (b.king) {
@@ -7761,7 +7762,7 @@ function stepBattle(sim: Sim, b: Battle, stats: BattleStats, own: BattleStats, l
     }
   }
   if (!b.result) return events;
-  const calm = (b.stalk && b.result === 'victory') || night?.kind === 'records';
+  const calm = (b.stalk && !b.rival?.call.again && b.result === 'victory') || night?.kind === 'records';
   if (!calm) feed(b, b.result === 'victory' ? 'Victory!' : 'Defeat.');
   return [...events, { type: 'finished', result: { contract: b.contract.id, victory: b.result === 'victory', kills: b.kills, loot: b.loot, ...(b.harder && { level: b.harder }), ...(!calm && { report: { ...b.report } }), ...(b.climb && { climb: { from: b.climb.from, to: wonSteps(b.climb) } }), rival: b.rival?.outcome, papers: b.siege?.read, ...(b.feather && b.feather.read >= 0 && { feather: true }), ending: b.king?.ending ?? undefined, scroll: b.scroll && (b.scroll.is === 'read' || (b.scroll.is === 'lying' && b.result === 'victory')) ? b.scroll.id : undefined } }];
 }

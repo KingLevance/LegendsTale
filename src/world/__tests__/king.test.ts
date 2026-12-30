@@ -117,8 +117,10 @@ describe('act five', () => {
     expect(rookInTown(after.hero)).toBe(free(ending));
     if (free(ending)) expect(plazaTalk(after.hero).length).toBeGreaterThan(0);
     expect(won(after, 'border').lastPayout!.tithe ?? 0).toBe(free(ending) ? 0 : won(sent('uphold'), 'border').lastPayout!.tithe);
-    // Either fight can be had again; and neither changes anything.
-    for (const id of Object.values(KING)) {
+    // The fight can be had again, and changes nothing. (The square's only up for whoever went that way, before that road was
+    // put away.)
+    expect(contractLock(after.hero, CONTRACT_BY_ID[KING.overthrow]) === null).toBe(path === 'overthrow');
+    for (const id of new Set([KING[path], KING.uphold])) {
       expect(contractLock(after.hero, CONTRACT_BY_ID[id])).toBeNull();
       const again = won(after, id, { rival: 'beaten' });
       expect(again.hero.story).toEqual(after.hero.story);
@@ -153,7 +155,9 @@ describe('the other one', () => {
       after = end(true);
       expect(after.lastPayout).toMatchObject({ followed: true });
       expect(after.lastPayout!.grade).toBeUndefined();
-      expect(contractLock(after.hero, CONTRACT_BY_ID[LANTERN_ID])).not.toBeNull();
+      // (And she can be fought again whenever you like.)
+      expect(contractLock(after.hero, CONTRACT_BY_ID[LANTERN_ID])).toBeNull();
+      expect(rivalFor(after.hero, LANTERN_ID, 1)).toMatchObject({ again: true, trailed: true, over: false });
     }
     if (path === 'overthrow') {
       // (She's in a cell already, so you go down there and ask her; and there's no choosing till you have.)

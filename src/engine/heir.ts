@@ -101,7 +101,7 @@ export const HEIR: Record<Path, Heir> = {
 };
 
 /** Following her: what you say to yourself, and what she says at each place she stops (she thinks she's by herself). */
-export const LANTERN: { hello: Said[]; back: Said[]; after: Said[]; stops: { said: Said[]; then?: Said[] }[]; caught: Said[][]; lost: Said[] } = {
+export const LANTERN: { hello: Said[]; back: Said[]; again: Said[]; out: Said[]; bye: Said[]; after: Said[]; stops: { said: Said[]; then?: Said[] }[]; caught: Said[][]; lost: Said[] } = {
   hello: [['you', 'There’s her lantern. I’ll stay well back and see where she goes.']],
   stops: [
     { said: [['rime', 'Good evening, Marta. I named all three of your children, do you remember? The little one sneezed on me.']] },
@@ -110,6 +110,10 @@ export const LANTERN: { hello: Said[]; back: Said[]; after: Said[]; stops: { sai
   ],
   // (If you've been here before, and it went badly; and once she's beaten.)
   back: [['rime', 'You’re back, dear. I haven’t finished the stone yet.'], ['you', 'Tell me which four villages.'], ['rime', 'No, dear. But you’re welcome to try again.']],
+  // (And any time after that; and once it's all over, and she's in a cell.)
+  again: [['rime', 'Hello, dear. Have you come to fight me again? All right. Mind the stone.']],
+  out: [['rime', 'Hello, dear. They let me out once a month, to clean the stone. Shall we?']],
+  bye: [['rime', 'I’ll be here next month, if you’d like another try.']],
   after: [
     ['you', 'You lost. Now tell me which four villages!'],
     ['rime', 'It wouldn’t do any good. The orders went out this morning, in sealed envelopes. They’ll be opened on Friday, whether I’m there or not.'],

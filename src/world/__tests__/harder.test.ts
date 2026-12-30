@@ -42,8 +42,8 @@ describe('a harder version of a job', () => {
   });
 
   it('isn’t offered for the Stair, or where there’s nobody to fight', () => {
-    const hero = { completed: { stair: 3, lantern: 1, records: 1 } };
-    for (const id of ['stair', 'lantern', 'records']) expect(rungsOf(hero, id)).toEqual([]);
+    const hero = { completed: { stair: 3, records: 1 } };
+    for (const id of ['stair', 'records']) expect(rungsOf(hero, id)).toEqual([]);
   });
 
   it('has everybody in it of that level, however strong you are, and nobody any stronger for your being', () => {
