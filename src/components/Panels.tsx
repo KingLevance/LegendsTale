@@ -21,7 +21,7 @@ import { busyWith, nextStep, petMeeting, stepsDone, underWay, type Who, wordWith
 import { PellPanel } from './Feather';
 import { ELEMENTS, MAGIC } from '../engine/schools';
 import { cellTalk, type Inmate } from '../engine/cells';
-import { type Adviser, AFTER_HER, ASK, CELL, HEIR, PLAN, SUSPECTS, type Told } from '../engine/heir';
+import { type Adviser, AFTER_HER, ASK, CELL, HEIR, PLAN, SUSPECTS, type Told as Line } from '../engine/heir';
 import { PERMISSION, selwynSays, TOWER, type TowerLine, WAR } from '../engine/tower';
 import { deskNote, HOSTED, hostSays } from '../engine/lodge';
 import { FOUND, HAND, MATCHED, pagesFor, STONES } from '../engine/records';
@@ -868,7 +868,7 @@ const CALLS = new Map<Inmate, number>();
 /** Down in the cells: having it out with Speaker Rime, the once; and after that, a word with whoever's in them. */
 export function CellsPanel({ hero, who, onView, onDone }: { hero: Hero; who: Inmate; onView: (c: { n: number; who: string; view: TowerLine['view'] } | null) => void; onDone: (asked: boolean) => void }) {
   const [asked] = useState(() => cellsWaiting(hero));
-  const [lines] = useState<Told[]>(() => (asked ? CELL : cellTalk(hero, who, CALLS.get(who) ?? 0)));
+  const [lines] = useState<Line[]>(() => (asked ? CELL : cellTalk(hero, who, CALLS.get(who) ?? 0)));
   const [i, setI] = useState(0);
   const view = useEffectEvent(onView);
   useEffect(() => {
