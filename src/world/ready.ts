@@ -14,6 +14,9 @@ const FIRST: Needs = { kingtower: 1, kingtop: 1, stairsky: 1, echostone: 4 };
 const BY_SPELL: Partial<Record<SpellId, Needs>> = {
   scalesoftruth: { judge: 1, skyhole: 1, rift: 1 },
   locustswarm: { locusts: 1 },
+  parasite: { parasite: 1 },
+  downpour: { cloud: 1 },
+  drought: { newstar: 1 },
   nestofnight: { ink: 9, nightsnake: 8 },
   shadowtravel: { ink: 2 },
   slipstream: { echo: 4 },

@@ -1,5 +1,5 @@
 /* Every sound in the game. Combat, portal and interface sounds are from the SFX Kit by Wyzowl (CC0); the elemental
-   casts, the block, the bow and the locusts are our own; the blasts and the great moves are recordings (CC0, from
+   casts, the block, the bow, the locusts, the parasite and the rain are our own; the blasts and the great moves are recordings (CC0, from
    OpenGameArt) over tones of our own; the music is CC0 pieces from OpenGameArt. See assets/audio/CREDITS.md. */
 
 export const SFX_FILES = {
@@ -51,6 +51,8 @@ export const SFX_FILES = {
   cast_dark: [require('../../assets/audio/sfx/cast_dark.wav')],
   cast_light: [require('../../assets/audio/sfx/cast_light.wav')],
   swarm: [require('../../assets/audio/sfx/swarm.wav')],
+  burrow: [require('../../assets/audio/sfx/burrow.wav')],
+  rain: [require('../../assets/audio/sfx/rain.wav')],
   cast_wind: [require('../../assets/audio/sfx/cast_wind.wav')],
   blast_fire: [require('../../assets/audio/voices/blast_fire.m4a')],
   blast_frost: [require('../../assets/audio/voices/blast_frost.m4a')],

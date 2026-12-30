@@ -367,6 +367,8 @@ export function BattleHud({ hud, hero, contract, guided, onGuide, onRetreat, onH
             {hud.scales ? <Weighed scales={hud.scales} /> : null}
             {hud.resonance > 0 ? <Note color="#ffe27a">✦ {RESONANCE_NAME[hud.resonance]} · attack +{Math.round(RESONANCE_POWER[hud.resonance] * 100)}%</Note> : null}
             {hud.slices > 0 ? <Note color="#ff9aa2" icon="sword">Souls to hurl · {hud.slices} {hud.slices === 1 ? 'slice' : 'slices'}</Note> : null}
+            {hud.weather ? <Note color={ELEMENT_COLOR[SPELLS[hud.weather.id].element]} icon={hud.weather.id}>{SPELLS[hud.weather.id].name} · {hud.weather.left}</Note> : null}
+            {hud.feast ? <Note color="#eda6ff" icon="parasite">{hud.feast.atk || hud.feast.def ? `+${hud.feast.atk} ATK · +${hud.feast.def} DEF` : 'Parasite'}{hud.feast.on ? ` · in ${hud.feast.on} of them` : ''}</Note> : null}
             {hud.stored > 0 ? <Note color="#fff0b8">In the mirror · {hud.stored} damage</Note> : null}
             {hud.perf ? <Note>{hud.perf}</Note> : null}
             {hud.used ? <Text style={styles.used} numberOfLines={1}>Last used: {hud.used}</Text> : null}

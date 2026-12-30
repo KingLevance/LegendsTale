@@ -503,9 +503,8 @@ void main() {
   };
 }
 
-/** Rain, all round the lens. */
-function downpour(): Look {
-  const N = 420;
+/** Rain, all round the lens. (`N` drops of it, each so `wide` and so `bright`.) */
+export function downpour(N = 420, wide = 0.016, bright = 1.3): Look {
   const own = { uT: { value: 0 }, uA: { value: 1 }, uFloor: { value: 0 } };
   const mat = new THREE.ShaderMaterial({
     ...LAID,
@@ -523,7 +522,7 @@ void main() {
   p = mod(p - cameraPosition, box) - box * 0.5 + cameraPosition;
   vec3 V = normalize(cameraPosition - p);
   vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), V));
-  p += side * position.x * 0.016 + vec3(0.03, 1.0, 0.0) * position.y * (0.7 + 0.6 * aAt.w);
+  p += side * position.x * ${wide.toFixed(4)} + vec3(0.03, 1.0, 0.0) * position.y * (0.7 + 0.6 * aAt.w);
   vFar = length(cameraPosition - p);
   vQ = position.xy;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
@@ -534,7 +533,7 @@ uniform float uA;
 varying vec2 vQ;
 varying float vFar;
 void main() {
-  float a = uA * (1.0 - abs(vQ.x)) * smoothstep(0.0, 0.3, vQ.y) * (1.0 - vQ.y) * 1.3 * smoothstep(1.0, 4.0, vFar) * (1.0 - smoothstep(11.0, 17.0, vFar));
+  float a = uA * (1.0 - abs(vQ.x)) * smoothstep(0.0, 0.3, vQ.y) * (1.0 - vQ.y) * ${bright.toFixed(3)} * smoothstep(1.0, 4.0, vFar) * (1.0 - smoothstep(11.0, 17.0, vFar));
   gl_FragColor = vec4(vec3(0.7, 0.9, 1.0) * a, a * 0.4);
 }`,
   });

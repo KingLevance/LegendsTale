@@ -66,6 +66,8 @@ export interface Snow {
   heap: number;
   /** Which way the wind takes it, and how hard. */
   wind: [number, number];
+  /** Whether it's a storm of it: bigger flakes, drawn out along the wind. */
+  wild?: boolean;
   /** What's been trodden or dragged through it: from, to, how wide; the oldest gone over first. */
   tracks: [number, number, number, number, number][];
   next: number;

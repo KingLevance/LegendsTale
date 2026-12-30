@@ -15,6 +15,7 @@ import { lookFor15 } from './props15';
 import { lookFor16 } from './props16';
 import { judge } from './props17';
 import { lookFor14 } from './props14';
+import { lookForParasite } from './parasiteview';
 import { lookFor18 } from './props18';
 import { lookFor26 } from './props26';
 import { lookFor27 } from './props27';
@@ -110,6 +111,7 @@ export function lookFor(kind: PropKind, lent: Lent): Look | null {
   if (kind === 'oak' || kind === 'root') return lookFor13(kind);
   if (kind === 'grudge') return lookFor16(kind);
   if (kind === 'locusts') return lookFor18(kind);
+  if (kind === 'parasite') return lookForParasite(kind);
   if (kind === 'blackbolt' || kind === 'pall' || kind === 'hush') return lookFor26(kind);
   if (kind === 'ink' || kind === 'nightsnake') return lookFor28(kind);
   if (kind === 'greateye' || kind === 'manyeyes') return lookFor32(kind);

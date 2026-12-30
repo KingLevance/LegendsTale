@@ -91,16 +91,19 @@ function bladechoir() {
   ];
   pose(flow(t, mine));
 
-  // ---- The sky, and the hole in it: right over them, and it stays there while they go up to it (told from where they are
-  // instead, it went up as they did, like something they'd brought). A little behind where they stop, so it's at their back
-  // from in front, and over their head from behind. Then further off, once there's all of that to light; and last of all
-  // behind the sword.
+  // ---- The sky, and the hole in it. It's a place in the cloud, and as far off as that is: so it's told as a direction, the
+  // same from wherever it's looked at, and goes by with the cloud as the picture turns. (Told as a place over their heads, it
+  // slid about in front of the cloud with the camera.) First at their back, high up, for when they're seen from in front; it
+  // shuts, and goes over to the other side, while there's nobody looking; and opens there, gold, over all of them. Last of
+  // all it's behind the sword.
   const over = sm(seg(S.first, S.gilt));
-  const hx = t < S.near ? PX(from - 3) : t < S.rise ? PX(46) : t < S.blow ? PX(52, 18) : PX(30, 14);
-  const hz = t < S.near ? PZ(from - 3) : t < S.rise ? PZ(46) : t < S.blow ? PZ(52, 18) : PZ(30, 14);
-  const hy = t < S.near ? g0 + HIGH + 4.6 : t < S.rise ? g0 + HIGH + 46 : t < S.blow ? g0 + 120 : g0 + 34;
-  const sky = propTo(0, 'choirsky', p.x, g0 + HIGH - 13, p.z, hx, hy, hz, 1, sm(seg(0.05, 1.1)) * (1 - sm(seg(S.end - 0.55, S.end - 0.03))));
-  sky.h = easeOut(seg(0.9, S.hole + 0.7)) * (t < S.rise ? lerp(0.24, 0.2, over) : 0.16);
+  const crosses = Math.PI * sm(seg(S.first + 0.28, S.first + 0.78));
+  const steep = lerp(0.74, 0.62, crosses / Math.PI);
+  // (On ahead, across, and up: over the top of everything, going from the one to the other.)
+  const [ha, hs, hu] = t < S.rise ? [-Math.cos(steep) * Math.cos(crosses), 0, Math.sin(steep) + Math.sin(crosses)] : t < S.blow ? [79, -13, 78] : [46, 16, 32];
+  const sky = propTo(0, 'choirsky', p.x, g0 + HIGH - 13, p.z, p.x + PX(ha, hs) - PX(0), g0 + HIGH - 13 + hu, p.z + PZ(ha, hs) - PZ(0), 1, sm(seg(0.05, 1.1)) * (1 - sm(seg(S.end - 0.55, S.end - 0.03))));
+  const open = easeOut(seg(0.9, S.hole + 0.7)) * (1 - seg(S.first + 0.22, S.first + 0.45)) + easeOut(seg(S.first + 0.75, S.gilt + 0.2));
+  sky.h = open * (t < S.rise ? lerp(0.27, 0.22, over) : 0.16);
   sky.k = gilt;
   sky.m = t >= S.star && t < S.dive ? 1 : 0;
   [sky.nx, sky.nz, sky.ny] = [sx, cz, day];

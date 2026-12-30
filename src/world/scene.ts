@@ -87,7 +87,9 @@ import { ACTS } from './petway';
 import { deedOf, type DeedId, Doing, FIDGETS, glanceAt, LISTENS, over, regard, withRod } from './deeds';
 import { drawnUp, falling, type Fallen, type FallWay, LANDS, rising, RISES } from './falls';
 import { lunging } from './footwork';
+import { ParasiteView } from './parasiteview';
 import { TieView } from './tieview';
+import { WeatherView } from './weatherview';
 import { Rubble } from './rubble';
 import type { Cut, CutProp, CutVictim, PropKind } from './cutaway';
 import { CutStage, warmCutMaterials } from './cutscene';
@@ -96,6 +98,7 @@ import { Snowfall } from './snow';
 import { FloodView } from './flood';
 import { floodAt } from './floodwater';
 import { LatticeView } from './latticeview';
+import { upTo } from './clearshot';
 
 /** What the scene needs to know that the sim doesn't: colours. */
 /** Changing shape: when the light opens, and when it's over, in seconds. */
@@ -641,6 +644,10 @@ const CAST: Record<string, { clip: string; time: number; whole?: boolean; from?:
   latticeward: { clip: 'Spellcast_Shoot', time: 0.35 },
   scalesoftruth: { clip: 'Spellcast_Raise', time: 0.9 },
   locustswarm: { clip: 'Spellcast_Raise', time: 0.7 },
+  parasite: { clip: 'Throw', time: 0.6 },
+  downpour: { clip: 'Spellcast_Raise', time: 0.8 },
+  snowstorm: { clip: 'Spellcast_Raise', time: 0.8 },
+  drought: { clip: 'Spellcast_Raise', time: 0.8 },
   grudgestar: { clip: 'Spellcast_Raise', time: 0.6 },
   blooddraw: { clip: 'Spellcast_Raise', time: 0.9 },
   longwaydown: { clip: 'Walking_A', time: 0.6 },
@@ -941,6 +948,7 @@ export class WorldScene {
   /** How the form they're in dashes, if it isn't the usual way (see dashes.ts). */
   private dashes = new Dashes();
   private ties = new TieView();
+  private feast = new ParasiteView();
   private ownDashes = new Set<number>();
   private arena: Arena;
   private landAt = (x: number, z: number) => this.arena.heightAt(x, z);
@@ -1055,6 +1063,7 @@ export class WorldScene {
   private wardMat: THREE.ShaderMaterial;
   private lattice = new LatticeView();
   private snowfall = new Snowfall();
+  private weather = new WeatherView();
   private flood = new FloodView();
   private units = new Map<number, UnitView>();
   /** Figures nobody is using just now, by kind and side. */
@@ -1363,7 +1372,7 @@ export class WorldScene {
       for (const pt of sim.battle?.points ?? []) this.banners.push(this.buildBanner(pt.x, arena.heightAt(pt.x, pt.z), pt.z));
     }
 
-    this.scene.add(this.lattice.mesh, this.snowfall.mesh, this.dashes.group, this.ties.group);
+    this.scene.add(this.weather.group, this.lattice.mesh, this.snowfall.mesh, this.dashes.group, this.ties.group, this.feast.group);
     this.wardMat = wardMaterial('#ffe27a');
     this.ward = new THREE.Mesh(this.fx.sphere, this.wardMat);
     this.ward.scale.set(1.5, 1.6, 1.5);
@@ -3304,15 +3313,19 @@ export class WorldScene {
     if (this.den) glows.push(this.den.glow);
     glows.push(...cutGlows);
     this.snowfall.update(sim.snow, dt);
+    this.weather.update(sim.weather, dt, this.clock, cam.position, this.focus, sim.arena.heightAt, this.particles, !!sim.cut?.alone);
     if (sim.flood && !this.flood.mesh.parent) this.scene.add(this.flood.mesh);
     this.flood.update(sim, dt, this.clock, this.focus, this.particles, this.hooks.sound);
-    const night = this.stage.darkness();
+    let night = this.stage.darkness();
+    // (Under a cloud, it's that dark at least.)
+    const { light: sky } = this.weather;
+    if (sky.k > night.k) night = { k: sky.k, tint: sky.tint, drain: night.drain };
     // (Up the King's Stair the day goes, a step at a time: into violet, and then it's midnight, and stays that way.)
     const { climb } = sim.battle ?? {};
     if (climb) {
       const high = Math.min(1, (climb.at - 1 + (climb.stage === 'rise' ? Math.min(1, climb.t / RISE) : 0)) / 9);
-      this.light.dim(Math.max(night.k, 0.62 * high ** 0.8), night.k > 0.62 * high ? night.tint : this.dusk.set('#7a3f9e').lerp(MIDNIGHT, high), night.drain);
-    } else this.light.dim(night.k, night.tint, night.drain);
+      this.light.dim(Math.max(night.k, 0.62 * high ** 0.8), night.k > 0.62 * high ? night.tint : this.dusk.set('#7a3f9e').lerp(MIDNIGHT, high), night.drain, sky.hot);
+    } else this.light.dim(night.k, night.tint, night.drain, sky.hot);
     this.backdrop?.update(night.k, !!sim.cut?.alone && sim.cut.dark > 0.5);
     this.light.update(dt, cut ? this.tmp2.set(cut.ax, cut.ay, cut.az) : this.introWeight > 0.5 ? this.introEye : this.focus, cam.position, glows);
     // The haze closes the view in (thinning as the camera goes up); nothing past it is drawn at all.
@@ -3769,6 +3782,7 @@ export class WorldScene {
     }
     this.lattice.update(sim, this.camera.position, !!sim.cut);
     this.ties.update(sim.cut && sim.cut.id !== 'manyroots' ? undefined : sim.ties, this.clock);
+    this.feast.update(sim.cut ? undefined : sim.feast, p, this.camera.position, this.clock);
     // (A form with a dash of its own is seen doing it: what keeps it safe for that long isn't drawn over it.)
     const warded = (p.shield > 0 || (p.safe > 0.3 && !p.slip && !(dashes.own && (dashes.on || dashes.since < 0.1)))) && !sim.cut;
     this.ward.visible = warded;
@@ -4873,6 +4887,13 @@ export class WorldScene {
       return Math.max(2.4, Math.min(max, (-m + Math.sqrt(Math.max(0, m * m - q * (p.x * p.x + p.z * p.z - R * R)))) / q));
     }
     for (const o of sim.arena.obstacles) {
+      if (o.kind === 'fountain') {
+        // (Low to stand on, but there's a second bowl over it, and the camera went in under that. The bowl's all there is to
+        // keep out of, so it needn't stop as far short of it as of a house; told along the line it's really on, off to the side.)
+        const c = Math.hypot(dx, dz) || 1;
+        best = Math.min(best, Math.max(2, upTo(o.x - p.x, o.z - p.z, dx + (0.14 * dz) / c, dz - (0.14 * dx) / c, 2.6 * o.s)));
+        continue;
+      }
       if (o.h < 2.5 || o.broken || THIN.has(o.kind)) continue; // low cover (or what's been knocked down) doesn't block the view
       const ox = o.x - p.x;
       const oz = o.z - p.z;
@@ -5225,6 +5246,7 @@ export class WorldScene {
     this.deck?.dispose();
     this.bolts.dispose();
     this.snowfall.dispose();
+    this.weather.dispose();
     this.flood.dispose();
     this.guide.dispose();
     this.plates.dispose();

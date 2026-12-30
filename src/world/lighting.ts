@@ -160,20 +160,25 @@ export class Lighting {
   }
 
   /** The light going out of the world (0..1), the sky and the haze turning toward `tint`: only magic still shines. */
-  dim(k: number, tint: THREE.ColorRepresentation, drained = 0) {
+  /** (`hot`: the sun's come nearer than it ought to, 0..1: see weatherview.ts.) */
+  dim(k: number, tint: THREE.ColorRepresentation, drained = 0, hot = 0) {
     this.drained = drained;
-    if (k < 0.001 && this.dimmed < 0.001) return;
-    this.dimmed = k;
+    if (k < 0.001 && this.dimmed < 0.001 && hot < 0.001) return;
+    this.dimmed = Math.max(k, hot);
     const b = this.base;
     const [sun, fill, amb] = b.lights;
     // (Deep enough at 0.8 or so that the light of the move itself is most of what there is.)
-    sun[0].intensity = sun[1] * Math.max(0.03, 1 - 1.15 * k);
+    sun[0].intensity = sun[1] * Math.max(0.03, 1 - 1.15 * k) * (1 + 0.35 * hot);
     fill[0].intensity = fill[1] * Math.max(0.15, 1 - 1.05 * k);
     amb[0].intensity = amb[1] * Math.max(0.1, 1 - 1.1 * k);
     const u = (this.sky.material as THREE.ShaderMaterial).uniforms;
     (u.uHorizon.value as THREE.Color).copy(b.horizon).lerp(TINT.set(tint), k);
     (u.uTop.value as THREE.Color).copy(b.top).lerp(TINT, k);
-    (u.uSun.value as THREE.Color).copy(b.sun).multiplyScalar(1 - k);
+    if (hot > 0) {
+      (u.uHorizon.value as THREE.Color).lerp(TINT.set('#ffc27a'), 0.62 * hot * (1 - k));
+      (u.uTop.value as THREE.Color).lerp(TINT.set('#d99a55'), 0.5 * hot * (1 - k));
+    }
+    (u.uSun.value as THREE.Color).copy(b.sun).multiplyScalar((1 - k) * (1 + 0.7 * hot));
     this.hazeTo(b.fog, u.uHorizon.value as THREE.Color);
     b.bg.copy(u.uHorizon.value as THREE.Color);
     this.haze.color.copy(u.uSun.value as THREE.Color).multiplyScalar(HAZE_GLOW);

@@ -48,7 +48,11 @@ export type SpellId = 'firebolt' | 'fireball' | 'meteor' | 'flamewave' | 'frosts
   // (spells13.ts.)
   | 'quicksand'
   // Hundreds of swords, and then one (bladechoir.ts).
-  | 'bladechoir';
+  | 'bladechoir'
+  // Something that eats what they've got, and gives it to you (parasite.ts, spells14.ts).
+  | 'parasite'
+  // Weather (weather.ts, spells15.ts).
+  | 'downpour' | 'snowstorm' | 'drought';
 
 /** What the mage wears: how they look, and what it does for them (see outfits.ts). */
 export type OutfitId = 'wizard' | 'knight' | 'ranger' | 'wildheart' | 'lich' | 'dread' | 'duelist' | 'wayfarer' | 'paladin' | 'blackiron' | 'gravecrown' | 'warchief' | 'witch' | 'ninja' | 'cleric' | 'regalia' | 'toysoldier' | 'druid' | 'vampire' | 'thornling' | 'skywarden' | 'hellkin'
