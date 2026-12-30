@@ -199,6 +199,8 @@ const trued = (...to: (THREE.Object3D | undefined)[]) => to.map((o) => (o && o.p
     a foot at 0.32 was under its hip, or as good as. */
 const STOCKY = 0.35;
 const UNDER = 0.32;
+/** How far down he can be put (leg's lengths) and only be standing. */
+const UPRIGHT = 0.05;
 /** How far to the side a foot goes on a figure whose hips are `near` apart, where the stance has it at `x`: under him it's under
     him still, and set wide it's as much wider than that as it was, less what the leg's leaner by. */
 export function footing(x: number, near: number): number {
@@ -347,6 +349,7 @@ export class Poser {
     if (s.walk < 0.999 || s.sink || s.rh || s.lh) {
       const floor = this.flat === undefined ? undefined : this.flat * (this.hips.on?.size.y ?? 1);
       let short = 0;
+      let slack = 1;
       for (let i = 0; i < 2; i++) {
         const l = this.legs[i];
         const w = l.side < 0 ? s.rf : s.lf;
@@ -372,10 +375,14 @@ export class Poser {
         const off = b.subVectors(g, at(l.top, a));
         const down = -off.dot(U);
         const aside = off.lengthSq() - down * down;
-        short = Math.max(short, (down - Math.sqrt(Math.max(0, (0.993 * long) ** 2 - aside))) * (1 - s.hang));
+        const spare = Math.sqrt(Math.max(0, (0.993 * long) ** 2 - aside)) - down;
+        short = Math.max(short, -spare * (1 - s.hang));
+        slack = Math.min(slack, spare);
       }
-      // (Then he gets down to it: a foot a long way off isn't left hanging in the air over the place.)
-      if (short > 1e-4) shift(this.hips, a.copy(U).multiplyScalar(-short));
+      // (Then he gets down to it: a foot a long way off isn't left hanging in the air over the place. And stood up, he's stood up: his
+      // weight on a leg that's all but straight, and not on two that are nearly.)
+      const up = Math.max(0, slack - 0.004 * long) * (1 - s.walk) * (1 - s.hang) * Math.max(0, 1 - Math.abs(s.drop) / UPRIGHT);
+      if (short > 1e-4 || up > 1e-4) shift(this.hips, a.copy(U).multiplyScalar(up - short));
       for (let i = 0; i < 2; i++) {
         const l = this.legs[i];
         const sole = this.soles[i];

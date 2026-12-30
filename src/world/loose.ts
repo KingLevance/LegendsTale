@@ -269,8 +269,8 @@ export class Loose {
     const [w0, w1, w2] = [this.weight(0), this.weight(0.2), this.weight(0.42)];
     if (this.hips && st > 0.01) this.settleOn(w0 * st);
     const { spine, chest, head, body } = this;
-    if (spine) turnIn(body, spine, this.bend.x * 0.55, this.twist.x * 0.55 - 0.07 * w1 * st, this.sway.x * 0.5 - (0.06 * w0 + 0.03 * w1) * st);
-    if (chest) turnIn(body, chest, this.bend.x * 0.45 + 0.035 * breath * idle, this.twist.x * 0.45 - 0.045 * w2 * st, this.sway.x * 0.4 - 0.02 * w2 * st);
+    if (spine) turnIn(body, spine, this.bend.x * 0.55, this.twist.x * 0.55 - 0.07 * w1 * st, this.sway.x * 0.5 - (0.032 * w0 + 0.016 * w1) * st);
+    if (chest) turnIn(body, chest, this.bend.x * 0.45 + 0.035 * breath * idle, this.twist.x * 0.45 - 0.045 * w2 * st, this.sway.x * 0.4 - 0.01 * w2 * st);
     // (The head keeps level against the lean and the knock, as heads do; and goes round a turn ahead of the rest.)
     const leads = still ? 0 : clamp(this.turn * 0.055, -0.34, 0.34) * (1 - 0.6 * this.acting);
     if (head) turnIn(body, head, -this.bend.x * 0.4 - this.pitch * 0.6 - 0.015 * breath * idle - this.ahead.x * 0.12, 0.09 * Math.sin(this.t * 0.37 + this.seed * 3) * idle + leads + 0.1 * w2 * st, -this.roll * 0.5 + 0.075 * w2 * st);
@@ -317,9 +317,9 @@ export class Loose {
     }
     // (Not far: a twentieth of the leg or so. Any more, and both legs slant the one way with the rest leaning off the top.)
     inParent(body, hips);
-    hips.position.add(v1.set(Math.sin(0.036 * w) * long, 0, 0).applyQuaternion(q1.invert()));
+    hips.position.add(v1.set(Math.sin(0.026 * w) * long, 0, 0).applyQuaternion(q1.invert()));
     const rises = v5.set(0, 1, 0).applyQuaternion(q1);
-    turnIn(body, hips, 0, 0.06 * w, 0.04 * w);
+    turnIn(body, hips, 0, 0.05 * w, 0.022 * w);
     // How high he's stood is for the leg with his weight on it, which is all but straight; so long as the other still reaches.
     let stood = Infinity;
     for (const l of this.legs) {
