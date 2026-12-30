@@ -26,15 +26,17 @@ import { Breakdown, STAT, written } from './Stats';
 const num = (n: number) => n.toLocaleString('en-US');
 /** The big ones, three to a row, with gold for the last of them. */
 const BIG: [StatId, string][] = [['maxHp', 'heart'], ['maxMana', 'drop'], ['power', 'heavy'], ['defense', 'ward'], ['pace', 'lightningstep']];
+/** As short as they'll go, in the little there is over the number. */
+const SHORT: Partial<Record<StatId, string>> = { power: 'ATK', defense: 'DEF', pace: 'ATK speed' };
 /** ...and the smaller ones: fighting, casting, and getting about. (Resonance isn't one of the numbers, but it's told of among them.) */
 const REST: (StatId | 'resonance')[] = ['hit', 'resonance', 'surge', 'manaRegen', 'thrift', 'ease', 'speed', 'dashes', 'dashBack', 'guard', 'leech', 'thorns'];
 
-function Big({ icon, label, value, on, roomy, onPress }: { roomy?: boolean; icon: string; label: string; value: string; on?: boolean; onPress?: () => void }) {
+function Big({ icon, label, short = label, value, on, roomy, onPress }: { short?: string; roomy?: boolean; icon: string; label: string; value: string; on?: boolean; onPress?: () => void }) {
   const inside = (
     <>
-      {icon === 'heart' || icon === 'coin' ? <Art of={icon} w={roomy ? 28 : 24} /> : <Icon name={icon} size={roomy ? 30 : 25} />}
+      {icon === 'heart' || icon === 'coin' ? <Art of={icon} w={roomy ? 28 : 24} /> : <Icon name={icon} size={roomy ? 28 : 25} />}
       <View style={{ flex: 1 }}>
-        <Text style={[styles.bigName, roomy && { fontSize: 13, lineHeight: 16 }]} numberOfLines={1}>{label}</Text>
+        <Text style={[styles.bigName, roomy && { fontSize: short.length > 7 ? 11.5 : 13, lineHeight: 16 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{short}</Text>
         <Text style={[styles.bigValue, roomy && { fontSize: value.length > 6 ? 14.5 : 20.5, lineHeight: 25 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{value}</Text>
       </View>
     </>
@@ -57,7 +59,7 @@ export function YouPage({ hero, stats, small, big: roomy, onShow, onWheel }: { h
   const next = nextRank(hero);
   const some = REST.filter((id) => id === 'resonance' || !STAT[id].some || STAT[id].of(stats));
   const ask = (id: StatId | 'resonance') => () => setAbout(about === id ? null : id);
-  const big = (id: StatId, icon: string) => <Big key={id} roomy={!!roomy} icon={icon} label={STAT[id].label} value={written(STAT[id], STAT[id].of(stats))} on={about === id} onPress={ask(id)} />;
+  const big = (id: StatId, icon: string) => <Big key={id} roomy={!!roomy} icon={icon} label={STAT[id].label} short={SHORT[id]} value={written(STAT[id], STAT[id].of(stats))} on={about === id} onPress={ask(id)} />;
   const why = (
     <View style={styles.why}>
       <Text style={[styles.note, { flex: 1 }]} accessibilityLiveRegion="polite">{element ? elementNote(element, stats.form) : stats.form ? `This is what your ${stats.form} form does to each kind of magic. Filled is good for you, and outlined is bad.` : formNote()}</Text>
@@ -67,14 +69,14 @@ export function YouPage({ hero, stats, small, big: roomy, onShow, onWheel }: { h
   const first = (
     <>
       <View style={styles.who}>
-        <Face hero={hero} size={roomy ? 60 : 52} />
+        <Face hero={hero} size={roomy === 3 ? 60 : 52} />
         <View style={{ flex: 1, gap: 2 }}>
-          <Text style={[styles.level, roomy && { fontSize: 24, lineHeight: 27 }]} numberOfLines={1}>Level {hero.level} <Text style={styles.rank}>{RANKS[rankOf(hero)].name}</Text></Text>
+          <Text style={[styles.level, roomy && { fontSize: roomy === 2 ? 20 : 24, lineHeight: 27 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>Level {hero.level} <Text style={styles.rank}>{RANKS[rankOf(hero)].name}</Text></Text>
           <Bar of="xp" value={top ? 1 : hero.xp} max={top ? 1 : xpToNext(hero.level)} height={17} label={top ? 'Highest level' : `${num(hero.xp)} / ${num(xpToNext(hero.level))}`} />
-          <Text style={styles.xp} numberOfLines={1}>{top ? 'Experience: all there is' : `Experience to level ${hero.level + 1}`}{next && !small ? ` · ${next.name} at level ${next.level}` : ''}</Text>
+          <Text style={styles.xp} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{top ? 'Experience: all there is' : `${roomy === 2 ? 'XP' : 'Experience'} to level ${hero.level + 1}`}{next && !small && roomy !== 2 ? ` · ${next.name} at level ${next.level}` : ''}</Text>
         </View>
-        <Press onPress={() => onShow('weapon')} accessibilityRole="button" accessibilityLabel={`Your weapon: ${staff.name}`}><Card {...weaponArt(staff)} rarity={gearRarity(staff)} crown={isForged(hero, staff.id)} size={roomy ? 58 : 50} /></Press>
-        <Press onPress={() => onShow('outfit')} accessibilityRole="button" accessibilityLabel={`Your form: ${form.name}`}><Card {...formArt(form)} rarity={gearRarity(form)} enchanted={enchantOf(hero, form.id)} size={roomy ? 58 : 50} /></Press>
+        <Press onPress={() => onShow('weapon')} accessibilityRole="button" accessibilityLabel={`Your weapon: ${staff.name}`}><Card {...weaponArt(staff)} rarity={gearRarity(staff)} crown={isForged(hero, staff.id)} size={roomy === 3 ? 58 : 50} /></Press>
+        <Press onPress={() => onShow('outfit')} accessibilityRole="button" accessibilityLabel={`Your form: ${form.name}`}><Card {...formArt(form)} rarity={gearRarity(form)} enchanted={enchantOf(hero, form.id)} size={roomy === 3 ? 58 : 50} /></Press>
       </View>
       <View style={styles.boxes}>{BIG.slice(0, 3).map(([id, icon]) => big(id, icon))}</View>
       <View style={styles.boxes}>
@@ -88,21 +90,27 @@ export function YouPage({ hero, stats, small, big: roomy, onShow, onWheel }: { h
       </View>
     </>
   );
+  /** What the one they've pressed is, right under the row it's in. */
+  const row = roomy ?? 3;
+  const asked = about ? some.indexOf(about) : -1;
+  const under = asked < 0 ? -1 : Math.min(some.length - 1, asked - (asked % row) + row - 1);
   const second = (
     <>
       <View style={styles.small}>
-        {some.map((id) => {
+        {some.map((id, i) => {
           const [label, value] = id === 'resonance' ? ['Resonance', stats.resonance ? RESONANCE_NAME[stats.resonance].slice(10) : 'None'] : [STAT[id].label, written(STAT[id], STAT[id].of(stats))];
           return (
-            <Press key={id} onPress={ask(id)} hitSlop={3} style={[styles.line, roomy === 2 && { flexBasis: '45%' }, about === id && styles.boxOn]} accessibilityRole="button" accessibilityLabel={`${label}: ${value}`} accessibilityState={{ expanded: about === id }}>
+            <React.Fragment key={id}>
+            <Press onPress={ask(id)} hitSlop={3} style={[styles.line, roomy === 2 && { flexBasis: '45%' }, about === id && styles.boxOn]} accessibilityRole="button" accessibilityLabel={`${label}: ${value}`} accessibilityState={{ expanded: about === id }}>
               <Text style={styles.lineName}>{label}</Text>
               <Text style={styles.lineValue}>{value}</Text>
             </Press>
+            {i === under && <View style={{ flexBasis: '100%' }}>{about === 'resonance' ? <Text style={styles.note}>{resonanceNote(hero)}</Text> : <Breakdown hero={hero} stats={stats} id={about as StatId} />}</View>}
+            </React.Fragment>
           );
         })}
       </View>
       {roomy && why}
-      {about === 'resonance' ? <Text style={styles.note}>{resonanceNote(hero)}</Text> : about && some.includes(about) && <Breakdown hero={hero} stats={stats} id={about} />}
       <Text style={styles.group}>What you’ve got on</Text>
       <Text style={styles.note}><Text style={styles.strong}>{staff.name}.</Text> Special move: {cutDef(specialFor(loadout))?.name}</Text>
       <Text style={styles.note}><Text style={styles.strong}>{form.name}.</Text> {form.good}{stats.flies ? '. It can fly' : ''}</Text>
@@ -113,10 +121,11 @@ export function YouPage({ hero, stats, small, big: roomy, onShow, onWheel }: { h
   );
   // (Over the whole screen, the two halves of it are side by side, and nearly all of it's there without having to look for it.)
   if (roomy)
+    // (`flexGrow` and `flexBasis`: a list on an iPhone has a `flexGrow` of its own, that `flex` alone doesn't change.)
     return (
       <View style={styles.halves}>
-        <Scroll style={{ flex: 1.45 }} contentContainerStyle={[styles.roll, { gap: 9, paddingRight: 5 }]}>{first}</Scroll>
-        <Scroll style={{ flex: 1 }} contentContainerStyle={[styles.roll, { paddingLeft: 5 }]}>{second}</Scroll>
+        <Scroll style={{ flexGrow: roomy === 2 ? 1.25 : 1.45, flexShrink: 1, flexBasis: 0 }} contentContainerStyle={[styles.roll, { gap: 9, paddingRight: 5 }]}>{first}</Scroll>
+        <Scroll style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0 }} contentContainerStyle={[styles.roll, { paddingLeft: 5 }]}>{second}</Scroll>
       </View>
     );
   return (
@@ -135,7 +144,7 @@ const styles = StyleSheet.create({
   xp: { ...type.small, color: paper.soft, fontSize: 12, lineHeight: 14 },
   boxes: { flexDirection: 'row', gap: 6 },
   box: { flex: 1, minHeight: 41, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(255,250,232,0.86)', borderWidth: 1.5, borderColor: paper.edge, borderRadius: radius.md, paddingHorizontal: 5, paddingVertical: 2 },
-  boxBig: { minHeight: 50, gap: 6, paddingHorizontal: 7 },
+  boxBig: { minHeight: 50, gap: 6, paddingHorizontal: 6 },
   halves: { flex: 1, flexDirection: 'row' },
   boxOn: { backgroundColor: paper.cardOn, borderColor: '#e08a00' },
   bigName: { fontFamily: fonts.heavy, fontSize: 11.5, lineHeight: 14, color: paper.soft },

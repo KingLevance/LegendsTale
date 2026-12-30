@@ -40,10 +40,10 @@ export const STATS: Stat[] = [
   { id: 'dashBack', label: 'Dash back in', of: (s) => s.dashBack, show: (n) => `${n.toFixed(1)}s`, means: 'How long it takes to get a dash back.', less: true, own: true },
   { id: 'surge', label: 'Special move', of: (s) => s.surge * 100, k: 100, show: pct, means: 'How much faster your special move fills up.', some: true, own: true },
   { id: 'thrift', label: 'Spell cost', of: (s) => -s.thrift * 100, k: -100, show: pct, means: 'How much less mana your spells cost.', some: true, less: true, own: true },
-  { id: 'ease', label: 'Spell wait', of: (s) => -s.ease * 100, k: -100, show: pct, means: 'How much sooner your spells are ready again.', some: true, less: true, own: true },
-  { id: 'guard', label: 'Harm taken', of: (s) => -(s.guard ?? 0) * 100, k: -100, show: pct, means: 'How much less everything hurts you.', some: true, less: true, own: true },
+  { id: 'ease', label: 'Cooldowns', of: (s) => -s.ease * 100, k: -100, show: pct, means: 'How much shorter the cooldown is on every spell.', some: true, less: true, own: true },
+  { id: 'guard', label: 'Damage taken', of: (s) => -(s.guard ?? 0) * 100, k: -100, show: pct, means: 'How much less everything hurts you.', some: true, less: true, own: true },
   { id: 'leech', label: 'Life drain', of: (s) => (s.leech ?? 0) * 100, k: 100, show: pct, means: `How much of the damage you do comes back to you as health. The most is ${Math.round(LEECH_MOST * 100)}% of your health a hit.`, some: true },
-  { id: 'thorns', label: 'Hits back', of: (s) => (s.thorns ?? 0) * 100, k: 100, show: pct, means: 'How much of a close hit goes back to whoever hit you.', some: true },
+  { id: 'thorns', label: 'Reflects', of: (s) => (s.thorns ?? 0) * 100, k: 100, show: pct, means: 'How much of the damage you take from a close hit is done to whoever hit you.', some: true },
 ];
 export const STAT = Object.fromEntries(STATS.map((s) => [s.id, s])) as Record<StatId, Stat>;
 const CHANGES = STATS.filter((s) => !s.own);
