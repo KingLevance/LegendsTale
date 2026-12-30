@@ -13,7 +13,7 @@ import { type Filter, Filters, passes } from './Filters';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CONTRACTS, DYES, ELEMENT_COLOR, HAIR, HAIR_COLORS, HAIRED, HATS, OUTFITS, RANKS, SKIN_TONES, SPELLS, STAFFS } from '../engine/content';
 import { canEnchant, enchantOf, essenceFor, FULL } from '../engine/enchant';
-import { appearanceOf, battleStats, LEECH_MOST, nextRank, outfitSeen, rankOf, resonanceNote, resonanceOf, topLevel } from '../engine/game';
+import { appearanceOf, battleStats, LEECH_MOST, nextRank, outfitSeen, rankOf, resonanceNote, resonanceOf } from '../engine/game';
 import { formNote } from '../engine/affinity';
 import { bagDue, type BagPart } from '../engine/bag';
 import { canLayer } from '../engine/forms';
@@ -30,6 +30,7 @@ import { Glow } from '../ui/Glow';
 import { Signed } from '../ui/Icon';
 import { formArt, weaponArt } from '../ui/icons';
 import { Amount, Book, Button, Choice, Enter, page, Sheet, SideTabs } from '../ui/kit';
+import { setFullBook, useFullBook } from '../ui/room';
 import { colors, fonts, INK, onPaper, paper, spacing, type } from '../ui/theme';
 import { cutDef } from '../world/cutaway';
 import { specialFor } from '../world/sim';
@@ -74,17 +75,32 @@ function Toggle({ label, on, onChange, yes = 'Show', no = 'Hide' }: { label: str
   );
 }
 
+/** Opens the book out over the whole screen, or puts it back to one side: four corners, pointing the way it'll go. */
+function Opener({ full, onPress }: { full: boolean; onPress: () => void }) {
+  const edge = full ? 1 : 0;
+  return (
+    <Pressable onPress={onPress} hitSlop={{ top: 8, bottom: 8, left: 3, right: 3 }} style={styles.set} accessibilityRole="button" accessibilityLabel={full ? 'Back to one side' : 'Full screen'}>
+      <View style={styles.corners}>
+        {[0, 1, 2, 3].map((n) => {
+          const [low, far] = [n > 1 ? 1 : 0, n % 2];
+          return <View key={n} style={[styles.corner, { [low ? 'bottom' : 'top']: 0, [far ? 'right' : 'left']: 0, [low === edge ? 'borderTopWidth' : 'borderBottomWidth']: 2.5, [far === edge ? 'borderLeftWidth' : 'borderRightWidth']: 2.5 }]} />;
+        })}
+      </View>
+    </Pressable>
+  );
+}
+
 /** What's being tried on: seen on the mage. (Or a weapon borrowed from Orla, to take out to the training yard.) */
 export type Trial = { staff?: StaffId; outfit?: OutfitId };
 
 const CARD = 64;
 /** One of theirs, in a list: its picture, and what it's called. */
-function Named({ name, line, on, picked, onPress, ...card }: Omit<Parameters<typeof Card>[0], 'size'> & { name: string; line: React.ReactNode; on: boolean; picked: boolean; onPress: () => void }) {
+function Named({ name, line, on, picked, big, onPress, ...card }: Omit<Parameters<typeof Card>[0], 'size'> & { /** There's the whole screen for it. */ big?: boolean; name: string; line: React.ReactNode; on: boolean; picked: boolean; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} style={[page.card, styles.named, picked && styles.namedOn]} accessibilityRole="button" accessibilityLabel={`${name}${card.rarity ? `, ${card.rarity.name}` : ''}${card.element ? `, ${card.element}` : ''}${on ? ', equipped' : ''}`} accessibilityState={{ selected: picked }}>
-      <Card {...card} size={39} on={on} />
+      <Card {...card} size={big ? 54 : 39} on={on} />
       <View style={{ flex: 1 }}>
-        <Text style={styles.namedName} numberOfLines={2}>{name}</Text>
+        <Text style={[styles.namedName, big && styles.namedBig]} numberOfLines={2}>{name}</Text>
         {line}
       </View>
     </Pressable>
@@ -149,11 +165,15 @@ export function outfitDetail(o: OutfitDef): string {
 export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state: GameState; dispatch: (a: Action) => void; trial: Trial | null; onTrial: (t: Trial | null) => void; onClose: () => void }) {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const wide = Math.min(600, Math.max(456, width * 0.62));
-  const small = wide < 500;
   const { hero } = state;
   const { loadout } = hero;
   const [part, after] = bagDue(hero);
+  // Over the whole screen, if that's how they like it. (Not while they're being shown round: that's told beside it.)
+  const full = useFullBook() && !part;
+  const wide = full ? Math.min(1100, width - insets.left - insets.right - 20) : Math.min(600, Math.max(456, width * 0.62));
+  const small = wide < 500;
+  /** There's room for things to be bigger, and side by side. */
+  const big = full && wide > 620;
   const [tab, setTab] = useState<Tab>(part ? TAB_OF[part] : 'you');
   // The wheel of what beats what, over the first page: and what it's turned to.
   const [wheel, setWheel] = useState<{ at: Element | null } | null>(null);
@@ -216,7 +236,7 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
     return (
       <>
         {some.filter((d) => mine.includes(d.id)).map((d) => <Shown key={d.id} on={d.id === loadout.staff || d.id === loadout.outfit} after={2}>{row(d)}</Shown>)}
-        <View style={styles.rest}>{some.filter((d) => !mine.includes(d.id)).map((d) => <Unknown key={d.id} size={44} picked={asked === d.id} onPress={() => (onTrial(null), setAsked(d.id))} />)}</View>
+        <View style={styles.rest}>{some.filter((d) => !mine.includes(d.id)).map((d) => <Unknown key={d.id} size={big ? 54 : 44} picked={asked === d.id} onPress={() => (onTrial(null), setAsked(d.id))} />)}</View>
       </>
     );
   };
@@ -260,13 +280,14 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
       <Book
         style={{ flex: 1 }}
         title={hero.name}
-        subtitle={`${goesBy(hero) ?? RANKS[rankOf(hero)].name} · level ${hero.level}${topLevel(hero) ? ' (max)' : ''}${small ? ` · ${hero.gold.toLocaleString('en-US')}g` : ''}`}
+        // (One line of it: what they're called can be long, and their level's on the first page. A small phone has room for one or the other.)
+        subtitle={small ? `Level ${hero.level} · ${hero.gold.toLocaleString('en-US')}g` : goesBy(hero) ?? `${RANKS[rankOf(hero)].name} · level ${hero.level}`}
         side={<SideTabs of={tabs} on={tab} onPick={show} />}
         head={
           <>
             {!small && <Amount of="coin" size={19}>{hero.gold.toLocaleString('en-US')}</Amount>}
             <View style={styles.sets}>
-              <Text style={styles.setOf}>{small ? 'Gear' : 'Saved gear'}</Text>
+              <Text style={styles.setOf}>{big ? 'Saved gear' : 'Gear'}</Text>
               {[0, 1, 2].map((n) => {
                 const at = (hero.set ?? 0) === n;
                 return (
@@ -276,16 +297,17 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
                 );
               })}
             </View>
+            {!part && <Opener full={full} onPress={() => setFullBook(!full)} />}
             <Button label="Done" kind="primary" size={36} back={!wheel} onPress={onClose} />
           </>
         }>
       {tab !== 'look' && tab !== 'you' && tab !== 'pets' && <View style={styles.filters}><Filters key={tab} on={only} onPick={(f) => setPicks({ ...picks, [tab]: f })} magic mine={tab === 'spells' ? 'Equipped' : 'Yours'} rest={tab === 'spells' ? 'Put away' : 'Not yet'} signs={wide < (tab === 'spells' ? 570 : 500) ? ['✓', tab === 'spells' ? '+' : '?'] : undefined} /></View>}
       {gear ? (
         <View style={styles.gear}>
-          <ScrollView key={tab + only} style={[styles.list, small && styles.listSmall]} contentContainerStyle={styles.rows}>
+          <ScrollView key={tab + only} style={[styles.list, small && styles.listSmall, big && { width: wide * 0.4 }]} contentContainerStyle={styles.rows}>
             {tab === 'weapon'
-              ? listed(Object.values(STAFFS), hero.staffs, (w) => <Named {...weaponArt(w)} name={w.name} line={<Rare short={small} of={gearRarity(w)} />} rarity={gearRarity(w)} on={loadout.staff === w.id} picked={!asked && staff.id === w.id} glow={part === 'staff' && !swapped && !holding && w.id === other} crown={isForged(hero, w.id)} onPress={() => wear(w.id === loadout.staff ? null : { staff: w.id })} />)
-              : listed(Object.values(OUTFITS), hero.outfits, (o) => <Named {...formArt(o)} name={o.name} line={<Rare short={small} of={gearRarity(o)} />} rarity={gearRarity(o)} enchanted={enchantOf(hero, o.id)} on={loadout.outfit === o.id} picked={!asked && outfit.id === o.id} onPress={() => wear(o.id === loadout.outfit ? null : { outfit: o.id })} />)}
+              ? listed(Object.values(STAFFS), hero.staffs, (w) => <Named big={big} {...weaponArt(w)} name={w.name} line={<Rare short={small} of={gearRarity(w)} />} rarity={gearRarity(w)} on={loadout.staff === w.id} picked={!asked && staff.id === w.id} glow={part === 'staff' && !swapped && !holding && w.id === other} crown={isForged(hero, w.id)} onPress={() => wear(w.id === loadout.staff ? null : { staff: w.id })} />)
+              : listed(Object.values(OUTFITS), hero.outfits, (o) => <Named big={big} {...formArt(o)} name={o.name} line={<Rare short={small} of={gearRarity(o)} />} rarity={gearRarity(o)} enchanted={enchantOf(hero, o.id)} on={loadout.outfit === o.id} picked={!asked && outfit.id === o.id} onPress={() => wear(o.id === loadout.outfit ? null : { outfit: o.id })} />)}
           </ScrollView>
           <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.about}>
             {lost ? (
@@ -296,7 +318,14 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
               </>
             ) : (
             <>
-            <Text style={styles.pickName}>{def.name}</Text>
+            {big ? (
+              <View style={styles.shown}>
+                <Card {...(tab === 'weapon' ? weaponArt(staff) : formArt(outfit))} rarity={gearRarity(def)} enchanted={tab === 'outfit' ? enchantOf(hero, outfit.id) : 0} crown={tab === 'weapon' && isForged(hero, staff.id)} size={92} />
+                <Text style={[styles.pickName, styles.pickBig]}>{def.name}</Text>
+              </View>
+            ) : (
+              <Text style={styles.pickName}>{def.name}</Text>
+            )}
             {on ? (
               <Text style={styles.wearing}>✓ {tab === 'weapon' ? 'Equipped' : 'You’re holding it'}</Text>
             ) : (
@@ -329,18 +358,18 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
         </View>
       ) : tab === 'pets' ? (
         <View style={styles.gear}>
-          <ScrollView style={[styles.list, small && styles.listSmall]} contentContainerStyle={styles.rows}>
-            {tame.map((k) => <Named key={k} art={`pet_${k}_${petAge(hero, k)}`} name={PETS[k].name} line={<Text style={page.soft}>{PETS[k].species}</Text>} element={PET_ELEMENT[k]} on={hero.pet === k} picked={petted === k} onPress={() => setPetted(k)} />)}
-            <View style={styles.rest}>{PET_KINDS.filter((k) => !tame.includes(k)).map((k) => <Unknown key={k} size={44} picked={petted === k} onPress={() => setPetted(k)} />)}</View>
+          <ScrollView style={[styles.list, small && styles.listSmall, big && { width: wide * 0.4 }]} contentContainerStyle={styles.rows}>
+            {tame.map((k) => <Named key={k} big={big} art={`pet_${k}_${petAge(hero, k)}`} name={PETS[k].name} line={<Text style={page.soft}>{PETS[k].species}</Text>} element={PET_ELEMENT[k]} on={hero.pet === k} picked={petted === k} onPress={() => setPetted(k)} />)}
+            <View style={styles.rest}>{PET_KINDS.filter((k) => !tame.includes(k)).map((k) => <Unknown key={k} size={big ? 54 : 44} picked={petted === k} onPress={() => setPetted(k)} />)}</View>
           </ScrollView>
           <ScrollView key={petted} style={{ flex: 1 }} contentContainerStyle={styles.about}>
             <PetAbout hero={hero} kind={petted} slim={small} dispatch={dispatch} />
           </ScrollView>
         </View>
       ) : tab === 'spells' ? (
-        <SpellPage hero={hero} stats={now} only={only} small={small} lesson={part === 'spells' ? { id: newest, glow: put < 2 } : undefined} onCarry={carry} dispatch={dispatch} />
+        <SpellPage hero={hero} stats={now} only={only} small={small} big={wide < 690 ? undefined : wide < 780 ? 'tight' : 'loose'} lesson={part === 'spells' ? { id: newest, glow: put < 2 } : undefined} onCarry={carry} dispatch={dispatch} />
       ) : tab === 'you' ? (
-        wheel ? <ElementChart loadout={loadout} at={wheel.at} onBack={() => setWheel(null)} /> : <YouPage hero={hero} stats={now} small={small} onShow={show} onWheel={(at) => setWheel({ at })} />
+        wheel ? <ElementChart loadout={loadout} at={wheel.at} onBack={() => setWheel(null)} /> : <YouPage hero={hero} stats={now} small={small} big={wide < 690 ? undefined : wide < 800 ? 2 : 3} onShow={show} onWheel={(at) => setWheel({ at })} />
       ) : (
       <ScrollView key={tab + only} contentContainerStyle={page.roll}>
         {tab === 'look' && (
@@ -443,13 +472,18 @@ const styles = StyleSheet.create({
   set: { width: 32, height: 32, borderRadius: 16, borderWidth: 2, borderColor: INK, backgroundColor: '#5a47bc', alignItems: 'center', justifyContent: 'center' },
   setOn: { backgroundColor: '#ffd046' },
   setText: { fontFamily: fonts.title, fontSize: 15, lineHeight: 19, color: colors.text },
-  filters: { paddingHorizontal: 7, paddingTop: 8 },
+  filters: { paddingHorizontal: 7, paddingTop: 8, paddingBottom: 5 },
   hats: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   gear: { flex: 1, flexDirection: 'row' },
   list: { flexGrow: 0, width: 212 },
   listSmall: { width: 166 },
   rows: { gap: 5, padding: 7, paddingBottom: 14 },
   rest: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  corners: { width: 15, height: 15 },
+  corner: { position: 'absolute', width: 6, height: 6, borderColor: colors.text },
+  shown: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  pickBig: { flex: 1, fontSize: 25, lineHeight: 30 },
+  namedBig: { fontSize: 16.5, lineHeight: 20 },
   named: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4, paddingVertical: 4 },
   namedOn: { backgroundColor: paper.cardOn, borderColor: '#e08a00' },
   namedName: { ...type.name, fontSize: 13, lineHeight: 16, color: paper.text },

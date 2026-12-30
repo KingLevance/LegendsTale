@@ -31,11 +31,13 @@ export function whoTeaches(hero: GameState['hero'], id: SpellId): string {
   return `${school.teacher} teaches it, at ${school.hall.replace(/^The/, 'the')}: ${s.price ? `${s.price} gold` : 'free'}${lock ? `, once you’ve reached ${lock}` : ''}.`;
 }
 
-export function SpellPage({ hero, stats, only, small, lesson, onCarry, dispatch }: {
+export function SpellPage({ hero, stats, only, small, big, lesson, onCarry, dispatch }: {
   hero: Hero;
   stats: BattleStats;
   only: Filter;
   small?: boolean;
+  /** The whole screen's theirs: bigger, and two to a row. */
+  big?: 'tight' | 'loose';
   /** Being shown how: this one's at the top (and `glow`, its button's the one to press), and there's nothing else to press. */
   lesson?: { id: SpellId; glow: boolean };
   onCarry: (id: SpellId) => void;
@@ -56,7 +58,7 @@ export function SpellPage({ hero, stats, only, small, lesson, onCarry, dispatch 
   const untold = only === 'all' && !lesson ? Object.values(SPELLS).filter((s) => !s.archived && !hero.spells.includes(s.id)).sort((a, b) => opensAt(a) - opensAt(b)) : [];
   const all = only === 'all';
   const rows = Array.from({ length: Math.max(1, Math.ceil(carried.length / UP)) }, (_, i) => carried.slice(i * UP, i * UP + UP));
-  const size = small ? 32 : 40;
+  const size = big === 'loose' ? 54 : big ? 44 : small ? 32 : 40;
   const pickOff = (id: SpellId) => {
     setPicked({ id, among: only });
     setRead(id);
@@ -77,9 +79,9 @@ export function SpellPage({ hero, stats, only, small, lesson, onCarry, dispatch 
         ))}
         {!lesson && <Text style={styles.hint}>{carried.length > UP ? 'A row at a time is on your buttons. Swipe round them for the next.' : 'These are on your buttons.'}</Text>}
       </Scroll>
-      <Scroll key={`${only}${top}`} style={{ flex: 1 }} contentContainerStyle={styles.right}>
+      <Scroll key={`${only}${top}`} style={{ flex: 1 }} contentContainerStyle={[styles.right, big && styles.two]}>
         {!lesson && (
-          <View style={styles.head}>
+          <View style={[styles.head, big && styles.across]}>
             <Choice label="All on" says={`Equip ${all ? 'all' : 'these'} (${known.length})`} on={false} onPress={() => dispatch({ type: 'carryAll', on: true, of: known.map((s) => s.id) })} />
             <Choice label="All off" says={`Unequip ${all ? 'all' : 'these'}`} on={false} onPress={() => dispatch({ type: 'carryAll', on: false, of: known.map((s) => s.id) })} />
             <View style={{ flex: 1 }} />
@@ -93,13 +95,13 @@ export function SpellPage({ hero, stats, only, small, lesson, onCarry, dispatch 
           const tag = tagOf(s.id, stats.power, stats.form);
           const open = read === s.id;
           return (
-            <Press key={s.id} onPress={() => setRead(open ? null : s.id)} style={[page.card, styles.spell, on && styles.spellOn]} accessibilityRole="button" accessibilityLabel={`${s.name}, ${tag.rarity.name}, ${s.element}: ${tag.amount} ${tag.of}, ${tag.cost}`} accessibilityState={{ expanded: open }}>
+            <Press key={s.id} onPress={() => setRead(open ? null : s.id)} style={[page.card, styles.spell, big && styles.half, on && styles.spellOn]} accessibilityRole="button" accessibilityLabel={`${s.name}, ${tag.rarity.name}, ${s.element}: ${tag.amount} ${tag.of}, ${tag.cost}`} accessibilityState={{ expanded: open }}>
               <View style={styles.top}>
-                <Card art={SPELL_ICON(s.id)} element={s.element} rarity={tag.rarity} size={46} badge />
+                <Card art={SPELL_ICON(s.id)} element={s.element} rarity={tag.rarity} size={big === 'loose' ? 58 : 46} badge />
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.name}>{s.name}</Text>
-                  <Text style={styles.does}>{tag.amount} <Text style={styles.of}>{tag.of}</Text></Text>
-                  <Text style={styles.cost}>{s.element === weapon ? <Text style={{ color: onPaper(ELEMENT_COLOR[s.element]) }}>✦ </Text> : null}{tag.cost}</Text>
+                  <Text style={[styles.name, big && { fontSize: 17, lineHeight: 21 }]}>{s.name}</Text>
+                  <Text style={[styles.does, big && { fontSize: 15, lineHeight: 19 }]}>{tag.amount} <Text style={styles.of}>{tag.of}</Text></Text>
+                  <Text style={[styles.cost, big && { fontSize: 13.5, lineHeight: 17 }]}>{s.element === weapon ? <Text style={{ color: onPaper(ELEMENT_COLOR[s.element]) }}>✦ </Text> : null}{tag.cost}</Text>
                 </View>
                 <View>
                   {lesson?.glow && s.id === lesson.id && <Glow round={18} out={2} />}
@@ -118,13 +120,13 @@ export function SpellPage({ hero, stats, only, small, lesson, onCarry, dispatch 
           );
         })}
         {!lesson && (
-          <>
+          <View style={[{ gap: 6 }, big && styles.across]}>
             <Text style={page.soft}>Tap a spell to read about it. Its + is to carry it, and a number’s its place on your buttons: press that to put it away. A ✦ means it matches your weapon.</Text>
             <Text style={[page.soft, resonanceOf(hero) > 0 && { color: onPaper(ELEMENT_COLOR[weapon]), fontFamily: fonts.heavy }]}>{resonanceNote(hero)}</Text>
-          </>
+          </View>
         )}
         {untold.length > 0 && (
-          <>
+          <View style={[{ gap: 6 }, big && styles.across]}>
             <Text style={styles.section}>Not learned yet</Text>
             {asked && !hero.spells.includes(asked) ? <Signed name="lock" style={page.soft}>{whoTeaches(hero, asked)}</Signed> : <Text style={page.soft}>Press one to find out where to learn it.</Text>}
             <View style={styles.untold}>
@@ -134,7 +136,7 @@ export function SpellPage({ hero, stats, only, small, lesson, onCarry, dispatch 
                 </Press>
               ))}
             </View>
-          </>
+          </View>
         )}
       </Scroll>
     </View>
@@ -145,6 +147,10 @@ const styles = StyleSheet.create({
   page: { flex: 1, flexDirection: 'row' },
   left: { gap: 5, padding: 7, paddingRight: 0, paddingBottom: 14 },
   right: { gap: 6, padding: 7, paddingBottom: 14 },
+  two: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 8 },
+  across: { width: '100%' },
+  // (The last of an odd number keeps to its own side.)
+  half: { width: '48.8%', paddingHorizontal: 9, paddingVertical: 8 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   turn: { flexDirection: 'row', justifyContent: 'space-between', backgroundColor: 'rgba(91,55,196,0.14)', borderWidth: 1.5, borderColor: paper.edge, borderRadius: radius.md, padding: 4 },
   up: { alignItems: 'center', justifyContent: 'center' },
