@@ -49,7 +49,7 @@ const m1 = new THREE.Matrix4();
 /** What the rebuild does to every point tied to the same bones by the same shares, in the mesh's own terms: to where it
     is, and to which way the surface there faces. */
 interface Way {
-  /** Which bones (four, packed in one number), and how much of it is each one's. */
+  /** Which bones (four, packed in one number, and which of them it's out past the end of), and how much of it is each one's. */
   to: number;
   a: number;
   b: number;
@@ -60,14 +60,14 @@ interface Way {
 }
 /** (As it was: nothing moved.) */
 const ASIDE = new THREE.Matrix4().elements;
-function wayOf(ties: number[][], rest: THREE.Matrix4[], carry: (b: THREE.Object3D) => THREE.Matrix4, bones: THREE.Bone[], bind: THREE.Matrix4, unshapeOf: (b: THREE.Object3D) => THREE.Matrix4 | undefined): Pick<Way, 'point' | 'facing'> {
+function wayOf(ties: number[][], rest: THREE.Matrix4[], carry: (b: THREE.Object3D, past: boolean) => THREE.Matrix4, bones: THREE.Bone[], bind: THREE.Matrix4, unshapeOf: (b: THREE.Object3D) => THREE.Matrix4 | undefined): Pick<Way, 'point' | 'facing'> {
   /** Matrices put together, each by its bone's share. */
-  const mix = (of: (k: number) => THREE.Matrix4 | undefined) => {
+  const mix = (of: (k: number, past: boolean) => THREE.Matrix4 | undefined) => {
     const out = new THREE.Matrix4().multiplyScalar(0);
     const sum = out.elements;
     for (let t = 0; t < ties.length; t++) {
       const w = ties[t][1];
-      const e = of(ties[t][0])?.elements ?? ASIDE;
+      const e = of(ties[t][0], !!ties[t][2])?.elements ?? ASIDE;
       for (let i = 0; i < 16; i++) sum[i] += e[i] * w;
     }
     // (The shares may come to a hair more or less than one.)
@@ -82,7 +82,7 @@ function wayOf(ties: number[][], rest: THREE.Matrix4[], carry: (b: THREE.Object3
   // ...carried by each bone's reshaping, by its share; and back into the mesh's own terms (the same matrix, which stays
   // the same at rest: see below).
   const back = M.clone().invert();
-  const point = back.clone().multiply(mix((k) => carry(bones[k]))).multiply(M);
+  const point = back.clone().multiply(mix((k, past) => carry(bones[k], past))).multiply(M);
   // (A surface's facing goes by the inverse: drawn out one way, it faces more across it.)
   const turn = new THREE.Matrix3().setFromMatrix4(mix((k) => unshapeOf(bones[k])));
   const facing = new THREE.Matrix3().getNormalMatrix(back).multiply(turn).multiply(new THREE.Matrix3().getNormalMatrix(M));
@@ -141,8 +141,22 @@ export function rebuild(scene: THREE.Object3D, build: Build): Map<string, THREE.
 
   /** The same, as a matrix. (Kept: every way of being tied to a bone asks after it. And so is the bone's reshaping undone.) */
   const carried = new Map<THREE.Object3D, THREE.Matrix4>();
-  const carry = (b: THREE.Object3D) => {
-    const has = carried.get(b);
+  // A heel's partly the shin's, and the heel of a hand's the forearm's: drawn out with them it came down through the ground, by as much
+  // as an inch or two of boot. Past its end a bone draws nothing out. It only narrows it, as it does the rest.
+  const ends = new Map<THREE.Object3D, { from: THREE.Vector3; way: THREE.Vector3; carry: THREE.Matrix4 }>();
+  for (const b of bones) {
+    const sh = table.get(b.name);
+    const to = sh?.to && /^lower/.test(b.name) ? bones.find((o) => o.name === sh.to) : undefined;
+    if (!sh || !to) continue;
+    const from = joint.get(to)!;
+    const way = new THREE.Vector3().subVectors(from, joint.get(b)!).normalize();
+    const { x, y, z } = way;
+    const [a, k] = [sh.across, 1 - sh.across];
+    const S = new THREE.Matrix4().set(a + k * x * x, k * x * y, k * x * z, 0, k * y * x, a + k * y * y, k * y * z, 0, k * z * x, k * z * y, a + k * z * z, 0, 0, 0, 0, 1);
+    ends.set(b, { from, way, carry: new THREE.Matrix4().makeTranslation(fresh.get(to)!).multiply(S).multiply(m1.makeTranslation(v1.copy(from).negate())) });
+  }
+  const carry = (b: THREE.Object3D, past = false) => {
+    const has = past ? ends.get(b)!.carry : carried.get(b);
     if (has) return has;
     const out = new THREE.Matrix4().makeTranslation(fresh.get(b)!);
     const S = shapeOf(b);
@@ -182,6 +196,13 @@ export function rebuild(scene: THREE.Object3D, build: Build): Map<string, THREE.
     const ways = new Map<number, Way[]>();
     let way: Way | undefined;
     const p = pos.array as Float32Array;
+    const ending = sk.bones.map((b) => ends.get(b));
+    const binds = rest.map((m) => m.clone().multiply(mesh.bindMatrix));
+    /** Whether a point's out past the end of the bone one of its shares is tied to. */
+    const past = (t: number, i: number) => {
+      const end = sw[t] ? ending[si[t]] : undefined;
+      return end && v1.fromArray(p, i * 3).applyMatrix4(binds[si[t]]).sub(end.from).dot(end.way) > 0 ? 1 : 0;
+    };
     const n = nor?.array as Float32Array | undefined;
     for (let i = 0; i < pos.count; i++) {
       const at = i * 4;
@@ -189,13 +210,14 @@ export function rebuild(scene: THREE.Object3D, build: Build): Map<string, THREE.
       const b = sw[at + 1];
       const c = sw[at + 2];
       const d = sw[at + 3];
-      const to = (((((si[at] << 7) | (b && si[at + 1])) << 7) | (c && si[at + 2])) << 7) | (d && si[at + 3]);
+      const over = past(at, i) + 2 * past(at + 1, i) + 4 * past(at + 2, i) + 8 * past(at + 3, i);
+      const to = ((((((si[at] << 7) | (b && si[at + 1])) << 7) | (c && si[at + 2])) << 7) | (d && si[at + 3])) + over * 2 ** 28;
       if (!way || way.to !== to || way.a !== a || way.b !== b || way.c !== c || way.d !== d) {
         let like = ways.get(to);
         if (!like) ways.set(to, (like = []));
         way = like.find((w) => w.a === a && w.b === b && w.c === c && w.d === d);
         if (!way) {
-          const ties = [0, 1, 2, 3].map((k) => [si[at + k], sw[at + k]]).filter((t) => t[1] !== 0);
+          const ties = [0, 1, 2, 3].map((k) => [si[at + k], sw[at + k], (over >> k) & 1]).filter((t) => t[1] !== 0);
           like.push((way = { to, a, b, c, d, ...wayOf(ties, rest, carry, sk.bones, mesh.bindMatrix, unshapeOf) }));
         }
       }

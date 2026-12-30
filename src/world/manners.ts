@@ -700,6 +700,8 @@ export interface Now {
   /** How much of its run there is, and of its standing about (0..1 each). */
   moving: number;
   still: number;
+  /** Where its feet are to be for that is made up its mind about sooner: they've to be picked up and put there. */
+  feet?: number;
   /** ...and how much of either the arms may have (none, with a blow or a cast in them), and the trunk (some). */
   arms: number;
   trunk: number;
@@ -724,8 +726,9 @@ const down = (drop: number, slim: number) => Math.min(EASE.drop, drop * (1 - 0.5
 
 /** Stood about, and not about to be hit: however a form has of standing, it's standing. Its knees are all but straight (and a leg
     shortened by a fiftieth is a knee bent by twenty degrees), its feet are level or nearly, and its back's over them. What's
-    its own about it is its hands, its hips and its head. */
-const EASE = { drop: 0.01, apart: 0.17, tip: 0.02, sway: 0.016, lean: [-0.08, 0.09] };
+    its own about it is its hands, its hips and its head. (`apart`: one foot no further ahead of the other than that; `under`: nor nearer
+    to it than that, side to side: any closer, and his knees are together.) */
+const EASE = { drop: 0.01, apart: 0.17, under: 0.44, tip: 0.02, sway: 0.016, lean: [-0.08, 0.09] };
 const within = (x: number, lo: number, hi: number) => (x < lo ? lo : x > hi ? hi : x);
 
 const arm: Three = [0, 0, 0];
@@ -823,17 +826,21 @@ export function bear(s: Stance, m: Manner, n: Now): Stance {
       walk *= 1 - st;
       hang = Math.max(hang, st);
     } else if (p.walk === 0) {
-      const k = claim(st, walk);
+      const on = Math.max(st, n.feet ?? 0);
+      const k = claim(on, walk);
+      s.turns += (p.hip ?? 0) * on * Math.max(0, 1 - Math.max(0, (p.drop ?? 0) - 0.05) / 0.25);
       if (p.rf && p.lf) {
         const [r, l] = level;
         for (let n = 0; n < 3; n++) [r[n], l[n]] = [p.rf[n], p.lf[n]];
         const over = (Math.abs(l[2] - r[2]) - EASE.apart) / 2;
         if (over > 0) [r[2], l[2]] = [r[2] + over * Math.sign(l[2] - r[2]), l[2] - over * Math.sign(l[2] - r[2])];
+        const near = (EASE.under - (l[0] - r[0])) / 2;
+        if (near > 0) [r[0], l[0]] = [r[0] - near, l[0] + near];
         mix(s.rf, r, k);
         mix(s.lf, l, k);
       }
-      walk *= 1 - st;
-      hang *= 1 - st;
+      walk *= 1 - on;
+      hang *= 1 - on;
     }
   }
   s.walk = walk;

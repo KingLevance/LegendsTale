@@ -64,7 +64,7 @@ const scene = readFileSync(path.join(ROOT, 'src/world/scene.ts'), 'utf8');
 const looks = readFileSync(path.join(ROOT, 'src/world/formwings.ts'), 'utf8');
 const figured = readFileSync(path.join(ROOT, 'src/world/characters.ts'), 'utf8');
 const ONLY = arg('body')?.split(',');
-const W = { THREE, ...characters, CUTS: cuts.CUTS, lunging: footwork.lunging, falling: falls.falling, rising: falls.rising, DEEDS: deeds.DEEDS, setAt: deeds.setAt, lasts: deeds.lasts, blank: stance.blank, MANNERS: manners.MANNERS, STAFFS: content.STAFFS, SPELLS: content.SPELLS, SKIN_TONES: content.SKIN_TONES, CAST: constant(scene, 'CAST'), WINGS_OF: constant(looks, 'WINGS_OF'), ROSTERS: constant(figured, 'ROSTERS'), HUNTED: hunted(content, ...books) };
+const W = { THREE, ...characters, CUTS: cuts.CUTS, lunging: footwork.lunging, falling: falls.falling, rising: falls.rising, DEEDS: deeds.DEEDS, Doing: deeds.Doing, setAt: deeds.setAt, lasts: deeds.lasts, blank: stance.blank, MANNERS: manners.MANNERS, STAFFS: content.STAFFS, SPELLS: content.SPELLS, SKIN_TONES: content.SKIN_TONES, CAST: constant(scene, 'CAST'), WINGS_OF: constant(looks, 'WINGS_OF'), ROSTERS: constant(figured, 'ROSTERS'), HUNTED: hunted(content, ...books) };
 const names = Object.keys(models.MODEL_FILES).filter((n) => !/^(pet_|m[A-Z]|places)/.test(n));
 await models.preloadModels(names);
 const library = models.modelNow('anims').animations;
@@ -77,7 +77,7 @@ const q1 = new THREE.Quaternion();
 const q2 = new THREE.Quaternion();
 const DEG = 180 / Math.PI;
 const UP = new THREE.Vector3(0, 1, 0);
-const TURNERS = ['hips', 'spine', 'chest', 'head', 'upperarml', 'upperarmr', 'lowerarml', 'lowerarmr', 'upperlegl', 'upperlegr', 'lowerlegl', 'lowerlegr', 'footl', 'footr'];
+const TURNERS = ['hips', 'spine', 'chest', 'head', 'upperarml', 'upperarmr', 'lowerarml', 'lowerarmr', 'upperlegl', 'upperlegr', 'lowerlegl', 'lowerlegr', 'footl', 'footr', 'handl', 'handr'];
 /** How far over a joint may be before it's worth saying (as each is measured below), and how it's to be read. */
 export const FAULTS = {
   bow: { most: 11, says: 'knee out of line with the foot, sideways (deg)' },
@@ -117,6 +117,7 @@ export const FAULTS = {
   sunk: { most: 12, says: 'a hand and forearm inside the body or what it wears (% of it)' },
   through: { most: 6, says: "what's in his hands, inside him (% of it)" },
   dug: { most: 0.06, says: "what's in his hands, under the ground (legs)" },
+  creased: { most: 0.6, says: 'cloth or skin drawn out by two thirds or crushed to less than half (% of its edges)' },
   torn: { most: 2.6, says: 'cloth or skin drawn out (times as long)' },
 };
 
@@ -220,6 +221,7 @@ class Gauge {
     this.treads = [];
     this.tread = [null, null];
     this.drug = [0, 0];
+    this.lay0 = [null, null];
     this.rested = 0;
   }
   frame(d, t, dt, end) {
@@ -251,13 +253,19 @@ class Gauge {
         if (over > 0.053 * long || (step && step.t < t - 2 * dt)) {
           if (step && step.from > 0.7 && step.by > 0.1 * long) this.treads.push(step.slid / step.by);
           this.tread[i] = null;
+          this.lay0[i] = null;
         }
         if (over <= 0.053 * long) {
           const on = (this.tread[i] ??= { from: t, slid: -by, by: -went });
           on.t = t;
           on.slid += by;
           on.by += went;
-          if (this.rested > dt && dt > 0) this.drug[i] += by;
+          // (From where it was when he'd stopped, or was set down since: what he shifts to and fro on it, breathing, comes to nothing.)
+          if (this.rested > dt && dt > 0) {
+            const from = (this.lay0[i] ??= { heel: now[0].clone(), toe: now[1].clone(), far: 0, had: this.drug[i] });
+            from.far = Math.max(from.far, Math.min(...[from.heel, from.toe].map((o, j) => Math.hypot(now[j].x - o.x, now[j].z - o.z))));
+            this.drug[i] = from.had + from.far;
+          }
         }
         ends.forEach((e, j) => e.was.copy(now[j]));
       });
@@ -376,7 +384,9 @@ class Gauge {
         if (!floats) this.note('uneven', Math.abs(flex[0] - flex[1]), t);
         const toed = ['l', 'r'].map((s, i) => {
           const f = v[6].set(1, 0, 0).applyQuaternion(b[`foot${s}`].getWorldQuaternion(q1));
-          return Math.atan2(-f.dot(ahead), f.dot(left)) * DEG * (i ? -1 : 1);
+          // (Out from the way his hips are facing: he may be stood a little side on.)
+          const on = v[9].copy(Z).applyQuaternion(hq).setY(0).normalize();
+          return Math.asin(Math.max(-1, Math.min(1, -f.dot(on)))) * DEG * (i ? -1 : 1);
         });
         if (!floats) this.note('toed', Math.max(...toed.map((x) => Math.max(x / 26, -x / 6)), Math.abs(toed[0] - toed[1]) / 16), t, toed.map((x) => x.toFixed(0)).join());
         if (d.ch.empty || !this.opts.weapon || this.opts.weapon === 'none') ['l', 'r'].forEach((s) => this.note('bentArm', 180 - v[6].subVectors(P(`upperarm${s}`, 7), P(`lowerarm${s}`, 8)).angleTo(v[9].subVectors(P(`wrist${s}`, 10), v[8])) * DEG, t, s));
@@ -577,13 +587,26 @@ class Gauge {
     // And how far any of it's drawn out.
     let worst = 0;
     let where = 0;
+    // (And how much of it's drawn out by more than two thirds again, or crushed to less than half: a fold's to have some of that.)
+    let [creased, looked] = [0, 0];
+    const by = {};
     for (let k = 0; k < S.edges.length; k += 2) {
       const l = at(S.edges[k], v[1]).distanceTo(at(S.edges[k + 1], v[2]));
+      if (S.rest[k / 2] > S.usual * 0.35) {
+        looked++;
+        const of = l / S.rest[k / 2];
+        if (of > 1.7 || of < 0.4) {
+          creased++;
+          const n = `${bones[si.getComponent(S.edges[k], 0)].name}${of > 1 ? '+' : '-'}`;
+          by[n] = (by[n] ?? 0) + 1;
+        }
+      }
       const over = l - S.rest[k / 2];
       if (over < 0.08 * this.long) continue;
       const x = l / Math.max(S.rest[k / 2], S.floor[k / 2] * this.long);
       if (x > worst) [worst, where] = [x, S.edges[k]];
     }
+    if (looked) this.note('creased', (100 * creased) / looked, t, Object.entries(by).sort((x, y) => y[1] - x[1]).slice(0, 4).map(([n, x]) => `${n}${x}`).join(' '));
     if (worst) this.note('torn', worst, t, `${S.partOf(where)}: ${bones[si.getComponent(where, 0)].name}`);
   }
 }
@@ -757,7 +780,8 @@ function shapeOf(gauge, m) {
     for (const p of g.userData.parts) if ((k -= p.count) < 0) return p.name;
     return '';
   };
-  return { legs, back, cloth, flesh, limbs, arms, trunk, thick, skull, edges, rest: long, floor, used: [...used], partOf };
+  const usual = long.slice().sort((x, y) => x - y)[long.length >> 1];
+  return { usual, legs, back, cloth, flesh, limbs, arms, trunk, thick, skull, edges, rest: long, floor, used: [...used], partOf };
 }
 
 // ---------------------------------------------------------------------------------------------------------------

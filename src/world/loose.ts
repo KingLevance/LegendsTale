@@ -98,6 +98,9 @@ export class Loose {
   readonly flung: [Three, Three] = [[0, 0, 0], [0, 0, 0]];
   private vy = 0;
   private stood = 0;
+  /** Where it's got to in going from one leg to the other (a turn of it is there and back); and how long before it next does. */
+  private sways: number;
+  private keeps = 0;
   /** 1 while a blow or a cast plays (the limbs then go where the clip has them at once: trailing, a quick swing would
       never get out to its full reach), easing back to 0 after. */
   private acting = 0;
@@ -123,6 +126,7 @@ export class Loose {
     for (const bone of [this.hips, this.spine, this.chest, this.head, ...this.arms.flatMap((a) => [a.up, a.fore]), ...this.legs.flatMap((l) => [l.up, l.low, l.foot])]) if (bone) this.kept.push({ bone, clip: bone.quaternion.clone() });
     this.seed = seed;
     this.t = (seed * 7.31) % 50;
+    this.sways = this.t + seed * 1.7;
     // (The far end of a limb trails more than the near: a shoulder follows quickly, the forearm and hand lag.)
     const trail = (n: string, rate: number) => {
       const bone = b(n);
@@ -272,7 +276,13 @@ export class Loose {
     // (Its weight's on one leg a while, and then quite quickly on the other. The hips go first.)
     this.stood += ((stands && !still && speed < 0.35 && Math.abs(this.vy) < 0.6 ? 1 : 0) - this.stood) * (1 - Math.exp(-(busy ? 9 : 4) * dt));
     const st = this.stood * (1 - 0.7 * this.acting);
-    const [w0, w1, w2] = [this.weight(0), this.weight(0.2), this.weight(0.42)];
+    // (It comes to a stand on one leg, and is a good while on that before it thinks of the other: nobody pulls up and shifts about.)
+    if (this.stood < 0.08) {
+      this.sways = (Math.round(this.sways / Math.PI - 0.5) + 0.5) * Math.PI;
+      this.keeps = 2.6 + 1.8 * frac(this.seed * 5.3);
+    } else if (this.keeps > 0) this.keeps -= dt;
+    else this.sways += dt * (0.78 + 0.22 * frac(this.seed * 0.71));
+    const [w0, w1, w2] = [this.weight(0), this.weight(0.17), this.weight(0.36)];
     if (this.hips && st > 0.01) this.settleOn(w0 * st);
     const { spine, chest, head, body } = this;
     if (spine) turnIn(body, spine, this.bend.x * 0.55, this.twist.x * 0.55 - 0.07 * w1 * st, this.sway.x * 0.5 - (0.032 * w0 + 0.016 * w1) * st);
@@ -302,11 +312,11 @@ export class Loose {
     }
   }
 
-  /** Which leg it's on (+: its left), `late` ago. */
+  /** Which leg it's on (+: its left), so much of the way behind. */
   private weight(late: number) {
-    const s = Math.sin((this.t - late) * (0.78 + 0.22 * frac(this.seed * 0.71)) + this.seed * 1.7);
+    const s = Math.sin(this.sways - late);
     // (Nothing like as evenly as a pendulum.)
-    const k = s * 2.6 + 0.5 * Math.sin((this.t - late) * 0.43 + this.seed);
+    const k = s * 2.6 + 0.5 * Math.sin(0.55 * (this.sways - late) + this.seed);
     return k / Math.sqrt(1 + k * k);
   }
 

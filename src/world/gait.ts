@@ -61,13 +61,17 @@ const clearOf = (g: Gait) => Math.min(CLEAR, 0.2 * (1 - g.duty));
 /** Where one foot is, `u` of the way through its stride (0: it comes down): along the ground, up off it, and how it's bent. */
 export function footAt(g: Gait, u: number): [along: number, up: number, bend: number] {
   u -= Math.floor(u);
+  // The heel comes up toward the end of the time it's down; at a run it's sooner, and it isn't all the way up till it's off the ground: there
+  // are three frames of it down, and all of that in one of them was a foot that flipped over.
+  const hurry = Math.min(1, Math.max(0, (0.4 - g.duty) / 0.2));
+  const off = g.duty * (0.5 - 0.4 * hurry);
+  const upBy = g.duty + 0.13 * hurry;
+  const push = g.push * smooth(Math.min(1, Math.max(0, (u - off) / (upBy - off))));
   if (u < g.duty) {
-    // On the ground: it goes back under him just as fast as he's going on. The heel comes up toward the end of that,
-    // and at a run it's sooner, or it'd be snatched.
+    // On the ground: it goes back under him just as fast as he's going on.
     const k = u / g.duty;
-    const off = g.duty < 0.3 ? 0.35 : 0.5;
-    const bend = g.land * (1 - smooth(Math.min(1, k / 0.22))) + g.push * smooth(Math.max(0, (k - off) / (1 - off)));
-    return [g.ahead + (g.behind - g.ahead) * k, 0, bend];
+    // (Come down on his toes, backward, he lets himself down off them by degrees.)
+    return [g.ahead + (g.behind - g.ahead) * k, 0, g.land * (1 - smooth(Math.min(1, k / (g.land > 0 ? 0.85 : 0.22)))) + push];
   }
   // Through the air. It's straight up off the ground and straight down on to it, as near as anything: till it's clear, and from when
   // it isn't again, it goes along with the ground, or it's scuffed over it at every step.
@@ -78,14 +82,15 @@ export function footAt(g: Gait, u: number): [along: number, up: number, bend: nu
   const span = 1 - g.duty - 2 * clear;
   const m = Math.min(1, Math.max(0, (u - g.duty - clear) / span));
   // (Not left going at that, at a run: it's caught up under him, and not left out behind.)
-  const run = Math.max(-0.9, Math.min(0.9, pace * span));
+  const most = g.land > 0 ? 0.3 : 0.9;
+  const run = Math.max(-most, Math.min(most, pace * span));
   const [s2, s3] = [m * m, m * m * m];
   const along = m <= 0 ? g.behind + pace * (u - g.duty) : m >= 1 ? g.ahead + pace * (u - 1) : (2 * s3 - 3 * s2 + 1) * from + (s3 - 2 * s2 + m) * run + (3 * s2 - 2 * s3) * to + (s3 - s2) * run;
   // (Up quickly behind him, the heel first; and the toes up as it reaches.)
   const up = g.lift * Math.sin(Math.PI * Math.pow(s, 0.8)) + OVER * Math.min(1, (u - g.duty) / clear, (1 - u) / clear);
   // (Reaching behind him for it with his toes, that's left till he's past: or they'd be hanging as they came through.)
-  const late = g.land > 0 ? 0.68 : 0.55;
-  return [along, up, g.push * (1 - smooth(Math.min(1, s / 0.75))) + g.land * smooth(Math.max(0, (s - late) / (1 - late)))];
+  const [past, late] = g.land > 0 ? [0.45, 0.6] : [0.75, 0.55];
+  return [along, up, push * (1 - smooth(Math.min(1, s / past))) + g.land * smooth(Math.max(0, (s - late) / (1 - late)))];
 }
 
 /** How fast a leg this long goes over the ground in it, played as made. */
@@ -102,6 +107,8 @@ function spread(m: number[], most: number) {
 }
 /** How far back of the ankle the heel is, for every one of the foot's length ahead of it: what it comes down on. */
 const HEEL = 0.35;
+/** How far in from under its hip a foot's ever set (leg's lengths). */
+const INWARD = 0.1;
 const Y = new THREE.Vector3(0, 1, 0);
 /** One gait's legs and hips, for this build. (Told as `refit` tells them.) */
 export function strideOf(g: Gait, to: Lower): THREE.KeyframeTrack[] {
@@ -147,7 +154,9 @@ export function strideOf(g: Gait, to: Lower): THREE.KeyframeTrack[] {
       b.copy(l.ball).applyQuaternion(sole);
       const level = r.setFromAxisAngle(Y, way * g.out);
       const pivot = bend >= 0 ? a.applyQuaternion(level).sub(b) : a.set(0, -l.ankleAt.y, -HEEL * l.ball.length()).applyQuaternion(level).sub(b.set(0, -l.ankleAt.y, -HEEL * l.ball.length()).applyQuaternion(soleAt(l, way * g.out, bend, r).multiply(out[0].copy(l.lies[2]).invert())));
-      foot.set(l.ankleAt.x * g.apart, l.ankleAt.y + up * to.long, to.hips.z);
+      // (In under him by no more than that: hips a yard across, it'd have its legs crossed.)
+      const wide = Math.abs(l.ankleAt.x);
+      foot.set(way * Math.max(wide * g.apart, wide - INWARD * to.long), l.ankleAt.y + up * to.long, to.hips.z);
       foot.x += (along * sin) * to.long;
       foot.z += (along * cos) * to.long;
       foot.add(pivot);

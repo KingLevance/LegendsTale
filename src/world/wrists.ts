@@ -85,8 +85,10 @@ export function eased(hand: THREE.Quaternion): boolean {
 
 const LEVEL = [0.09, 0.3];
 /** As fast as a shoulder or an elbow turns (radians a second); and as they do with a blow in them. */
-const QUICK = 32;
+const QUICK = 18;
 const STRIKES = 62;
+/** ...and as a hand does, on the end of its forearm. */
+const TURNS = 14;
 /** Both of a figure's arms, once everything else has had its say about them: every joint left where it is, and what lies between them
     turned about its own length to what an arm is. The upper arm's rolled so that the elbow folds the way an elbow does (whatever
     brought the hand to its place by the shortest way there was left it folding any way at all), and the hand put to what's in it. And
@@ -104,7 +106,7 @@ export class Wrists {
   constructor(body: THREE.Object3D) {
     for (const s of ['r', 'l'] as const) {
       const [slot, ...bones] = ['handslot', 'upperarm', 'lowerarm', 'wrist', 'hand'].map((n) => body.getObjectByName(n + s));
-      if (slot && bones.every(Boolean)) this.arms.push({ bones: bones as THREE.Object3D[], slot, left: s === 'l', was: bones.map(() => new THREE.Quaternion()), set: new THREE.Quaternion(), last: [new THREE.Quaternion(), new THREE.Quaternion()] });
+      if (slot && bones.every(Boolean)) this.arms.push({ bones: bones as THREE.Object3D[], slot, left: s === 'l', was: bones.map(() => new THREE.Quaternion()), set: new THREE.Quaternion(), last: [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()] });
     }
   }
   undo() {
@@ -114,6 +116,13 @@ export class Wrists {
       for (let i = 0; i < 4; i++) a.bones[i].quaternion.copy(a.was[i]);
       a.slot.quaternion.copy(a.set);
     }
+  }
+  /** No more than so far on from where it was. Says if it was further it had to go. */
+  private follow(last: THREE.Quaternion, now: THREE.Quaternion, most: number) {
+    const held = most < Math.PI && last.angleTo(now) > most;
+    if (held) now.copy(last.rotateTowards(now, most));
+    else last.copy(now);
+    return held;
   }
   /** Not looked at for a while (or put somewhere else): how they were then's no guide to how they are. */
   forget() {
@@ -153,15 +162,18 @@ export class Wrists {
       for (let i = 0; i < 2; i++) {
         const { quaternion } = a.bones[i];
         const last = a.last[i];
-        if (most < Math.PI && last.angleTo(quaternion) > most) quaternion.copy(last.rotateTowards(quaternion, most));
-        else last.copy(quaternion);
+        this.follow(last, quaternion, most);
       }
       s.multiplyQuaternions(r, a.slot.quaternion);
       if (holding && a.slot.children.length > 0) {
         fold.copy(fore.position).negate().applyQuaternion(q.copy(fore.quaternion).invert());
-        // (And what's in it lies as it lay.)
-        if (clasp(r, way.set(0, 1, 0).applyQuaternion(s), fold, a.left)) a.slot.quaternion.copy(r).invert().multiply(s);
-      } else eased(r);
+        const round = clasp(r, way.set(0, 1, 0).applyQuaternion(s), fold, a.left) > 0;
+        // (And what's in it lies as it lay, whether it's the hand that's gone round it or the hand that's still to come.)
+        if (this.follow(a.last[2], r, quick ? most : (most * TURNS) / QUICK) || round) a.slot.quaternion.copy(r).invert().multiply(s);
+      } else {
+        eased(r);
+        this.follow(a.last[2], r, quick ? most : (most * TURNS) / QUICK);
+      }
       // (Half at the wrist and half at the root of the hand, that neither's wrung.)
       wrist.quaternion.identity().slerp(r, 0.5);
       hand.quaternion.copy(wrist.quaternion).invert().multiply(r);

@@ -116,7 +116,7 @@ class Foot {
   }
   /** Caught in the air as he stops: it's brought down to where he'll want it from where it is, over the ground and not along it. */
   land(w: Want, of: number) {
-    if (this.state !== FREE || w.down) return;
+    if (w.down || (this.kept && this.state !== FREE)) return;
     this.kept = true;
     this.put(w);
     this.step(of);
@@ -125,8 +125,8 @@ class Foot {
   }
   /** The one he stops himself on: down where it is, or down next. */
   brace(w: Want) {
-    this.kept = true;
     this.land(w, 0.1);
+    this.kept = true;
   }
   /** On his way again after all. */
   unbrace() {
@@ -184,7 +184,7 @@ class Foot {
     // (Up before it's along, and along before it's down.)
     const k = Math.min(1, Math.max(0, this.falls ? u / 0.75 : (u - 0.14) / 0.72));
     const left = 1 - k * k * (3 - 2 * k);
-    if (k < 1 || m.going || !this.over) {
+    if (k < 1 || (m.going && !this.falls) || !this.over) {
       this.over = k >= 1;
       this.x = this.sx * left;
       this.z = this.sz * left;
@@ -267,7 +267,7 @@ export class Footing {
     if (lands) for (let i = 0; i < 2; i++) this.feet[i].drop(wants[i], this.hung[i * 3] + x - wants[i].x, this.hung[i * 3 + 1] + z - wants[i].z, this.hung[i * 3 + 2] - wants[i].yaw);
     if (m.going && brakes && !this.braced) {
       this.braced = true;
-      const on = (i: number) => (this.feet[i].holds ? 1e3 : 0) + (wants[i].x - x) * dx + (wants[i].z - z) * dz;
+      const on = (i: number) => (this.feet[i].holds && wants[i].down ? 1e3 : 0) + (wants[i].x - x) * dx + (wants[i].z - z) * dz;
       const i = on(0) > on(1) ? 0 : 1;
       this.feet[i].brace(wants[i]);
     } else if (m.going && !this.braced) for (let i = 0; i < 2; i++) this.feet[i].unbrace();

@@ -25,7 +25,7 @@ const smooth = (a: number, b: number, x: number) => {
 };
 
 /** Corners that hang together (a pouch, a buckle, a book on a strap), told by the places they share: for each corner, which. */
-function pieces(pos: ArrayLike<number>, from: number, to: number): Int32Array {
+export function pieces(pos: ArrayLike<number>, from: number, to: number): Int32Array {
   const of = new Int32Array(to - from).map((_, i) => i);
   const root = (i: number) => {
     while (of[i] !== i) i = of[i] = of[of[i]];
@@ -67,8 +67,11 @@ export function hangSkirts(scene: THREE.Object3D) {
     runs: [from: number, to: number][];
   }
   const jobs: Job[] = [];
+  // How thick through his thighs are, from the bone out.
+  const thighs: number[] = [];
   let longest = 0;
-  let through = 0;
+  // (How far it goes ahead of him, and behind.)
+  const through = [0, 0];
   const v = new THREE.Vector3();
   for (const mesh of skins) {
     const g = mesh.geometry;
@@ -77,6 +80,12 @@ export function hangSkirts(scene: THREE.Object3D) {
     let i = 0;
     for (const p of parts) {
       if (!NOT_CLOTH.test(p.name)) runs.push([i, i + p.count]);
+      else if (/Leg/i.test(p.name) && !g.index)
+        for (let k = i; k < i + p.count; k++) {
+          v.fromBufferAttribute(g.attributes.position, k).applyMatrix4(mesh.bindMatrix);
+          const down = (L.y - v.y) / leg;
+          if (down > 0.12 && down < 0.4) thighs.push(Math.abs(v.z - L.z - (K.z - L.z) * (down / knee)));
+        }
       i += p.count;
     }
     if (!runs.length || g.index) continue;
@@ -88,20 +97,27 @@ export function hangSkirts(scene: THREE.Object3D) {
       for (let k = a; k < b; k++) {
         v.fromBufferAttribute(g.attributes.position, k).applyMatrix4(rest).toArray(at, k * 3);
         longest = Math.max(longest, (L.y - v.y) / leg);
-        if (v.y < L.y) through = Math.max(through, Math.abs(v.z - mid.z));
+        if (v.y < L.y) {
+          const back = v.z < mid.z ? 1 : 0;
+          through[back] = Math.max(through[back], Math.abs(v.z - mid.z));
+        }
       }
     jobs.push({ mesh, at, runs });
   }
-  // How deep it is through, from the middle of it to the front or the back.
-  const deep = Math.max(0.6 * half, 0.8 * through);
+  thighs.sort((a, b) => a - b);
+  const thigh = thighs[Math.floor(thighs.length * 0.9)] ?? 0.17 * leg;
+  // How deep it is through, from the middle of it to the front and to the back.
+  const deep = through.map((d) => Math.max(0.6 * half, 0.9 * d));
   // (One that's all of a piece from head to foot isn't wearing a skirt: his legs are in it.)
   if (longest < 0.03 || longest > 1.05) return;
   const made: Record<string, THREE.Bone> = {};
   const toHips = new THREE.Matrix4().copy(hips.matrixWorld).invert();
+  // (Behind, it's hung from where it hangs, and not from the middle of him. In front a thigh comes up level: it goes round with that.)
+  const hinge = Math.max(0, Math.min(0.75 * through[1], 1.3 * (through[1] - 1.2 * thigh)));
   const add = (name: string, parent: THREE.Object3D, y: number, of: THREE.Object3D) => {
     const b = new THREE.Bone();
     b.name = name;
-    b.position.copy(v.set(mid.x, y, mid.z)).applyMatrix4(of === hips ? toHips : new THREE.Matrix4().copy(of.matrixWorld).invert());
+    b.position.copy(v.set(mid.x, y, mid.z - (name.includes('b', 3) ? hinge : 0))).applyMatrix4(of === hips ? toHips : new THREE.Matrix4().copy(of.matrixWorld).invert());
     parent.add(b);
     b.updateMatrixWorld(true);
     made[name] = b;
@@ -129,6 +145,7 @@ export function hangSkirts(scene: THREE.Object3D) {
     const sk = mesh.skeleton;
     const no = (o: THREE.Object3D) => sk.bones.indexOf(o as THREE.Bone);
     const iHips = no(hips);
+    const legs = new Set(sk.bones.flatMap((b, i) => (/^(upperleg|lowerleg|foot|toes)/.test(b.name) ? [i] : [])));
     const high = HIGH.map((n) => no(made[n]));
     const low = LOW.map((n) => (made[n] ? no(made[n]) : -1));
     const [was, share] = [g.attributes.skinIndex, g.attributes.skinWeight];
@@ -154,6 +171,9 @@ export function hangSkirts(scene: THREE.Object3D) {
       }
       for (let i = from; i < to; i++) {
         const b = box.get(of[i - from])!;
+        // (A strap, or a scarf, or the bottom of a pack: whatever it was near when it was made, nothing over the hips goes with a leg.)
+        const over = smooth(-0.05, 0.08, (at[i * 3 + 1] - L.y) / leg);
+        if (over > 0) unleg(si, sw, i, legs, iHips, over);
         if (b.min.y > L.y + leg * 0.1) continue;
         const small = b.max.x - b.min.x < half * 1.7 && b.max.y - b.min.y < leg * 0.4 && b.max.z - b.min.z < half * 1.7;
         if (small) b.getCenter(v);
@@ -171,7 +191,9 @@ export function hangSkirts(scene: THREE.Object3D) {
         give(iHips, belt * (1 - loose));
         // Round it: how far to the left of him it is, and how far to the front.
         const left = smooth(-1, 1, (v.x - mid.x) / half);
-        const ahead = smooth(-deep, deep, v.z - mid.z);
+        const z = (v.z - mid.z) / deep[v.z < mid.z ? 1 : 0];
+        // (Evenly, the most of the way: it's at the sides of him that it's drawn out, between the leg before and the one behind.)
+        const ahead = 0.4 * smooth(-1, 1, z) + 0.6 * Math.min(1, Math.max(0, z * 0.6 + 0.5));
         const below = low[0] < 0 ? 0 : smooth(knee - 0.12, knee + 0.12, down);
         for (let k = 0; k < 4; k++) {
           const w = loose * (k < 2 ? left : 1 - left) * (k % 2 ? 1 - ahead : ahead);
@@ -188,6 +210,22 @@ export function hangSkirts(scene: THREE.Object3D) {
     }
     g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
     g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+  }
+}
+
+/** As much of a corner as is a leg's (`k` of it) given to whatever else has hold of it; or to the hips, if nothing does. */
+function unleg(si: Uint16Array, sw: Float32Array, i: number, legs: Set<number>, hips: number, k: number) {
+  let [his, rest] = [0, 0];
+  for (let c = i * 4; c < i * 4 + 4; c++) {
+    if (legs.has(si[c])) his += sw[c];
+    else rest += sw[c];
+  }
+  if (!his) return;
+  const up = rest > 0.05 ? 1 + (his * k) / rest : 1;
+  for (let c = i * 4; c < i * 4 + 4; c++) {
+    if (!legs.has(si[c])) sw[c] *= up;
+    else if (rest > 0.05) sw[c] *= 1 - k;
+    else if (k > 0.5) si[c] = hips;
   }
 }
 

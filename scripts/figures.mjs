@@ -76,12 +76,15 @@ export function bodiesOf(W, scene) {
   return out;
 }
 
+/** How fast the hero runs (see `speed` in sim.ts). */
+export const RUN = 8.75;
+
 /** How fast anybody ever goes in the game, of the hero's own pace (the foes' from the lists in content.ts; people about the place
     never do more than hurry). */
 export function paceOf(name, kind) {
-  if (name.startsWith('folk.kid')) return 0.3;
-  if (name.startsWith('folk.')) return 0.5;
-  return { knight: 5, archer: 4.6, champion: 3.8, minion: 5.6, boneMage: 4, warlord: 3.6, warMage: 4.2 }[kind] / 7 || 1;
+  if (name.startsWith('folk.kid')) return 0.24;
+  if (name.startsWith('folk.')) return 0.4;
+  return { knight: 5, archer: 4.6, champion: 3.8, minion: 5.6, boneMage: 4, warlord: 3.6, warMage: 4.2 }[kind] / RUN || 1;
 }
 
 /** One body, driven as the scene drives it. */
@@ -116,7 +119,7 @@ export class Driven {
     const { ch, W } = this;
     this.t += dt;
     if (i.go !== undefined) {
-      const v = (i.speed ?? 7) * ((i.speed ?? 7) > 2 ? this.pace : Math.max(0.7, this.pace));
+      const v = (i.speed ?? RUN) * ((i.speed ?? RUN) > 2 ? this.pace : Math.max(0.7, this.pace));
       const k = this.dash ? 0 : 1 - Math.exp(-16 * dt);
       this.vx += (Math.sin(i.go) * v - this.vx) * k;
       this.vz += (Math.cos(i.go) * v - this.vz) * k;
@@ -186,6 +189,7 @@ export class Driven {
     }
     this.faced = this.shown;
     ch.ease = this.fell === 0 && !i.stance;
+    if (this.doing) ch.aside = this.doing.update(dt);
     ch.update(dt);
     this.root.updateMatrixWorld(true);
   }
@@ -198,6 +202,10 @@ export class Driven {
     this.way = way;
     this.ch.whole('Idle', 1, true);
     this.ch.jolt(-1.6);
+  }
+  /** Something to do with himself, stood about. */
+  does(id) {
+    (this.doing ??= new this.W.Doing()).start(id);
   }
   /** A blow or a spell, as the scene has him make it. */
   cast(as) {
@@ -224,27 +232,27 @@ export function deedsOf(W, clips, weapon) {
     stand: go([[3, {}]], { way: 'stands' }),
     'stand.empty': go([[2, {}]], { way: 'stands', on: [at(0, (d) => (d.ch.empty = true))] }),
     walk: go([[2.6, { go: 0, speed: 1.4 }]]),
-    jog: go([[2.2, { go: 0, speed: 3.2 }]]),
-    run: go([[2.2, { go: 0, speed: 7 }]]),
-    sprint: go([[1.8, { go: 0, speed: 9.8 }]]),
+    jog: go([[2.2, { go: 0, speed: 4 }]]),
+    run: go([[2.2, { go: 0, speed: RUN }]]),
+    sprint: go([[1.8, { go: 0, speed: 10.5 }]]),
     'walk.stop': go([[1.35, { go: 0, speed: 1.6 }], [3.2, {}]], { way: 'stands' }),
-    'run.stop': go([[1.3, { go: 0, speed: 7 }], [3.6, {}]], { way: 'stands' }),
-    'run.stop.empty': go([[1.42, { go: 0, speed: 7 }], [3.6, {}]], { way: 'stands', on: [at(0, (d) => (d.ch.empty = true))] }),
-    start: go([[0.6, {}], [0.9, { go: 0, speed: 2 }], [1.4, { go: 0, speed: 7 }]]),
+    'run.stop': go([[1.3, { go: 0, speed: RUN }], [3.6, {}]], { way: 'stands' }),
+    'run.stop.empty': go([[1.42, { go: 0, speed: RUN }], [3.6, {}]], { way: 'stands', on: [at(0, (d) => (d.ch.empty = true))] }),
+    start: go([[0.6, {}], [0.9, { go: 0, speed: 2 }], [1.4, { go: 0, speed: RUN }]]),
     'turn.spot': go([[0.5, {}], [1.2, { lock: 1.6 }], [2, { lock: 3.1 }], [3, { lock: 1.2 }]], { way: 'stands' }),
-    'turn.about': go([[1, { go: 0, speed: 7 }], [2, { go: 3.1, speed: 7 }]]),
-    taps: go([[0.3, {}], [0.42, { go: 0, speed: 7 }], [1.2, {}], [1.5, { go: 0, speed: 7 }], [2.2, {}], [2.85, { go: 1.57, speed: 7 }], [3.4, { go: -1.4, speed: 7 }], [5, {}]], { way: 'stands' }),
+    'turn.about': go([[1, { go: 0, speed: RUN }], [2, { go: 3.1, speed: RUN }]]),
+    taps: go([[0.3, {}], [0.42, { go: 0, speed: RUN }], [1.2, {}], [1.5, { go: 0, speed: RUN }], [2.2, {}], [2.85, { go: 1.57, speed: RUN }], [3.4, { go: -1.4, speed: RUN }], [5, {}]], { way: 'stands' }),
     circle: go(Array.from({ length: 24 }, (_, k) => [(k + 1) / 12, { go: k * 0.26, speed: 6 }])),
     left: go([[1.4, { go: 1.57, speed: 5, lock: 0 }]]),
     right: go([[1.4, { go: -1.57, speed: 5, lock: 0 }]]),
     back: go([[1.4, { go: 3.14, speed: 4, lock: 0 }]]),
     'left.slow': go([[1.6, { go: 1.57, speed: 2, lock: 0 }], [2.8, { lock: 0 }]], { way: 'stands' }),
     'back.slow': go([[1.6, { go: 3.14, speed: 2, lock: 0 }], [2.8, { lock: 0 }]], { way: 'stands' }),
-    'left.fast': go([[1.4, { go: 1.57, speed: 7, lock: 0 }], [2.8, { lock: 0 }]], { way: 'stands' }),
-    'right.fast': go([[1.4, { go: -1.57, speed: 7, lock: 0 }], [2.8, { lock: 0 }]], { way: 'stands' }),
-    'back.fast': go([[1.4, { go: 3.14, speed: 7, lock: 0 }], [2.8, { lock: 0 }]], { way: 'stands' }),
+    'left.fast': go([[1.4, { go: 1.57, speed: RUN, lock: 0 }], [2.8, { lock: 0 }]], { way: 'stands' }),
+    'right.fast': go([[1.4, { go: -1.57, speed: RUN, lock: 0 }], [2.8, { lock: 0 }]], { way: 'stands' }),
+    'back.fast': go([[1.4, { go: 3.14, speed: RUN, lock: 0 }], [2.8, { lock: 0 }]], { way: 'stands' }),
     jump: go([[0.3, {}], [0.34, { jump: true }], [2.2, {}]], { way: 'stands' }),
-    leap: go([[0.8, { go: 0, speed: 7 }], [0.84, { go: 0, speed: 7, jump: true }], [2.2, { go: 0, speed: 7 }]]),
+    leap: go([[0.8, { go: 0, speed: RUN }], [0.84, { go: 0, speed: RUN, jump: true }], [2.2, { go: 0, speed: RUN }]]),
     'dash.ahead': go([[1.4, {}]], { on: [at(0.3, (d) => d.dashTo(0))] }),
     'dash.aside': go([[1.4, { lock: 0 }]], { on: [at(0.3, (d) => d.dashTo(1.57))] }),
     'dash.back': go([[1.4, { lock: 0 }]], { on: [at(0.3, (d) => d.dashTo(3.14))] }),
@@ -260,6 +268,8 @@ export function deedsOf(W, clips, weapon) {
     const round = W.DEEDS[id].round;
     out[`deed.${id}`] = go([[round ? round[1] + 0.5 : W.lasts(id), (t) => ({ stance: W.setAt(id, t, o) })]], { way: 'fights' });
   }
+  // ...and what anybody does with himself, over however he's stood.
+  if (W.Doing) for (const id of ['tryOn', 'gaze', 'roll', 'brow', 'scuff', 'stretch', 'nods', 'shrug']) out[`idles.${id}`] = go([[W.lasts(id) + 1.4, {}]], { way: 'fights', on: [at(0.5, (d) => d.does(id))] });
   // Every blow of whatever's in his hands, and every spell.
   const kind = kindOf(weapon);
   const blows = Object.keys(W.CUTS).filter((n) => (kind && (n.replace(/\d$/, '') === kind || n.endsWith(`.${kind}`))) || n.startsWith('foe.'));

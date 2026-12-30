@@ -77,7 +77,8 @@ export function pouring(hold: Hold, p: Pour, clock: number, seed = 0, out: Stanc
   // (Driven out past where it's held, and settling back.)
   const drive = (c.t - DRAWN) / (DRIVEN - DRAWN);
   const over = Math.max(0, 1 - Math.abs(c.t - DRIVEN - 0.05) / 0.2);
-  toward(out, s.drawn, held, drive >= 1 ? 1 : Math.max(0, drive) ** 2);
+  // (Gathering as it goes, but not all in the last of it: his hands go round him to get there, and that's a long way.)
+  toward(out, s.drawn, held, drive >= 1 ? 1 : Math.max(0, drive) ** 1.5);
   const shake = (0.012 + 0.02 * Math.max(0, -going)) * Math.min(1, drive);
   const w = clock * 47 + seed * 2.1;
   const [jx, jy, jz] = [Math.sin(w) * shake, Math.sin(w * 1.31 + 1) * shake, 0.07 * press + 0.05 * over];

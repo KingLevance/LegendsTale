@@ -10,7 +10,7 @@ import { Loose } from './loose';
 import { Footing, type Mood } from './plant';
 import { Poser } from './poser';
 import { standIn } from './post';
-import { between, blank, REST, toward, type Stance, type Three } from './stance';
+import { between, blank, laidOver, REST, toward, type Stance, type Three } from './stance';
 import { reading, type Tome } from './tome';
 import { cocked, CUTS, cutAt, type CutName, LETTING_GO, roundAt } from './cuts';
 import { Footwork, type Going, LEAVES } from './footwork';
@@ -34,7 +34,9 @@ import { liveRing, ringInHand, type LiveRing } from './commonwood';
 import { flailHaft, liveFlail, type LiveFlail } from './holdfast';
 import { frostAxe } from './frostaxe';
 import { girthOf } from './girth';
+import { easeJoints } from './joints';
 import { hangSkirts, skirtsOf } from './skirts';
+import { roomUnder } from './under';
 import { tipOf, toesOf } from './toes';
 import { DUSK_AT, longShadow, tenthStep } from './stairarms';
 import { makeStaff } from './staffs';
@@ -351,6 +353,8 @@ function prepare(name: ModelName, hero = false, worn: Worn | null = null): Prepa
     const made = measure(scene) ?? undefined;
     const moved = rebuild(scene, (hero && HERO_BUILD[name]) || OWN_BUILD[name] || proportions());
     hangSkirts(scene);
+    easeJoints(scene);
+    roomUnder(scene);
     const tip = tipOf(scene);
     // (What carries how high the clips have its feet: see `legLift`.)
     const soles = new THREE.Object3D();
@@ -1361,7 +1365,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   // A form's own way of going about (see manners.ts): how much of its run there is just now, how much of its standing about,
   // and how much of the arms and the trunk it has; and how far into a dash's own shape the body is.
   const now: Now = { t: (opts.seed ?? 0) * 3.7, f: 0, df: 0, moving: 0, still: 0, arms: 0, trunk: 1, right: !kept, left: !kept || ONE_HANDED.has(kept), both: !!kept && !ONE_HANDED.has(kept), slim: legs.length === 2 ? slimness(hipsOf(legs)) : 0 };
-  const share = { moving: 0, still: 0, arms: 0, air: 0, steps: 0 };
+  const share = { moving: 0, still: 0, feet: 0, arms: 0, air: 0, steps: 0 };
   // Off the ground: which arms are free to go out for balance, which way what's in the right hand points meanwhile, and
   // whether it's on its way up.
   const held2 = !!hold?.moving || !!stance?.air;
@@ -1660,7 +1664,9 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       const quick = base === 'Running_A';
       hurry += ((quick ? 1 : base === 'Jogging' ? 0.6 : 0) - hurry) * (1 - Math.exp(-8 * dt));
       const easy = carried && !ch.empty && (base === 'Walking_A' || base === 'Jogging' || (quick && !shinobi)) && !ch.stance && !lower.held && upper.busy <= 0 && lower.busy <= 0;
-      amble += ((easy ? 1 : 0) - amble) * (1 - Math.exp(-(easy ? 7 : 16) * dt));
+      // (Stopped, he goes from the one way of carrying it to the other, as `standing` has it: let go of any sooner, what he had in his hand
+      // went to wherever the clip would have it and back in between.)
+      amble += ((easy ? 1 : 0) - amble) * (1 - Math.exp(-(easy || (!ch.stance && !cutting && upper.busy <= 0 && lower.busy <= 0) ? 7 : 16) * dt));
       // (A book's held through a blow of its own, though the legs go with it; not through a tumble, or a script.)
       const casting = !!ch.tome?.cast && (ch.tome.cast.hold || ch.tome.cast.t < ch.tome.cast.time);
       const held1 = !!ch.tome && !ch.stance && !lower.held && (lower.busy <= 0 || casting);
@@ -1670,7 +1676,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       soar += ((fly ? 1 : 0) - soar) * (1 - Math.exp(-(fly ? 8 : 16) * dt));
       let under = ch.stance;
       if (!under && soar > 0.01) under = between(JOG, between(HANGING, STREAMING, swift), soar);
-      if (!under && carried && sprint <= 0.01 && amble > 0.01) under = between(JOG, between(carried[0], carried[1], hurry), amble);
+      if (!under && carried && sprint <= 0.01 && amble > 0.01) under = between(JOG, between(carried[0], carried[1], hurry), soft(amble));
       else if (!under && sprint > 0.01) under = sprinting(sprint);
       if (manner && !ch.stance) {
         // (Off the ground, on the wing, in a tumble or a script, it's as everybody is.)
@@ -1683,10 +1689,12 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         now.t += dt;
         // (Let go of slowly at first, and taken up so: it's the eased share that's worn.)
         share.moving = nearer(share.moving, moves ? (base === 'Running_A' || drifts ? 1 : base === 'Jogging' ? 0.85 : 0.6) : 0, own ? 9 : 18, dt);
-        share.still = nearer(share.still, stands ? 1 : 0, stands ? 6 : own ? 10 : 18, dt);
+        share.still = nearer(share.still, stands ? 1 : 0, stands ? 7 : own ? 10 : 18, dt);
+        share.feet = nearer(share.feet, stands ? 1 : 0, stands ? 16 : own ? 10 : 18, dt);
         share.arms = nearer(share.arms, own && upper.busy <= 0 && !cutting ? 1 : 0, upper.busy > 0 ? 20 : 7, dt);
         now.moving = soft(share.moving);
         now.still = soft(share.still);
+        now.feet = soft(share.feet);
         now.arms = soft(share.arms);
         now.trunk = nearer(now.trunk, upper.busy > 0 || cutting ? 0.35 : 1, 9, dt);
         const turned = strides ? (lower.time() / Math.max(0.01, lower.length(base))) * Math.PI * 2 - (STRIDE[base] ?? 0) : 0;
@@ -1715,7 +1723,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       } else ch.feet?.settle();
       // (Whatever it stops to look at, or reads, or hits: it doesn't come down to do it.)
       const up = under && under.hang > 0.01 && under === borne && !ch.stance ? heldUp((hung ??= blank()), under) : null;
-      if (ch.aside && ch.aside.k > 0.001 && !ch.stance) under = toward(borne, under ?? JOG, ch.aside.pose, ch.aside.k);
+      if (ch.aside && ch.aside.k > 0.001 && !ch.stance) under = laidOver(borne, under ?? JOG, ch.aside.pose, ch.aside.k);
       if (open > 0.01 && !ch.stance) under = reading(under, open, ch.tome?.cast ?? null);
       if (up && under) under = heldUp(under === borne ? borne : toward(borne, under, JOG, 0), up);
       stride += ((going ? 1 : 0) - stride) * (1 - Math.exp(-14 * dt));
