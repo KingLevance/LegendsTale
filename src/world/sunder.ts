@@ -450,7 +450,7 @@ export function stepSunder(s: Sunder, r: Rival, sim: Sim, dt: number, kit: Sunde
         kit.act(up ? 'sunder.bolt' : 'sunder.star', x, z);
       }
     }
-    if (left > LAST + 0.002 || p.dash || (m.move !== 'idle' && m.move !== 'rest') || !landed(p)) return null;
+    if (left > LAST + 0.002 || p.dash || (m.move !== 'idle' && m.move !== 'rest') || (u.casts && u.casts.stage !== 'none') || !landed(p)) return null;
     // The last of it. The two of you go to either end.
     s.falling = [];
     still(u);

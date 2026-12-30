@@ -305,7 +305,9 @@ const ROOK_SPENT = 1.5;
 const ARB_HP = 100;
 /** ...and the King's, over all three parts of it. */
 const KING_HP = 580;
-const ROOK_WAR_GROW = 0.14;
+const ROOK_WAR_GROW = 0.25;
+/** ...and how much harder he hits beside you, for each of those. */
+const ROOK_ALLY_GROW = 0.15;
 /** ...and in the war you picked, over what he'd have on any other day. */
 const ROOK_LAST = 1.3;
 const ROOK_BEST = 15;
@@ -1649,6 +1651,8 @@ function spawnRook(sim: Sim, team: Team, x: number, z: number, blows: number, le
   return u;
 }
 
+/** Perrin's as good as you are: he trains till he's caught up, whatever the job is. (Nobody else in the game goes by you.) */
+const rivalLevel = (sim: Sim, yours = sim.worn?.level ?? 1) => Math.max(levelOf(sim), yours);
 /** What Rook on a contract asks of the world (see rival.ts). */
 function rivalKit(sim: Sim, b: Battle, stats: BattleStats): RivalKit {
   const { contract } = b;
@@ -1657,9 +1661,9 @@ function rivalKit(sim: Sim, b: Battle, stats: BattleStats): RivalKit {
       const s = freeSpot(sim.arena, x, z, 0.6);
       // (In the war you picked, he's as good as he's ever going to be, on whatever field it is.)
       const job = !!b.rival?.call.job;
-      if (team === 1) return spawnRook(sim, 1, s.x, s.z, (job ? ROOK_LAST : 1) * ROOK_WAR_HP * (1 + ROOK_WAR_GROW * (b.rival?.call.grown ?? 0)), job ? Math.max(ROOK_BEST, contract.level) : contract.level);
-      const u = spawnRook(sim, 0, s.x, s.z, UNITS.brute.hp * 1.3 * ROOK_ALLY_HP);
-      u.damage = parHere(sim).attack * UNITS.brute.damage * 1.3;
+      if (team === 1) return spawnRook(sim, 1, s.x, s.z, (job ? ROOK_LAST : 1) * ROOK_WAR_HP * (1 + ROOK_WAR_GROW * (b.rival?.call.grown ?? 0)), Math.max(job ? ROOK_BEST : 1, rivalLevel(sim, stats.level)));
+      const u = spawnRook(sim, 0, s.x, s.z, UNITS.brute.hp * 1.3 * ROOK_ALLY_HP, rivalLevel(sim, stats.level));
+      u.damage = parOf(u.level).attack * UNITS.brute.damage * 1.3 * (1 + ROOK_ALLY_GROW * (b.rival?.call.grown ?? 0));
       return u;
     },
     remove(u) {
@@ -1698,7 +1702,7 @@ function stepArbiter(sim: Sim, u: Unit, stats: BattleStats, dt: number) {
   const s = ringOf(sim) ?? { x: 0, z: 0, r: 60 };
   const shown = stepArb(sim, u, dt, {
     move: (who, dx, dz) => void moveBody(sim.arena, who, dx * (who.slow > 0 ? 0.6 : 1), dz * (who.slow > 0 ? 0.6 : 1), 0.45),
-    hurt: (share, by) => damagePlayer(sim, parHere(sim).health * share, stats, by, by),
+    hurt: (share, by) => damagePlayer(sim, parOf(by.level).health * share, stats, by, by),
     act: (id, element, o) => void startAct(sim, id, element, o),
     put: (who, x, z) => putDown(sim, who, x, z),
     hold(sec) {
@@ -1929,7 +1933,7 @@ function nightKit(sim: Sim, b: Battle, stats: BattleStats): NightKit {
     ...stalkKit(sim),
     rook(x, z) {
       const at = freeSpot(arena, x, z, 0.6);
-      const u = spawnRook(sim, 0, at.x, at.z, 50);
+      const u = spawnRook(sim, 0, at.x, at.z, 50, rivalLevel(sim));
       u.rook!.home = { x: u.x, z: u.z };
       return u;
     },
@@ -2065,7 +2069,7 @@ function siegeKit(sim: Sim, b: Battle, stats: BattleStats): SiegeKit {
     act: (id, x, z, u) => void startAct(sim, id, id.startsWith('rook') ? 'storm' : 'light', { x, y: arena.heightAt(x, z), z, pow: 0, targets: u ? [u] : undefined }),
     lock: (u) => setLock(sim, u.uid),
     put: (u, x, z) => putDown(sim, u, x, z),
-    hurt: (share, by) => damagePlayer(sim, parHere(sim).health * share, stats, by, by),
+    hurt: (share, by) => damagePlayer(sim, parOf(by.level).health * share, stats, by, by),
     guards: (x, z, n) => void wardens(sim, x, z, n, 2.6),
     dismiss: () => sendOff(sim, p),
     bell: () => void sim.cues.push({ type: 'sound', id: 'bell', x: s0().x, z: s0().z - 20, reach: 200, vol: 1 }),
@@ -2143,7 +2147,7 @@ function causeKit(sim: Sim, b: Battle, stats: BattleStats): CauseKit {
     },
     rook(x, z) {
       const at = freeSpot(arena, x, z, 0.6);
-      const u = spawnRook(sim, 0, at.x, at.z, 50);
+      const u = spawnRook(sim, 0, at.x, at.z, 50, rivalLevel(sim));
       u.rook!.home = { x: u.x, z: u.z };
       return u;
     },
@@ -2269,7 +2273,7 @@ function kingKit(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout, even
     },
     rook(x, z) {
       const at = freeSpot(arena, x, z, 0.6);
-      const u = spawnRook(sim, 0, at.x, at.z, 50);
+      const u = spawnRook(sim, 0, at.x, at.z, 50, rivalLevel(sim));
       u.rook!.home = { x: u.x, z: u.z };
       return u;
     },
@@ -2305,7 +2309,7 @@ function kingKit(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout, even
     },
     walk: (u, dx, dz) => walkOn(sim, u, dx * (u.slow > 0 ? 0.6 : 1), dz * (u.slow > 0 ? 0.6 : 1), 0.45),
     drag: (dx, dz) => void moveBody(arena, p, dx, dz, PLAYER_RADIUS),
-    hurt: (share, by) => damagePlayer(sim, parHere(sim).health * share, stats, by, by),
+    hurt: (share, by) => damagePlayer(sim, parOf(by.level).health * share, stats, by, by),
     hold(sec) {
       if (!p.travel) p.bound = Math.max(p.bound ?? 0, sec);
     },
@@ -2330,7 +2334,7 @@ function sunderKit(sim: Sim, b: Battle, stats: BattleStats, loadout: Loadout): S
     act: (id, x, z, u) => void startAct(sim, id, id.startsWith('rook') || id === 'sunder.bolt' ? 'storm' : id === 'sunder.clash' ? STAFFS[loadout.staff].element : 'light', { x, y: arena.heightAt(x, z), z, pow: 0, targets: u ? [u] : undefined }),
     rook(x, z, coat) {
       const at = freeSpot(arena, x, z, 0.6);
-      const u = spawnRook(sim, 1, at.x, at.z, ROOK_WAR_HP * 1.7);
+      const u = spawnRook(sim, 1, at.x, at.z, ROOK_WAR_HP * ROOK_LAST * (1 + ROOK_WAR_GROW * 3), rivalLevel(sim, stats.level));
       Object.assign(u.rook!, { grown: 3, coat });
       return u;
     },
@@ -3308,7 +3312,7 @@ function stepSlip(sim: Sim, stats: BattleStats, dt: number) {
 
 /** What one of the great ones' own magic hits for: `share` of all the health of somebody who's ready for them, whoever it is that's come. It's as
     strong as they are, and there's no most to it: come up short of that, or hurt already, and it's the end of you. */
-const foeWorth = (sim: Sim, share: number) => parHere(sim).health * share;
+const foeWorth = (by: Unit, share: number) => parOf(by.level).health * share;
 
 /** One of their smaller spells, begun: the same script as yours, from where they are. */
 function foeSpell(sim: Sim, by: Unit, el: Element, id: SpellId, x: number, z: number, wide: number, worth: number) {
@@ -3338,7 +3342,7 @@ function beginFoeCut(sim: Sim, by: Unit, el: Element, g: Great, stats: BattleSta
   const you = standIn(p, by, stats.maxHp);
   const yaw = Math.atan2(p.x - by.x, p.z - by.z);
   const look = { element: el, color: ELEMENT_COLOR_OF[el], core: CORE_OF[el], px: by.x, py: by.y, pz: by.z, yaw, ax: p.x, ay: p.y, az: p.z, dur: def.dur };
-  const full = Math.max(1, foeWorth(sim, g.worth) * through(by.level, stats.defense) * (1 - (stats.guard ?? 0)) * lessened(sim)) * borne(by.element, stats.form);
+  const full = Math.max(1, foeWorth(by, g.worth) * through(by.level, stats.defense) * (1 - (stats.guard ?? 0)) * lessened(sim)) * borne(by.element, stats.form);
   const small = Math.min(1, FOE_TALL / by.def.scale);
   sim.cut = blankCut(sim.nextId++, {
     ...look, id: g.id, name: g.name, spell: true, pace: (def.speed ?? 1) * g.pace, ph: HERO_HEIGHT * by.def.scale * small, victims: [caughtIn(you, full, false)], swept: true,
@@ -3440,9 +3444,32 @@ function foeOpen(sim: Sim, u: Unit, sec: number) {
   Object.assign(u, { state: 'move', timer: 0 });
   const h = sim.battle?.hunt;
   if (h?.who === u) h.open = Math.max(h.open ?? 0, sec);
+  // (However sure of his feet he was.)
+  if (u.rook) Object.assign(u.rook, { move: 'rest', t: 0, wait: 0.3, sure: 0, steady: sec + 3.5 });
   startAct(sim, 'hunt.open', u.element ?? 'light', { x: u.x, y: u.y, z: u.z, pow: 0, targets: [u] });
 }
 
+/** Perrin has the same spells you do, and knows more of them each time you've beaten him: the smaller ones after the first,
+    a great one after the second, and time to call it twice after that. True while he's casting and nothing else. */
+function rookCasts(sim: Sim, u: Unit, stats: BattleStats, dt: number): boolean {
+  const m = u.rook!;
+  const r = sim.battle?.rival;
+  if (!r || m.role !== 'duel' || u.team !== 1 || !m.grown) {
+    if (u.casts) u.casts.stage = 'none';
+    return false;
+  }
+  const f = (u.casts ??= makeCast('storm'));
+  const free = m.move === 'idle' && !m.bolts.length && !u.leap && !((u.roll ?? 0) > 0);
+  const busy = stepFoeCast(sim, f, u, dt, m.grown, free, {
+    spell: (id, x, z, wide, worth) => foeSpell(sim, u, f.el, id, x, z, wide, worth),
+    great: (g) => beginFoeCut(sim, u, f.el, g, stats),
+    act: (id, o) => void startAct(sim, id, f.el, o),
+    hint: (text, sec) => void Object.assign(r, { hint: text, hintLeft: sec }),
+    open: (sec) => foeOpen(sim, u, sec),
+  });
+  if (busy) u.y = sim.arena.heightAt(u.x, u.z);
+  return busy;
+}
 /** Whether they're one of those that cast, and a step of it (see foecast.ts). True while they're doing that and nothing else. */
 function foeCasts(sim: Sim, u: Unit, stats: BattleStats, dt: number): boolean {
   const b = sim.battle!;
@@ -4111,7 +4138,7 @@ function theirAct(sim: Sim, yours: ActKit, a: Act, stats: BattleStats, dt: numbe
     const share = Math.min(part, 1 - f.took);
     if (share < 0.004 || p.safe > 0 || !inIt()) return;
     if (!p.slip) f.took += share;
-    damagePlayer(sim, foeWorth(sim, f.worth) * share, stats, { x: by.x, z: by.z }, by);
+    damagePlayer(sim, foeWorth(by, f.worth) * share, stats, { x: by.x, z: by.z }, by);
   };
   const held = (sec: number) => {
     if (inIt() && p.safe <= 0 && !p.slip && !p.travel) p.bound = Math.max(p.bound ?? 0, Math.min(sec, 0.9));
@@ -6615,12 +6642,13 @@ function stepUnit(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd: Map<
       stepArbiter(sim, u, stats, dt);
       return;
     }
+    if (rookCasts(sim, u, stats, dt)) return;
     const kit: RookKit = {
       move(who, dx, dz) {
         const k = (who.slow > 0 ? 0.6 : 1) * wades(sim, who);
         moveBody(sim.arena, who, dx * k, dz * k, 0.45);
       },
-      hurt: (share, by) => damagePlayer(sim, parHere(sim).health * share, stats, by, by),
+      hurt: (share, by) => damagePlayer(sim, parOf(by.level).health * share, stats, by, by),
       act: (id, element, o) => void startAct(sim, id, element, o),
       foes: () => sim.units.filter((o) => o.team === 1 && o.state !== 'dead' && !o.home),
       harm(foe, share, by) {

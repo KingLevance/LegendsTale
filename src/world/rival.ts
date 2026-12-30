@@ -193,7 +193,7 @@ export function stepRival(r: Rival, sim: Sim, dt: number, kit: RivalKit) {
     m.mark = { x: p.x, z: p.z };
     if (r.t < ARRIVE) return;
     if (r.said === 0) {
-      say(r, call.again ? oneOf(r, AGAIN.foe.hello) : [...meet.hello, ...(call.grown > 0 ? [PRACTISED] : [])]);
+      say(r, call.again ? oneOf(r, AGAIN.foe.hello) : [...meet.hello, ...(call.grown > 0 ? [PRACTISED[Math.min(call.grown, PRACTISED.length) - 1]] : [])]);
       r.said ||= 1;
       if (here) kit.lock(u);
       return;

@@ -97,8 +97,8 @@ export const AGAIN = {
   foe: { hello: ['We’ve got to stop meeting like this.', 'Me again! I’ve been working on something. Want to see it?'], yield: ['Every time! How do you do that every time?', 'Right, that’s me done. Same again next week?'] },
   ally: { hello: ['Oh, brilliant, it’s you!', 'I asked them if you’d be here and they wouldn’t say.'] },
 };
-/** They've lost to you before, and been thinking about it. */
-export const PRACTISED = 'I’ve been practising, just so you know.';
+/** They've lost to you before, and been thinking about it: once, twice, and every time. */
+export const PRACTISED = ['I’ve been practising, just so you know. I can cast proper spells now!', 'I’ve learned a really big spell since last time. I nearly blew up the shed.', 'Every time you get better, I train until I’ve caught up. So here I am again!'];
 /** Their side's lost the war round them, and they haven't gone home. */
 export const STAYED = 'Everyone else has run off! I’ve still got to talk to you, though, so come on, let’s finish this.';
 /** You went down: to them, or with them beside you. */
@@ -210,9 +210,10 @@ export function rivalFor(hero: Hero, contract: string, seed: number, other = fal
   if (!m) return null;
   const again = s.clues.includes(contract);
   // (They've other things to do than turn up for work, after that. They did say they'd be back, though, on the one road.)
-  // (And once it's all over they're beside you again, if there's anyone to do bedtime.)
-  if (s.choice && !(free(s.ending) ? m.side === 'ally' : s.settled && s.choice === 'uphold' && m.side === 'foe')) return null;
-  if (again && seed % 2 === 1) return null;
+  // (And once it's all over they're back: beside you on the raids, and against you on the fronts, blunted swords and all.)
+  if (s.choice && !free(s.ending) && !(s.settled && s.choice === 'uphold' && m.side === 'foe')) return null;
+  // (Once it's over the old fronts are war games, and there's nowhere he'd sooner be.)
+  if (again && seed % 2 === 1 && !free(s.ending)) return null;
   return { contract, side: m.side, again, grown: Math.min(3, s.beaten), seed };
 }
 

@@ -3,6 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import { CONTRACT_BY_ID, CONTRACTS } from '../../engine/content';
 import { battleStats, newGame, reduce } from '../../engine/game';
 import { ALL_SIX, CLUES, plazaTalk, RISING, rivalFor } from '../../engine/story';
+import { parOf } from '../../engine/levels';
 import type { Hero } from '../../engine/types';
 import { GEAR, play } from './botPlay';
 
@@ -73,16 +74,20 @@ describe('a war won before Perrin is beaten', () => {
     expect(r.seconds).toBeLessThan(16);
   });
 
-  it('is as much shorter a fight as your gear’s better than the job needs', () => {
+  it('is as long a fight at any level, for he’s at yours, and as much shorter as your gear’s better than most', () => {
     const lasts = (hero: Hero) => {
       let hp = 0;
-      play('border', hero, 11, rivalFor(base, 'border', 11), (sim) => void (hp ||= sim.battle!.rival!.rook?.maxHp ?? 0), 60);
+      let level = 0;
+      play('border', hero, 11, rivalFor(base, 'border', 11), (sim) => void ((hp ||= sim.battle!.rival!.rook?.maxHp ?? 0), (level ||= sim.battle!.rival!.rook?.level ?? 0)), 40);
+      expect(level).toBe(Math.max(CONTRACT_BY_ID.border.level, hero.level));
       return hp / battleStats(hero).power;
     };
     const plain = lasts(base);
     expect(plain).toBeGreaterThan(76);
     expect(plain).toBeLessThan(110);
-    expect(plain / lasts(strong)).toBeCloseTo(battleStats(strong).power / battleStats(base).power, 0);
+    const s = battleStats(strong);
+    expect(lasts(strong)).toBeCloseTo((76 * parOf(strong.level).attack) / s.power, 0);
+    expect(lasts(strong)).toBeGreaterThan(40);
   });
 
   it('is nobody’s short fight in the war you picked, whatever field you picked for it', () => {
@@ -92,11 +97,45 @@ describe('a war won before Perrin is beaten', () => {
       const v = sim.battle!.rival!;
       hp ||= v.rook?.maxHp ?? 0;
       if (v.stage === 'here') duel += 1 / 30;
-    });
+      // (Somebody who gets out of the way: he's too good by then for standing there and swinging.)
+    }, 600, true);
     // (Even for somebody twice the level of that war.)
     expect(hp / battleStats(strong).power).toBeGreaterThan(75);
     expect(duel).toBeGreaterThan(20);
     expect(r.result).toBe('victory');
+  });
+});
+
+describe('Perrin, each time you’ve beaten him', () => {
+  const at = { ...base, ...GEAR[4], level: 20 } as Hero;
+  const met = (grown: number, wait = false) => {
+    const did = { hp: 0, small: 0, call: 0, great: '', level: 0, spent: 0 };
+    const r = play('dunes', at, 6, { contract: 'dunes', side: 'foe', again: false, grown, seed: 6 }, (sim) => {
+      const v = sim.battle!.rival!;
+      const u = v.rook;
+      if (!u || v.stage !== 'here') return;
+      did.hp ||= u.maxHp;
+      did.level = u.level;
+      // (Left alone a while, to see what he does with it.)
+      if (wait && (did.spent += 1 / 30) < 40) {
+        sim.player.hp = Math.max(sim.player.hp, battleStats(at).maxHp);
+        u.hp = Math.max(u.hp, u.maxHp * (did.spent < 20 ? 0.8 : 0.55));
+      }
+      if (u.casts?.stage === 'small' && u.casts.t < 1 / 30) did.small++;
+      if (u.casts?.stage === 'call' && u.casts.t < 1 / 30) did.call++;
+      if (sim.cut?.foe) did.great = sim.cut.id;
+    }, 200);
+    return { ...did, result: r.result };
+  };
+  it('is at your level, tougher, and knows more: no spells, then some, then a great one', () => {
+    const [none, some, great] = [met(0, true), met(1, true), met(2, true)];
+    if (process.env.BOT_REPORT) console.log(JSON.stringify([none, some, great]));
+    for (const m of [none, some, great]) expect([m.level, m.result]).toEqual([20, 'victory']);
+    expect(some.hp).toBeGreaterThan(none.hp * 1.2);
+    expect(great.hp).toBeGreaterThan(some.hp * 1.15);
+    expect([none.small, none.call, some.call]).toEqual([0, 0, 0]);
+    expect(some.small).toBeGreaterThan(1);
+    expect(great.call).toBe(1);
   });
 });
 
@@ -124,6 +163,10 @@ describe('the notebook', () => {
     expect(rivalFor(won, 'border', 1)).toBeNull();
     expect(rivalFor(won, 'border', 2)).toMatchObject({ again: true, grown: 1 });
     expect(rivalFor(won, 'gate', 2)).toBeNull();
+    // (And once it's all over, whenever you like: the old fronts are war games.)
+    const over = (ending: 'finish' | 'sit') => ({ ...won, story: { ...won.story!, clues: [...CLUES], beaten: 5, revealed: true, choice: 'overthrow' as const, settled: true, summoned: true, ending } });
+    for (const seed of [1, 2]) for (const id of ['border', 'dunes', 'pass']) expect(rivalFor(over('finish'), id, seed)).toMatchObject({ side: 'foe', again: true, grown: 3 });
+    expect(rivalFor(over('sit'), 'border', 1)).toBeNull();
   });
 
   it('is full after all six, in any order, and Perrin knows it', () => {

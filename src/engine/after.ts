@@ -385,10 +385,10 @@ function became(ending: Ending, path: Path, pick?: string): Clue[] {
 
 /** Perrin, back at the fountain. (On the one ending they aren't.) */
 export const PERRIN_AFTER: Record<Ending, string[]> = {
-  finish: ['It’s so quiet, isn’t it? I keep waiting for somebody to come and tell us off.', 'I brought all thirty-one kids here this morning to put their feet in the fountain. We only lost one shoe.', 'If you’re going out on a job, tell me, and I’ll ask Wren to do bedtime.'],
-  spare: ['He’s in there peeling carrots right now. He asked me how I was. I said I was fine, and then I had to go and stand outside for a while.', 'I didn’t want you to let him live. But I think you did the right thing.', 'If you’re going out on a job, tell me, and I’ll ask Wren to do bedtime.'],
+  finish: ['It’s so quiet, isn’t it? I keep waiting for somebody to come and tell us off.', 'I brought all thirty-one kids here this morning to put their feet in the fountain. We only lost one shoe.', 'If you’re going out on a job, tell me, and I’ll ask Wren to do bedtime.', 'The old fronts are only war games now, so I signed up. Come to the Border, the Dune Line or Frostmark Pass, and we’ll see who’s better!'],
+  spare: ['He’s in there peeling carrots right now. He asked me how I was. I said I was fine, and then I had to go and stand outside for a while.', 'I didn’t want you to let him live. But I think you did the right thing.', 'If you’re going out on a job, tell me, and I’ll ask Wren to do bedtime.', 'The old fronts are only war games now, so I signed up. Come to the Border, the Dune Line or Frostmark Pass, and we’ll see who’s better!'],
   sit: [],
-  open: ['I’ve got an office now. There’s a big chair in it, and I won’t sit in it. I just hang my coat on it.', 'I’m still angry with you. I think I will be for years. But Drakmoor’s coming at four, so could you wear the crown?', 'If you’re going out on a job, tell me. I’d still like to come.'],
+  open: ['I’ve got an office now. There’s a big chair in it, and I won’t sit in it. I just hang my coat on it.', 'I’m still angry with you. I think I will be for years. But Drakmoor’s coming at four, so could you wear the crown?', 'If you’re going out on a job, tell me. I’d still like to come.', 'I’ve signed up for the war games, at the Border, the Dune Line and Frostmark Pass. Come and fight me. It might help.'],
 };
 /** Venn at the board, with something for you to come and hear about (see cellar.ts); and then waiting to hear about it. */
 export const VENN_FOUND: Record<'free' | 'sit' | 'told', string> = {
