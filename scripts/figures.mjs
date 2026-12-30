@@ -76,6 +76,14 @@ export function bodiesOf(W, scene) {
   return out;
 }
 
+/** How fast anybody ever goes in the game, of the hero's own pace (the foes' from the lists in content.ts; people about the place
+    never do more than hurry). */
+export function paceOf(name, kind) {
+  if (name.startsWith('folk.kid')) return 0.3;
+  if (name.startsWith('folk.')) return 0.5;
+  return { knight: 5, archer: 4.6, champion: 3.8, minion: 5.6, boneMage: 4, warlord: 3.6, warMage: 4.2 }[kind] / 7 || 1;
+}
+
 /** One body, driven as the scene drives it. */
 export class Driven {
   x = 0;
@@ -94,10 +102,12 @@ export class Driven {
   way = 'back';
   stance = null;
   t = 0;
-  constructor(W, ch, foe = false) {
+  /** `pace`: how fast he goes, against the hero (see `paceOf`). */
+  constructor(W, ch, foe = false, pace = 1) {
     this.W = W;
     this.ch = ch;
     this.foe = foe;
+    this.pace = pace;
     this.root = new W.THREE.Group();
     this.root.add(ch.root);
   }
@@ -106,7 +116,7 @@ export class Driven {
     const { ch, W } = this;
     this.t += dt;
     if (i.go !== undefined) {
-      const v = i.speed ?? 7;
+      const v = (i.speed ?? 7) * ((i.speed ?? 7) > 2 ? this.pace : Math.max(0.7, this.pace));
       const k = this.dash ? 0 : 1 - Math.exp(-16 * dt);
       this.vx += (Math.sin(i.go) * v - this.vx) * k;
       this.vz += (Math.cos(i.go) * v - this.vz) * k;
@@ -150,7 +160,8 @@ export class Driven {
     this.stance = i.stance ?? null;
     if (this.fell > 0) {
       this.fell += dt;
-      const up = this.fell - 1.6;
+      // (Nobody gets up off his face: that's how the dead fall.)
+      const up = this.way === 'back' ? this.fell - 1.6 : 0;
       const f = up > 0 ? W.rising(Math.min(1, up / 0.62)) : W.falling(this.way, this.fell);
       this.root.rotation.set(f.tilt, this.shown + f.turn, 0, 'YXZ');
       this.root.position.x += Math.sin(this.shown) * f.along;
@@ -236,7 +247,7 @@ export function deedsOf(W, clips, weapon) {
     blocking: go([[1.8, {}]], { way: 'fights', on: [at(0.2, (d) => d.ch.whole('Blocking', 1, true)), at(0.9, (d) => d.ch.whole('Block_Hit', 0.4, true)), at(1.3, (d) => d.ch.release())] }),
   };
   for (const w of ['ahead', 'behind', 'left', 'right']) out[`hurt.${w}`] = go([[1.1, {}]], { way: 'fights', on: [at(0.2, (d) => d.ch.cut(`hurt.${w}`))] });
-  for (const w of ['back', 'crumple', 'spun']) out[`falls.${w}`] = go([[3, {}]], { way: 'lies', on: [at(0.2, (d) => d.fall(w))] });
+  for (const w of ['back', 'crumple', 'spun']) out[`falls.${w}`] = go([[w === 'back' ? 3 : 1.4, {}]], { way: 'lies', on: [at(0.2, (d) => d.fall(w))] });
   for (const id of Object.keys(W.DEEDS ?? {})) {
     const o = W.blank();
     // (One that goes round and round, till somebody calls them off: once round it, and a bit.)

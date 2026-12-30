@@ -348,7 +348,7 @@ function prepare(name: ModelName, hero = false, worn: Worn | null = null): Prepa
     // (What carries how high the clips have its feet: see `legLift`.)
     const soles = new THREE.Object3D();
     soles.name = SOLES;
-    if (made) Object.assign(soles.userData, { flat: made.legs[0].ankleAt.y, low: made.legs[0].ballAt.y, balls: made.legs.map((l) => l.ball), square: made.legs.map((l) => l.ballAt.clone().sub(l.ankleAt).angleTo(l.down[1])) });
+    if (made) Object.assign(soles.userData, { flat: made.legs[0].ankleAt.y, low: made.legs[0].ballAt.y, balls: made.legs.map((l) => l.ball), fore: made.legs.map((l) => new THREE.Vector3(0, 0, 1).applyQuaternion(l.lies[2].clone().invert())), square: made.legs.map((l) => l.down[1].angleTo(new THREE.Vector3(0, 0, 1))) });
     scene.getObjectByName('hips')?.parent?.add(soles);
     out = { scene, ...(plain ?? clipsFor(scene, made, moved, big)) };
   } catch (e) {
@@ -538,24 +538,56 @@ class Layer {
   held = false;
   /** A change of pace to come: once the clip has got this far (in its own seconds), it goes on at this speed. */
   private shift: { at: number; speed: number } | null = null;
-  private actions = new Map<string, THREE.AnimationAction>();
+  /** The clips it's played: two of each it's had to go from to itself. */
+  private actions = new Map<string, THREE.AnimationAction[]>();
+  /** Every one there's still any of, the last the one it's going to; how much of each there was when it was sent for; and how far
+      over to it it's got. (Its own sums, and not the mixer's: they always come to one. A clip sent for again part-way through, or
+      twice running, used to come to less than that, and what's put in to make it up is how the figure was made to begin with, its arms
+      stuck out to the sides: there was a flash of it at the start of every fall.) */
+  private live: { a: THREE.AnimationAction; from: number }[] = [];
+  private over = 1;
+  private fade = 0;
   constructor(
     private mixer: THREE.AnimationMixer,
     private clips: Clips,
   ) {}
-  private action(name: string) {
-    let a = this.actions.get(name);
-    const clip = a ? undefined : this.clips.get(name);
-    if (clip) this.actions.set(name, (a = this.mixer.clipAction(clip)));
-    return a;
+  /** One of a clip's own that isn't in use, or is least. */
+  private action(name: string, spare: boolean) {
+    let all = this.actions.get(name);
+    if (!all) {
+      const clip = this.clips.get(name);
+      if (!clip) return undefined;
+      this.actions.set(name, (all = [this.mixer.clipAction(clip)]));
+    }
+    if (!spare || !this.live.some((l) => l.a === all[0])) return all[0];
+    if (all.length < 2) {
+      const clip = all[0].getClip();
+      // (The same tracks, under another name.)
+      all.push(this.mixer.clipAction(new THREE.AnimationClip(clip.name, clip.duration, clip.tracks)));
+    }
+    return all.find((a) => !this.live.some((l) => l.a === a)) ?? all.find((a) => a !== this.cur)!;
   }
 
   /** (Each frame, before the clips move on.) */
-  pace() {
+  pace(dt: number) {
     if (this.shift && this.cur && this.cur.time >= this.shift.at) {
       this.cur.timeScale = this.shift.speed;
       this.shift = null;
     }
+    if (this.over >= 1 || dt <= 0) return;
+    this.over = this.fade > 0 ? Math.min(1, this.over + dt / this.fade) : 1;
+    this.weigh();
+  }
+  private weigh() {
+    const k = this.over;
+    const last = this.live.length - 1;
+    if (k >= 1) {
+      for (let i = 0; i < last; i++) this.live[i].a.stop();
+      this.live.splice(0, last);
+      this.live[0]?.a.setEffectiveWeight(1);
+      return;
+    }
+    this.live.forEach(({ a, from }, i) => a.setEffectiveWeight(from * (1 - k) + (i === last ? k : 0)));
   }
 
   has(name: string) {
@@ -563,24 +595,38 @@ class Layer {
   }
 
   play(name: string, opts: { loop: boolean; duration?: number; fade?: number; at?: number; speed?: number; shift?: { at: number; speed: number } }) {
-    const a = this.action(name);
-    if (!a) return;
+    const clip = this.clips.get(name);
+    if (!clip) return;
     this.shift = opts.shift ?? null;
-    const clip = a.getClip();
     const scale = opts.duration ? clip.duration / opts.duration : (opts.speed ?? 1);
-    if (a === this.cur && opts.loop) {
-      a.timeScale = scale;
+    if (name === this.curName && opts.loop && this.cur?.loop === THREE.LoopRepeat) {
+      this.cur.timeScale = scale;
       return;
     }
-    const fade = opts.fade ?? 0.18;
-    a.reset();
-    a.setLoop(opts.loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
-    a.clampWhenFinished = !opts.loop;
+    // (Back to one it's not quite left: it's taken up where it is. Otherwise it's from the start of it, or wherever's asked.)
+    const back = opts.loop && opts.at === undefined ? this.live.find((l) => l.a.loop === THREE.LoopRepeat && l.a.getClip().name === clip.name) : undefined;
+    const a = back?.a ?? this.action(name, true)!;
+    const had = this.live.find((l) => l.a === a);
+    for (const l of this.live) l.from = l.a.getEffectiveWeight();
+    if (had) this.live.splice(this.live.indexOf(had), 1);
+    this.live = this.live.filter((l) => l.from > 1e-3 || void l.a.stop());
+    if (!back) {
+      if (had) had.from = 0;
+      a.reset();
+      a.setLoop(opts.loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
+      a.clampWhenFinished = !opts.loop;
+      if (opts.at !== undefined) a.time = opts.at;
+      a.play();
+    }
     a.timeScale = scale;
-    if (opts.at !== undefined) a.time = opts.at;
-    a.play();
-    if (this.cur && this.cur !== a) this.cur.crossFadeTo(a, fade, false);
-    else if (fade > 0) a.fadeIn(fade);
+    this.live.push(had ?? { a, from: 0 });
+    this.fade = opts.fade ?? 0.18;
+    this.over = this.live.length > 1 && this.fade > 0 ? 0 : 1;
+    // (Whatever there was of one that's had to be started over goes to the rest.)
+    const all = this.live.reduce((n, l) => n + l.from, 0);
+    if (all > 0) for (const l of this.live) l.from /= all;
+    else this.over = 1;
+    this.weigh();
     this.cur = a;
     this.curName = name;
   }
@@ -1234,8 +1280,8 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const pace = 0.94 + 0.12 * (((((opts.seed ?? 0) * 0.618) % 1) + 1) % 1);
   const tick = (dt: number) => {
     if (stretch) stretch.hips.position.y -= lifted;
-    upper.pace();
-    lower.pace();
+    upper.pace(dt);
+    lower.pace(dt);
     mixer.update(dt);
     if (fans[0] && fans[1]) {
       fan += dt * (base === 'Idle' ? 2.6 : 9);
@@ -1254,6 +1300,12 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   let lastCut: Stance = REST;
   let atCut: Stance | null = null;
   let fromCut: Stance | null = null;
+  // What he was held in last, and whether by a script; and how far he's yet to go out of that into one (1: all the way).
+  let wore: Stance | null = null;
+  let scripted = false;
+  let entering = 0;
+  let cameFrom: Stance | null = null;
+  let entered: Stance | null = null;
   let stride = 0;
   const breakOff = () => {
     if (cutting) broken = 1;
@@ -1637,7 +1689,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         feet.update(dt, ch.motion, Math.cos(turned) >= 0 ? 1 : -1, !lower.held && (lower.busy <= 0 || !ch.motion.ground) && !fly && !cutting && !ch.dash, root.rotation.y);
         // (Whichever hand's got something in it that's held just so is left to it.)
         const worn = under === borne ? borne : toward(borne, under ?? JOG, JOG, 0);
-        if (feet.lay(worn, now.right && upper.busy <= 0, now.left && upper.busy <= 0)) under = worn;
+        if (feet.lay(worn, now.right && upper.busy <= 0, now.left && upper.busy <= 0, plants && !ch.far)) under = worn;
       } else ch.feet?.settle();
       // (Whatever it stops to look at, or reads, or hits: it doesn't come down to do it.)
       const up = under && under.hang > 0.01 && under === borne && !ch.stance ? heldUp((hung ??= blank()), under) : null;
@@ -1675,7 +1727,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
           pose.sink += 0.03 * more;
           pose.twist *= 0.9 + 0.16 * more;
         }
-        const came = lead > 0.08 ? Math.min(1, age / Math.max(0.08, lead * 0.62)) : Math.min(1, age / 0.06);
+        const came = lead > 0.08 ? Math.min(1, age / Math.max(0.08, lead * 0.62)) : Math.min(1, age / 0.075);
         const left = c.off === undefined ? 1 : 1 - Math.min(1, Math.max(0, (t - c.off) / (c.ease ?? LETTING_GO)));
         const k = came < 1 ? came : left;
         const about = (came < 1 && cutting.from) || under || JOG;
@@ -1692,9 +1744,18 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
           if (upper.curName === lower.curName) upper.seek(lower.time());
         }
       }
-      into += ((ch.dash && !ch.stance ? 1 : 0) - into) * (1 - Math.exp(-(ch.dash ? 45 : 9) * dt));
+      into += ((ch.dash && !ch.stance ? 1 : 0) - into) * (1 - Math.exp(-(ch.dash ? 28 : 9) * dt));
       if (ch.stance) into = 0;
       if (shape && into > 0.004) under = toward(dashed, under ?? JOG, shape, soft(into));
+      // (Taken hold of by a script, he goes into it out of the way he was standing, and out of it again: neither's done between one
+      // frame and the next.)
+      if (!!ch.stance !== scripted && (wore || scripted)) [entering, cameFrom] = [1, toward(cameFrom ?? blank(), wore ?? JOG, JOG, 0)];
+      if (entering > 0 && cameFrom) {
+        entering = Math.max(0, entering - dt / 0.12);
+        if (entering > 0) under = toward((entered ??= blank()), cameFrom, under ?? JOG, soft(1 - entering));
+      }
+      scripted = !!ch.stance;
+      wore = under;
       // (Where the cloak's about to have every part of him worked out for itself, once is enough.)
       const feet = plants && !ch.far && !ch.gait ? ((planted.dt = dt), (planted.mood = { going: going && !cutting, runs: quick, quick: !!cutting || broken > 0 || lower.busy > 0, off: !!ch.dash || fly || afloat || (!!ch.motion && !ch.motion.ground) || base === 'Jump_Idle' || (lower.held && LAID_OUT.test(lower.curName)) }), planted) : null;
       if (!feet) planted.it.forget();

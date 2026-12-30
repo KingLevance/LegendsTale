@@ -43,8 +43,8 @@ export const GAITS = {
   Backpedal: { time: 0.56, duty: 0.42, ahead: -0.46, behind: 0.3, lift: 0.1, apart: 0.95, out: 0.1, push: 0.1, land: 0.5, drop: 0.09, bob: 0.02, low: 0.2, hip: 0.08, dip: 0.03, over: 0.012 },
   // Side on to the way he's going, and looking at whoever it is: turned most of the way to it from the waist down, and the feet go
   // the rest across him.
-  Running_Strafe_Left: { time: 0.54, duty: 0.4, ahead: 0.32, behind: -0.42, lift: 0.14, apart: 0.8, out: 0.02, push: 0.7, land: -0.06, drop: 0.09, bob: 0.02, low: 0.19, hip: 0.08, dip: 0.03, over: 0.01, slant: 0.56 },
-  Running_Strafe_Right: { time: 0.54, duty: 0.4, ahead: 0.32, behind: -0.42, lift: 0.14, apart: 0.8, out: 0.02, push: 0.7, land: -0.06, drop: 0.09, bob: 0.02, low: 0.19, hip: 0.08, dip: 0.03, over: 0.01, slant: -0.56 },
+  Running_Strafe_Left: { time: 0.54, duty: 0.4, ahead: 0.29, behind: -0.36, lift: 0.13, apart: 0.8, out: 0.02, push: 0.7, land: -0.06, drop: 0.09, bob: 0.02, low: 0.19, hip: 0.08, dip: 0.03, over: 0.01, slant: 0.45 },
+  Running_Strafe_Right: { time: 0.54, duty: 0.4, ahead: 0.29, behind: -0.36, lift: 0.13, apart: 0.8, out: 0.02, push: 0.7, land: -0.06, drop: 0.09, bob: 0.02, low: 0.19, hip: 0.08, dip: 0.03, over: 0.01, slant: -0.45 },
 } satisfies Record<string, Gait>;
 export type GaitName = keyof typeof GAITS;
 export const isGait = (clip: string): clip is GaitName => clip in GAITS;
@@ -132,7 +132,7 @@ export function strideOf(g: Gait, to: Lower): THREE.KeyframeTrack[] {
       for (let k = 0; ; k++) {
         bendTo(f.l, at, hips, f.to, across, f.sole, out);
         const far = strained(f.l, out[2]);
-        if (Math.abs(far) < 0.01 || k > 5) break;
+        if (Math.abs(far) < 0.01 || k > 11) break;
         // (No further than an ankle bends: in the air the foot goes with the shin, and on the ground the heel comes up over the ball.)
         a.copy(f.l.ball).applyQuaternion(f.sole);
         f.sole.premultiply(r.setFromAxisAngle(b.set(1, 0, 0).applyAxisAngle(Y, f.way * g.out), far));

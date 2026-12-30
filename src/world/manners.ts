@@ -719,10 +719,17 @@ const beside = (x: number, y: number, slim: number) => {
   return x > 0.2 ? x + (0.2 + (x - 0.2) * 0.35 - x) * low : x;
 };
 /** ...and how far down it stands. A squat, on legs with hardly a knee to them, was no more than a way of standing. */
-const down = (drop: number, slim: number) => drop * (1 - 0.5 * slim);
+const down = (drop: number, slim: number) => Math.min(EASE.drop, drop * (1 - 0.5 * slim));
+
+/** Stood about, and not about to be hit: however a form has of standing, it's standing. Its knees are all but straight (and a leg
+    shortened by a fiftieth is a knee bent by twenty degrees), its feet are level or nearly, and its back's over them. What's
+    its own about it is its hands, its hips and its head. */
+const EASE = { drop: 0.02, apart: 0.19, tip: 0.05, lean: [-0.09, 0.13] };
+const within = (x: number, lo: number, hi: number) => (x < lo ? lo : x > hi ? hi : x);
 
 const arm: Three = [0, 0, 0];
 const near: Three = [0, 0, 0];
+const level: [Three, Three] = [[0, 0, 0], [0, 0, 0]];
 const foot: Three = [0, 0, 0];
 /** A form's way of moving, laid over a stance (which is written over). */
 export function bear(s: Stance, m: Manner, n: Now): Stance {
@@ -783,9 +790,10 @@ export function bear(s: Stance, m: Manner, n: Now): Stance {
     const p = i.pose;
     const beat = Math.sin(t * (i.rate ?? 0.3) * Math.PI * 2);
     const by = st * n.trunk;
-    s.lean += ((p.lean ?? 0) + (i.breath ?? 0) * beat) * by;
+    s.lean += (within(p.lean ?? 0, EASE.lean[0], EASE.lean[1]) + (i.breath ?? 0) * 0.6 * beat) * by;
     s.nod += ((p.nod ?? 0) - (i.breath ?? 0) * 0.7 * beat) * by;
-    s.tip += ((p.tip ?? 0) + (i.sway ?? 0) * Math.sin(t * (i.rate ?? 0.3) * Math.PI)) * by;
+    s.tip += within(p.tip ?? 0, -EASE.tip, EASE.tip) * by;
+    s.tip += Math.min(0.03, i.sway ?? 0) * Math.sin(t * (i.rate ?? 0.3) * Math.PI) * by;
     s.twist += (p.twist ?? 0) * by;
     s.hip += (p.hip ?? 0) * by;
     s.look += ((p.look ?? 0) + about(i.look, t)) * by;
@@ -815,8 +823,14 @@ export function bear(s: Stance, m: Manner, n: Now): Stance {
       hang = Math.max(hang, st);
     } else if (p.walk === 0) {
       const k = claim(st, walk);
-      if (p.rf) mix(s.rf, p.rf, k);
-      if (p.lf) mix(s.lf, p.lf, k);
+      if (p.rf && p.lf) {
+        const [r, l] = level;
+        for (let n = 0; n < 3; n++) [r[n], l[n]] = [p.rf[n], p.lf[n]];
+        const over = (Math.abs(l[2] - r[2]) - EASE.apart) / 2;
+        if (over > 0) [r[2], l[2]] = [r[2] + over * Math.sign(l[2] - r[2]), l[2] - over * Math.sign(l[2] - r[2])];
+        mix(s.rf, r, k);
+        mix(s.lf, l, k);
+      }
       walk *= 1 - st;
       hang *= 1 - st;
     }

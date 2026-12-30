@@ -246,7 +246,7 @@ export class Loose {
     this.afterRound.v += this.round.v * 7 * dt;
     this.after.step(dt);
     this.afterRound.step(dt);
-    this.bend.x = clamp(this.bend.x, -0.5, 0.5);
+    this.bend.x = clamp(this.bend.x, -0.34, 0.45);
     this.sway.x = clamp(this.sway.x, -0.4, 0.4);
 
     // The trailing bones: shown a little behind where the clip has put them.
@@ -317,9 +317,9 @@ export class Loose {
     }
     // (Not far: a twentieth of the leg or so. Any more, and both legs slant the one way with the rest leaning off the top.)
     inParent(body, hips);
-    hips.position.add(v1.set(Math.sin(0.06 * w) * long, 0, 0).applyQuaternion(q1.invert()));
+    hips.position.add(v1.set(Math.sin(0.036 * w) * long, 0, 0).applyQuaternion(q1.invert()));
     const rises = v5.set(0, 1, 0).applyQuaternion(q1);
-    turnIn(body, hips, 0, 0.07 * w, 0.06 * w);
+    turnIn(body, hips, 0, 0.06 * w, 0.04 * w);
     // How high he's stood is for the leg with his weight on it, which is all but straight; so long as the other still reaches.
     let stood = Infinity;
     for (const l of this.legs) {

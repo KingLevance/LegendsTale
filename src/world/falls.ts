@@ -84,7 +84,7 @@ export function falling(way: FallWay, t: number): Fallen {
     out.up = THICK * k + 0.12 * Math.sin(Math.PI * over) + hop * 0.7;
     toward(s, SPINS, ON_HIS_FACE, soft((over - 0.5) / 0.5));
   }
-  taken(s, soft(t / 0.08));
+  taken(s, soft(t / 0.12));
   return out;
 }
 

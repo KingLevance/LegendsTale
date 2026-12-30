@@ -12,7 +12,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire, registerHooks } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { bodiesOf, constant, deedsOf, Driven, hunted, toldAt } from './figures.mjs';
+import { bodiesOf, constant, deedsOf, Driven, hunted, paceOf, toldAt } from './figures.mjs';
 
 const arg = (n) => {
   const i = process.argv.indexOf(`--${n}`);
@@ -164,7 +164,7 @@ class Gauge {
     this.lasts = null;
     this.flew = -1;
     this.trail = null;
-    this.lay = this.by1 = this.by2 = null;
+    this.lay = this.lain = this.by1 = this.by2 = null;
   }
   frame(d, t, dt, end) {
     const { b, long, half } = this;
@@ -303,7 +303,7 @@ class Gauge {
       (this.trail ??= []).push([t, ['upperlegl', 'upperlegr', 'lowerlegl', 'lowerlegr', 'footl', 'footr'].map((n) => b[n].quaternion.clone())]);
       if (t > end - 0.03 && this.trail.length > 45) {
         const last = this.trail[this.trail.length - 1][1];
-        for (const [at, qs] of this.trail) if (at > this.trail[0][0] + 0.5) this.note('late', Math.max(...qs.map((x, i) => x.angleTo(last[i]) * DEG)), at);
+        for (const [at, qs] of this.trail) if (at > Math.max(0.8, this.trail[0][0] + 0.5)) this.note('late', Math.max(...qs.map((x, i) => x.angleTo(last[i]) * DEG)), at);
       }
     }
     // Every joint, against where it was.
@@ -320,12 +320,16 @@ class Gauge {
     const rq = this.root.getWorldQuaternion(new THREE.Quaternion()).invert();
     const set = TURNERS.map((n) => b[n]?.getWorldQuaternion(new THREE.Quaternion()).premultiply(rq));
     if (this.lay) {
-      const by = set.map((x, i) => (x ? x.angleTo(this.lay[i]) * DEG : 0));
+      // (By him, or by the ground, whichever's kinder: a foot that's stayed where it was while he turned over it hasn't jumped.)
+      const lain = TURNERS.map((n) => b[n]?.getWorldQuaternion(new THREE.Quaternion()));
+      const by = set.map((x, i) => (x ? Math.min(x.angleTo(this.lay[i]), lain[i].angleTo(this.lain[i])) * DEG : 0));
+      this.lain = lain;
       const [p1, p2] = [this.by1, this.by2];
       if (p1 && p2 && t > 0.1) p1.forEach((x, i) => this.note('pops', x - Math.max(p2[i], by[i]), t - dt, TURNERS[i]));
       [this.by2, this.by1] = [p1, by];
     }
     this.lay = set;
+    this.lain ??= TURNERS.map((n) => b[n]?.getWorldQuaternion(new THREE.Quaternion()));
   }
   /** The skin of it. `parts`: what's leg and what's clothes, so many corners at a time. */
   skin(t) {
@@ -605,7 +609,7 @@ for (const n of wantBodies) {
     if (wantDeeds && !wantDeeds.some((o) => name === o || (o.endsWith('*') && name.startsWith(o.slice(0, -1))))) continue;
     // (Each begun afresh, so that nothing's left over from the last.)
     ch = make();
-    const d = new Driven(W, ch, kind !== 'mage');
+    const d = new Driven(W, ch, kind !== 'mage', paceOf(n, kind));
     const gauge = new Gauge(W, ch, kind, opts);
     const f = flatOf(modelOf(kind, opts));
     const s = ch.root.scale.y * gauge.body.scale.y;

@@ -60,15 +60,27 @@ export function clasp(hand: THREE.Quaternion, thing: THREE.Vector3, fold: THREE.
   return by;
 }
 
-/** An empty hand, over by more than a wrist goes: brought back to where one would be. */
+/** An empty hand, over or round by more than a wrist goes: brought back to where one would be. */
 export function eased(hand: THREE.Quaternion): boolean {
+  let was = false;
   y.set(0, 1, 0).applyQuaternion(hand);
   const over = Math.acos(Math.max(-1, Math.min(1, y.y)));
-  if (over <= FLAT) return false;
-  z1.crossVectors(y, f);
-  if (z1.lengthSq() < 1e-8) z1.set(1, 0, 0);
-  hand.premultiply(q.setFromAxisAngle(z1.normalize(), over - FLAT));
-  return true;
+  if (over > FLAT) {
+    z1.crossVectors(y, f);
+    if (z1.lengthSq() < 1e-8) z1.set(1, 0, 0);
+    hand.premultiply(q.setFromAxisAngle(z1.normalize(), over - FLAT));
+    was = true;
+  }
+  // (Round, about the forearm's own length: the part of its turn that's that, and no other.)
+  const round = 2 * Math.atan2(hand.y, hand.w);
+  const by = Math.atan2(Math.sin(round), Math.cos(round));
+  if (Math.abs(by) > ROUND) {
+    // (Right round, it might as well be either way: so it lets go of it by degrees, and is back at rest there.)
+    const to = Math.sign(by) * ROUND * Math.min(1, (Math.PI - Math.abs(by)) / 0.5);
+    hand.premultiply(q.setFromAxisAngle(f, to - by));
+    was = true;
+  }
+  return was;
 }
 
 const LEVEL = [0.09, 0.3];

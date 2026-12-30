@@ -76,9 +76,9 @@ class Foot {
   }
   /** Whether it's a foot he could stand on while the other's moved: down, or all but. */
   get holds() {
-    return this.state === DOWN || (this.state === STEP && this.t > 0.8 * this.of);
+    return this.state === DOWN || (this.state === STEP && this.t > 0.88 * this.of);
   }
-  update(dt: number, long: number, w: Want, m: Mood, other: Foot) {
+  update(dt: number, long: number, w: Want, m: Mood, other: Foot, landed: boolean) {
     this.roll *= Math.exp(-14 * dt);
     if (this.state !== FREE && !w.down) this.state = FREE;
     if (this.state === FREE) {
@@ -100,7 +100,7 @@ class Foot {
       if (far < near && Math.abs(this.yaw) < faces) return;
       // (One at a time, unless there's no waiting for it.)
       if (!other.holds && far < near * 2.4 && Math.abs(this.yaw) < faces * 2) return;
-      this.step(m.quick ? 0.11 : m.going ? 0.13 : 0.19 - 0.04 * Math.min(1, far));
+      this.step(m.quick ? 0.11 : m.going || landed ? 0.13 : 0.19 - 0.04 * Math.min(1, far));
     }
     this.t += dt;
     const u = Math.min(1, this.t / this.of);
@@ -120,6 +120,8 @@ export class Footing {
   feet = [new Foot(), new Foot()];
   /** How far his legs are his own to stand on, and not the pose's (0 to 1: off his feet, they're the pose's). */
   own = 0;
+  /** How long since he was off them. */
+  private stood = 1;
   private fresh = true;
   private x = 0;
   private z = 0;
@@ -136,11 +138,15 @@ export class Footing {
     const off = m.off || jumped || (m.going && dt > 0 && went < 0.12 * dt);
     [this.x, this.z] = [x, z];
     this.own = this.fresh ? (m.off ? 0 : 1) : Math.max(0, Math.min(1, this.own + (m.off ? -7 : 7) * dt));
+    this.stood = off ? 0 : this.stood + dt;
     if (this.fresh || off) {
       this.fresh = off && !jumped;
-      return this.feet.forEach((f, i) => f.clear(wants[i]));
+      for (let i = 0; i < 2; i++) this.feet[i].clear(wants[i]);
+      return;
     }
     if (dt <= 0) return;
-    this.feet.forEach((f, i) => f.update(dt, long, wants[i], m, this.feet[1 - i]));
+    // (He's come down as he could, and gets them under him at once.)
+    const landed = this.stood < 0.5;
+    for (let i = 0; i < 2; i++) this.feet[i].update(dt, long, wants[i], m, this.feet[1 - i], landed);
   }
 }

@@ -110,7 +110,7 @@ function laid(d: THREE.Vector3, n: THREE.Vector3, d0: THREE.Vector3, n0: THREE.V
 export function bendTo(l: Limb, at: THREE.Vector3, lies: THREE.Quaternion, to: THREE.Vector3, across: THREE.Vector3, sole: THREE.Quaternion, out: THREE.Quaternion[]) {
   const hip = v[0].copy(l.hip).applyQuaternion(lies).add(at);
   const way = v[1].subVectors(to, hip);
-  const far = clamp(way.length(), Math.abs(l.thigh - l.shin) * 1.02 + 1e-4, (l.thigh + l.shin) * 0.9995);
+  const far = clamp(way.length(), Math.max(Math.abs(l.thigh - l.shin) * 1.02 + 1e-4, (l.thigh + l.shin) * 0.29), (l.thigh + l.shin) * 0.9995);
   way.normalize();
   const n = v[2].copy(across).addScaledVector(way, -across.dot(way)).normalize();
   // (Hinge across, the leg's own line down: what's out in front is the one across the other.)
@@ -176,8 +176,10 @@ const lifted = (f: Fit, up: number) => up * (1 + (f.grown - 1) * (1 - f.need * (
 /** How far a knee's bent (radians). The clips are never straighter than a deep breath off a crouch: `easy`, stood about, it's all
     but straight; on its guard it's well bent, but no more than a man could hold; and right down it's right down. */
 function bent(f: Fit, flex: number, easy: boolean) {
-  const k = 1 - f.need * (1 - between(0.55, 2.3, flex)) * (easy ? 0.8 : 0.48);
-  return Math.max(flex * k, f.need * (easy ? 0.1 : 0.16));
+  // (Stood about, whatever it's built like: a troll's knees ache as well.)
+  const need = easy ? Math.max(0.85, f.need) : f.need;
+  const k = 1 - need * (1 - between(0.55, 2.3, flex)) * (easy ? 0.8 : 0.48);
+  return Math.max(flex * k, need * (easy ? 0.1 : 0.16));
 }
 /** Clips of nobody in particular doing nothing much. */
 const EASY = new Set(['Idle', 'Idle_B', 'Interact', 'Use_Item']);
@@ -185,6 +187,9 @@ const EASY = new Set(['Idle', 'Idle_B', 'Interact', 'Use_Item']);
     when he's stood there. (The clip has its own feet drawn up over the floor; and he came down with his legs that far off it, and
     dropped the rest in a frame.) */
 const ALOFT = new Set(['Jump_Idle']);
+
+/** Clips that hop where nobody hops: struck, or his guard rung like a bell, he gives at the knees, and keeps a foot on the ground. */
+const ROOTED = /^(Hit_|Block)/;
 
 type Sampled = (t: number, out: number[]) => void;
 /** What a track has at any moment (or, with no track, what's there at rest). */
@@ -205,6 +210,7 @@ export function refit(clip: THREE.AnimationClip, from: Lower, to: Lower): THREE.
   if (clip.tracks.some((t) => t.name.endsWith('.scale'))) return null;
   const f = fitOf(from, to);
   const easy = EASY.has(clip.name.replace(/#.*/, ''));
+  const rooted = ROOTED.test(clip.name);
   const aloft = ALOFT.has(clip.name.replace(/#.*/, ''));
   const read = {
     hipsP: reader(clip, 'hips.position', from.hips.toArray()),
@@ -259,7 +265,15 @@ export function refit(clip: THREE.AnimationClip, from: Lower, to: Lower): THREE.
       const far = clamp(o.ankle.distanceTo(o.hip), Math.abs(l.thigh - l.shin), l.thigh + l.shin);
       o.flex = Math.PI - Math.acos(clamp((l.thigh * l.thigh + l.shin * l.shin - far * far) / (2 * l.thigh * l.shin), -1, 1));
     });
-    const low = Math.min(was[0].clear, was[1].clear);
+    let low = Math.min(was[0].clear, was[1].clear);
+    if (rooted && low > 0) {
+      for (const o of was) {
+        o.clear -= low;
+        o.high -= low;
+        o.down = 1 - between(0.03, 0.2, o.clear / from.long);
+      }
+      low = 0;
+    }
     // How much of him is off the ground; and how much laid out, or sat on it.
     const air = between(0.08, 0.26, low / from.long);
     const upright = a.copy(Y).applyQuaternion(Hq).y;

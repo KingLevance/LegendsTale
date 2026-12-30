@@ -68,12 +68,12 @@ const AIR_RUN = [LEAPS, STRIDES, REACHES].map((p) => blank(p));
 const AIR_RUN2 = [LEAPS, STRIDES, REACHES].map((p) => blank(mirrored(p)));
 
 /** Stretched out along a dash: ahead, back, and to his left (his right's the same, the other way about). */
-const ALONG = blank({ drop: 0.28, hip: -0.1, lean: 0.72, nod: -0.52, lf: [0.16, 0.08, 0.6], rf: [-0.16, 0.3, -0.98], lb: 0, rb: 1.1, l: [0.42, -0.34, -0.78], r: [-0.42, -0.3, -0.8], rt: [-0.3, -0.12, -0.92] });
+const ALONG = blank({ drop: 0.28, hip: -0.1, lean: 0.72, nod: -0.52, lf: [0.16, 0.08, 0.6], rf: [-0.16, 0.3, -0.84], lb: 0, rb: 1.1, l: [0.42, -0.34, -0.78], r: [-0.42, -0.3, -0.8], rt: [-0.3, -0.12, -0.92] });
 const AWAY = blank({ drop: 0.34, lean: 0.24, nod: -0.16, lf: [0.26, 0.04, 0.72], rf: [-0.26, 0, -0.5], lb: -0.3, rb: 0.6, l: [0.5, -0.2, 0.72], r: [-0.5, -0.3, 0.66], rt: [-0.2, 0.3, 0.9] });
 const ASIDE_P: P = { drop: 0.34, lean: 0.2, tip: -0.44, look: 0.2, lf: [0.62, 0, 0.12], rf: [-0.72, 0.16, -0.12], rb: 0.7, l: [0.5, -0.5, 0.3], r: [-0.86, 0.02, 0.1], rt: [-0.7, 0.2, 0.6] };
 const ASIDE = [blank(ASIDE_P), blank({ ...mirrored(ASIDE_P), rt: [-0.7, 0.2, 0.6] })];
 /** The end of one straight ahead: the leg he drove off comes through under him, and he's running. */
-const THROUGH = blank({ drop: 0.2, hip: 0.02, lean: 0.5, nod: -0.36, lf: [0.15, 0, -0.12], rf: [-0.15, 0.34, 0.1], lb: 0.3, rb: 0.9, l: [0.4, -0.62, 0.2], r: [-0.42, -0.6, -0.36], rt: [-0.3, 0.1, 0.9] });
+const THROUGH = blank({ drop: 0.2, hip: 0.02, lean: 0.5, nod: -0.36, lf: [0.15, 0, -0.12], rf: [-0.15, 0.24, 0.1], lb: 0.3, rb: 0.6, l: [0.4, -0.62, 0.2], r: [-0.42, -0.6, -0.36], rt: [-0.3, 0.1, 0.9] });
 const lunge = blank();
 /** How a body with no way of its own is held through a dash: `ahead` and `left`, which way that goes; `k`, how far through it is
     (0..1). (Good till it's next asked.) */
@@ -180,11 +180,12 @@ export class Footwork {
     this.airborne = false;
   }
 
-  /** Laid over the stance he's in (written over), if there's any of it. `r`, `l`: which arms are free to go out for balance. */
-  lay(s: Stance, r: boolean, l: boolean): boolean {
+  /** Laid over the stance he's in (written over), if there's any of it. `r`, `l`: which arms are free to go out for balance;
+      `steps`: he picks his own feet up and puts them down as he's wanted to (see plant.ts), and needn't be told. */
+  lay(s: Stance, r: boolean, l: boolean, steps = false): boolean {
     if (this.air < 0.004 && this.share < 0.004 && this.shuffle < 0.004 && this.dip < 0.004) return false;
     if (this.shuffle > 0.004 || this.dip > 0.004) {
-      const k = soft(this.shuffle) * 0.2;
+      const k = steps ? 0 : soft(this.shuffle) * 0.2;
       s.rh += Math.max(0, Math.sin(this.step)) * k;
       s.lh += Math.max(0, -Math.sin(this.step)) * k;
       s.sink += this.dip + 0.035 * soft(this.shuffle);
