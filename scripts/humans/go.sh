@@ -1,0 +1,2 @@
+cd /tmp/claude-0/s/610534255255/scratchpad/hum; for s in fem masc; do timeout 900 blender -b rig.blend -P build.py -- human.py $1 $s > $1_$s.log 2>&1 & done; wait; grep -h "PIECE\|BARE\|MOD\|rror\|line " $1_*.log | head -40
+for s in fem masc; do montage $1/${s}_[1-3]*.png -tile 6x -geometry 420x+4+4 $1/a_$s.png 2>/dev/null; montage $1/${s}_[4-9]*.png -tile 5x -geometry 420x+4+4 $1/b_$s.png 2>/dev/null; done; ls $1 | wc -l
