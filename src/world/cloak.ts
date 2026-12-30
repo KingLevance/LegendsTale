@@ -34,6 +34,8 @@ const OVER: [string, string, number, number, number, number][] = [
   ['lowerarmr', 'wristr', 0.17, 0.14, 0.15, 0.85],
 ];
 
+/** How far it is from the middle of him to his side. */
+const BROAD = 0.29;
 /** How far under the neck it's hung. */
 const COLLAR = 0.05;
 
@@ -513,6 +515,8 @@ export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.
     at.needsUpdate = nr.needsUpdate = true;
   };
 
+  const trunk = over.find((o) => o.p === chest);
+  const deep = trunk ? [trunk.ra, trunk.rb] : [0, 0];
   const arms = over.filter((o) => o.p.name.startsWith('lowerarm'));
 
   return {
@@ -556,6 +560,12 @@ export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.
       for (const h of held) {
         h.o.a.copy(h.from).applyMatrix4(h.by.matrixWorld);
         h.o.b.copy(h.to).applyMatrix4(h.by.matrixWorld);
+      }
+      // (Turned at the waist, it's his side that's out behind him, and he's broader than he's deep.)
+      if (trunk) {
+        const sin = Math.abs(e[8] * back.z - e[10] * back.x) / (big * (Math.hypot(back.x, back.z) || 1));
+        trunk.ra = deep[0] + Math.max(0, BROAD - deep[0]) * Math.min(1, sin);
+        trunk.rb = deep[1] + Math.max(0, BROAD - deep[1]) * Math.min(1, sin);
       }
       flatten(him);
       // (Not if he's bent double, or lying down: then there's no telling round from over.)

@@ -93,6 +93,7 @@ export const FAULTS = {
   wrung: { most: 125, says: 'a hand turned round on its forearm, from thumb-up (deg)' },
   snaps: { most: 34, says: 'a joint turned in one frame of sixty, outside a blow (deg)' },
   pokes: { most: 0.02, says: 'a leg through the clothes over it (legs)' },
+  caped: { most: 0.02, says: 'the body through the cape at its back (legs)' },
   buried: { most: 0.045, says: 'a hand or a forearm inside the body (legs)' },
   torn: { most: 2.6, says: 'cloth or skin drawn out (times as long)' },
 };
@@ -285,6 +286,38 @@ class Gauge {
         }
       }
     }
+    // His back, or a leg, through his cape: the same, out from the middle of him.
+    const cape = (this.cape ??= (() => {
+      let c = null;
+      this.b.chest.traverse((o) => !o.isSkinnedMesh && o.isMesh && /_(Cape|Cloak)$/.test(o.name) && (c = o));
+      return c ?? 0;
+    })());
+    if (cape && cape.visible) {
+      const g2 = cape.geometry;
+      const [cp, ci] = [g2.attributes.position, g2.index];
+      const C = (this.capeAt ??= new Float32Array(cp.count * 3));
+      for (let i = 0; i < cp.count; i++) v[0].fromBufferAttribute(cp, i).applyMatrix4(cape.matrixWorld).toArray(C, i * 3);
+      const cat = (i, out) => out.set(C[i * 3], C[i * 3 + 1], C[i * 3 + 2]);
+      for (const s of S.back) {
+        const [top, low] = [this.at(s.top, v[1]), this.at(s.low, v[2])];
+        const axis = v[3].subVectors(low, top);
+        const len2 = axis.lengthSq();
+        const outward = v[12].set(0, 0, -1).applyQuaternion(this.b[s.top === 'chest' ? 'chest' : 'hips'].getWorldQuaternion(q1));
+        for (const i of s.skin) {
+          const p = at(i, v[5]);
+          const u = Math.min(1.15, Math.max(0, v[6].subVectors(p, top).dot(axis) / len2));
+          const from = v[7].copy(top).addScaledVector(axis, u);
+          const way = v[8].subVectors(p, from);
+          const far = way.length();
+          way.divideScalar(far || 1);
+          if (way.dot(outward) < 0.5) continue;
+          for (let k = 0; k < ci.count; k += 3) {
+            const hit = through(from, way, cat(ci.getX(k), v[9]), cat(ci.getX(k + 1), v[10]), cat(ci.getX(k + 2), v[11]));
+            if (hit !== null && hit < far && hit > far * 0.1) this.note('caped', (far - hit) / this.long, t, S.partOf(i));
+          }
+        }
+      }
+    }
     // A hand or a forearm in the body: against how thick it is at that height.
     for (const s of ['l', 'r']) {
       const pts = [this.at(`hand${s}`, v[1]), this.at(`wrist${s}`, v[2]), v[3].addVectors(v[2], this.at(`lowerarm${s}`, v[4])).multiplyScalar(0.5)];
@@ -393,6 +426,13 @@ function shapeOf(gauge, m) {
       if (skin.length) legs.push({ top: top + s, low: low + s, skin, thick });
     }
   void kneeY;
+  // What a cape lies over: the back of the body, and of each leg.
+  const back = [];
+  for (const [top, low, re] of [['chest', 'hips', /^(chest|spine|hips|skirt.*|hem.*)$/], ['upperlegl', 'lowerlegl', /^(upper|lower)legl$/], ['upperlegr', 'lowerlegr', /^(upper|lower)legr$/]]) {
+    const skin = [];
+    for (const k of new Set([...body, ...legParts])) if (k % 3 === 0 && share(k, re) > 0.5) skin.push(k);
+    back.push({ top, low, skin });
+  }
   // The trunk, in slabs across the spine and the chest: how far it goes either way.
   const trunk = [];
   for (const n of ['hips', 'spine', 'chest']) {
@@ -424,12 +464,12 @@ function shapeOf(gauge, m) {
       edges.push(a, b);
       long.push(P(a).distanceTo(P(b)) * scale);
     }
-  const used = new Set([...edges, ...cloth, ...legs.flatMap((l) => l.skin)]);
+  const used = new Set([...edges, ...cloth, ...legs.flatMap((l) => l.skin), ...back.flatMap((l) => l.skin)]);
   const partOf = (k) => {
     for (const p of g.userData.parts) if ((k -= p.count) < 0) return p.name;
     return '';
   };
-  return { legs, cloth, trunk, edges, rest: long, used: [...used], partOf };
+  return { legs, back, cloth, trunk, edges, rest: long, used: [...used], partOf };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
