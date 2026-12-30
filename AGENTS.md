@@ -318,8 +318,9 @@ and spoils raise your rank and open harder contracts. The look is rounded, brigh
   dug is a plain cone, and `stonerings.ts` lays the stone over it (one draw call each, at most four), with the ground's own
   mesh drawn a little lower under it (`land.under` in `scene.ts`). Where the ground won't give, they're only drawn on it.
   A later crater takes out the rings it reaches, and the yard's go as it mends.
-- Falling on a front costs your army `fallCost` reserves (`sim.ts`): a tenth of what it came with, plus a twentieth
-  more for each earlier fall, so five falls lose the battle. Raids keep their three lives. A fall is also ten marks
+- Falling on a front costs your army `fallCost` reserves (`sim.ts`): a quarter of what it came
+  with, plus 15% more for each earlier fall, so the third loses the battle and the second can. (Up to `FIRST_JOBS`, a
+  tenth, plus a twentieth, so the fifth.) Raids keep their three lives. A fall is also ten marks
   off the grade.
 - The camera is the player's first: `Input.lookAge` is zeroed by any drag, and nothing else steers the camera (lock
   on, the swing after a dash) until `LOOK_HOLD` seconds after. Drag feel is `LOOK_YAW`, `LOOK_PITCH` and

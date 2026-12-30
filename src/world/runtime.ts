@@ -47,7 +47,7 @@ import { type ClimbView, climbLabel, climbView } from './climb';
 import { huntLabel, huntTalk, huntView, hurryHunt, lastWords } from './hunt';
 import type { Marked } from './plate';
 import { dealWays } from './arrivals';
-import { bringPet, canPay, closeTo, fedPet, fuss, setWaiting, aimTarget, dashesLeft, depart, deploy, duelFoe, type Pop, inYard, lieDown, lockedUnit, makeBattleSim, makeExamSim, makeHubSim, makeLodgeSim, makePetroomSim, makeRoomSim, makeSchoolSim, makeStudySim, makeTowerSim, makeCellarSim, makeCellsSim, unseal, rookLeaves, seatPets, setLock, Sim, specialFor, step, Unit } from './sim';
+import { bringPet, canPay, closeTo, fedPet, fuss, setWaiting, aimTarget, TICKETS, dashesLeft, depart, deploy, duelFoe, type Pop, inYard, lieDown, lockedUnit, makeBattleSim, makeExamSim, makeHubSim, makeLodgeSim, makePetroomSim, makeRoomSim, makeSchoolSim, makeStudySim, makeTowerSim, makeCellarSim, makeCellsSim, unseal, rookLeaves, seatPets, setLock, Sim, specialFor, step, Unit } from './sim';
 
 /** (`from`: just come out of that school.) */
 /** What's marked, on the way to your desk, or Perrin's door, or Mrs. Tansy: Lantern House itself, and then whatever's in it. */
@@ -958,7 +958,8 @@ export class WorldRuntime {
       down: p.down,
       lives: p.lives,
       tickets: b && b.contract.kind === 'front' && !b.sunder ? [b.tickets[0], b.tickets[1]] : null,
-      reserves: b?.contract.reserves ?? 0,
+      // (What they came with: the bars are how much of it's left.)
+      reserves: (b?.contract.reserves ?? 0) * TICKETS,
       points: b ? b.points.map((pt) => ({ owner: pt.owner, progress: steps(pt.progress) })) : [],
       wave: b?.wave ?? 0,
       waves: b?.waves ?? 0,

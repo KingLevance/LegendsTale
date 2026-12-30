@@ -5,7 +5,8 @@ import { ELEMENTS } from '../../engine/schools';
 import type { Loadout } from '../../engine/types';
 import { keepInHub, type Obstacle } from '../arena';
 import { makeInput } from '../input';
-import { aimTarget, tactics, LANES, BEAM_GATE, BEAM_TIME, depart, deploy, dig, fallCost, lockedUnit, makeBattleSim, makeHubSim, makeSchoolSim, PULL_TIME, setLock, Sim, SimEvent, step, Unit } from '../sim';
+import { FIRST_JOBS } from '../hunt';
+import { aimTarget, tactics, LANES, BEAM_GATE, BEAM_TIME, depart, deploy, dig, fallCost, lockedUnit, makeBattleSim, makeHubSim, makeSchoolSim, PULL_TIME, setLock, Sim, SimEvent, step, TICKETS, Unit } from '../sim';
 
 const hero = newGame(1, 'Aria', 'fire').hero;
 const stats = battleStats(hero);
@@ -214,6 +215,16 @@ describe('battle', () => {
     expect(sim.battle!.tickets[0]).toBe(288);
     // (The fifth, at the latest, is the battle.)
     expect([1, 2, 3, 4, 5].reduce((sum, n) => sum + fallCost(sim.battle!.contract, n), 0)).toBeGreaterThanOrEqual(385);
+  });
+
+  it('past the first jobs, a fall costs your army a quarter of its reserves, and the third is the battle', () => {
+    for (const c of CONTRACTS.filter((q) => q.kind === 'front' && q.level > FIRST_JOBS)) {
+      const all = c.reserves * TICKETS;
+      const [one, two, three] = [1, 2, 3].map((n) => fallCost(c, n) / all);
+      expect(one).toBeCloseTo(0.25, 1);
+      expect(one + two).toBeLessThan(0.75);
+      expect(one + two + three).toBeGreaterThan(1);
+    }
   });
 
   it('a great blow leaves a crater: the ground dug out, what stood in it in pieces, the camps left alone', () => {

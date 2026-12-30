@@ -34,7 +34,7 @@ import { FIRST_SIGHT } from './firstsight';
 import { boosted, type Climb, type ClimbKit, hardAt, makeClimb, resumed, STAIR_R, stepClimb, wonSteps } from './climb';
 import { pullFrom } from '../engine/feather';
 import { type FeatherPost, makePost, stepPost } from './featherpost';
-import { BROKEN, guardHunt, LAIR_NEAR, makeHunt, say, shielders, stepHunt, strikeHunt, talkHunt, fierce, tough, type Hunt } from './hunt';
+import { BROKEN, FIRST_JOBS, guardHunt, LAIR_NEAR, makeHunt, say, shielders, stepHunt, strikeHunt, talkHunt, fierce, tough, type Hunt } from './hunt';
 import { calmSiege, floorOf, makeSiege, RING, SECOND_WINDS, Siege, SiegeKit, stepSiege, takeBag, warnSiege } from './siege';
 import { lastStand, lastWord, makeRival, owed, Rival, RivalKit, stepRival, warnRival } from './rival';
 import { findFeet, makeMind, RookKit, RookMind, stepRook, strikeRook } from './rook';
@@ -1369,7 +1369,7 @@ export const alliedArmy = (c: ContractDef) => Math.max(4, Math.round(armySize(c.
     where across the field (x) each marches. */
 export const LANES = [-50, -17, 17, 50];
 /** A front's reserves: this many soldiers for each one the contract counts (armies are that much bigger too). */
-const TICKETS = 7;
+export const TICKETS = 7;
 /** What shortens a front without thinning the armies. A foe you fell yourself costs their side this many of its
     reserves, not one: the mage they hired is what the line is afraid of. And the banners are worth holding: each one
     you hold more than they do bleeds this share of their starting reserves every second (and theirs bleed yours). */
@@ -3046,8 +3046,9 @@ function punchy(sim: Sim, u: Unit, real: number) {
   } else if (u.air === 0) moveBody(sim.arena, u, (dx / d) * (0.18 + 0.6 * share) * light, (dz / d) * (0.18 + 0.6 * share) * light, 0.45 * u.def.scale);
 }
 
-/** What your side's reserves pay when you fall on a front, the `nth` time (from 1). */
-export const fallCost = (c: ContractDef, nth: number) => Math.round(c.reserves * TICKETS * (0.1 + 0.05 * (nth - 1)));
+/** What your side's reserves pay when you fall on a front, the `nth` time (from 1): a quarter of what it came with, and more of
+    it each time, so a third fall is the battle, and a second can be. (The first jobs let you off with a tenth to begin with.) */
+export const fallCost = (c: ContractDef, nth: number) => Math.round(c.reserves * TICKETS * (c.level > FIRST_JOBS ? 0.25 + 0.15 * (nth - 1) : 0.1 + 0.05 * (nth - 1)));
 
 /** Behind the mirror (held up as long as its heavy blow is being wound): what comes at you from in front goes into it. */
 const STORE_MOST = 22;
@@ -3297,11 +3298,10 @@ function damagePlayer(sim: Sim, amount: number, stats: BattleStats, from?: { x: 
   p.casting = p.bound = 0;
   sim.gate = { x: p.x, y: p.y + BEAM_GATE, z: p.z, yaw: 0, sky: true, power: 0, closing: false };
   if (b.contract.kind === 'front' && !b.sunder) {
-    // An army that sees its mage go down loses heart, and more of it each time: a tenth of the reserves it came
-    // with for the first fall, and a twentieth more for every one after (so the fifth, at the latest, is the battle).
+    // An army that sees its mage go down loses heart, and more of it each time (see fallCost).
     const cost = fallCost(b.contract, b.report.falls);
     b.tickets[0] = Math.max(0, b.tickets[0] - cost);
-    feed(b, b.tickets[0] > 0 ? `You fell! Your army loses heart: ${cost} reserves gone.` : 'You fell, and your army breaks...');
+    feed(b, b.tickets[0] > 0 ? `You fell! Your army loses heart: ${cost} reserves gone.${b.tickets[0] <= fallCost(b.contract, b.report.falls + 1) ? ' Fall again and it breaks.' : ''}` : 'You fell, and your army breaks...');
   } else {
     p.lives--;
     feed(b, p.lives > 0 ? `You fell! ${p.lives} ${p.lives === 1 ? 'life' : 'lives'} left.` : 'You fell, and the portal takes you home...');
