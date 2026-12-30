@@ -393,9 +393,9 @@ function moments(clip: THREE.AnimationClip): number[] {
 const TWO_HANDED = /^(2H_|Block|Ranged_Bow)/;
 /** How much nearer to straight down an arm hangs that hung `a` out from it (radians). Out past the shoulder it's meant to be there. */
 export const inward = (a: number) => (a <= 0.17 ? 0 : 0.62 * (a - 0.17) * (1 - between(0.7, 1.45, a)));
-/** The arms of a clip brought in to a slighter body's sides. They were held clear of a trunk like a barrel, and round one that's half
-    of it they stick out into the air: whatever a hand's not doing anything with is let hang where it would. `slim`: how much slighter
-    it is (0..1). The clip's own tracks are left alone; this gives back one of its own. */
+/** The arms of a clip brought in to a body's sides. They were held clear of a trunk like a barrel, and round one that's half of it, or
+    whose shoulders are well out past it, they stick out into the air: whatever a hand's not doing anything with is let hang where it
+    would. `slim`: how much slighter it is (0..1). The clip's own tracks are left alone; this gives back one of its own. */
 export function closeIn(clip: THREE.AnimationClip, scene: THREE.Object3D, slim: number): THREE.AnimationClip {
   if (slim <= 0 || TWO_HANDED.test(clip.name)) return clip;
   const tracks = clip.tracks.slice();

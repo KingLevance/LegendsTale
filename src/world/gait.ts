@@ -45,6 +45,10 @@ export const GAITS = {
   // the rest across him.
   Running_Strafe_Left: { time: 0.54, duty: 0.4, ahead: 0.29, behind: -0.36, lift: 0.13, apart: 0.8, out: 0.02, push: 0.7, land: -0.06, drop: 0.09, bob: 0.02, low: 0.19, hip: 0.08, dip: 0.03, over: 0.01, slant: 0.45 },
   Running_Strafe_Right: { time: 0.54, duty: 0.4, ahead: 0.29, behind: -0.36, lift: 0.13, apart: 0.8, out: 0.02, push: 0.7, land: -0.06, drop: 0.09, bob: 0.02, low: 0.19, hip: 0.08, dip: 0.03, over: 0.01, slant: -0.45 },
+  // The same with nobody to be careful of, or somebody quicker: at a run, whichever way he's looking.
+  Back_Run: { time: 0.44, duty: 0.3, ahead: -0.52, behind: 0.4, lift: 0.17, apart: 0.7, out: 0.06, push: 0.35, land: 0.6, drop: 0.1, bob: 0.03, low: 0.15, hip: 0.1, dip: 0.04, over: 0.01 },
+  Left_Run: { time: 0.46, duty: 0.28, ahead: 0.38, behind: -0.52, lift: 0.24, apart: 0.7, out: 0.02, push: 0.9, land: -0.1, drop: 0.085, bob: 0.03, low: 0.14, hip: 0.1, dip: 0.04, over: 0.01, slant: 0.42 },
+  Right_Run: { time: 0.46, duty: 0.28, ahead: 0.38, behind: -0.52, lift: 0.24, apart: 0.7, out: 0.02, push: 0.9, land: -0.1, drop: 0.085, bob: 0.03, low: 0.14, hip: 0.1, dip: 0.04, over: 0.01, slant: -0.42 },
 } satisfies Record<string, Gait>;
 export type GaitName = keyof typeof GAITS;
 export const isGait = (clip: string): clip is GaitName => clip in GAITS;
@@ -76,6 +80,8 @@ export const groundOf = (g: Gait, leg: number) => (Math.abs(g.ahead - g.behind) 
 const FRAMES = 24;
 /** How far back of the ankle the heel is, for every one of the foot's length ahead of it: what it comes down on. */
 const HEEL = 0.35;
+/** And how far the ends of the toes are past the ball. */
+const TIP = 0.4;
 const Y = new THREE.Vector3(0, 1, 0);
 /** One gait's legs and hips, for this build. (Told as `refit` tells them.) */
 export function strideOf(g: Gait, to: Lower): THREE.KeyframeTrack[] {
@@ -138,6 +144,15 @@ export function strideOf(g: Gait, to: Lower): THREE.KeyframeTrack[] {
         f.sole.premultiply(r.setFromAxisAngle(b.set(1, 0, 0).applyAxisAngle(Y, f.way * g.out), far));
         if (f.down) f.to.add(a.sub(b.copy(f.l.ball).applyQuaternion(f.sole)));
       }
+      // (And its toes clear of the ground as it's brought through: a short leg with a long foot on it hasn't the height to spare.)
+      const s = (((u + side * 0.5) % 1) - g.duty) / (1 - g.duty);
+      const more = TIP * Math.sin(Math.PI * Math.max(0, s));
+      const ball = f.down ? 0 : a.copy(f.l.ball).applyQuaternion(f.sole).y;
+      const under = f.down ? 0 : f.l.ballAt.y - f.to.y - ball + Math.max(0, more * (f.l.ballAt.y - f.l.ankleAt.y - ball));
+      if (under > 0) {
+        f.to.y += under;
+        bendTo(f.l, at, hips, f.to, across, f.sole, out);
+      }
       out.forEach((x, j) => put(1 + side * 3 + j, x));
       soles.push(f.to.y);
     });
@@ -147,7 +162,8 @@ export function strideOf(g: Gait, to: Lower): THREE.KeyframeTrack[] {
 }
 /** What the rest of him does in one, at the same pace: the run's own, or (backward it's a man on his guard, not one running) the
     stand's. */
-export const topOf = (name: GaitName) => (name === 'Backpedal' ? 'Idle' : name === 'Jogging' ? 'Running_A' : name);
+const TOPS: Partial<Record<GaitName, string>> = { Backpedal: 'Idle', Back_Run: 'Idle', Jogging: 'Running_A', Left_Run: 'Running_Strafe_Left', Right_Run: 'Running_Strafe_Right' };
+export const topOf = (name: GaitName) => TOPS[name] ?? name;
 /** A clip played through in `time` seconds. */
 export function paced(clip: THREE.AnimationClip, time: number): THREE.AnimationClip {
   const k = time / clip.duration;

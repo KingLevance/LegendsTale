@@ -29,7 +29,7 @@ const DOWN = 1;
 const STEP = 2;
 /** How far a foot may be from where it's wanted before it's worth moving (leg's lengths; radians). */
 const NEAR = 0.1;
-const FACES = 0.4;
+const FACES = 0.24;
 const FAR_GOING = 0.34;
 const FACES_GOING = 0.8;
 

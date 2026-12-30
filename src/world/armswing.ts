@@ -13,6 +13,9 @@ interface Swing {
   mid: Three;
   front: Three;
   twist: number;
+  /** Which way his chest's to be, and his head, round to the left of whatever he's watching (radians): the rest of him's a long way
+      round from it, and it's as far as a back goes to bring them to it. */
+  faces?: [number, number];
 }
 const SWINGS: Record<string, Swing> = {
   Walking_A: { back: [0.26, -0.86, -0.36], mid: [0.25, -0.95, 0.04], front: [0.15, -0.82, 0.44], twist: 0.09 },
@@ -20,8 +23,11 @@ const SWINGS: Record<string, Swing> = {
   // (Elbows bent to a right angle, near enough: fists from the hip to the chest, and never up in front of the face.)
   Running_A: { back: [0.34, -0.5, -0.44], mid: [0.28, -0.7, 0.14], front: [0.2, -0.38, 0.62], twist: 0.14 },
   // (Aside, or backing off: up off the hips and a little in front of him, and not swung so much as carried.)
-  Running_Strafe_Left: { back: [0.34, -0.7, 0.02], mid: [0.33, -0.7, 0.2], front: [0.29, -0.62, 0.38], twist: 0.04 },
-  Running_Strafe_Right: { back: [0.34, -0.7, 0.02], mid: [0.33, -0.7, 0.2], front: [0.29, -0.62, 0.38], twist: 0.04 },
+  Running_Strafe_Left: { back: [0.34, -0.7, 0.02], mid: [0.33, -0.7, 0.2], front: [0.29, -0.62, 0.38], twist: 0.07, faces: [0.42, 0.14] },
+  Running_Strafe_Right: { back: [0.34, -0.7, 0.02], mid: [0.33, -0.7, 0.2], front: [0.29, -0.62, 0.38], twist: 0.07, faces: [-0.42, -0.14] },
+  Left_Run: { back: [0.32, -0.62, -0.12], mid: [0.3, -0.68, 0.18], front: [0.24, -0.5, 0.5], twist: 0.1, faces: [0.42, 0.14] },
+  Right_Run: { back: [0.32, -0.62, -0.12], mid: [0.3, -0.68, 0.18], front: [0.24, -0.5, 0.5], twist: 0.1, faces: [-0.42, -0.14] },
+  Back_Run: { back: [0.34, -0.66, -0.2], mid: [0.32, -0.68, 0.14], front: [0.26, -0.54, 0.42], twist: 0.08 },
   Backpedal: { back: [0.32, -0.76, -0.12], mid: [0.3, -0.78, 0.12], front: [0.26, -0.7, 0.34], twist: 0.06 },
 };
 /** Those that go the way he faces. */
@@ -38,7 +44,7 @@ const FRAMES = 16;
 /** Where in each of these clips the left foot's furthest forward (radians, of a whole turn a stride). It's the same for
  *  every figure, near enough: they have the clips in common. */
 export const STRIDE: Record<string, number> = {};
-const BONES = ['spine', 'chest', 'upperarml', 'lowerarml', 'upperarmr', 'lowerarmr'];
+const BONES = ['spine', 'chest', 'upperarml', 'lowerarml', 'upperarmr', 'lowerarmr', 'head'];
 
 /** The hand's place, `f` from the back of the swing (-1) to the front (1), dipping past the hip. */
 export function handAt(s: Swing, f: number, side: number): Three {
@@ -60,6 +66,9 @@ export function swingArms(scene: THREE.Object3D, upper: Library, lower: Library)
   const was: { o: THREE.Object3D; p: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3 }[] = [];
   scene.traverse((o) => was.push({ o, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() }));
   const v = new THREE.Vector3();
+  const [chest, head] = ['chest', 'head'].map((n) => scene.getObjectByName(n));
+  /** Which way one of them's facing. */
+  const faced = (o?: THREE.Object3D) => (o ? Math.atan2(v.setFromMatrixColumn(o.matrixWorld, 2).x, v.z) : 0);
   for (const [name, swing] of Object.entries({ ...SWINGS, ...STILL })) {
     const still = name in STILL;
     const [up, low] = [upper.get(name), lower.get(name)];
@@ -89,6 +98,11 @@ export function swingArms(scene: THREE.Object3D, upper: Library, lower: Library)
       times.push((i / FRAMES) * long);
       mixer.setTime(((i % FRAMES) / FRAMES) * long);
       const stance: Stance = { ...REST, drop: 0, walk: 1, pump: 1, twist: swing.twist * f, look: -swing.twist * f, r: handAt(swing, f * RIGHT, -1), l: handAt(swing, still ? f : -f, 1) };
+      if (swing.faces) {
+        scene.updateMatrixWorld(true);
+        stance.twist += swing.faces[0] - faced(chest);
+        stance.look = swing.faces[1] - faced(head) - stance.twist;
+      }
       poser.apply(stance);
       bones.forEach((o, j) => {
         // (The short way round from the last: else it'd spin between them.)

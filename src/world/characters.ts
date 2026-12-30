@@ -294,7 +294,7 @@ function clipsFor(scene: THREE.Group, made: Lower | undefined, moved: Map<string
   };
   const upper: Clips = new Clips(new Set([...byName.keys(), ...Object.keys(GAITS)]), (name) => {
     const clip = byName.get(isGait(name) ? topOf(name) : name)!;
-    const top = closeIn(new THREE.AnimationClip(`${name}#up`, clip.duration, clip.tracks.filter((t) => above.has(boneOf(t))).map(shifted)), scene, slim);
+    const top = closeIn(new THREE.AnimationClip(`${name}#up`, clip.duration, clip.tracks.filter((t) => above.has(boneOf(t))).map(shifted)), scene, Math.max(0.8, slim));
     return isGait(name) ? paced(top, GAITS[name].time) : top;
   });
   const lower: Clips = new Clips(new Set([...byName.keys(), ...Object.keys(GAITS)]), (name) => {
@@ -302,7 +302,9 @@ function clipsFor(scene: THREE.Group, made: Lower | undefined, moved: Map<string
     const legs = theirs && ours ? (isGait(name) ? strideOf(GAITS[name], ours) : refit(clip!, theirs, ours)) : null;
     const time = isGait(name) ? GAITS[name].time : clip!.duration;
     const kept = (t: THREE.KeyframeTrack) => (legs ? /^(root|toes[lr])$/.test(boneOf(t)) : true);
-    const rest = clip?.tracks.filter((t) => !above.has(boneOf(t)) && names.has(boneOf(t)) && kept(t)) ?? [];
+    // (Which way the whole of him's turned to go sideways is in the clip it's made from.)
+    const from = clip ?? (isGait(name) && SIDEWAYS.test(name) ? paced(byName.get(topOf(name))!, time) : undefined);
+    const rest = from?.tracks.filter((t) => !above.has(boneOf(t)) && names.has(boneOf(t)) && kept(t)) ?? [];
     return new THREE.AnimationClip(`${name}#low`, time, [...(legs ?? []), ...rest]);
   });
   const out = { upper, lower };
@@ -890,6 +892,10 @@ const FOOT = 0.2;
  *  sprinting in slow motion, or sliding along at a walk. (Whoever's at one keeps to it a little past where they'd have taken it up.) */
 const JOGS = 1.9;
 const RUNS = 4.1;
+/** ...and where one gives way to the other for anybody who's facing one way and going another: how he goes under it, and over. */
+const SHUFFLES = 3.1;
+const SIDEWAYS = /^(Left|Right)_/;
+const SIDELONG = { back: ['Backpedal', 'Back_Run'], left: ['Running_Strafe_Left', 'Left_Run'], right: ['Running_Strafe_Right', 'Right_Run'] };
 /** The ways of going forward: from one to another, the legs go on from the same place in the stride. */
 const STRIDES = new Set(['Walking_A', 'Jogging', 'Running_A']);
 /** Those that are stood on two feet, with the weight on one and then the other. */
@@ -1415,8 +1421,9 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       let rate = pace;
       if (airborne) clip = 'Jump_Idle';
       else if (how?.dir && speed > 0.4) {
-        // (Facing one way and going another: a shuffle, whatever the pace.)
-        clip = how.dir === 'back' ? 'Backpedal' : how.dir === 'left' ? 'Running_Strafe_Left' : 'Running_Strafe_Right';
+        // (Facing one way and going another: at a shuffle, or at a run.)
+        const [slow, fast] = SIDELONG[how.dir];
+        clip = speed > SHUFFLES * Math.sqrt(reach) + (base === fast ? -0.3 : 0.1) ? fast : slow;
         rate = Math.min(1.9, Math.max(0.4, speed / covers(clip as keyof typeof GAITS)));
       } else if (speed > RUNS * Math.sqrt(reach) + (base === 'Running_A' ? -0.3 : 0.1)) {
         clip = 'Running_A';
@@ -1432,7 +1439,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       if (opts.floats) [clip, rate] = [how?.idle && upper.has(how.idle) ? how.idle : stance?.idle || 'Idle', pace];
       base = clip;
       baseSpeed = rate;
-      if (lower.busy <= 0 && !lower.held) lower.play(clip, { loop: true, speed: rate, fade: 0.26, at: STRIDES.has(clip) && STRIDES.has(lower.curName) ? inStep(lower.curName, lower.time(), clip) : undefined });
+      if (lower.busy <= 0 && !lower.held) lower.play(clip, { loop: true, speed: rate, fade: 0.26, at: (STRIDES.has(clip) && STRIDES.has(lower.curName)) || (how?.dir && SIDELONG[how.dir].includes(lower.curName)) ? inStep(lower.curName, lower.time(), clip) : undefined });
       if (upper.busy <= 0 && !upper.held) {
         // A long weapon is carried in both hands while the legs run under it; anything else swings with the stride.
         if (!ch.empty && (airborne ? stance?.air : stance?.carry) && upper.has(stance!.idle)) upper.play(stance!.idle, { loop: true, fade: 0.25 });

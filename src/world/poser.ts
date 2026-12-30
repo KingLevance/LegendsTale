@@ -188,7 +188,12 @@ interface Limb {
   top: Joint;
   mid: Joint;
   end: Joint;
+  /** How each of its two bones lies, to one running straight up its own y from joint to joint: none of them's quite true on a body
+      that was made in one piece. */
+  runs: [THREE.Quaternion, THREE.Quaternion];
 }
+const UP = new THREE.Vector3(0, 1, 0);
+const trued = (...to: (THREE.Object3D | undefined)[]) => to.map((o) => (o && o.position.lengthSq() > 1e-9 ? new THREE.Quaternion().setFromUnitVectors(UP, o.position.clone().normalize()).invert() : new THREE.Quaternion())) as Limb['runs'];
 
 /** The stances were set down for a stockier figure, whose hips are as far apart (leg's lengths, either side of the middle) as this:
     a foot at 0.32 was under its hip, or as good as. */
@@ -242,6 +247,7 @@ export class Poser {
   private square: number[] = [];
   private fist = new THREE.Quaternion();
   private setIn = new THREE.Quaternion();
+  private stuck = new THREE.Quaternion();
   private stick = new THREE.Vector3();
   /** How a leg lay, before he'd his feet to think of. */
   private was = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()];
@@ -272,9 +278,9 @@ export class Poser {
     this.head = f('head');
     for (const [s, side] of [['r', -1], ['l', 1]] as const) {
       const [top, mid, end, slot] = [f(`upperarm${s}`), f(`lowerarm${s}`), f(`hand${s}`), f(`handslot${s}`)];
-      if (top && mid && end) this.arms.push({ top, mid, end, slot: slot ?? end, side });
+      if (top && mid && end) this.arms.push({ top, mid, end, slot: slot ?? end, side, runs: trued(mid.o, body.getObjectByName(`wrist${s}`)) });
       const [lt, lm, le] = [f(`upperleg${s}`), f(`lowerleg${s}`), f(`foot${s}`)];
-      if (lt && lm && le) this.legs.push({ top: lt, mid: lm, end: le, side });
+      if (lt && lm && le) this.legs.push({ top: lt, mid: lm, end: le, side, runs: trued(lm.o, le.o) });
     }
     for (const o of [this.hips, this.spine, this.chest, this.head, ...this.arms.flatMap((l) => (l.slot === l.end ? [l.top, l.mid, l.end] : [l.top, l.mid, l.end, l.slot])), ...this.legs.flatMap((l) => [l.top, l.mid, l.end])]) if (o) this.bones.push(o);
     this.kept = this.bones.map(() => ({ q: new THREE.Quaternion(), p: new THREE.Vector3() }));
@@ -425,7 +431,11 @@ export class Poser {
         d.addScaledVector(e, -d.dot(e));
         if (d.lengthSq() > 1e-10) h.normalize().lerp(d.normalize(), own * own * (3 - 2 * own));
       }
+      // (With nothing in it a hand goes along with its forearm; what's held is kept lying as it lay.)
+      const bare = l.slot !== l.end && !l.slot.o.children.length;
+      if (bare) this.stuck.copy(l.mid.lies).invert().multiply(l.end.lies);
       this.bend(l, g, h);
+      if (bare) turn(l.end, q.copy(l.end.lies).invert().premultiply(qp.copy(l.mid.lies).multiply(this.stuck)));
       if (l.side > 0 && s.both > 0.01 && this.haft.on) this.grasp(l, s.grip * arm, s.both * (1 - swing), arm, h);
       if (open > 0) {
         // The palm: fingers up, the heel of the hand driven out along the arm.
@@ -437,7 +447,7 @@ export class Poser {
       }
       const points = l.side < 0 ? s.rt : s.lt;
       const flatly = l.side < 0 ? s.rk : s.lk;
-      const pointed = (l.side > 0 ? 1 - s.both : 1) * Math.min(1, Math.hypot(points[0], points[1], points[2]));
+      const pointed = (l.side > 0 ? 1 - s.both : bare ? 0 : 1) * Math.min(1, Math.hypot(points[0], points[1], points[2]));
       if (pointed > 0.01) {
         // (A staff lies along the fist, most else out past the thumb: whichever way it's hung there, its own y.)
         // (A sword is set in it at a slant: it's the blade itself that's to be pointed. The scenes made for the lighter ones
@@ -568,6 +578,9 @@ export class Poser {
       place.x += f.x;
       place.y += f.lift * long;
       place.z += f.z;
+      // (And never under it, whichever way the pose has it tipped.)
+      const deep = (this.low * size + f.lift * long) - b.subVectors(place, O).dot(U);
+      if (deep > 0) place.addScaledVector(U, deep);
       const top = at(l.top, G3);
       const over = G4.copy(l.mid.at).sub(top);
       sole.to.copy(place).sub(b.copy(ball).applyQuaternion(sole.q));
@@ -580,6 +593,8 @@ export class Poser {
       if (f.roll > 0) tips(f.roll);
       // (On the run he's off it before the leg's drawn out straight behind him.)
       if (mood.runs && sole.to.distanceTo(top) > 0.975 * long) f.go();
+      // (Nor is it left behind across the other: a hip hasn't that in it.)
+      if (mood.going && b.subVectors(sole.to, top).dot(d.set(-l.side, 0, 0).applyQuaternion(this.hips!.lies)) > 0.36 * long) f.go();
       for (let k = 0; k < 5 && f.roll < 0.55 && sole.to.distanceTo(top) > 0.99 * long; k++) {
         // (Or till he's on tiptoe: then it's time it was picked up.)
         if (b.copy(this.fores[i]).applyQuaternion(sole.q).angleTo(d.subVectors(sole.to, top)) < this.square[i] - POINTS) {
@@ -613,7 +628,7 @@ export class Poser {
   private ease(l: Limb, i: number, hint: THREE.Vector3, ground: boolean, k = 1): number {
     let was = 0;
     for (let n = 0; n < 3; n++) {
-      const by = a.copy(this.fores[i]).applyQuaternion(l.end.lies).angleTo(b.set(0, 1, 0).applyQuaternion(l.mid.lies)) - this.square[i];
+      const by = a.copy(this.fores[i]).applyQuaternion(l.end.lies).angleTo(b.subVectors(l.end.at, l.mid.at)) - this.square[i];
       const far = (by > BENDS ? by - BENDS : by < -POINTS ? by + POINTS : 0) * k;
       if (!n) was = far;
       if (Math.abs(far) < 0.02) break;
@@ -646,11 +661,11 @@ export class Poser {
     const hinge = c.crossVectors(front, way).normalize();
     const knee = b.copy(way).multiplyScalar(along).addScaledVector(front, Math.sqrt(Math.max(0, l1 * l1 - along * along)));
     const ankle = way.multiplyScalar(dist).sub(knee).normalize();
-    // (A leg's bones run down along their own y, and turn at the knee about their own x.)
+    // (A leg's bones run down along their own y, or near it, and turn at the knee about their own x.)
     lies3.makeBasis(hinge, knee.normalize(), e.crossVectors(hinge, knee));
-    turn(l.top, q.copy(l.top.lies).invert().premultiply(qp.setFromRotationMatrix(lies3)));
+    turn(l.top, q.copy(l.top.lies).invert().premultiply(qp.setFromRotationMatrix(lies3).multiply(l.runs[0])));
     lies3.makeBasis(hinge, ankle, e.crossVectors(hinge, ankle));
-    turn(l.mid, q.copy(l.mid.lies).invert().premultiply(qp.setFromRotationMatrix(lies3)));
+    turn(l.mid, q.copy(l.mid.lies).invert().premultiply(qp.setFromRotationMatrix(lies3).multiply(l.runs[1])));
   }
 
   /** Bend a limb to bring its end to `to`, its joint toward `hint`. */
@@ -683,9 +698,9 @@ export class Poser {
     const lay = qp.copy(l.end.lies);
     const fore = a.subVectors(l.end.at, l.mid.at).normalize();
     lies3.makeBasis(fold, upper, hinge);
-    turn(l.top, q.copy(l.top.lies).invert().premultiply(qw.setFromRotationMatrix(lies3)));
+    turn(l.top, q.copy(l.top.lies).invert().premultiply(qw.setFromRotationMatrix(lies3).multiply(l.runs[0])));
     lies3.makeBasis(e.crossVectors(fore, hinge), fore, hinge);
-    turn(l.mid, q.copy(l.mid.lies).invert().premultiply(qw.setFromRotationMatrix(lies3)));
+    turn(l.mid, q.copy(l.mid.lies).invert().premultiply(qw.setFromRotationMatrix(lies3).multiply(l.runs[1])));
     turn(l.end, q.copy(l.end.lies).invert().premultiply(lay));
   }
 }

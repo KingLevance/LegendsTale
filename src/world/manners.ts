@@ -712,8 +712,9 @@ export interface Now {
   slim?: number;
 }
 
-/** How far out to the side a hand hangs that's so far out, and so high, on a broad figure: on a slighter one, with no more than half
-    the waist to it, the same place is right out in the air. (One that's held up, to say something with, is where it was.) */
+/** How far out to the side a hand hangs that's so far out, and so high, on the barrel of a body these were set down for: on any other,
+    either with no more than half the waist to it or with its shoulders well out past its hips, the same place is right out in the
+    air. (One that's held up, to say something with, is where it was.) */
 const beside = (x: number, y: number, slim: number) => {
   const low = Math.min(1, Math.max(0, -y * 3.2 - 0.6)) * slim;
   return x > 0.2 ? x + (0.2 + (x - 0.2) * 0.35 - x) * low : x;
@@ -724,7 +725,7 @@ const down = (drop: number, slim: number) => Math.min(EASE.drop, drop * (1 - 0.5
 /** Stood about, and not about to be hit: however a form has of standing, it's standing. Its knees are all but straight (and a leg
     shortened by a fiftieth is a knee bent by twenty degrees), its feet are level or nearly, and its back's over them. What's
     its own about it is its hands, its hips and its head. */
-const EASE = { drop: 0.02, apart: 0.19, tip: 0.05, lean: [-0.09, 0.13] };
+const EASE = { drop: 0.01, apart: 0.19, tip: 0.05, lean: [-0.09, 0.13] };
 const within = (x: number, lo: number, hi: number) => (x < lo ? lo : x > hi ? hi : x);
 
 const arm: Three = [0, 0, 0];
@@ -756,14 +757,14 @@ export function bear(s: Stance, m: Manner, n: Now): Stance {
       s.pump = Math.max(s.pump, go);
       if (n.left) {
         swing(g.arm, -f, 1, arm);
-        arm[0] = beside(arm[0], arm[1], slim * 0.6);
+        arm[0] = beside(arm[0], arm[1], 0.6);
         // (Behind the back it's there at a walk as well: half swinging, it'd go through him.)
         const was = lay(s, 'l', arm, (g.back ? Math.min(1, go * 4) : go) * n.arms);
         s.back += ((g.back ?? 0) - s.back) * was;
       }
       if (n.right) {
         swing(g.arm, f, -1, arm);
-        arm[0] = -beside(-arm[0], arm[1], slim * 0.6);
+        arm[0] = -beside(-arm[0], arm[1], 0.6);
         lay(s, 'r', arm, go * n.arms);
       } else if (!n.both) {
         // (With something in it: it's carried as it's carried, and swings about that as much as the form's other arm would
@@ -799,7 +800,7 @@ export function bear(s: Stance, m: Manner, n: Now): Stance {
     s.look += ((p.look ?? 0) + about(i.look, t)) * by;
     sink += down(p.drop ?? 0, slim) * st;
     if (p.l && n.left) {
-      near[0] = beside(p.l[0], p.l[1], slim);
+      near[0] = beside(p.l[0], p.l[1], 1);
       near[1] = p.l[1];
       near[2] = p.l[2];
       const was = lay(s, 'l', near, st * n.arms);
@@ -807,7 +808,7 @@ export function bear(s: Stance, m: Manner, n: Now): Stance {
       s.back += ((p.back ?? 0) - s.back) * was;
     }
     if (p.l && n.right) {
-      arm[0] = -beside(p.l[0], p.l[1], slim);
+      arm[0] = -beside(p.l[0], p.l[1], 1);
       arm[1] = p.l[1];
       arm[2] = p.l[2];
       lay(s, 'r', arm, st * n.arms);
