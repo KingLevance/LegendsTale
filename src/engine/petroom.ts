@@ -51,7 +51,7 @@ const you = (text: string, view: TowerLine['view'] = 'tuck'): TowerLine => ({ wh
 function welcome(hero: Hero): TowerLine[] {
   const all = petsOf(hero);
   const [away, ...others] = [all.find((k) => k === hero.pet), ...petsIn(hero).map((g) => g.kind)];
-  const about = animalAbout(hero, rankOf(hero.renown));
+  const about = animalAbout(hero, rankOf(hero));
   return [
     tuck('Good day, and welcome to the Pet Room. I’m Mr. Tuck. I used to run the grandest hotel in Aurelia.'),
     you('What happened to it?'),
@@ -90,7 +90,7 @@ function chat(hero: Hero): string[] {
   const { choice, ending } = storyOf(hero);
   const all = petsOf(hero);
   const here = petsIn(hero).map((g) => g.kind);
-  const about = animalAbout(hero, rankOf(hero.renown));
+  const about = animalAbout(hero, rankOf(hero));
   const heard = about ? [`There’s ${all.length ? 'another' : 'a'} strange animal about in the city, I hear. You could ask ${about.name}, ${about.where}. I’ve got a bed made up.`] : [];
   if (!all.length) {
     if (ending === 'sit') return ['I’ve got “make eight beds” written on my hand, and I can’t remember why. I’ve made them anyway. They look very nice.', 'They say there are strange animals about, and nobody knows where they come from. Ask the teachers. I’d love to have a guest.'];

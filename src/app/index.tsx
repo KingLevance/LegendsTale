@@ -165,7 +165,7 @@ function Title({ held, onLoad, onOpen }: { held: boolean; onLoad: (k: number, no
                   </Text>
                   {goesBy(hero) && <Text style={styles.heroTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{goesBy(hero)}</Text>}
                   <Text style={[styles.heroRank, { color: onPaper(SCHOOLS[hero.school].color) }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-                    {RANKS[rankOf(hero.renown)].name} of the {SCHOOLS[hero.school].name}
+                    {RANKS[rankOf(hero)].name} of the {SCHOOLS[hero.school].name}
                   </Text>
                 </View>
               </View>

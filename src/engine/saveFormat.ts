@@ -2,10 +2,11 @@
    null (a fresh start) rather than crashing the app. When GameState changes shape, bump `version` and migrate here. */
 import { KINGS_SPELL, KINGS_SWORD } from './after';
 import { OUTFITS, SCHOOLS, SPELLS } from './content';
+import { rankOf } from './game';
 import { FROM_ROBE } from './outfits';
 import { stockUp } from './testing';
 import type { Story } from './story';
-import type { GameState, OutfitId } from './types';
+import type { GameState, Hero, OutfitId } from './types';
 
 /** A hero from when robes did the work and outfits were only for show. */
 interface Robed {
@@ -24,6 +25,16 @@ function dress(h: Robed) {
   if (h.appearance) h.appearance.outfit = null;
   delete h.robes;
   delete h.loadout.robe;
+}
+
+/** Ranks used to go by renown, which was won along with experience and did nothing else. They go by level now, and whoever
+    had got further than their level would put them keeps what they'd got to. */
+const RENOWN = [0, 120, 400, 1000, 2200, 4500, 8000, 14000, 23000, 36000];
+function promote(h: Hero & { renown?: number }) {
+  if (h.renown === undefined) return;
+  const had = RENOWN.filter((n) => h.renown! >= n).length - 1;
+  if (had > rankOf(h)) h.rank = had;
+  delete h.renown;
 }
 
 /** The story used to be told over fewer nights than it is now (see records.ts). Whoever's already heard what one of the
@@ -54,6 +65,7 @@ export function deserialize(raw: string | null): GameState | null {
     // (Empty slots from the days of three fixed slots go too: the wheel holds only what's carried.)
     s.hero.loadout.spells = s.hero.loadout.spells.filter((id) => id && SPELLS[id] && !SPELLS[id].archived);
     dress(s.hero as unknown as Robed);
+    promote(s.hero);
     // (Whoever saw the end of it before there was a sword to be given, or a scroll with it, has them now.)
     if (s.hero.story?.ending) {
       if (!s.hero.staffs.includes(KINGS_SWORD)) s.hero.staffs.push(KINGS_SWORD);

@@ -6,11 +6,11 @@ import { CONTRACTS, HUNTS, KINGS, LANTERNS } from './content';
 import type { ContractDef, Hero } from './types';
 
 export const RUNGS = [30, 50, 75, 100];
-const PAY: Record<number, { pay: number; renown: number; xp: number }> = {
-  30: { pay: 2800, renown: 1000, xp: 2600 },
-  50: { pay: 3800, renown: 1300, xp: 3600 },
-  75: { pay: 5000, renown: 1700, xp: 4800 },
-  100: { pay: 6500, renown: 2200, xp: 6000 },
+const PAY: Record<number, { pay: number; xp: number }> = {
+  30: { pay: 2800, xp: 2600 },
+  50: { pay: 3800, xp: 3600 },
+  75: { pay: 5000, xp: 4800 },
+  100: { pay: 6500, xp: 6000 },
 };
 const RISE = new Set([...CONTRACTS, ...HUNTS, ...LANTERNS, ...KINGS].map((c) => c.id));
 
@@ -24,5 +24,5 @@ export function atLevel(c: ContractDef, level?: number): ContractDef {
   const pay = level && PAY[level];
   if (!pay) return c;
   const share = c.hunt ? 0.5 : c.kind === 'raid' ? 0.8 : 1;
-  return { ...c, level, tier: 5, pay: Math.round(pay.pay * share), renown: Math.round(pay.renown * share), xp: Math.round(pay.xp * share) };
+  return { ...c, level, tier: 5, pay: Math.round(pay.pay * share), xp: Math.round(pay.xp * share) };
 }

@@ -164,9 +164,9 @@ export function whereFrom(d: Pick<StaffDef | OutfitDef, 'id' | 'rank' | 'price' 
   if (d.from === 'found') return `${form ? 'You’d have to beat one to get its pattern. It turns up' : 'Turns up'} in the spoils of ${needs ? `“${needs.name}”, or any harder contract` : 'any contract'}.`;
   if (d.from === 'quest') {
     const q = questFor(d.id);
-    return `It can’t be ${form ? 'taught' : 'bought'}. ${q ? `Ask ${MAGIC[giver(q)].teacher}, at ${MAGIC[giver(q)].hall.replace(/^The/, 'the')}${q.rank ? `, once you’re an ${RANKS[q.rank].name} or better`.replace('an J', 'a J') : ''}${q.after ? `, and after “${QUESTS[q.after].name}”` : ''}${q.told ? ', and once the story has taken you to Drakmoor Gate' : ''}.` : 'Somebody in one of the schools knows about it.'}`;
+    return `It can’t be ${form ? 'taught' : 'bought'}. ${q ? `Ask ${MAGIC[giver(q)].teacher}, at ${MAGIC[giver(q)].hall.replace(/^The/, 'the')}${q.rank ? `, once you’re level ${RANKS[q.rank].level} or better`.replace('an J', 'a J') : ''}${q.after ? `, and after “${QUESTS[q.after].name}”` : ''}${q.told ? ', and once the story has taken you to Drakmoor Gate' : ''}.` : 'Somebody in one of the schools knows about it.'}`;
   }
-  return `${shop} ${form ? 'teaches' : 'sells'} it: ${d.price} gold${d.rank ? `, to a mage of the rank of ${RANKS[d.rank].name}` : ''}.`;
+  return `${shop} ${form ? 'teaches' : 'sells'} it: ${d.price} gold${d.rank ? `, once you’re level ${RANKS[d.rank].level}` : ''}.`;
 }
 
 /** ...and a spell. */
@@ -317,7 +317,7 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
       <Book
         style={{ flex: 1 }}
         title={hero.name}
-        subtitle={`${goesBy(hero) ?? RANKS[rankOf(hero.renown)].name} · level ${hero.level}${topLevel(hero) ? ' (max)' : ''}${small ? ` · ${hero.gold.toLocaleString('en-US')}g` : ''}`}
+        subtitle={`${goesBy(hero) ?? RANKS[rankOf(hero)].name} · level ${hero.level}${topLevel(hero) ? ' (max)' : ''}${small ? ` · ${hero.gold.toLocaleString('en-US')}g` : ''}`}
         tabs={<Tabs of={tabs} on={tab} onPick={show} />}
         head={
           <>
@@ -376,7 +376,8 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
             <Stats now={now} then={then} />
             {tab === 'outfit' && !!then.leech && <Text style={page.soft}>Life drain heals you for {Math.round(then.leech * 100)}% of the damage you do, up to {Math.round(LEECH_MOST * 100)}% of your health a hit.</Text>}
             {tab === 'outfit' && <Text style={page.soft}>{formNote(outfit.element)}</Text>}
-            {RANKS.slice(0, rankOf(hero.renown) + 1).map((r) => r.perk && <Text key={r.name} style={page.soft}><Text style={{ color: paper.gold, fontFamily: fonts.heavy }}>{r.name}:</Text> {r.perk}</Text>)}
+            {RANKS.slice(0, rankOf(hero) + 1).map((r) => r.perk && <Text key={r.name} style={page.soft}><Text style={{ color: paper.gold, fontFamily: fonts.heavy }}>{r.name}:</Text> {r.perk}</Text>)}
+            {RANKS[rankOf(hero) + 1] && <Text style={page.soft}>You’ll be made {/^[AEIO]/.test(RANKS[rankOf(hero) + 1].name) ? 'an' : 'a'} {RANKS[rankOf(hero) + 1].name} at level {RANKS[rankOf(hero) + 1].level}.</Text>}
             {tab === 'weapon' && <Text style={page.soft}>Special move: <Text style={{ color: paper.text, fontFamily: fonts.heavy }}>{cutDef(specialFor({ ...loadout, staff: staff.id }))?.name}</Text></Text>}
             {tab === 'weapon' && <Text style={[page.soft, resonanceOf(hero) > 0 && on && { color: onPaper(ELEMENT_COLOR[element]) }]}>{on ? resonanceNote(hero) : ''}</Text>}
             </>

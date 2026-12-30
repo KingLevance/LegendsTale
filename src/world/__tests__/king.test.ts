@@ -29,7 +29,7 @@ const words = (list: Said[]) => list.map((s) => (typeof s === 'string' ? s : s[1
 const start = (path: Path, more: object = {}): GameState => {
   const game = newGame(1, 'Bot', 'fire');
   const story = { clues: [...CLUES], met: 9, beaten: 4, revealed: true, rubbing: true, choice: path, heard: true, caused: true, settled: true, founder: true, saved: path === 'overthrow' || undefined, rime: true, ...more };
-  return { ...game, hero: { ...game.hero, ...GEAR[5], licensed: true, renown: 9000, story } as Hero };
+  return { ...game, hero: { ...game.hero, ...GEAR[5], licensed: true, rank: 6, story } as Hero };
 };
 const sent = (path: Path) => start(path, { pick: JOBS[path][0].id, helped: true, stones: true, tombed: true, summoned: true });
 const won = (s: GameState, contract: string, more: Partial<ContractResult> = {}) => reduce(s, { type: 'contractFinished', result: { contract, victory: true, kills: 1, loot: 0, ...more } });

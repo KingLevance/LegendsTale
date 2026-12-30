@@ -36,7 +36,7 @@ describe('a harder version of a job', () => {
     for (const l of RUNGS) {
       const d = atLevel(c, l);
       expect(d.level).toBe(l);
-      for (const k of ['pay', 'renown', 'xp'] as const) expect(d[k]).toBeGreaterThan(last[k]);
+      for (const k of ['pay', 'xp'] as const) expect(d[k]).toBeGreaterThan(last[k]);
       last = d;
     }
   });

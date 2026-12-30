@@ -12,7 +12,7 @@ import { makeInput } from '../input';
 import { makeBattleSim, makeHubSim, makeSchoolSim, makeTowerSim, setWaiting, step as tick } from '../sim';
 
 const base = newGame(3, 'Aria', 'fire').hero;
-const hero = (over: Partial<Hero>): Hero => ({ ...base, licensed: true, renown: 5000, ...over });
+const hero = (over: Partial<Hero>): Hero => ({ ...base, licensed: true, rank: 5, ...over });
 const stats = battleStats(base);
 
 describe('the arrow', () => {
@@ -26,7 +26,7 @@ describe('the arrow', () => {
         expect([goal.title, goal.goal]).toEqual([q.name, nextStep(h, q.id)!.goal]);
         const who = step.kind === 'talk' ? step.who : step.kind === 'meet' ? 'pet' : 'venn';
         expect(goal.board).toBe('contract' in step ? CONTRACT_BY_ID[step.contract].name : undefined);
-        expect(waiting(h, rankOf(h.renown))[goal.who as 'venn']).toBe('step');
+        expect(waiting(h, rankOf(h))[goal.who as 'venn']).toBe('step');
         const city = makeHubSim(stats, false, undefined, 1, true);
         if (step.kind === 'meet') setWaiting(city, step.pet);
         const way = wayOf(city, goal)!;

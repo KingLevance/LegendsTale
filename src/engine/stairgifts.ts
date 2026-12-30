@@ -175,9 +175,9 @@ export function perksOf(hero: Partial<Pick<Hero, 'gifts'>>): Perks {
 export const trailsOf = (hero: Pick<Hero, 'gifts' | 'kept'>): TrailId[] => (hero.kept ? (Object.keys(TRAILS) as TrailId[]) : hadRows(hero).flatMap((r) => ('trail' in r ? [r.trail] : [])));
 export const titlesOf = (hero: Pick<Hero, 'gifts'>): TitleId[] => hadRows(hero).flatMap((r) => ('title' in r && r.title ? [r.title] : []));
 
-/** What's paid for having it already; and what's in a purse, which comes with some renown. */
+/** What's paid for having it already; and what's in a purse. */
 export const giftGold = (step: number) => 1500 + 200 * step;
-export const purseOf = (step: number) => ({ gold: 2 * giftGold(step), renown: 40 * step });
+export const purseOf = (step: number) => ({ gold: 2 * giftGold(step) });
 
 export type GiftKind = 'form' | 'staff' | 'scroll' | 'forge' | 'gain' | 'perk' | 'trail' | 'title' | 'purse' | 'mark';
 /** One of them: what it is, and what it'd be for this mage. (`instead`: it's something they've got, so it's gold. `fresh`:
@@ -276,7 +276,7 @@ export function giftWords(g: StairGift): { name: string; kind: string; line: str
   if ('perk' in row) return { name: PERKS_UP[row.perk].name + ROMAN[nth(g.step)], kind: 'On the Stair', line: (nth(g.step) > 1 && PERKS_UP[row.perk].more) || PERKS_UP[row.perk].means };
   if ('trail' in row) return { name: TRAILS[row.trail].name, kind: 'Trail', line: TRAILS[row.trail].line };
   if (g.kind === 'title') return { name: `“${TITLES[g.id as TitleId].after}”`, kind: 'Title', line: TITLES[g.id as TitleId].line };
-  if (g.kind === 'purse') return { name: 'The King’s Purse', kind: 'Gold', line: `${purseOf(g.step).gold.toLocaleString('en-US')} gold, and ${purseOf(g.step).renown.toLocaleString('en-US')} renown.` };
+  if (g.kind === 'purse') return { name: 'The King’s Purse', kind: 'Gold', line: `${purseOf(g.step).gold.toLocaleString('en-US')} gold.` };
   return { name: 'The King’s Mark', kind: 'Mark', line: `Whatever you’re using that you won here adds ${Math.round(MARK_POWER * 100)}% attack, for good.` };
 }
 /** What it does, for the ones whose first sentence doesn't say. */

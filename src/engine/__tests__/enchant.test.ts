@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 import { CONTRACT_BY_ID, OUTFITS } from '../content';
+import { atLevel } from '../harder';
 import { enchantCost, enchanted, essenceClimbed, essenceWon, glowOf } from '../enchant';
 import { battleStats, newGame, reduce } from '../game';
 import type { GameState, OutfitDef, OutfitId } from '../types';
@@ -63,6 +64,9 @@ describe('enchanting', () => {
     expect(Object.keys(essenceWon(CONTRACT_BY_ID.crypt))).toEqual(['shadow']);
     expect(Object.keys(essenceWon(CONTRACT_BY_ID.pass))).toEqual(['arcane']);
     expect(essenceWon(CONTRACT_BY_ID.records)).toEqual({});
+    // (One mage, and nobody with them: it's of whatever they were.)
+    expect([undefined, 30, 100].map((l) => essenceWon(atLevel(CONTRACT_BY_ID.lantern, l)))).toEqual([{ frost: 3 }, { frost: 4 }, { frost: 7 }]);
+    expect(essenceWon(CONTRACT_BY_ID.seat)).toEqual({ arcane: 3 });
     expect(Object.values(essenceClimbed(1, 10)).reduce((a, b) => a + b, 0)).toBe(10);
     const s = reduce(rich({ essence: undefined }), { type: 'contractFinished', result: { contract: 'pit', victory: true, kills: 3, loot: 0 } });
     expect(s.hero.essence).toEqual({ fire: 2 });

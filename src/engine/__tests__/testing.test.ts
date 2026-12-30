@@ -9,7 +9,7 @@ import type { SpellId, StaffId } from '../types';
 
 const start = () => {
   const s = newGame(3, 'Aria', 'fire');
-  return { ...s, hero: { ...s.hero, licensed: true, renown: 5000 } };
+  return { ...s, hero: { ...s.hero, licensed: true, rank: 5 } };
 };
 const every = Object.values(SPELLS).filter((s) => !s.archived).length;
 

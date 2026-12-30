@@ -16,7 +16,7 @@ describe('game rules', () => {
     const s = newGame(1, ' Aria ', 'frost');
     expect(s.hero.name).toBe('Aria');
     expect(s.hero.loadout.spells).toEqual(['frostshard']);
-    expect(rankOf(s.hero.renown)).toBe(0);
+    expect(rankOf(s.hero)).toBe(0);
   });
 
   // While gear is free for playtesting, anything can be taken at no cost; otherwise it's bought with gold and rank.
@@ -35,11 +35,10 @@ describe('game rules', () => {
     s = reduce(s, { type: 'buySpell', id: 'spark' }); // (a school's first lesson is free)
     expect(s.hero.gold).toBe(60);
     s = { ...s, hero: { ...s.hero, gold: 9000 } };
-    expect(spellLock(s.hero, 'fireball')).toBe('Apprentice, level 2');
+    expect(spellLock(s.hero, 'fireball')).toBe('level 3');
     expect(reduce(s, { type: 'buySpell', id: 'fireball' })).toBe(s);
-    s = { ...s, hero: { ...s.hero, renown: 130 } };
-    expect(spellLock(s.hero, 'fireball')).toBe('level 2');
-    s = { ...s, hero: { ...s.hero, level: 2 } };
+    s = { ...s, hero: { ...s.hero, level: 3 } };
+    expect(spellLock(s.hero, 'fireball')).toBeNull();
     s = reduce(s, { type: 'buySpell', id: 'fireball' });
     expect(s.hero.gold).toBe(9000 - SPELLS.fireball.price);
     expect(s.hero.loadout.spells).toEqual(['firebolt', 'spark', 'fireball']);
@@ -97,13 +96,23 @@ describe('game rules', () => {
     expect(appearanceOf(deserialize(serialize(s))!.hero)).toEqual(appearanceOf(s.hero));
   });
 
+  it('goes by level for a rank, and leaves nobody lower than renown had got them', () => {
+    const s = newGame(1, 'Aria', 'fire');
+    RANKS.forEach((r, i) => expect(rankOf({ level: r.level })).toBe(i));
+    const old = (level: number, renown: number) => deserialize(JSON.stringify({ ...s, hero: { ...s.hero, level, renown } }))!.hero;
+    expect([rankOf(old(20, 41000)), rankOf(old(64, 41000)), rankOf(old(14, 0))]).toEqual([9, 9, 5]);
+    expect(old(20, 41000)).not.toHaveProperty('renown');
+    expect(old(64, 41000)).not.toHaveProperty('rank');
+    expect(rankOf(deserialize(serialize({ ...s, hero: old(20, 41000) }))!.hero)).toBe(9);
+  });
+
   (FREE_GEAR ? it.skip : it)('buys gear only when affordable, unowned and of the right rank', () => {
     let s = newGame(1, 'Aria', 'fire');
     expect(reduce(s, { type: 'buyStaff', id: 'oakstaff' })).toBe(s); // 60 gold, costs 200
     s = { ...s, hero: { ...s.hero, gold: 5000 } };
     expect(reduce(s, { type: 'buyStaff', id: 'manasword' })).toBe(s); // needs an Apprentice
     // Nor is what's found, or earned, for sale to anyone.
-    const famous = { ...s, hero: { ...s.hero, renown: 9999 } };
+    const famous = { ...s, hero: { ...s.hero, rank: 6 } };
     for (const id of ['reaper', 'demonblade'] as const) expect(reduce(famous, { type: 'buyStaff', id })).toBe(famous);
     const before = s;
     s = reduce(s, { type: 'buyStaff', id: 'oakstaff' });
@@ -179,9 +188,9 @@ describe('game rules', () => {
       expect(open()).toEqual(CONTRACTS.slice(0, i + 1).map((x) => x.id));
       s = win(s, c.id, 15);
     }
-    expect(RANKS[rankOf(s.hero.renown)].name).toBe('Adept');
+    expect(RANKS[rankOf(s.hero)].name).toBe('Adept');
     const poor = { ...licensed(newGame(1, 'Aria', 'fire')).hero, completed: { bog: 1, border: 1 } };
-    expect(contractLock(poor, CONTRACT_BY_ID.crypt)).toBe('Reach the rank of Apprentice first');
+    expect(contractLock(poor, CONTRACT_BY_ID.crypt)).toBe('Reach level 3 first');
   });
 
   it('keeps nobody from what they’ve already won, or from anything while they’re trying things out', () => {

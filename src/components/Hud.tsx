@@ -122,10 +122,9 @@ const Hint = ({ children }: { children: string }) => (
 
 export function HubHud({ state, dispatch, hud, onTalk, onMenu, onWardrobe, onNotes, onGuide, school, tower, cellar, cells, lodge, borrowed, away }: { /** Something else is up over all this: a talk, a page. */ away?: boolean; state: GameState; dispatch: (a: Action) => void; hud: HudSnapshot; onTalk: () => void; onMenu: () => void; onWardrobe: () => void; onNotes: () => void; onGuide: () => void; school?: Element; tower?: boolean; cellar?: boolean; cells?: boolean; lodge?: 'lodge' | 'room' | 'study' | 'pets'; borrowed?: string }) {
   const { hero } = state;
-  const rank = rankOf(hero.renown);
-  const next = RANKS[rank + 1];
+  const rank = rankOf(hero);
   const called = goesBy(hero);
-  const renown = hero.renown.toLocaleString('en-US');
+  const num = (n: number) => n.toLocaleString('en-US');
   const gold = <Amount of="coin" size={16} text={{ fontSize: 13.5 }}>{hero.gold.toLocaleString('en-US')}</Amount>;
   const packing = trackedGoal(hero)?.who === 'bag' && bagDue(hero).length > 0;
   const pad = usePadKind();
@@ -146,11 +145,10 @@ export function HubHud({ state, dispatch, hud, onTalk, onMenu, onWardrobe, onNot
               {called ? gold : null}
             </View>
             <View style={styles.youTop}>
-              <Text style={styles.rank} numberOfLines={1}>{called ?? `${RANKS[rank].name}${topLevel(hero) ? ' · highest level' : ''}`}</Text>
+              <Text style={styles.rank} numberOfLines={1}>{called ?? RANKS[rank].name}</Text>
               {called ? null : gold}
             </View>
-            <Bar of="gold" value={hero.renown - RANKS[rank].renown} max={next ? next.renown - RANKS[rank].renown : 1} height={14} label={called ? `${RANKS[rank].name} · ${next ? `${renown} / ${next.renown.toLocaleString('en-US')}` : `Renown ${renown}`}` : next ? `${renown} / ${next.renown.toLocaleString('en-US')} to ${next.name}` : `Renown ${renown}`} />
-            <Bar of="xp" value={topLevel(hero) ? 1 : hero.xp} max={topLevel(hero) ? 1 : xpToNext(hero.level)} height={8} />
+            <Bar of="xp" value={topLevel(hero) ? 1 : hero.xp} max={topLevel(hero) ? 1 : xpToNext(hero.level)} height={14} label={`${called ? `${RANKS[rank].name} · ` : ''}${topLevel(hero) ? 'highest level' : `${num(hero.xp)} / ${num(xpToNext(hero.level))}${called ? '' : ` to level ${hero.level + 1}`}`}`} />
           </Plate>
         </View>
         <Tracker hero={hero} dispatch={dispatch} pet={pet?.pet && !away ? { kind: pet.pet, name: pet.name, says: lodge === 'pets' ? `Say hello to ${pet.name}` : `Pet or feed ${pet.name}`, onPress: onTalk } : null} />

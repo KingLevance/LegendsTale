@@ -44,7 +44,7 @@ Docs: https://docs.expo.dev/eas/index.md
 
 LegendsTale is a landscape, real-time 3D game (Expo SDK 57, Expo Router, three.js on expo-gl). You are a mage for hire:
 in the hub city of Magacia you buy staffs, spells and robes and take contracts at the Guild Board; a contract teleports
-you into a battle (an army front with banners and reinforcements, or a raid of monster waves and a boss); pay, renown
+you into a battle (an army front with banners and reinforcements, or a raid of monster waves and a boss); pay, experience
 and spoils raise your rank and open harder contracts. The look is rounded, bright and cartoony: keep it light and fun.
 
 - `src/engine/` is the game rules as a pure, deterministic reducer (`reduce(state, action)`). No React or React Native

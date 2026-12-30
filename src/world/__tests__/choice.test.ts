@@ -13,7 +13,7 @@ import { SPEAKER } from '../exam';
 import { damageUnit, duelFoe } from '../sim';
 
 const base = newGame(1, 'Bot', 'fire').hero;
-const asked = { ...base, ...GEAR[5], licensed: true, renown: 9000, story: { clues: [...CLUES], met: 7, beaten: 3, revealed: true } } as Hero;
+const asked = { ...base, ...GEAR[5], licensed: true, rank: 6, story: { clues: [...CLUES], met: 7, beaten: 3, revealed: true } } as Hero;
 const start: GameState = { ...newGame(1, 'Bot', 'fire'), hero: asked };
 const words = (list: Said[]) => list.map((s) => (typeof s === 'string' ? s : s[1]));
 const ROADS: Path[] = ['overthrow', 'uphold'];

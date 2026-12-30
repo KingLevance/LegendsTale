@@ -23,25 +23,25 @@ describe('going further', () => {
     expect(win(at({ level: 130 })).hero.level).toBe(130);
   });
   it('there are ranks past Archmage, in order, each worth something', () => {
-    RANKS.forEach((r, i) => i && expect(r.renown).toBeGreaterThan(RANKS[i - 1].renown));
+    RANKS.forEach((r, i) => i && expect(r.level).toBeGreaterThan(RANKS[i - 1].level));
     expect(RANKS.at(-1)!.name).toBe('Legend');
     for (const [what, p] of Object.entries(PERKS)) {
       expect(RANKS[p.rank].perk).toBeTruthy();
       expect(what).toBeTruthy();
     }
-    const h = at({ level: 40 }).hero;
-    const as = (rank: number) => battleStats({ ...h, renown: RANKS[rank].renown });
+    const h = at({ level: 1 }).hero;
+    const as = (rank: number) => battleStats({ ...h, rank });
     expect(as(5)).toMatchObject({ thrift: 0, ease: 0, surge: 0 });
     expect(as(9)).toMatchObject({ thrift: PERKS.thrift.by, ease: PERKS.ease.by, surge: PERKS.surge.by });
     expect(as(9).power / as(8).power).toBeCloseTo(1 + PERKS.power.by, 1);
     expect(as(9).speed).toBe(as(5).speed);
-    expect(rankOf(1e9)).toBe(RANKS.length - 1);
+    expect(rankOf({ level: MAX_LEVEL })).toBe(RANKS.length - 1);
     expect(CONTRACT_BY_ID.gate).toBeTruthy();
   });
 
   it('every rank dashes more often than the last, and never fewer in a row', () => {
     const h = at({}).hero;
-    const all = RANKS.map((r) => battleStats({ ...h, renown: r.renown }));
+    const all = RANKS.map((_, rank) => battleStats({ ...h, rank }));
     expect(DASHES).toHaveLength(RANKS.length);
     expect(all[0]).toMatchObject({ dashes: 1, dashBack: 1.8 });
     expect(all.at(-1)!.dashes).toBe(4);

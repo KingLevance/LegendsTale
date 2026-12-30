@@ -42,7 +42,7 @@ const old = (path: Path): [string, Partial<Story>, string][] => {
 };
 const save = (story: Partial<Story>): GameState => {
   const game = newGame(1, 'Aria', 'fire');
-  return { ...game, hero: { ...game.hero, licensed: true, renown: 9000, level: 14, gold: 777, story: story as Story } as Hero };
+  return { ...game, hero: { ...game.hero, licensed: true, rank: 6, level: 14, gold: 777, story: story as Story } as Hero };
 };
 const won = (s: GameState, contract: string, more: object = {}) => reduce(s, { type: 'contractFinished', result: { contract, victory: true, kills: 5, loot: 0, rival: 'beside', papers: true, ...more } });
 /** Where the story is, in a word. */

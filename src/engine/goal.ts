@@ -35,7 +35,7 @@ const mainGoal = (hero: Hero): Main | null =>
   storyGoal(hero) ?? (storyOf(hero).ending && !hero.stair ? { title: STAIRS.name, goal: 'Go through the King’s portal, in the cellar under the Concord’s tower. It’s on the Contract Board, too.', stair: true } : null);
 /** And whoever's got nothing else to do, and pets still to find, is told who to ask: at their own school first. */
 function petGoal(hero: Hero): Goal | null {
-  const about = animalAbout(hero, rankOf(hero.renown));
+  const about = animalAbout(hero, rankOf(hero));
   if (!about) return null;
   // (Not a `side` one: that's only for a quest you've got, and there isn't one yet.)
   return { title: 'Strange Animals', goal: `There’s ${petsOf(hero).length ? 'another' : 'a'} strange animal about. Ask ${about.name}, ${about.where}.`, color: ELEMENT_COLOR[giver(about.quest)], who: asker(about.quest) };
@@ -62,7 +62,7 @@ export function trackedGoal(hero: Hero): Goal | null {
   const lesson = houseGoal(hero) ?? bagGoal(hero) ?? lessonGoal(hero) ?? tuckGoal(hero) ?? firstPet(hero);
   if (lesson) return lesson;
   // (Somebody they've asked the way to.)
-  const word = hero.asking && offersOf(hero, rankOf(hero.renown)).find((o) => o.who === hero.asking);
+  const word = hero.asking && offersOf(hero, rankOf(hero)).find((o) => o.who === hero.asking);
   if (word) return { title: word.quest.name, goal: `${teller(word.who)} has something to ask you, ${whereIs(word.quest)}.`, color: ELEMENT_COLOR[giver(word.quest)], who: word.who, ask: true };
   // (The Sky Dock waits till there's nothing else to follow, or you've said you'd rather go there first.)
   if (hero.todock && dockGoal(hero)) return dockGoal(hero);

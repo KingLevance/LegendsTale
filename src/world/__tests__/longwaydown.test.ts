@@ -60,7 +60,7 @@ describe('The Long Way Down', () => {
   it('is won, not taught, bought or found; and to hand when testing', () => {
     expect(ME).toMatchObject({ secret: true, price: 0, rank: 4 });
     const rich = { ...newGame(1, 'Aria', 'fire') };
-    rich.hero = { ...rich.hero, gold: 1e6, level: 60, renown: 1e6 };
+    rich.hero = { ...rich.hero, gold: 1e6, level: 60, rank: 9 };
     expect(reduce(rich, { type: 'buySpell', id: 'longwaydown' })).toBe(rich);
     expect(setTesting(hero, true).spells).toContain('longwaydown');
   });

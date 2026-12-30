@@ -142,7 +142,7 @@ describe('being good at it', () => {
     return s;
   };
   it('comes of fishing and nothing else: all the gold there is won’t buy the best rod', () => {
-    const rich = ready({ gold: 1e6, level: 60, renown: 40000 });
+    const rich = ready({ gold: 1e6, level: 60, rank: 9 });
     for (const id of ROD_IDS.slice(1)) expect(reduce(rich, { type: 'buyRod', id })).toBe(rich);
     expect(reduce(rich, { type: 'buyBait', id: 'jam' })).toBe(rich);
     expect(reduce(rich, { type: 'buyBait', id: 'crumbs' })).not.toBe(rich);

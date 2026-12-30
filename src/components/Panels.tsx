@@ -69,7 +69,7 @@ const Purse = ({ hero }: { hero: Hero }) => <Amount of="coin" size={24}>{num(her
 function BuyButton({ hero, price, rank, verb = 'Buy', onBuy }: { hero: Hero; price: number; rank: number; verb?: string; onBuy: () => void }) {
   // While gear is free (for playtesting), everything can simply be taken.
   if (FREE_GEAR) return <Btn label={`${verb === 'Buy' ? 'Take' : verb} · free`} kind="primary" onPress={onBuy} />;
-  if (rankOf(hero.renown) < rank) return <Signed name="lock" style={styles.locked}>{RANKS[rank].name}</Signed>;
+  if (rankOf(hero) < rank) return <Signed name="lock" style={styles.locked}>Level {RANKS[rank].level}</Signed>;
   return <Btn label={`${verb} · ${price}g`} kind="primary" disabled={hero.gold < price} onPress={onBuy} />;
 }
 
@@ -78,7 +78,7 @@ function LearnButton({ hero, spell, onLearn }: { hero: Hero; spell: SpellDef; on
   const lock = spellLock(hero, spell.id);
   return (
     <View style={{ alignItems: 'flex-end', gap: 3 }}>
-      {lock ? <Signed name="lock" style={styles.locked}>{lock}</Signed> : <Btn label={spell.price ? `Learn · ${spell.price}g` : 'Learn · free'} kind="primary" disabled={hero.gold < spell.price} onPress={onLearn} />}
+      {lock ? <Signed name="lock" style={styles.locked}>{lock.replace('l', 'L')}</Signed> : <Btn label={spell.price ? `Learn · ${spell.price}g` : 'Learn · free'} kind="primary" disabled={hero.gold < spell.price} onPress={onLearn} />}
       {lock ? <Text style={leaf.soft}>{spell.price}g</Text> : null}
     </View>
   );
@@ -167,7 +167,7 @@ function Unknowns({ needs }: { needs: string[] }) {
     </View>
   );
 }
-const rankNeed = (rank: number) => `Reach the rank of ${RANKS[rank].name}`;
+const rankNeed = (rank: number) => `Reach level ${RANKS[rank].level}`;
 
 /** What they've already said about a quest you're on: once for each thing there is to do on it, not every time you want a spell. */
 const heard = new Set<string>();
@@ -180,10 +180,10 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
   const power = battleStats(hero).power;
   // Somebody with something to say about a quest: at once if you came to ask, or when you ask them what it is.
   const who = whoAt(station);
-  const word = who === 'pet' ? petMeeting(hero) : who && who !== 'arbiter' ? wordWith(hero, rankOf(hero.renown), who as Who) : null;
+  const word = who === 'pet' ? petMeeting(hero) : who && who !== 'arbiter' ? wordWith(hero, rankOf(hero), who as Who) : null;
   const [listening, setListening] = useState(false);
   // (And if you're on something for them, they'll ask after it; then it's the shop, as usual.)
-  const busy = who && who !== 'pet' && who !== 'arbiter' ? busyWith(hero, rankOf(hero.renown), who as Who) : null;
+  const busy = who && who !== 'pet' && who !== 'arbiter' ? busyWith(hero, rankOf(hero), who as Who) : null;
   const about = busy && `${busy.id}${stepsDone(hero, busy.id)}`;
   const [asked, setAsked] = useState(() => !about || heard.has(about));
   const lesson = station.id === 'robes' && lessonFor(hero);
@@ -236,7 +236,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
     return (
       <Window title={title} icon={badge} subtitle={`${station.keeper}: “Have a swing of anything you like. A better one makes all your spells hit harder, too.”`} right={gold} tabs={<Filters on={only} onPick={setOnly} magic />} page={only} onClose={onClose}>
         <Text style={leaf.soft}>There’s more than this about. Some weapons only turn up in the spoils of a contract, and a few belong to people who’d have to be asked: try the teachers.</Text>
-        {Object.values(STAFFS).filter((s) => (((s.from ?? 'shop') === 'shop' && (FREE_GEAR || rankOf(hero.renown) >= s.rank)) || hero.staffs.includes(s.id)) && passes(only, hero.staffs.includes(s.id), s.element)).map((s) => {
+        {Object.values(STAFFS).filter((s) => (((s.from ?? 'shop') === 'shop' && (FREE_GEAR || rankOf(hero) >= s.rank)) || hero.staffs.includes(s.id)) && passes(only, hero.staffs.includes(s.id), s.element)).map((s) => {
           const owned = hero.staffs.includes(s.id);
           const equipped = hero.loadout.staff === s.id;
           const detail =
@@ -256,7 +256,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
             </Row>
           );
         })}
-        {!FREE_GEAR && passes(only, false) && <Unknowns needs={Object.values(STAFFS).filter((s) => (s.from ?? 'shop') === 'shop' && !hero.staffs.includes(s.id) && rankOf(hero.renown) < s.rank).sort((a, b) => a.rank - b.rank).map((s) => rankNeed(s.rank))} />}
+        {!FREE_GEAR && passes(only, false) && <Unknowns needs={Object.values(STAFFS).filter((s) => (s.from ?? 'shop') === 'shop' && !hero.staffs.includes(s.id) && rankOf(hero) < s.rank).sort((a, b) => a.rank - b.rank).map((s) => rankNeed(s.rank))} />}
       </Window>
     );
   }
@@ -292,7 +292,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
     return (
       <Window title={title} icon={badge} subtitle={`${station.keeper}: “${bimSays(hero)}”`} right={gold} tabs={works} page={only} onClose={onClose}>
         <Filters on={only} onPick={setOnly} />
-        {Object.values(OUTFITS).filter((r) => ((r.from === 'shop' && (FREE_GEAR || rankOf(hero.renown) >= r.rank)) || hero.outfits.includes(r.id)) && passes(only, hero.outfits.includes(r.id))).map((r) => {
+        {Object.values(OUTFITS).filter((r) => ((r.from === 'shop' && (FREE_GEAR || rankOf(hero) >= r.rank)) || hero.outfits.includes(r.id)) && passes(only, hero.outfits.includes(r.id))).map((r) => {
           const owned = hero.outfits.includes(r.id);
           const equipped = hero.loadout.outfit === r.id;
           return (
@@ -301,7 +301,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
             </Row>
           );
         })}
-        {!FREE_GEAR && passes(only, false) && <Unknowns needs={Object.values(OUTFITS).filter((r) => r.from === 'shop' && !hero.outfits.includes(r.id) && rankOf(hero.renown) < r.rank).sort((a, b) => a.rank - b.rank).map((r) => rankNeed(r.rank))} />}
+        {!FREE_GEAR && passes(only, false) && <Unknowns needs={Object.values(OUTFITS).filter((r) => r.from === 'shop' && !hero.outfits.includes(r.id) && rankOf(hero) < r.rank).sort((a, b) => a.rank - b.rank).map((r) => rankNeed(r.rank))} />}
       </Window>
     );
   }
@@ -338,7 +338,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
   const labels: Record<BoardTab, string> = { main: 'Story', contracts: 'Contracts', side: sideLabel(hero), stair: `King’s Stair${owedGifts(hero).length ? ' !' : ''}`, again: 'Play again' };
   const pages = boardTabs(hero).map((id) => ({ id, label: labels[id] }));
   return (
-    <Window flat title={title} icon={badge} subtitle={`${station.away ? 'A note from Venn' : station.keeper}: “${vennSays(hero, station.away)}”`} right={<Amount of="fame" size={22} text={{ fontSize: 14 }}>{`${RANKS[rankOf(hero.renown)].name} · ${hero.renown}`}</Amount>} tabs={<Tabs of={pages} on={page} onPick={setPage} />} onClose={onClose}>
+    <Window flat title={title} icon={badge} subtitle={`${station.away ? 'A note from Venn' : station.keeper}: “${vennSays(hero, station.away)}”`} right={<Amount of="fame" size={22} text={{ fontSize: 14 }}>{`${RANKS[rankOf(hero)].name} · level ${hero.level}`}</Amount>} tabs={<Tabs of={pages} on={page} onPick={setPage} />} onClose={onClose}>
       {page === 'main' && <StoryPage hero={hero} dispatch={dispatch} onAccept={onAccept} onJobs={() => setPage('contracts')} onExam={onExam} />}
       {page === 'contracts' && <ContractsPage hero={hero} onAccept={onAccept} />}
       {page === 'side' && <QuestsPage hero={hero} dispatch={dispatch} onAccept={onAccept} onWay={onClose} />}
@@ -549,8 +549,8 @@ const Won = ({ picture, card, over, name, text, n, delay, small }: Win & { delay
     </Enter>
   );
 };
-/** What you were paid: a purse, a name for yourself, and what you've learned by it. */
-const Paid = ({ of, n, what, delay }: { of: 'coin' | 'fame' | 'gem'; n: number; what: string; delay: number }) => (
+/** What you were paid: a purse, and what you've learned by it. */
+const Paid = ({ of, n, what, delay }: { of: 'coin' | 'gem'; n: number; what: string; delay: number }) => (
   <Enter delay={delay}>
     <Plate inner={styles.paid}>
       <Art of={of} w={24} />
@@ -1049,7 +1049,7 @@ export function StairPanel({ hero, climb, onPick }: { hero: Hero; climb: ClimbVi
         <ScrollView style={{ flexGrow: 0, width: '100%' }} contentContainerStyle={styles.stepIn}>
           <Text style={styles.askTitle}>{owed ? `Before you start: ${owed} to pick` : `Step ${at} won`}</Text>
           <Text style={[leaf.soft, { textAlign: 'center', fontSize: 12.5, lineHeight: 16.5 }]}>
-            {owed ? `You’re starting from step ${at}${dealt ? `, with ${dealt} ${dealt === 1 ? 'thing' : 'things'} already for the steps below it` : ''}. ` : `So far: ${num(pay.gold)} gold · ${num(pay.renown)} renown · ${num(pay.xp)} XP. You keep it even if you fall. `}Next up: {next}
+            {owed ? `You’re starting from step ${at}${dealt ? `, with ${dealt} ${dealt === 1 ? 'thing' : 'things'} already for the steps below it` : ''}. ` : `So far: ${num(pay.gold)} gold · ${num(pay.xp)} XP. You keep it even if you fall. `}Next up: {next}
           </Text>
           <View style={{ flexDirection: 'row', gap: 8, width: '100%' }}>
             {offer.map((id) => (
@@ -1141,19 +1141,19 @@ const news = !!(payout.clue || payout.revealed || payout.quests || payout.feathe
             <View style={beside ? styles.beside : { gap: 9 }}>
               <View style={{ flex: beside ? 1 : undefined, gap: 9 }}>
                 <ReportCard payout={payout} calm={calm} />
+                {/* (Nobody pays you for some of them.) */}
                 <View style={styles.pay}>
-                  <Paid of="coin" n={payout.gold} what="gold" delay={650} />
-                  <Paid of="fame" n={payout.renown} what="renown" delay={800} />
-                  <Paid of="gem" n={payout.xp} what="XP" delay={950} />
+                  {payout.gold > 0 && <Paid of="coin" n={payout.gold} what="gold" delay={650} />}
+                  <Paid of="gem" n={payout.xp} what="XP" delay={800} />
+                  {payout.essence && (
+                    <Enter delay={950}>
+                      <Plate inner={styles.paidEssence}>
+                        <Essences of={payout.essence} size={20} style={styles.paidN} />
+                        <Text style={styles.paidOf}>essence</Text>
+                      </Plate>
+                    </Enter>
+                  )}
                 </View>
-                {payout.essence && (
-                  <Enter delay={1050}>
-                    <Plate inner={styles.paidEssence}>
-                      <Essences of={payout.essence} size={20} style={styles.paidN} />
-                      <Text style={styles.paidOf}>essence, for Bim</Text>
-                    </Plate>
-                  </Enter>
-                )}
                 {news && wins.length > 0 && (
                   <View style={styles.pay}>
                     {wins.map((w, n) => <Won key={w.over} small {...w} delay={1000 + n * 150} />)}

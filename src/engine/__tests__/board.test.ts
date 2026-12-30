@@ -23,16 +23,16 @@ describe('the Contract Board', () => {
   it('puts up what can be taken and the one after it, and not the war nobody’s started', () => {
     expect(ids(openContracts(hero()))).toEqual(['bog', 'border']);
     expect(ids(openContracts(hero({ completed: { bog: 1 } })))).toEqual(['bog', 'border', 'crypt']);
-    expect(ids(openContracts(hero({ renown: 9000, completed: { gate: 1 } })))).not.toContain(SUNDERING);
+    expect(ids(openContracts(hero({ rank: 6, completed: { gate: 1 } })))).not.toContain(SUNDERING);
   });
   it('keeps them in the one order however far you’ve got, with the one to do now marked', () => {
     const order = ids(CONTRACTS).filter((id) => id !== SUNDERING);
     order.forEach((id, n) => {
-      const h = hero({ renown: 9000, completed: Object.fromEntries(order.slice(0, n).map((o) => [o, 1])) });
+      const h = hero({ rank: 6, completed: Object.fromEntries(order.slice(0, n).map((o) => [o, 1])) });
       expect(ids(openContracts(h))).toEqual(order.slice(0, n + 2));
       expect(nextUp(h)?.id).toBe(id);
     });
-    expect(nextUp(hero({ renown: 9000, completed: Object.fromEntries(order.map((o) => [o, 1])) }))).toBeUndefined();
+    expect(nextUp(hero({ rank: 6, completed: Object.fromEntries(order.map((o) => [o, 1])) }))).toBeUndefined();
   });
   it('says which still have something of the story in them, and sends you back for one you missed', () => {
     const at = (over: Partial<Hero>, clues: string[], feather?: object) => hero({ ...over, story: { clues, met: 1, beaten: 0, feather } as unknown as Hero['story'] });
@@ -51,8 +51,8 @@ describe('the Contract Board', () => {
       for (let n = 1; n < q.steps.length; n++)
         for (let won = 0; won < 7; won++) {
           const completed = Object.fromEntries(CONTRACTS.slice(0, won).map((c) => [c.id, 1]));
-          for (const renown of [RANKS[q.rank].renown, 99999]) {
-            const h = hero({ completed, renown, shaping: 3, tracked: q.id, aside: true, quests: { ...(q.after && { [q.after]: 99 }), [q.id]: n } });
+          for (const rank of [q.rank, 9]) {
+            const h = hero({ completed, rank, shaping: 3, tracked: q.id, aside: true, quests: { ...(q.after && { [q.after]: 99 }), [q.id]: n } });
             const step = nextStep(h, q.id)!;
             const g = trackedGoal(h)!;
             if (!('contract' in step) || !contractLock(h, CONTRACT_BY_ID[step.contract])) {
@@ -111,7 +111,7 @@ describe('the Contract Board', () => {
     }
   });
   it('shows you the way to anybody with something to ask, and then to what they asked', () => {
-    const at = hero({ renown: 99999, shaping: 3, housed: true, completed: { bog: 1 }, story });
+    const at = hero({ rank: 9, shaping: 3, housed: true, completed: { bog: 1 }, story });
     const offers = offersOf(at, RANKS.length - 1);
     expect(offers.length).toBeGreaterThan(4);
     // (One to a person, and everybody who's got an ! over them in the city. Scribe Pell's got something else to say first.)

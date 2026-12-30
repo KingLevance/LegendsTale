@@ -66,6 +66,7 @@ export function glowOf(hero: Pick<Hero, 'enchanted' | 'loadout' | 'appearance'>)
 export function essenceWon(c: ContractDef): Essence {
   const more = c.level ? RUNGS.indexOf(c.level) + 1 : 0;
   if (c.hunt) return { [c.hunt.element]: Math.min(4, 1 + Math.ceil(c.tier * 0.6)) + more };
+  if (c.essence) return { [c.essence]: Math.ceil(c.tier / 2) + more };
   if (!c.enemies || c.id === 'stair') return {};
   const boss = c.kind === 'raid' && !c.enemy;
   const of = foeElement(c, 1, boss ? 'boss' : 'brute');

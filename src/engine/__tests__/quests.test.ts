@@ -9,9 +9,9 @@ import { animalAbout, asker, busyWith, giver, nextStep, petMeeting, petWaiting, 
 import { CLUES, storyOf, vennSays } from '../story';
 import type { GameState } from '../types';
 
-const start = (renown = 5000): GameState => {
+const start = (rank = 5): GameState => {
   const s = newGame(3, 'Aria', 'fire');
-  return { ...s, hero: { ...s.hero, licensed: true, renown, ...(renown && { completed: { gate: 1 } }) } }; // (With nothing left that isn't open to them.)
+  return { ...s, hero: { ...s.hero, licensed: true, rank, ...(rank && { completed: { gate: 1 } }) } }; // (With nothing left that isn't open to them.)
 };
 const winIt = (s: GameState, contract: string) => reduce(s, { type: 'contractFinished', result: { contract, victory: true, kills: 0, loot: 0 } });
 
@@ -48,7 +48,7 @@ describe('quests', () => {
       }
       q.steps.forEach((step, i) => {
         expect(stepsDone(s.hero, q.id)).toBe(i);
-        const rank = rankOf(s.hero.renown);
+        const rank = rankOf(s.hero);
         if (step.kind === 'talk') {
           const w = wordWith(s.hero, rank, step.who)!;
           expect([w.quest.id, w.offer]).toEqual([q.id, i === 0]);
@@ -87,7 +87,7 @@ describe('quests', () => {
       const s = over(start(), q.id);
       const who = asker(q);
       const on = { ...s, hero: { ...s.hero, quests: { ...s.hero.quests, [q.id]: 1 } } };
-      const rank = rankOf(on.hero.renown);
+      const rank = rankOf(on.hero);
       const why = waiting(on.hero, rank)[who];
       // (The next step can be with them as well; then that's what they've to say.)
       expect(why).toBe(wordWith(on.hero, rank, who) ? 'step' : 'busy');
@@ -95,7 +95,7 @@ describe('quests', () => {
     }
     // Not before, and not after; and not when there's another they'd ask.
     const none = over(start(), 'fire');
-    const rank = rankOf(none.hero.renown);
+    const rank = rankOf(none.hero);
     expect(busyWith(none.hero, rank, 'fire')).toBeNull();
     expect(waiting({ ...none.hero, quests: { fire: 1 } }, rank).fire).toBe('offer');
     expect(waiting({ ...none.hero, quests: { ...none.hero.quests, fire: 99 } }, rank).fire).toBeUndefined();
@@ -153,7 +153,7 @@ describe('somebody new to the city', () => {
       expect([at()?.title, at()?.who]).toEqual(['Strange Animals', first]);
       expect(following(s.hero).ids).toEqual([]);
       expect(wordWith(s.hero, 0, first)?.quest.id).toBe(`pet-${first}`);
-      expect(animalAbout({ ...s.hero, renown: 5000 }, 5)?.quest.id).toBe(`pet-${school}`);
+      expect(animalAbout({ ...s.hero, rank: 5 }, 5)?.quest.id).toBe(`pet-${school}`);
       // Whoever'd sooner get on with it isn't told again...
       expect(trackedGoal({ ...s.hero, completed: { bog: 1 } })?.title).not.toBe('Strange Animals');
       // ...and nor is whoever's been and asked.

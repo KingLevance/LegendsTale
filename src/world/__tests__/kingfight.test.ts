@@ -14,7 +14,7 @@ import { readOn } from './readOn';
 const hero = (recalled?: boolean): Hero => {
   const game = newGame(1, 'Bot', 'fire');
   const story = { clues: [...CLUES], met: 9, beaten: 4, revealed: true, rubbing: true, choice: 'uphold', heard: true, caused: true, settled: true, founder: true, rime: true, helped: true, pick: 'crypt', stones: true, tombed: true, summoned: true, recalled };
-  return { ...game.hero, ...GEAR[5], licensed: true, renown: 9000, story } as Hero;
+  return { ...game.hero, ...GEAR[5], licensed: true, rank: 6, story } as Hero;
 };
 const far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 const mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length;

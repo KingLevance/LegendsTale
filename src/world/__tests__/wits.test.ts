@@ -196,7 +196,7 @@ describe('Perrin, who learns', () => {
 });
 
 describe('later on', () => {
-  const rich = { level: 22, renown: 4000, loadout: { staff: 'archstaff', outfit: 'regalia', spells: ['meteor', 'fireball', 'chainlightning'] } } as Partial<Hero>;
+  const rich = { level: 22, rank: 4, loadout: { staff: 'archstaff', outfit: 'regalia', spells: ['meteor', 'fireball', 'chainlightning'] } } as Partial<Hero>;
   const sim = (id: string, more: Partial<Hero>) => makeBattleSim(id, 5, battleStats({ ...base, ...more } as Hero));
 
   it('they’re sharper the further on it is, and it’s nothing to do with how strong you are', () => {

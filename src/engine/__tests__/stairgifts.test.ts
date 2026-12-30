@@ -181,12 +181,12 @@ describe('what’s on the King’s Stair', () => {
     expect(titled(won(plain, 100, 100).hero)).toBe('Aria Who Scared the King');
   });
 
-  it('goes on past the top: gold and renown, and marks that make what’s from the Stair hit harder', () => {
+  it('goes on past the top: gold, and marks that make what’s from the Stair hit harder', () => {
     let s = won(start(), 1, 104);
-    const { gold, renown } = s.hero;
+    const { gold } = s.hero;
     s = won(s, 105, 105);
-    expect([s.hero.gold - gold, s.hero.renown - renown]).toEqual([purseOf(105).gold, purseOf(105).renown]);
-    const wear = (st: GameState, outfit: OutfitId) => battleStats({ ...st.hero, renown: 0, loadout: { ...st.hero.loadout, outfit } }).power;
+    expect(s.hero.gold - gold).toBe(purseOf(105).gold);
+    const wear = (st: GameState, outfit: OutfitId) => battleStats({ ...st.hero, loadout: { ...st.hero.loadout, outfit } }).power;
     const marked = won(s, 106, 120);
     expect(marksOf(marked.hero)).toBe(2);
     // (A share of what their level gives them, on the sum of the rest.)

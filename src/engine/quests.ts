@@ -482,7 +482,7 @@ export const STORIED = 0.08;
 
 const foe = (id: string, name: string, description: string, on: Pick<ContractDef, 'like' | 'biome' | 'tier' | 'employer'>, h: HuntDef): ContractDef => ({
   id, name, description, kind: 'raid', ...on, rank: 0, allies: 0, enemies: 2 + on.tier, reserves: 2,
-  level: [0, 3, 5, 8, 12][on.tier], pay: [0, 120, 260, 520, 900][on.tier], renown: [0, 60, 130, 260, 420][on.tier], xp: [0, 90, 180, 360, 600][on.tier], hunt: h,
+  level: [0, 3, 5, 8, 12][on.tier], pay: [0, 120, 260, 520, 900][on.tier], xp: [0, 90, 180, 360, 600][on.tier], hunt: h,
 });
 export const HUNTS: ContractDef[] = [
   foe('pit', 'The Red Pit', 'Grusk has been champion here for six years, and he can’t take his gloves off. He’s expecting somebody.', { like: 'dunes', biome: 'desert', tier: 1, employer: 'drakmoor' }, {

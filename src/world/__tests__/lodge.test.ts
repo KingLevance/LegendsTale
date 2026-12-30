@@ -14,7 +14,7 @@ import { makeInput } from '../input';
 import { lieDown, makeHubSim, makeLodgeSim, makeRoomSim, makeStudySim, step } from '../sim';
 
 const game = newGame(3, 'Aria', 'fire');
-const start = (story?: Partial<Story>): GameState => ({ ...game, hero: { ...game.hero, licensed: true, renown: 9000, shaping: story ? 3 : undefined, story: story && { clues: [...CLUES], met: 7, beaten: 3, revealed: true, rubbing: true, choice: 'uphold', invited: true, heard: true, ...story } } });
+const start = (story?: Partial<Story>): GameState => ({ ...game, hero: { ...game.hero, licensed: true, rank: 6, shaping: story ? 3 : undefined, story: story && { clues: [...CLUES], met: 7, beaten: 3, revealed: true, rubbing: true, choice: 'uphold', invited: true, heard: true, ...story } } });
 const stats = battleStats(game.hero);
 const ways = (s: GameState) => [makeHubSim(stats), makeLodgeSim(stats, false), makeRoomSim(stats), makeStudySim(stats)].map((sim) => {
   const w = wayOf(sim, trackedGoal(s.hero));

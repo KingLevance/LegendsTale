@@ -146,7 +146,7 @@ describe('the Pet Room', () => {
     // (Whatever you've been asked to do, it isn't in here.)
     Object.assign(sim.player, { x: 0, z: 0 });
     go(sim, 0.1);
-    expect(wayOf(sim, trackedGoal(having({}, null, { housed: undefined, renown: 9000 }).hero))?.z).toBe(sim.arena.stations.find((s) => s.id === 'leave')!.z);
+    expect(wayOf(sim, trackedGoal(having({}, null, { housed: undefined, rank: 6 }).hero))?.z).toBe(sim.arena.stations.find((s) => s.id === 'leave')!.z);
   });
 });
 

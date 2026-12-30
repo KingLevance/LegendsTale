@@ -188,8 +188,8 @@ export interface OutfitDef {
 
 export interface RankDef {
   name: string;
-  /** Renown needed to hold this rank. */
-  renown: number;
+  /** The level it comes at. */
+  level: number;
   /** What comes with it, in words (what it does is in PERKS). */
   perk?: string;
 }
@@ -219,7 +219,7 @@ export interface UnitDef {
   rate: number;
   ranged: boolean;
   scale: number;
-  /** Renown-worthy kill value (also gold per kill). */
+  /** What a kill's worth: gold and experience go by it. */
   bounty: number;
 }
 
@@ -285,10 +285,11 @@ export interface ContractDef {
   /** The contract whose country it's fought in, if it hasn't its own; and what's to be hunted there. */
   like?: string;
   hunt?: HuntDef;
+  /** What the essence in it is of, where it's one mage you're up against (the rest goes by who's there: see enchant.ts). */
+  essence?: Element;
   /** The level of everybody who's in it, and what you'd want to be yourself (see levels.ts). */
   level: number;
   pay: number;
-  renown: number;
   xp: number;
 }
 
@@ -307,8 +308,8 @@ export interface Hero {
   /** Experience towards the next level. */
   xp: number;
   gold: number;
-  /** Fame as a mage for hire: raises your rank. */
-  renown: number;
+  /** A rank they'd already got to when ranks went by something besides level: never any lower than that (see rankOf). */
+  rank?: number;
   kills: number;
   staffs: StaffId[];
   outfits: OutfitId[];
@@ -476,7 +477,6 @@ export interface Payout {
   opened?: number;
   victory: boolean;
   gold: number;
-  renown: number;
   xp: number;
   kills: number;
   /** A piece of gear found in the spoils, if any. */

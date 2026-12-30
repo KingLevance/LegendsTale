@@ -114,7 +114,7 @@ function Particulars({ hero, c, lock }: { hero: Hero; c: ContractDef; lock: stri
     </>
   );
 }
-const payOf = (c: ContractDef) => `${c.pay ? `${c.pay} gold` : 'No pay'} · ${c.renown} renown`;
+const payOf = (c: ContractDef) => `${c.pay ? `${c.pay} gold` : 'No pay'} · ${c.xp.toLocaleString('en-US')} XP`;
 
 function Contract({ hero, c: posted, onAccept }: { hero: Hero; c: ContractDef; onAccept: Accept }) {
   // (At its own level, or one of the harder ones once it's been won: see harder.ts.)
@@ -164,7 +164,7 @@ export function ContractsPage({ hero, onAccept }: { hero: Hero; onAccept: Accept
     return { id: c.id, icon: iconOf(c), name: c.name, sub: lock ?? `Level ${c.level}${c === up ? ' · do this next' : clue ? ' · for the story' : wins ? ` · won ×${wins}` : ''}`, mark: lock ? 'lock' : clue || c === up ? 'new' : wins ? 'done' : undefined };
   });
   return (
-    <Split items={items} on={on} onPick={setOn} note={up ? 'Win one and the next one opens. You can do the old ones again for more gold and renown.' : 'You’ve won them all. You can do them again, or pick a harder level.'}>
+    <Split items={items} on={on} onPick={setOn} note={up ? 'Win one and the next one opens. You can do the old ones again for more gold and XP.' : 'You’ve won them all. You can do them again, or pick a harder level.'}>
       <Contract key={on} hero={hero} c={CONTRACT_BY_ID[on]} onAccept={onAccept} />
     </Split>
   );
@@ -265,7 +265,7 @@ const Prize = ({ q, had }: { q: QuestDef; had?: boolean }) => (
 
 /** What you're on, who's got something to ask, and what you've done. (`onWay`: they'd like to be shown the way to somebody.) */
 export function QuestsPage({ hero, dispatch, onAccept, onWay }: { hero: Hero; dispatch: (a: Action) => void; onAccept?: Accept; onWay?: () => void }) {
-  const rank = rankOf(hero.renown);
+  const rank = rankOf(hero);
   const now = trackedGoal(hero);
   const active = underWay(hero);
   const dock = dockGoal(hero);
@@ -287,7 +287,7 @@ export function QuestsPage({ hero, dispatch, onAccept, onWay }: { hero: Hero; di
   const later = QUEST_LIST.filter((q) => stepsDone(hero, q.id) === 0 && rank < q.rank);
   const soon = Math.min(...later.map((q) => q.rank));
   const waits = QUEST_LIST.some((q) => stepsDone(hero, q.id) === 0 && rank >= q.rank && held(hero, q));
-  const note = [later.length > 0 && `There’ll be more when you reach the rank of ${RANKS[soon].name}.`, waits && 'Some people are waiting till later in the story to ask you.'].filter(Boolean).join(' ');
+  const note = [later.length > 0 && `There’ll be more when you reach level ${RANKS[soon].level}.`, waits && 'Some people are waiting till later in the story to ask you.'].filter(Boolean).join(' ');
   if (!on) return <Text style={[leaf.body, { padding: 14 }]}>Nobody’s got anything to ask you just now. {note}</Text>;
 
   const follow = (id: string, go: () => void) => (busy ? null : following === id ? <Text style={styles.following}>◆ You’re following this</Text> : <Button label="Follow" says="Follow this quest" size={38} onPress={go} />);
