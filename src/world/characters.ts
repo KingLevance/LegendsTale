@@ -7,6 +7,7 @@ import { STRIDE, swingArms } from './armswing';
 import { shed } from './bones';
 import { hangCloak, type Cloak } from './cloak';
 import { Loose } from './loose';
+import { Footing, type Mood } from './plant';
 import { Poser } from './poser';
 import { standIn } from './post';
 import { between, blank, REST, toward, type Stance, type Three } from './stance';
@@ -340,7 +341,7 @@ function prepare(name: ModelName, hero = false, worn: Worn | null = null): Prepa
     // (What carries how high the clips have its feet: see `legLift`.)
     const soles = new THREE.Object3D();
     soles.name = SOLES;
-    soles.userData.flat = made?.legs[0].ankleAt.y;
+    if (made) Object.assign(soles.userData, { flat: made.legs[0].ankleAt.y, low: made.legs[0].ballAt.y, balls: made.legs.map((l) => l.ball) });
     scene.getObjectByName('hips')?.parent?.add(soles);
     out = { scene, ...(plain ?? clipsFor(scene, made, moved, big)) };
   } catch (e) {
@@ -1266,6 +1267,9 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   /** The last thing done with the arms was nothing urgent: they come up into it, and go down again, in their own time. */
   let leisurely = false;
   let poser: Poser | null = null;
+  /** Where its feet are down (see plant.ts): for whoever has any that touch the ground. */
+  const plants = !opts.floats && !!stretch;
+  const planted = { it: new Footing(), dt: 0, mood: { going: false, quick: false, off: true } as Mood };
   // How far into the ninja's run it is, and whether a script has it walking (see `gait`).
   let sprint = 0;
   let amble = 0;
@@ -1678,7 +1682,9 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       if (ch.stance) into = 0;
       if (shape && into > 0.004) under = toward(dashed, under ?? JOG, shape, soft(into));
       // (Where the cloak's about to have every part of him worked out for itself, once is enough.)
-      if (under) (poser ??= new Poser(root, body)).apply(under, !!cloak && !gun && dt > 0 && (!ch.far || (idleFrames + 1) % 3 === 0), ch.stance || cutting ? undefined : loose.flung);
+      const feet = plants && !ch.far && !ch.gait ? ((planted.dt = dt), (planted.mood = { going: going && !cutting, quick: !!cutting || broken > 0 || lower.busy > 0, off: !!ch.dash || fly || afloat || (!!ch.motion && !ch.motion.ground) || base === 'Jump_Idle' || (lower.held && LAID_OUT.test(lower.curName)) }), planted) : null;
+      if (!feet) planted.it.forget();
+      if (under || feet) (poser ??= new Poser(root, body)).apply(under ?? JOG, !!cloak && !gun && dt > 0 && (!ch.far || (idleFrames + 1) % 3 === 0), ch.stance || cutting ? undefined : loose.flung, feet);
       skirts?.();
       // (On the shoulder: wherever all that has put it.)
       gun?.update(dt, free && !ch.empty);

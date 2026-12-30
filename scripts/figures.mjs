@@ -163,7 +163,7 @@ export class Driven {
         ch.release();
       }
     }
-    if (this.fell === 0) ch.locomote(v, !this.ground, { dir, idle: i.idle ?? (this.foe && i.lock !== undefined ? 'Unarmed_Idle' : undefined) });
+    if (this.fell === 0) ch.locomote(v, !this.ground, { dir, idle: i.idle });
     ch.stance = this.stance;
     ch.dash = d ? W.lunging(d.x * Math.sin(this.shown) + d.z * Math.cos(this.shown), d.x * Math.cos(this.shown) - d.z * Math.sin(this.shown), d.t / 0.24) : null;
     if (this.fell > 0 || i.stance) ch.motion = null;

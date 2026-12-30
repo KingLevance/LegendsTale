@@ -2,6 +2,7 @@
    each arm and leg bent to bring its hand or foot to its place. Undone before the clips next run (a clip that holds
    still writes nothing, and would leave this on for good). */
 import * as THREE from 'three';
+import type { Footing, Mood, Want } from './plant';
 import { SOLES } from './refit';
 import type { Stance, Three } from './stance';
 
@@ -164,6 +165,11 @@ export function footing(x: number, near: number): number {
   return Math.sign(x) * (Math.min(far, UNDER) * k + Math.max(0, far - UNDER) * (0.35 + 0.65 * k));
 }
 
+/** How far down a stance has the hips. One that had them down a little had them no more than eased, on legs that short: on longer,
+    the same share of a leg is a man with his knees giving. */
+const EASED = 0.12;
+export const sits = (drop: number, near: number) => (drop <= 0 || drop >= EASED || near >= STOCKY ? drop : drop * (drop / EASED) ** (1.5 * Math.min(1, (1 - near / STOCKY) * 2.4)));
+
 const NONE = new THREE.Quaternion();
 const HANG: Three = [0, 0, 0];
 const lies3 = new THREE.Matrix4();
@@ -188,6 +194,10 @@ export class Poser {
   private soles = [0, 1].map(() => ({ at: new THREE.Vector3(), q: new THREE.Quaternion(), to: new THREE.Vector3(), out: 0, up: 0 }));
   /** How high its ankles are, stood flat (as the hips' own parent has it). */
   private flat?: number;
+  private low = 0;
+  /** The ball of each foot, from its ankle, as the foot has it; and how high that is, stood flat. */
+  private balls: THREE.Vector3[] = [];
+  private wants: Want[] = [0, 1].map(() => ({ x: 0, z: 0, yaw: 0, down: false }));
 
   constructor(
     private root: THREE.Object3D,
@@ -219,7 +229,10 @@ export class Poser {
     }
     for (const o of [this.hips, this.spine, this.chest, this.head, ...this.arms.flatMap((l) => [l.top, l.mid, l.end]), ...this.legs.flatMap((l) => [l.top, l.mid, l.end])]) if (o) this.bones.push(o);
     this.kept = this.bones.map(() => ({ q: new THREE.Quaternion(), p: new THREE.Vector3() }));
-    this.flat = body.getObjectByName(SOLES)?.userData.flat;
+    const soles = body.getObjectByName(SOLES)?.userData;
+    this.flat = soles?.flat;
+    this.low = soles?.low ?? 0;
+    this.balls = this.legs.map((l) => (soles?.balls as THREE.Vector3[] | undefined)?.[l.side > 0 ? 0 : 1] ?? new THREE.Vector3());
   }
 
   /** Back as the clips left it. */
@@ -234,8 +247,9 @@ export class Poser {
   }
 
   /** `follows`: whoever's next will be working out where everything on the figure is, so it needn't be done here.
-      `flung`: how far each hand's been carried from where it's put by its own weight (the right, the left; arm's lengths). */
-  apply(s: Stance, follows = false, flung?: [Three, Three]) {
+      `flung`: how far each hand's been carried from where it's put by its own weight (the right, the left; arm's lengths).
+      `feet`: where his feet are, if they're to be kept there (see plant.ts). */
+  apply(s: Stance, follows = false, flung?: [Three, Three], feet?: { it: Footing; dt: number; mood: Mood } | null) {
     if (!this.hips || !this.spine || this.legs.length < 2 || this.arms.length < 2) return;
     for (let i = 0; i < this.bones.length; i++) {
       this.kept[i].q.copy(this.bones[i].o.quaternion);
@@ -258,7 +272,8 @@ export class Poser {
       this.soles[i].q.copy(this.legs[i].end.lies);
     }
     // The hips.
-    if (s.drop && s.walk < 1) shift(this.hips, a.copy(U).multiplyScalar(-s.drop * (1 - s.walk) * long));
+    const near = Math.abs(at(leg.top, a).sub(at(this.legs[1].top, b)).dot(L)) / (2 * long);
+    if (s.drop && s.walk < 1) shift(this.hips, a.copy(U).multiplyScalar(-sits(s.drop, near) * (1 - s.walk) * long));
     if (s.sink && s.walk > 0) shift(this.hips, a.copy(U).multiplyScalar(-s.sink * s.walk * long));
     if (s.hip) turn(this.hips, q.setFromAxisAngle(U, s.hip));
     // The trunk, half at the waist and half at the chest; the head.
@@ -270,7 +285,6 @@ export class Poser {
     }
     if (this.head && (s.look || s.nod)) turn(this.head, q.setFromAxisAngle(U, s.look).premultiply(qw.setFromAxisAngle(L, s.nod)));
     if (s.walk < 0.999 || s.sink || s.rh || s.lh) {
-      const near = Math.abs(at(this.legs[0].top, a).sub(at(this.legs[1].top, b)).dot(L)) / (2 * long);
       const floor = this.flat === undefined ? undefined : this.flat * (this.hips.on?.size.y ?? 1);
       let short = 0;
       for (let i = 0; i < 2; i++) {
@@ -318,6 +332,7 @@ export class Poser {
         if (sole.up) turn(l.end, q.setFromAxisAngle(e.copy(L).applyAxisAngle(U, s.hip * s.hang + sole.out), sole.up));
       }
     }
+    if (feet) this.plant(feet.it, feet.dt, feet.mood, long);
     if (s.back > 0) {
       const [r, l] = [this.arms[0], this.arms[1]];
       TA.subVectors(at(l.top, a), at(r.top, b)).normalize();
@@ -452,6 +467,55 @@ export class Poser {
 
   private from(o: THREE.Vector3, w: Three, len: number, out: THREE.Vector3) {
     return out.copy(o).addScaledVector(L, w[0] * len).addScaledVector(U, w[1] * len).addScaledVector(F, w[2] * len);
+  }
+
+  /** His feet kept where they're down, and picked up to be moved (see plant.ts). */
+  private plant(it: Footing, dt: number, mood: Mood, long: number) {
+    if (this.flat === undefined) return;
+    const size = this.hips!.on?.size.y ?? 1;
+    const flat = this.flat * size;
+    for (let i = 0; i < 2; i++) {
+      const { end } = this.legs[i];
+      const w = this.wants[i];
+      const ball = b.copy(this.balls[i]).multiplyScalar(size).applyQuaternion(end.lies).add(end.at);
+      e.set(1, 0, 0).applyQuaternion(end.lies);
+      [w.x, w.z, w.yaw] = [ball.x, ball.z, Math.atan2(-e.z, e.x)];
+      // (Down if the ball of it is; the heel may be up.)
+      w.down = b.sub(O).dot(U) - this.low * size < 0.03 * long && a.subVectors(end.at, O).dot(U) - flat < 0.45 * long;
+    }
+    // (Laid out, or being thrown about: there's no up and down to it.)
+    it.update(dt, O.x, O.z, long, this.wants, U.y < 0.97 ? { ...mood, off: true } : mood);
+    for (let i = 0; i < 2; i++) {
+      const f = it.feet[i];
+      if (Math.abs(f.x) + Math.abs(f.z) < 0.002 * long && Math.abs(f.yaw) < 0.01 && f.lift < 1e-3 && f.roll < 0.01) continue;
+      const l = this.legs[i];
+      const sole = this.soles[i];
+      sole.q.copy(l.end.lies).premultiply(q.setFromAxisAngle(U, f.yaw));
+      const w = this.wants[i];
+      const ball = G1.copy(this.balls[i]).multiplyScalar(size);
+      // (Where the ball of it's to be; and the ankle from there.)
+      const place = G2.set(w.x + f.x, b.copy(ball).applyQuaternion(l.end.lies).add(l.end.at).y + f.lift * long, w.z + f.z);
+      const top = at(l.top, G3);
+      const over = G4.copy(l.mid.at).sub(top);
+      sole.to.copy(place).sub(b.copy(ball).applyQuaternion(sole.q));
+      // (Too far off to reach flat, he's up on the ball of it: that's how a foot's left behind.)
+      const across = G5.set(1, 0, 0).applyQuaternion(sole.q);
+      const tips = (by: number) => {
+        sole.q.premultiply(q.setFromAxisAngle(across, by));
+        sole.to.copy(place).sub(b.copy(ball).applyQuaternion(sole.q));
+      };
+      if (f.roll > 0) tips(f.roll);
+      for (let k = 0; k < 12 && f.roll < 0.95 && sole.to.distanceTo(top) > 0.99 * long; k++) {
+        tips(0.03);
+        f.roll += 0.03;
+      }
+      // The knee the way it went, and round with the foot.
+      const way = a.subVectors(l.end.at, top).normalize();
+      over.addScaledVector(way, -over.dot(way));
+      h.copy(across).cross(U).multiplyScalar(0.1 * long).addScaledVector(F, 0.04 * long).add(over.applyAxisAngle(U, f.yaw * 0.5));
+      this.kneel(l, sole.to, h);
+      turn(l.end, qp.copy(l.end.lies).invert().premultiply(sole.q));
+    }
   }
 
   /** A leg bent to bring its foot to `to`, its knee toward `hint`: and the thigh turned with it, so that the knee bends the way a

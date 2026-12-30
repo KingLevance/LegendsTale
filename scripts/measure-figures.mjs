@@ -117,9 +117,9 @@ class Gauge {
   at(n, out) {
     return out.setFromMatrixPosition(this.b[n].matrixWorld);
   }
-  note(fault, x, t) {
+  note(fault, x, t, where) {
     const s = (this.seen[fault] ??= { most: -Infinity, at: 0 });
-    if (x > s.most) [s.most, s.at] = [x, t];
+    if (x > s.most) [s.most, s.at, s.where] = [x, t, where];
   }
   /** How high its ankles and the balls of its feet are, stood flat: as made. */
   stood(flat) {
@@ -201,7 +201,7 @@ class Gauge {
     const now = TURNERS.map((n) => b[n]?.quaternion.clone());
     if (this.last && t > 0.1) {
       const quick = this.way === 'fights' && !/^(deed|guard)/.test(this.name);
-      now.forEach((r, i) => r && this.note('snaps', (r.angleTo(this.last[i]) * DEG * (1 / 60)) / dt / (quick ? 2 : 1), t));
+      now.forEach((r, i) => r && this.note('snaps', (r.angleTo(this.last[i]) * DEG * (1 / 60)) / dt / (quick ? 2 : 1), t, TURNERS[i]));
     }
     this.last = now;
     void q2;
@@ -448,7 +448,7 @@ for (const n of wantBodies) {
       if (t > 0.05) gauge.frame(d, t, STEP, end);
       if (SKIN_EVERY && i % SKIN_EVERY === 0 && t > 0.05) gauge.skin(t);
     }
-    out[name] = Object.fromEntries(Object.entries(gauge.seen).map(([k, x]) => [k, [+x.most.toFixed(3), +x.at.toFixed(2)]]));
+    out[name] = Object.fromEntries(Object.entries(gauge.seen).map(([k, x]) => [k, [+x.most.toFixed(3), +x.at.toFixed(2), ...(x.where ? [x.where] : [])]]));
   }
   if (!arg('quiet')) process.stderr.write(`${n} ${((Date.now() - began) / 1000).toFixed(0)}s\n`);
 }
@@ -458,12 +458,12 @@ if (arg('json')) writeFileSync(arg('json'), JSON.stringify(results));
 const say = [];
 for (const [fault, { most, says }] of Object.entries(FAULTS)) {
   const all = [];
-  for (const [b, r] of Object.entries(results)) for (const [d, x] of Object.entries(r)) if (x[fault]) all.push([x[fault][0], b, d, x[fault][1]]);
+  for (const [b, r] of Object.entries(results)) for (const [d, x] of Object.entries(r)) if (x[fault]) all.push([x[fault][0], b, d, x[fault][1], x[fault][2] ?? '']);
   if (!all.length) continue;
   all.sort((a, b) => b[0] - a[0]);
   const over = all.filter((a) => a[0] > most);
   say.push(`${fault.padEnd(7)} ${String(over.length).padStart(6)} of ${all.length} over ${most}: ${says}`);
-  for (const [x, b, d, t] of all.slice(0, +(arg('top') ?? 6))) say.push(`          ${x > most ? '!' : ' '} ${x.toFixed(3).padStart(8)}  ${b} ${d} @${t}`);
+  for (const [x, b, d, t, where] of all.slice(0, +(arg('top') ?? 6))) say.push(`          ${x > most ? '!' : ' '} ${x.toFixed(3).padStart(8)}  ${b} ${d} @${t} ${where}`);
 }
 console.log(say.join('\n'));
 if (arg('matrix')) {

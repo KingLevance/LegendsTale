@@ -21,6 +21,7 @@ const v1 = new THREE.Vector3();
 const v2 = new THREE.Vector3();
 const v3 = new THREE.Vector3();
 const v4 = new THREE.Vector3();
+const v5 = new THREE.Vector3();
 
 interface Trail {
   bone: THREE.Object3D;
@@ -315,10 +316,23 @@ export class Loose {
       l.lay.multiply(l.foot.quaternion);
     }
     // (Not far: a twentieth of the leg or so. Any more, and both legs slant the one way with the rest leaning off the top.)
-    const over = 0.06 * w;
     inParent(body, hips);
-    hips.position.add(v1.set(Math.sin(over) * long, -(1 - Math.cos(over) + 0.03 * Math.abs(w)) * long, 0).applyQuaternion(q1.invert()));
+    hips.position.add(v1.set(Math.sin(0.06 * w) * long, 0, 0).applyQuaternion(q1.invert()));
+    const rises = v5.set(0, 1, 0).applyQuaternion(q1);
     turnIn(body, hips, 0, 0.07 * w, 0.06 * w);
+    // How high he's stood is for the leg with his weight on it, which is all but straight; so long as the other still reaches.
+    let stood = Infinity;
+    for (const l of this.legs) {
+      const to = v1.copy(l.up.position).applyQuaternion(hips.quaternion).add(hips.position).sub(l.at);
+      const [a, b] = [l.low.position.length(), l.foot.position.length()];
+      const was = Math.acos(clamp(l.low.position.dot(v2.copy(l.foot.position).applyQuaternion(l.low.quaternion)) / (a * b), -1, 1));
+      const on = l.up.position.x * w > 0;
+      const bent = on ? was + (Math.min(was, 0.12) - was) * Math.min(1, Math.abs(w) * 1.5) : Math.min(was, 0.07);
+      const high = to.dot(rises);
+      const aside = Math.max(0, to.lengthSq() - high * high);
+      stood = Math.min(stood, Math.sqrt(Math.max(0, a * a + b * b + 2 * a * b * Math.cos(bent) - aside)) - high);
+    }
+    hips.position.addScaledVector(rises, stood * Math.min(1, Math.abs(w) * 4));
     for (const { up, low, foot, at, lay } of this.legs) {
       // To the foot, from where the hip is now; and how far that is the way the leg lies.
       const to = v1.copy(up.position).applyQuaternion(hips.quaternion).add(hips.position).sub(at).negate();

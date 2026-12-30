@@ -170,6 +170,10 @@ function bent(f: Fit, flex: number, easy: boolean) {
 }
 /** Clips of nobody in particular doing nothing much. */
 const EASY = new Set(['Idle', 'Idle_B', 'Interact', 'Use_Item']);
+/** Off the ground because the figure is, and not the clip's own doing: the hips stay as high over where he'd be stood as they are
+    when he's stood there. (The clip has its own feet drawn up over the floor; and he came down with his legs that far off it, and
+    dropped the rest in a frame.) */
+const ALOFT = new Set(['Jump_Idle']);
 
 type Sampled = (t: number, out: number[]) => void;
 /** What a track has at any moment (or, with no track, what's there at rest). */
@@ -190,6 +194,7 @@ export function refit(clip: THREE.AnimationClip, from: Lower, to: Lower): THREE.
   if (clip.tracks.some((t) => t.name.endsWith('.scale'))) return null;
   const f = fitOf(from, to);
   const easy = EASY.has(clip.name.replace(/#.*/, ''));
+  const aloft = ALOFT.has(clip.name.replace(/#.*/, ''));
   const read = {
     hipsP: reader(clip, 'hips.position', from.hips.toArray()),
     hipsQ: reader(clip, 'hips.quaternion', [0, 0, 0, 1]),
@@ -283,7 +288,7 @@ export function refit(clip: THREE.AnimationClip, from: Lower, to: Lower): THREE.
     at.y = stands;
     // Off the ground: every turn as it was, and as far off it as it was.
     let hangs = Infinity;
-    if (air > 0 || laidOut > 0)
+    if (!aloft && (air > 0 || laidOut > 0))
       to.legs.forEach((l, i) => {
         const o = was[i];
         r1.copy(Hq).multiply(o.turn[0]);
@@ -294,8 +299,9 @@ export function refit(clip: THREE.AnimationClip, from: Lower, to: Lower): THREE.
         b.copy(l.ball).applyQuaternion(r1).add(a);
         hangs = Math.min(hangs, a.y - l.ankleAt.y, b.y - l.ballAt.y);
       });
-    const free = Math.max(air, laidOut);
-    if (free > 0) {
+    const free = aloft ? 1 : Math.max(air, laidOut);
+    if (aloft) at.y = to.hips.y;
+    else if (free > 0) {
       // (Laid out it's wherever the clip has it lying, or higher if its legs need the room.)
       const big = to.size / from.size;
       const high = low * big - hangs;
