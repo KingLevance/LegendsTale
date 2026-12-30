@@ -23,7 +23,7 @@ function One({ c, cols, onPress }: { c: QuestCard; cols: number; onPress: () => 
     <View style={{ width: `${100 / cols}%`, padding: 4 }}>
       <Press onPress={onPress} style={[styles.card, c.following && styles.on]} accessibilityRole="button" accessibilityLabel={`${c.title}. ${c.verb} ${c.who}, ${c.place}${c.following ? '. You’re following this' : ''}`}>
         <View style={[styles.band, BANDS[KIND[c.sort].band]]}>
-          <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{c.title}</Text>
+          <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{c.following && c.xp ? '◆ ' : ''}{c.title}</Text>
         </View>
         <View style={styles.what}>
           <Icon name={c.face} size={tight ? 50 : 58} />
@@ -34,8 +34,9 @@ function One({ c, cols, onPress }: { c: QuestCard; cols: number; onPress: () => 
             {c.within && <Text style={[styles.place, { color: paper.soft }]} numberOfLines={1}>{c.within}</Text>}
           </View>
         </View>
+        {/* (What it pays needs the whole of this: if there's that, the mark for following it is up by its name.) */}
         <View style={styles.pays}>
-          {c.lock ? <Icon name="lock" size={15} /> : c.sort === 'done' ? <Text style={[styles.mark, { color: paper.good }]}>✓ Done</Text> : c.following ? <Text style={styles.mark}>{tight && c.xp ? '◆' : '◆ Following'}</Text> : null}
+          {c.lock ? <Icon name="lock" size={15} /> : c.sort === 'done' ? <Text style={[styles.mark, { color: paper.good }]}>✓ Done</Text> : c.following && !c.xp ? <Text style={styles.mark}>◆ Following</Text> : null}
           <View style={{ flex: 1 }} />
           {/* (Not an `Amount`: its number's made to be read on something dark.) */}
           {c.pay ? <Art of="coin" w={16} /> : null}
@@ -83,7 +84,7 @@ const styles = StyleSheet.create({
   verb: { ...type.small, fontFamily: fonts.heavy, fontSize: 11.5, lineHeight: 14, color: paper.gold },
   who: { ...type.name, fontSize: 14, lineHeight: 16.5, color: paper.text },
   place: { ...type.small, fontSize: 11.5, lineHeight: 14, color: paper.link },
-  pays: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 31, paddingHorizontal: 7, borderTopWidth: 1.5, borderColor: paper.edge },
+  pays: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 31, paddingHorizontal: 8, borderTopWidth: 1.5, borderColor: paper.edge },
   mark: { ...type.small, fontFamily: fonts.heavy, fontSize: 11.5, lineHeight: 14, color: paper.gold },
   n: { fontFamily: fonts.title, fontSize: 13, lineHeight: 16, color: paper.gold },
 });
