@@ -38,6 +38,10 @@ export const DYES: { name: string; color: string }[] = [
   { name: 'Coal', color: '#2a2630' },
 ];
 
+/** As far as a mage can go. (Anybody who'd got further before there was an end to it keeps what they have.) */
+export const MAX_LEVEL = 100;
+/** The first six open what's in the story, so they come as it goes along; the rest are at the levels a contract can be taken at
+    again (RUNGS in harder.ts), and the last is at the top. */
 export const RANKS: RankDef[] = [
   { name: 'Novice', level: 1 },
   { name: 'Apprentice', level: 3 },
@@ -46,10 +50,10 @@ export const RANKS: RankDef[] = [
   { name: 'Magus', level: 8 },
   { name: 'Archmage', level: 12 },
   // Past what the guild ever expected of anybody: each of these is worth something of its own.
-  { name: 'Sage', level: 15, perk: 'Your spells cost 8% less mana.' },
-  { name: 'Oracle', level: 20, perk: 'Your special move is ready 15% sooner.' },
-  { name: 'Ascendant', level: 25, perk: 'Your spells come back 10% sooner.' },
-  { name: 'Legend', level: 30, perk: 'Everything you cast is 10% stronger.' },
+  { name: 'Sage', level: 30, perk: 'Your spells cost 8% less mana.' },
+  { name: 'Oracle', level: 50, perk: 'Your special move is ready 15% sooner.' },
+  { name: 'Ascendant', level: 75, perk: 'Your spells come back 10% sooner.' },
+  { name: 'Legend', level: MAX_LEVEL, perk: 'Everything you cast is 10% stronger.' },
 ];
 /** What the ranks past Archmage are worth, by the rank it takes (see `perk`): what's off a spell's mana and its
     cooldown, and what's added to the special move's meter and to your power. */
@@ -59,8 +63,6 @@ export const PERKS = { thrift: { rank: 6, by: 0.08 }, surge: { rank: 7, by: 0.15
 export const DASHES = [1, 1, 2, 2, 2, 3, 3, 3, 4, 4];
 export const DASH_BACK = 1.8;
 export const DASH_EASE = 0.045;
-/** As far as a mage can go. (Anybody who'd got further before there was an end to it keeps what they have.) */
-export const MAX_LEVEL = 100;
 
 export const SCHOOLS: Record<School, { name: string; description: string; spell: SpellId; color: string }> = {
   fire: { name: 'School of Embers', description: 'Burns hot and hits hard. Starts with Firebolt.', spell: 'firebolt', color: '#ff7a3d' },

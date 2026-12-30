@@ -24,7 +24,7 @@ describe('going further', () => {
   });
   it('there are ranks past Archmage, in order, each worth something', () => {
     RANKS.forEach((r, i) => i && expect(r.level).toBeGreaterThan(RANKS[i - 1].level));
-    expect(RANKS.at(-1)!.name).toBe('Legend');
+    expect(RANKS.at(-1)).toMatchObject({ name: 'Legend', level: MAX_LEVEL });
     for (const [what, p] of Object.entries(PERKS)) {
       expect(RANKS[p.rank].perk).toBeTruthy();
       expect(what).toBeTruthy();

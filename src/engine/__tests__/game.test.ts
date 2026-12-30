@@ -102,7 +102,9 @@ describe('game rules', () => {
     const old = (level: number, renown: number) => deserialize(JSON.stringify({ ...s, hero: { ...s.hero, level, renown } }))!.hero;
     expect([rankOf(old(20, 41000)), rankOf(old(64, 41000)), rankOf(old(14, 0))]).toEqual([9, 9, 5]);
     expect(old(20, 41000)).not.toHaveProperty('renown');
-    expect(old(64, 41000)).not.toHaveProperty('rank');
+    expect(old(100, 41000)).not.toHaveProperty('rank');
+    // (And one that's further up by level than by renown isn't held back by it.)
+    expect(rankOf(old(50, 450))).toBe(7);
     expect(rankOf(deserialize(serialize({ ...s, hero: old(20, 41000) }))!.hero)).toBe(9);
   });
 
