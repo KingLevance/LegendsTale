@@ -3774,7 +3774,7 @@ export class WorldScene {
     this.ward.visible = warded;
     if (warded) {
       this.wardMat.uniforms.uTime.value = this.clock;
-      this.wardMat.uniforms.uColor.value.set(p.shield > 0 ? '#ffe27a' : '#c79bff');
+      this.wardMat.uniforms.uColor.value.set(p.shield > 0 ? ELEMENT_COLOR.arcane : '#c79bff');
       this.ward.scale.setScalar(1.55 + Math.sin(this.clock * 6) * 0.04);
       this.ward.scale.y *= 1.1;
     }

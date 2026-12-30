@@ -490,5 +490,10 @@ that it no longer fits, update the script; don't just delete it.
   upgraded). Magacia's streets, dock and boards, and soldiers' stamps, are built once and kept. On a phone, a model's
   unpacked picture is put away in the cache folder (`shelf.ts`, `phoneShelf` in models.ts; the owner said yes to about 200 MB)
   and read back after that: if `jpeg.ts` ever comes to unpack them differently, put the number in `pictures-1` up.
+- Light and arcane, and the line between them (the owner's choice): light is the sun, mending, judgment and holy blades, and
+  it's pale gold; arcane is the stars, space, time, force and the mind, and it's indigo (`ELEMENT_COLOR`). A new spell goes
+  by what it's of, not by how much it glows. Gold in the menus that isn't magic (coins, keys, titles) is `gold` in make-icons.cjs.
+- After changing the figures' build (`PROPORTIONS`) or an element's colour, take the pictures of them again: scripts/portraits.cjs,
+  scripts/cutouts.cjs and scripts/heads.cjs.
 - The pets' pictures in the menus are taken by `scripts/pet-portraits.cjs`: glow and smoke fade out before the edge, and
   nothing goes in front of a face. They're kept in full colour.

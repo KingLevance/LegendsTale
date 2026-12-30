@@ -100,7 +100,7 @@ export const MOVE_OF: Record<Exclude<WeaponKind, 'staff'> | Element, string> = {
 // Phrases the moves share.
 
 /** What the world's light turns to while a move of each element is thrown. */
-export const NIGHT: Record<Element, string> = { fire: '#1c0805', frost: '#03101e', storm: '#08081c', arcane: '#0f0818', earth: '#140c04', wind: '#04140e', shadow: '#0a0312', light: '#14120a' };
+export const NIGHT: Record<Element, string> = { fire: '#1c0805', frost: '#03101e', storm: '#08081c', arcane: '#080a22', earth: '#140c04', wind: '#04140e', shadow: '#0a0312', light: '#14120a' };
 
 /** The light goes out over `inT`, holds at `k`, and comes back from `outAt`. */
 export function dusk(k: number, outAt: number, inT = 0.4, tint = NIGHT[st.c.element]) {

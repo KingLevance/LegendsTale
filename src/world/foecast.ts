@@ -26,11 +26,11 @@ export const SMALL: Record<Element, Small[]> = {
   fire: [s('meteor', 5, 0.5, 0.35), s('hellgate', 4.6, 0.75, 0.32)],
   frost: [s('blizzard', 5.2, 0.8, 0.32), s('frozencoffin', 3.6, 0.8, 0.32)],
   storm: [s('judgment', 4.4, 0.6, 0.35), s('tempestorb', 4.8, 0.7, 0.3)],
-  arcane: [s('singularity', 4.8, 0.7, 0.32), s('thousandblades', 4.8, 0.6, 0.32)],
+  arcane: [s('singularity', 4.8, 0.7, 0.32), s('starfall', 5.4, 0.6, 0.35)],
   earth: [s('titansthrow', 4.8, 0.4, 0.35), s('quicksand', 5.2, 0.5, 0.32)],
   wind: [s('downburst', 5, 0.7, 0.32), s('cyclone', 4.6, 0.8, 0.3)],
   shadow: [s('reaperstoll', 4.8, 0.7, 0.32), s('eclipse', 5.2, 0.5, 0.35)],
-  light: [s('dawnlances', 4.8, 0.7, 0.32), s('starfall', 5.4, 0.6, 0.35)],
+  light: [s('dawnlances', 4.8, 0.7, 0.32), s('thousandblades', 4.8, 0.6, 0.32)],
 };
 /** Its great one: the scene, what it's called, and how fast it's played (it's you that's waiting for it to be over). */
 export interface Great {

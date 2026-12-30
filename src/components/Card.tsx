@@ -19,7 +19,7 @@ const BACK: Record<Element, [string, string, string]> = {
   wind: ['#2fb088', '#b4f7d8', '#0e7359'],
   shadow: ['#54298a', '#9a5fd0', '#220b3e'],
   light: ['#f4d98c', '#fffdee', '#dba93c'],
-  arcane: ['#eda92a', '#ffeb9c', '#bf6f0a'],
+  arcane: ['#3f48cf', '#a3adff', '#181a80'],
 };
 const PLAIN: [string, string, string] = ['#7f8bad', '#c6cee4', '#414b6e'];
 /** ...and round it, by its stars: iron, green, blue, violet, gold, and whatever a Mythic one's made of. */

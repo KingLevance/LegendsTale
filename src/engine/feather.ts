@@ -97,6 +97,6 @@ export const FEATHER_NOTE = {
   palace: { title: 'The King’s palace', text: 'Scribe Pell hung the feather up in three more places, and every line leads to the same building: the King’s palace, in Aurelia. That’s where everybody’s missing magic is going. Right outside it, the feather pointed straight up, at nothing but clouds.' },
 };
 /** What it's worth to Pell: the first of these you don't know, or gold. */
-export const PELL_SCROLLS: SpellId[] = ['chronolock', 'singularity', 'prismray', 'arcaneorb', 'volley'];
+export const PELL_SCROLLS: SpellId[] = ['chronolock', 'singularity', 'latticeward', 'arcaneorb', 'volley'];
 export const pellScroll = (hero: Pick<Hero, 'spells'>): SpellId | null => PELL_SCROLLS.find((id) => !hero.spells.includes(id)) ?? null;
 export const PELL_GOLD = 300;

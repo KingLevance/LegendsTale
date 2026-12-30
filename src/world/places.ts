@@ -357,7 +357,7 @@ export const HALLS: { at: number; school?: Element; m: string; s: number; dye: s
   { at: 7, school: 'light', m: 'townhall', s: 0.95, dye: '#f0c24a', coat: 'gilt' },
   { at: 8, school: 'wind', m: 'windmill', s: 1.05, dye: '#3dc795' },
   { at: 10, school: 'frost', m: 'icespire', s: 1.35, dye: '#3fa9ee', coat: 'ice' },
-  { at: 11, school: 'arcane', m: 'towerB', s: 0.86, dye: '#e0a92e' },
+  { at: 11, school: 'arcane', m: 'towerB', s: 0.86, dye: '#5b68e6' },
   { at: 3, m: 'barracks', s: 0.78, dye: '#d8433a' },
   { at: 9, m: 'changing', s: 0.84, dye: '#d23c98' },
 ];

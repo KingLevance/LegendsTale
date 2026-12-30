@@ -9,7 +9,8 @@ const BG = {
   fire: ['#ff8a1a', '#ee2a08', '#4e0800'],
   frost: ['#35ccff', '#0878ee', '#031f5a'],
   storm: ['#a058ff', '#5f14ea', '#1e0452'],
-  arcane: ['#ffd01a', '#f59000', '#522600'],
+  arcane: ['#4d5cf5', '#1d1f9e', '#07083c'],
+  gold: ['#ffd01a', '#f59000', '#522600'],
   earth: ['#b5652a', '#74350f', '#260e02'],
   wind: ['#35eeb0', '#00aa78', '#003628'],
   shadow: ['#50186e', '#190329', '#080010'],
@@ -25,7 +26,7 @@ const BG = {
 };
 /** The sign on each badge, top and bottom: white, but gold bolts for storm, a glow in the dark for shadow, gold on ivory
     for light. */
-const INK = { storm: ['#fff45a', '#ffc400'], shadow: ['#ff9cff', '#d930ff'], light: ['#ffae00', '#e06a00'], bloodink: ['#ff5a6c', '#e0001e'] };
+const INK = { storm: ['#fff45a', '#ffc400'], shadow: ['#ff9cff', '#d930ff'], light: ['#ffae00', '#e06a00'], arcane: ['#ffffff', '#b9c6ff'], bloodink: ['#ff5a6c', '#e0001e'] };
 
 const FLAME = 'M50 12 C58 28 76 38 74 60 C73 76 61 88 50 88 C39 88 27 76 26 60 C25 47 35 42 37 29 C44 35 46 40 46 47 C52 38 53 25 50 12 Z';
 const BOLT = 'M58 8 L26 54 L45 54 L38 92 L74 42 L54 42 Z';
@@ -51,7 +52,7 @@ const ICONS = {
   thunderclap: ['storm', `<circle cx="50" cy="50" r="38" fill="none" stroke="#fff" stroke-width="5" stroke-dasharray="14 10" opacity=".8"/><path d="${BOLT}" transform="translate(11 11) scale(.78)"/>`],
   volley: ['arcane', [-36, -18, 0, 18, 36].map((a) => `<g transform="rotate(${a} 50 96)"><path d="M50 8 L58 30 L53 30 L53 56 L47 56 L47 30 L42 30 Z"/></g>`).join('')],
   arcaneorb: ['arcane', `<circle cx="50" cy="50" r="22"/><ellipse cx="50" cy="50" rx="40" ry="14" fill="none" stroke="#fff" stroke-width="5" transform="rotate(-28 50 50)"/><circle cx="43" cy="43" r="7" fill="#e0a02c" opacity=".5"/>`],
-  mend: ['arcane', `<path d="M50 88 C20 66 10 48 14 32 C18 16 40 14 50 30 C60 14 82 16 86 32 C90 48 80 66 50 88 Z"/><path d="M44 34 h12 v12 h12 v12 h-12 v12 h-12 v-12 h-12 v-12 h12 z" fill="#32b85a"/>`],
+  mend: ['light', `<path d="M50 88 C20 66 10 48 14 32 C18 16 40 14 50 30 C60 14 82 16 86 32 C90 48 80 66 50 88 Z"/><path d="M44 34 h12 v12 h12 v12 h-12 v12 h-12 v-12 h-12 v-12 h12 z" fill="#32b85a"/>`],
   ward: ['arcane', `<path d="M50 8 L84 20 V48 C84 70 68 86 50 94 C32 86 16 70 16 48 V20 Z"/><path d="M50 26 l7 16 l17 2 l-13 11 l4 17 l-15 -9 l-15 9 l4 -17 l-13 -11 l17 -2 z" fill="#e0a02c"/>`],
   // --- The second book of spells (spells2.ts)
   phoenix: ['fire', `<path d="M50 34 C40 16 20 10 4 18 C18 22 24 32 26 44 C16 42 10 46 6 52 C20 52 30 60 38 70 L50 96 L62 70 C70 60 80 52 94 52 C90 46 84 42 74 44 C76 32 82 22 96 18 C80 10 60 16 50 34 Z"/><path d="M50 6 L58 26 H42 Z"/>`],
@@ -67,8 +68,8 @@ const ICONS = {
   tempestorb: ['storm', `${[20, 110, 200, 290].map((a) => `<path d="M50 0 L42 18 H49 L45 30 L59 14 H52 L56 0 Z" transform="rotate(${a} 50 50)"/>`).join('')}<circle cx="50" cy="50" r="22"/><circle cx="43" cy="43" r="7" fill="#8a52e8" opacity=".5"/>`],
   stormwrath: ['storm', `<path d="M22 46 a16 16 0 0 1 4 -31 a22 22 0 0 1 42 -2 a17 17 0 0 1 8 33 Z"/>${[0, 24, 48].map((o) => `<path d="M24 52 L16 72 H24 L18 96 L38 66 H29 L36 52 Z" transform="translate(${o} 0)"/>`).join('')}`],
   singularity: ['arcane', `${[0, 120, 240].map((a) => `<path d="M50 6 A44 44 0 0 1 92 38" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" transform="rotate(${a} 50 50)"/>`).join('')}<circle cx="50" cy="50" r="27"/><circle cx="50" cy="50" r="19" fill="#3a2004"/>`],
-  prismray: ['arcane', `<path d="M46 14 L82 80 H10 Z" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round"/><path d="M0 62 L34 50" stroke="#fff" stroke-width="5"/><path d="M58 42 L100 26 V38 Z M62 52 L100 48 V60 Z M66 62 L100 70 V82 Z"/>`],
-  thousandblades: ['arcane', [-34, -17, 0, 17, 34].map((a) => `<g transform="rotate(${a} 50 -20)"><path d="M50 98 L57 72 H54 V46 H62 V40 H38 V46 H46 V72 H43 Z"/></g>`).join('')],
+  prismray: ['light', `<path d="M46 14 L82 80 H10 Z" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round"/><path d="M0 62 L34 50" stroke="#fff" stroke-width="5"/><path d="M58 42 L100 26 V38 Z M62 52 L100 48 V60 Z M66 62 L100 70 V82 Z"/>`],
+  thousandblades: ['light', [-34, -17, 0, 17, 34].map((a) => `<g transform="rotate(${a} 50 -20)"><path d="M50 98 L57 72 H54 V46 H62 V40 H38 V46 H46 V72 H43 Z"/></g>`).join('')],
   chronolock: ['arcane', `<circle cx="50" cy="50" r="42" fill="none" stroke="#fff" stroke-width="7"/><path d="M50 50 V22 M50 50 L70 60" stroke="#fff" stroke-width="8" stroke-linecap="round" fill="none"/><path d="M50 10 v8 M50 82 v8 M10 50 h8 M82 50 h8" stroke="#fff" stroke-width="5"/><circle cx="50" cy="50" r="6"/>`],
   earthenfangs: ['earth', `<path d="M2 96 L6 58 L24 96 Z M20 96 L34 26 L50 96 Z M44 96 L66 6 L74 96 Z M68 96 L94 44 L98 96 Z"/><path d="M34 26 L38 96 M66 6 L62 96" stroke="#c07a2a" stroke-width="3"/>`],
   titansthrow: ['earth', `<path d="M36 34 L60 22 L86 34 L94 60 L78 86 L48 90 L28 70 Z"/><path d="M48 40 L62 54 L54 72 M62 54 L82 50" stroke="#c07a2a" stroke-width="4" fill="none"/><path d="M6 18 L24 32 M2 40 L18 48 M14 4 L32 22" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".75"/>`],
@@ -84,7 +85,7 @@ const ICONS = {
   reaperstoll: ['shadow', `<path d="M50 24 C30 24 20 38 20 56 C20 66 25 73 32 76 V92 H68 V76 C75 73 80 66 80 56 C80 38 70 24 50 24 Z"/><circle cx="38" cy="56" r="8" fill="#2a0a4a"/><circle cx="62" cy="56" r="8" fill="#2a0a4a"/><path d="M50 64 l-4 9 h8 z M42 82 v10 M50 82 v10 M58 82 v10" fill="#2a0a4a" stroke="#2a0a4a" stroke-width="3"/><path d="M4 26 C28 -4 72 -4 96 26 C70 10 30 10 4 26 Z"/>`],
   dawnlances: ['light', `${[-28, 0, 28].map((o) => `<path d="M50 ${o ? 2 : 12} L58 ${o ? 22 : 32} H54 V${o ? 72 : 84} H46 V${o ? 22 : 32} H42 Z" transform="translate(${o} 0)"/>`).join('')}<ellipse cx="50" cy="84" rx="46" ry="11" fill="none" stroke="#fff" stroke-width="5"/>`],
   sanctuary: ['light', `<circle cx="50" cy="50" r="44" fill="none" stroke="#fff" stroke-width="6"/><path d="M43 18 h14 v25 h25 v14 h-25 v25 h-14 v-25 h-25 v-14 h25 z"/>`],
-  starfall: ['light', `<path d="M34 42 L41 59 L59 61 L45 73 L49 91 L34 81 L19 91 L23 73 L9 61 L27 59 Z"/><path d="M50 44 L92 4 M62 62 L98 30 M36 32 L66 4" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".75"/><path d="M82 60 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3 l8 -3 z"/>`],
+  starfall: ['arcane', `<path d="M34 42 L41 59 L59 61 L45 73 L49 91 L34 81 L19 91 L23 73 L9 61 L27 59 Z"/><path d="M50 44 L92 4 M62 62 L98 30 M36 32 L66 4" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".75"/><path d="M82 60 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3 l8 -3 z"/>`],
   halo: ['light', `<ellipse cx="50" cy="16" rx="24" ry="8" fill="none" stroke="#fff" stroke-width="7"/>${['', 'translate(100 0) scale(-1 1)'].map((tf) => `<path transform="${tf}" d="M47 42 C36 30 16 30 2 44 C12 46 17 52 19 60 C25 58 30 62 32 70 C38 66 44 68 47 78 Z"/>`).join('')}<circle cx="50" cy="40" r="8"/><path d="M44 50 H56 L60 92 H40 Z"/>`],
   // --- The fourth book of spells (spells4.ts), and the last of the arms.
   rampart: ['earth', ''],
@@ -99,7 +100,7 @@ const ICONS = {
   puppet: ['shadow', ''],
   // --- Controls
   riftrend: ['shadow', `<path d="M10 78 L90 22 L94 28 L16 84 Z"/><path d="M50 50 C40 38 30 36 22 40 M50 50 C62 62 72 64 80 60 M50 50 L40 74 M50 50 L62 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".8"/><path d="M38 60 C44 46 56 40 64 40 C58 54 46 60 38 60 Z" fill="#3a0208"/>`],
-  genesis: ['light', `<path d="M50 4 L57 43 L96 50 L57 57 L50 96 L43 57 L4 50 L43 43 Z"/><circle cx="50" cy="50" r="10" fill="#9a5aff"/>${[...Array(5).keys()].map((i) => `<path d="M${18 + i * 16} 70 l-6 22" stroke="#ffd66a" stroke-width="5" stroke-linecap="round"/>`).join('')}`],
+  genesis: ['arcane', `<path d="M50 4 L57 43 L96 50 L57 57 L50 96 L43 57 L4 50 L43 43 Z"/><circle cx="50" cy="50" r="10" fill="#9a5aff"/>${[...Array(5).keys()].map((i) => `<path d="M${18 + i * 16} 70 l-6 22" stroke="#ffd66a" stroke-width="5" stroke-linecap="round"/>`).join('')}`],
   galecrescent: ['wind', `<path d="M14 50 C14 26 34 10 58 12 C40 18 28 32 28 50 C28 68 42 82 62 86 C36 92 14 74 14 50 Z"/><path d="M86 50 C86 66 74 78 58 80 C68 74 74 64 74 52 C74 38 64 26 50 24 C70 22 86 34 86 50 Z" opacity=".8"/>`],
   pyrebeast: ['fire', `<path d="M18 86 L24 44 L34 58 L40 30 L50 50 L60 30 L66 58 L76 44 L82 86 Z"/><path d="M30 22 L40 38 L34 40 Z M70 22 L60 38 L66 40 Z"/><circle cx="41" cy="62" r="4" fill="#3a0a02"/><circle cx="59" cy="62" r="4" fill="#3a0a02"/><circle cx="50" cy="80" r="8" fill="#3a0a02"/>`],
   skyspiral: ['wind', `<circle cx="50" cy="36" r="24"/><path d="M50 36 m-16 0 a16 16 0 1 1 16 16 a10 10 0 1 1 -8 -10" fill="none" stroke="#2a6a9a" stroke-width="4"/><path d="M40 64 L50 94 L60 64" opacity=".8"/>`],
@@ -141,7 +142,7 @@ const ICONS = {
   bag: ['life', ''],
   menu: ['steel', ''],
   retreat: ['blood', ''],
-  exam: ['arcane', ''],
+  exam: ['gold', ''],
   hunt: ['shadow', ''],
   front: ['blood', ''],
   raid: ['bone', ''],
@@ -177,14 +178,14 @@ const ICONS = {
   shadowtravel: ['shadow', ''],
   slipstream: ['wind', ''],
   // --- What's on the King's Stair (stairgifts.ts), besides its forms, weapons and scrolls
-  purse: ['arcane', ''],
+  purse: ['gold', ''],
   kingsmark: ['royal', ''],
   drop: ['frost', ''],
-  shoe: ['arcane', ''],
+  shoe: ['gold', ''],
   trail: ['royal', ''],
-  title: ['arcane', ''],
+  title: ['gold', ''],
   dice: ['royal', ''],
-  key: ['arcane', ''],
+  key: ['gold', ''],
   // --- The pets', and what they eat (engine/pets.ts)
   treat: ['royal', ''],
   pets: ['royal', ''],
@@ -196,16 +197,16 @@ const ICONS = {
   junk: ['steel', ''],
   back: ['steel', ''],
   crumbs: ['earth', ''],
-  pennies: ['arcane', ''],
+  pennies: ['gold', ''],
   jam: ['shadow', ''],
   // --- Shops
-  contracts: ['arcane', `<path d="M24 14 H70 C78 14 82 20 82 26 H68 V78 C68 86 62 90 56 90 H22 C28 90 32 86 32 80 V24 C32 18 28 14 24 14 Z"/><path d="M40 34 h20 M40 46 h20 M40 58 h14" stroke="#e0a02c" stroke-width="5" stroke-linecap="round"/>`],
+  contracts: ['gold', `<path d="M24 14 H70 C78 14 82 20 82 26 H68 V78 C68 86 62 90 56 90 H22 C28 90 32 86 32 80 V24 C32 18 28 14 24 14 Z"/><path d="M40 34 h20 M40 46 h20 M40 58 h14" stroke="#e0a02c" stroke-width="5" stroke-linecap="round"/>`],
   robes: ['royal', `<path d="M36 10 L50 20 L64 10 L90 30 L78 46 L70 40 V90 H30 V40 L22 46 L10 30 Z"/><path d="M50 20 V90" stroke="#32b85a" stroke-width="4"/>`],
 };
 
 // The kinds of weapon there are of more than one element have a badge for each (see weaponIcon in ui/icons.ts).
 for (const [kind, of] of Object.entries({ staff: ['arcane', 'fire', 'storm', 'frost', 'earth'], grimoire: ['arcane', 'fire', 'storm', 'frost', 'shadow'], sword: ['arcane', 'shadow'], spear: ['storm', 'light'], rod: ['earth', 'life', 'arcane', 'frost', 'storm'] }))
-  for (const e of of) ICONS[`${kind}_${e}`] = [e, ''];
+  for (const e of of) ICONS[`${kind}_${e}`] = [kind === 'rod' && e === 'arcane' ? 'gold' : e, '']; // (that rod's copper)
 
 /* The glyphs are game-icons.net's (CC BY 3.0: Lorc, Delapouite and the other contributors), picked per icon in
    icon-glyphs.json (those named "(own)" there, are our own); the hand-drawn shapes above only choose each badge's colours now. */

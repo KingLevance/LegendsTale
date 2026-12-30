@@ -9,7 +9,7 @@ import { thump } from '../ui/haptics';
 import { fonts } from '../ui/theme';
 import type { ScreenPop, WorldRuntime } from '../world/runtime';
 
-const ELEMENT: Record<string, string> = { fire: '#ffb347', frost: '#9be8ff', storm: '#fff06b', arcane: '#dcb8ff', light: '#fff4c2', earth: '#e8b765', wind: '#8ff5cc', shadow: '#d884ff' };
+const ELEMENT: Record<string, string> = { fire: '#ffb347', frost: '#9be8ff', storm: '#fff06b', arcane: '#b3bdff', light: '#fff4c2', earth: '#e8b765', wind: '#8ff5cc', shadow: '#d884ff' };
 const STRONG = '#ffd42e';
 const WEAK = '#b3b2c4';
 /** At most this many on screen at once (a special move can land dozens of hits a second). */

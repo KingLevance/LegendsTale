@@ -958,7 +958,7 @@ defineAct('arcaneorb.hit', 1.9, () => {
   if (during(0, ORB_FALL)) {
     prop(0, 'orb', x, y, z, 1.2 * (1 - 0.7 * seg(0, ORB_FALL)), 1);
     for (const u of st.kit.foes(x, z, r)) st.kit.pull(u, x, z, 16 * st.dt);
-    dusk(0.25, '#0f0818');
+    dusk(0.25, '#080a22');
   }
   beats(0, ORB_FALL, 5, (i) => sparks(x, y, z, 12, -r * 3, { life: 0.3, size: 0.3, color: c.core, fadeTo: VIOLET, spread: r * (1 - i * 0.12) }));
   // ...and comes back out.

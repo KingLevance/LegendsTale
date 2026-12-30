@@ -14,7 +14,7 @@ const forms = pick([...src.matchAll(/^ {2}(\w+): o\(\{ id:/gm)].map((m) => m[1])
 const arms = pick([...read('content').matchAll(/^ {2}(\w+): \{ id: '\w+'.*?kind: '\w+'.*?element: '\w+'.*?rank: \d/gm)].map((m) => m[1]));
 const color = (i) => new RegExp(`id: '${i}'.*?color: '(#\\w+)'`).exec(src)?.[1] ?? null;
 /** What an arm's made of, and so what it's lit with. */
-const TINT = { fire: '#ff5a1f', frost: '#38b6ff', storm: '#9a5cff', arcane: '#ffb52e', earth: '#d9772a', wind: '#2fe0a0', shadow: '#a02cff', light: '#ffd76a' };
+const TINT = { fire: '#ff5a1f', frost: '#38b6ff', storm: '#9a5cff', arcane: '#6f7dff', earth: '#d9772a', wind: '#2fe0a0', shadow: '#a02cff', light: '#ffd76a' };
 const tint = (i) => TINT[new RegExp(`^ {2}${i}: .*?element: '(\\w+)'`, 'm').exec(read('content'))?.[1]] ?? null;
 const hat = (i) => new RegExp(`id: '${i}'.*?hat: '(\\w+)'`).exec(src)?.[1] ?? 'own';
 const RAW = 384;

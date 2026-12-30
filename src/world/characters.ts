@@ -109,7 +109,7 @@ export interface Proportions {
   /** Breadth of the trunk and legs (1 = as made; under 1 is leaner). */
   width?: number;
 }
-export const PROPORTIONS: Proportions = { legs: 1.8, torso: 1.3, head: 0.78, width: 0.8 };
+export const PROPORTIONS: Proportions = { legs: 2.2, torso: 1.36, head: 0.62, width: 0.7 };
 // Tests and previews can try other proportions without a rebuild.
 const proportions = (): Proportions => (globalThis as { __PROPORTIONS?: Proportions }).__PROPORTIONS ?? PROPORTIONS;
 
