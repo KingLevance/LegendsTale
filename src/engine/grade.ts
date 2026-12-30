@@ -21,7 +21,7 @@ export function parDps(c: Pick<ContractDef, 'kind' | 'level' | 'hunt'> & { id?: 
   // (At the fire it's boxes you're there for, and there aren't many to stop you.)
   // (The first fronts are easier marks than the rest: there's less to hit, and a new mage hits it with less.)
   const on = grown(c.level);
-  return parOf(c.level).attack * (c.kind === 'front' ? 2.3 + 2.8 * on : (2.3 + 1.6 * on) * (c.hunt ? 0.52 : c.id === 'embers' ? 0.7 : 1));
+  return parOf(c.level).attack * (c.kind === 'front' ? 2.3 + 2.8 * on : (2.3 + 1.6 * on) * (c.hunt ? 0.52 : c.id === 'embers' ? 0.65 : 1));
 }
 
 export interface Graded {

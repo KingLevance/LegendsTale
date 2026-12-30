@@ -6,7 +6,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { jobOf } from '../engine/after';
 import { againContracts, clueOn, nextUp, oldHunts, openContracts } from '../engine/board';
 import { STAIR, startFrom, upAgain } from '../engine/climb';
-import { CONTRACT_BY_ID, EXAM, NATIONS, RANKS, STAFFS, STAIRS } from '../engine/content';
+import { CONTRACT_BY_ID, EXAM, NATIONS, STAFFS, STAIRS } from '../engine/content';
 import { dockGoal } from '../engine/fishing';
 import { lessonGoal } from '../engine/forms';
 import { contractLock, rankOf } from '../engine/game';

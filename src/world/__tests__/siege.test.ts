@@ -46,7 +46,11 @@ describe('the siege of Drakmoor Gate', () => {
         chased = Math.max(chased, sim.units.filter((u) => u.warden && u.team === 1).length);
         // (Home at a run, as anybody would.)
         const d = Math.hypot(p.x - s.camp.x, p.z - s.camp.z);
-        if (!p.travel && p.down === 0 && d > 3) Object.assign(p, { x: p.x - ((p.x - s.camp.x) / d) * 0.4, z: p.z - ((p.z - s.camp.z) / d) * 0.4 });
+        // (And round whatever's in the way.)
+        const to = { ...s.camp };
+        sim.nav!.next(p.x, p.z, s.camp.x, s.camp.z, to);
+        const l = Math.hypot(to.x - p.x, to.z - p.z) || 1;
+        if (!p.travel && p.down === 0 && d > 3) Object.assign(p, { x: p.x + ((to.x - p.x) / l) * 0.4, z: p.z + ((to.z - p.z) / l) * 0.4 });
       }
       for (const e of events) if (e.type === 'finished') result = e.result;
     });
