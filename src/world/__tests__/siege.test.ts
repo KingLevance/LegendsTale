@@ -280,7 +280,7 @@ describe('what comes after', () => {
     const won = did(true);
     expect(won.hero.story).toMatchObject({ revealed: true, clues: CLUES });
     expect(won.lastPayout).toMatchObject({ revealed: true });
-    expect(plazaTalk(won.hero)).toBe(AFTER_GATE);
+    expect(plazaTalk(won.hero).slice(0, AFTER_GATE.length)).toEqual(AFTER_GATE);
     expect(vennSays(won.hero)).not.toBe(vennSays(ready));
   });
 

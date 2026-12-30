@@ -6,7 +6,7 @@ import { newGame, reduce } from '../game';
 import { ENOUGH, featherLeft, hangsAt, MAP_WIDE, OWN, PALACE, PELL_SCROLLS, pellSays, pellWaiting, PLACES, pullFrom } from '../feather';
 import { trackedGoal } from '../goal';
 import { asker, QUEST_LIST, waiting } from '../quests';
-import { CLUES, plazaTalk, type Story, storyGoal, storyOf } from '../story';
+import { CLUES, type Story, storyGoal, storyOf } from '../story';
 import type { GameState } from '../types';
 
 const at = (story: Partial<Story>): GameState => {
@@ -16,13 +16,14 @@ const at = (story: Partial<Story>): GameState => {
 const win = (s: GameState, contract: string, more: object = {}) => reduce(s, { type: 'contractFinished', result: { contract, victory: true, kills: 1, loot: 0, rival: 'beaten', feather: hangsAt(s.hero, contract), ...more } });
 
 describe('Pell’s feather', () => {
-  it('comes along on the contracts you’ve got anyway, and is done before the Gate', () => {
+  it('comes along on the contracts you’ve got anyway, and nobody’s sent for it', () => {
     let s = at({});
     expect(pellWaiting(s.hero)).toBeNull();
     s = win(s, CLUES[0]);
     expect(pellWaiting(s.hero)).toBe('ask');
     expect(waiting(s.hero, 0).arcane).toBe('step');
-    expect(trackedGoal(s.hero)?.who).toBe('arcane');
+    // (Nobody's sent to Pell for it: there's only the mark.)
+    expect(trackedGoal(s.hero)?.who).not.toBe('arcane');
     s = reduce(s, { type: 'feather', telling: 'ask' });
     expect([pellWaiting(s.hero), featherLeft(s.hero)]).toEqual([null, ENOUGH]);
     expect(storyGoal(s.hero)!.goal).toContain('Hang up Pell’s feather there too');
@@ -38,14 +39,13 @@ describe('Pell’s feather', () => {
     expect(reduce(s, { type: 'feather', telling: 'cross' })).toBe(s);
     expect(pellWaiting(s.hero)).toBeNull();
     s = { ...s, hero: { ...s.hero, story: { ...storyOf(s.hero), clues: [...CLUES], letters: true, revealed: true } } };
-    expect(plazaTalk(s.hero).join(' ')).toContain('you and Scribe Pell');
   });
 
   it('has the palace to tell you about once you’ve chosen, whether or not you ever carried it', () => {
     for (const feather of [undefined, { hung: ['bog', 'pass'], crossed: true }]) {
       let s = at({ clues: [...CLUES], revealed: true, choice: 'overthrow', heard: true, caused: true, settled: true, feather });
       expect(pellWaiting(s.hero)).toBe('palace');
-      expect(trackedGoal(s.hero)?.who).toBe('arcane');
+      expect(waiting(s.hero, 0).arcane).toBe('step');
       const said = pellSays(s.hero, 'palace').map((d) => d.text).join(' ');
       expect(said).toContain('the King’s palace');
       expect(said.includes('It pointed at Aurelia')).toBe(!feather);

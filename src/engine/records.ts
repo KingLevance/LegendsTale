@@ -237,7 +237,7 @@ export const HILL: Record<Path, Hill> = {
   },
   uphold: {
     hello: [['you', 'There are eight tombs, all the way up the hill, and every lid’s been shut with a magic seal. Why would you lock a tomb?'], ['you', 'I can break a seal like that. I’ll start with this one.']],
-    stones: stones({ 0: [['you', 'I know this handwriting. It’s the same as the letter Venn gave me, and the orders on the empty chair.']], 1: [['you', 'If neither of them had any children, who got to be the next king?']], 4: [['you', 'No children, no funeral, and no body.']] }),
+    stones: stones({ 0: [['you', 'I know this handwriting. It’s the same as the orders on the empty chair.']], 1: [['you', 'If neither of them had any children, who got to be the next king?']], 4: [['you', 'No children, no funeral, and no body.']] }),
     wake: [['you', 'Those statues are moving! They must be here to stop anybody who opens the tombs.']],
     top: [
       ['you', 'They’re all empty. Eight kings, and nobody was ever buried here. So where did they all go?'],

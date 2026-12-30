@@ -60,9 +60,13 @@ describe('the choice', () => {
     expect(s.lastPayout).toMatchObject({ settled: path });
     expect(s.hero.gold).toBeGreaterThanOrEqual(gold + SETTLED_GOLD);
     // The one letter that isn't in Venn's hand; and then it's on to act five (see king.test.ts).
-    expect(vennHas(s.hero).lines).toBe(CHOICE[path].venn2);
-    s = reduce(s, { type: 'heard' });
-    expect(storyOf(s.hero)).toMatchObject({ choice: path, settled: true, founder: true });
+    // (On the one road there's nothing from Venn about it: it's straight up to the tower.)
+    expect(vennWaiting(s.hero)).toBe(path === 'overthrow');
+    if (path === 'overthrow') {
+      expect(vennHas(s.hero).lines).toBe(CHOICE[path].venn2);
+      s = reduce(s, { type: 'heard' });
+    }
+    expect(storyOf(s.hero)).toMatchObject({ choice: path, settled: true });
     // (On the one road there's a fire to get to first.)
     expect([vennWaiting(s.hero), towerWaiting(s.hero)]).toEqual([false, path === 'uphold']);
     expect(storyGoal(s.hero)!.contract).toBe(path === 'overthrow' ? 'embers' : undefined);

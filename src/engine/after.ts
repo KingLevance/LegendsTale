@@ -4,7 +4,7 @@
                   uphold: you've a chair on the Concord, and which war is next is up to you.
      the summons  the King of Aurelia, who's coming to see you; or who'd like you to come to him
      the fight    in Magacia's square, or at his own empty tomb (how it plays out is in world/king.ts)
-     the end      two ways it can go on each road, and what became of everyone
+     the end      you rewrite the charter, the two of you; and what became of everyone
 
    This is only what's said, and who by. What it does to your story is in story.ts and game.ts. */
 import type { Clue, Path, Said } from './story';
@@ -12,7 +12,8 @@ import type { TowerLine } from './tower';
 import type { SpellId, StaffId } from './types';
 
 export type Ending = 'finish' | 'spare' | 'sit' | 'open';
-export const ENDINGS: Record<Path, [Ending, Ending]> = { overthrow: ['finish', 'spare'], uphold: ['sit', 'open'] };
+/** (There's only the one now. The rest have been put away with the road they were on, for whoever had one of them before.) */
+export const ENDINGS: Record<Path, Ending[]> = { overthrow: ['finish', 'spare'], uphold: ['open'] };
 /** Where he's waiting: a contract that nobody posted. */
 export const KING: Record<Path, string> = { overthrow: 'square', uphold: 'seat' };
 export const isKing = (id: string) => id === KING.overthrow || id === KING.uphold;
@@ -168,8 +169,9 @@ export const SUMMONS: Record<Path, { lines: string[]; given: Clue }> = {
   },
   uphold: {
     lines: [
-      'Is the door shut? Good. It’s here. The King of Aurelia is sending for you. He wants you to meet him tonight, at the old crypt. And he’s signed it “Emeric Lorne.” You were right about him!',
-      'Pell’s worked out where the missing magic goes. It’s the licenses! Each one takes a little of our magic every day, and it all goes to him. That’s how he’s lived for three hundred years.',
+      'Is the door shut? Good. This came for you. It’s that same old handwriting, but this time he’s signed it. It says “Emeric Lorne.” You were right about him!',
+      'He wants you to meet him tonight, at the old crypt.',
+      'And Scribe Pell’s found something out. Our licenses take a little of our magic every day, and it all goes to the King of Aurelia. That’s how he’s lived for three hundred years!',
       'It’s my stamp that does it. They told me never to ask why it got warm, so I never did. It was even in the small print! I stamped yours. I’m so sorry.',
       'You don’t have to go. But this is what you did it all for, isn’t it? Please be careful.',
     ],
@@ -336,6 +338,7 @@ export const ENDING: Record<Ending, EndingSaid> = {
     label: 'Change it, out in the open',
     means: 'You take the crown, Perrin runs the Concord, and every nation gets a say. The licenses stop taking people’s magic, and there are no more secrets.',
     said: [
+      ['you', 'I went back to work for the Concord so that I could change it. So let’s change it. We’ll rewrite the whole charter, tonight.'],
       ['you', 'I’ll take the crown, and I want you to run the Concord. It’s too much for one person. He tried to do it all alone, and look what happened.'],
       ['you', 'Every nation gets a seat at the table. If one of them starts a war, it has to answer to all the others.'],
       ['you', 'He crossed you out because you can’t keep a secret. That’s why it should be you.'],

@@ -69,7 +69,7 @@ export function trackedGoal(hero: Hero): Goal | null {
   const main = mainGoal(hero);
   const q = underWay(hero)[0];
   // (The story, once it's got going, unless you've said you'd rather follow something else.)
-  if (main && (!q || !(hero.aside ?? !(storyOf(hero).letters || storyOf(hero).revealed)))) return { title: main.title, goal: main.goal, color: STORY, who: main.pell ? 'arcane' : choosing(hero) || comparing(hero) ? 'rook' : cellsWaiting(hero) ? 'cells' : towerWaiting(hero) || main.stair ? 'arbiter' : vennWaiting(hero) ? 'study' : letterFor(hero) ? (storyOf(hero).wrote ? 'door' : 'desk') : 'venn', board: main.contract && CONTRACT_BY_ID[main.contract].name };
+  if (main && (!q || !(hero.aside ?? !(storyOf(hero).letters || storyOf(hero).revealed)))) return { title: main.title, goal: main.goal, color: STORY, who: choosing(hero) || comparing(hero) ? 'rook' : cellsWaiting(hero) ? 'cells' : towerWaiting(hero) || main.stair ? 'arbiter' : vennWaiting(hero) ? 'study' : letterFor(hero) ? (storyOf(hero).wrote ? 'door' : 'desk') : 'venn', board: main.contract && CONTRACT_BY_ID[main.contract].name };
   if (!q) return dockGoal(hero) ?? petGoal(hero);
   const step = nextStep(hero, q.id)!;
   // (It's on a contract that isn't open yet: what to do about that comes first, or they'd be sent to a shut door.)

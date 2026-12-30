@@ -133,7 +133,6 @@ function Contract({ hero, c: posted, onAccept }: { hero: Hero; c: ContractDef; o
       foot={
         <>
           <Text style={styles.pay}>{payOf(c)}</Text>
-          {c.id === SUNDERING && storyOf(hero).settled && <Button label="The other road" size={38} onPress={() => onAccept(c, true, undefined, undefined, level)} />}
           {lock ? <Signed name="lock" style={styles.locked}>{lock}</Signed> : <Button label={wins ? 'Go again' : 'Accept'} kind="primary" size={38} onPress={() => onAccept(c, false, undefined, undefined, level)} />}
         </>
       }

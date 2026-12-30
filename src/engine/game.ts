@@ -197,7 +197,7 @@ export function contractLock(hero: Hero, c: ContractDef): string | null {
   if (c.id === 'sundering' && !hero.story?.revealed && !hero.completed[c.id]) return 'Not posted yet';
   const s = storyOf(hero);
   if (c.id === SUNDERING && s.revealed && !s.settled) {
-    if (!s.choice) return 'Perrin is waiting for your answer, by the fountain';
+    if (!s.choice) return 'Perrin is waiting for you, by the fountain';
     if (!s.caused) return 'Go to Hollin first';
     return null;
   }
@@ -545,7 +545,7 @@ function act(state: GameState, action: Action): GameState {
     case 'choose':
       // (Once, and for good.)
       if (!choosing(hero)) return state;
-      return withLog({ ...state, hero: { ...hero, story: { ...storyOf(hero), choice: action.path } } }, action.path === 'overthrow' ? 'You told Perrin you’re going to bring the Concord down.' : 'You told Perrin you’re going to keep the Concord standing.');
+      return withLog({ ...state, hero: { ...hero, story: { ...storyOf(hero), choice: action.path } } }, action.path === 'overthrow' ? 'You told Perrin you’re going to bring the Concord down.' : 'You told Perrin you’re going back to work for the Concord.');
     case 'heard': {
       if (!vennWaiting(hero)) return state;
       const s = storyOf(hero);
@@ -575,7 +575,7 @@ function act(state: GameState, action: Action): GameState {
       return withLog({ ...state, hero: { ...hero, story: { ...s, wrote: undefined, warned: which === 'hollin' ? 1 : 2 } } }, 'You left a warning under Perrin’s door, with no name on it.');
     }
     case 'heir':
-      return heirWaiting(hero) ? { ...state, hero: { ...hero, story: { ...storyOf(hero), traced: true } } } : state;
+      return heirWaiting(hero) ? { ...state, hero: { ...hero, story: { ...storyOf(hero), founder: true, traced: true } } } : state;
     case 'questioned':
       return cellsWaiting(hero) ? { ...state, hero: { ...hero, story: { ...storyOf(hero), rime: true } } } : state;
     case 'pick': {

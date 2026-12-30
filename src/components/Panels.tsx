@@ -593,7 +593,7 @@ function Clues({ hero, tabs, onClose }: { hero: Hero; tabs: React.ReactNode; onC
   const { clues, revealed, rubbing, choice, invited, heard, caused, settled, founder, rime, pick, helped, summoned, ending, letters, matched, searched, saved, stones, tombed, feather, cellar } = storyOf(hero);
   const pell: Clue[] = [...(feather?.palace ? [FEATHER_NOTE.palace] : []), ...(feather?.crossed ? [FEATHER_NOTE.crossed] : [])];
   const done = helped && jobOf(choice, pick)?.done;
-  const since: Clue[] = [...(ending ? [ENDING[ending].told] : []), ...(summoned && choice === 'overthrow' ? [RETURNED] : []), ...(summoned ? [SUMMONS[choice!].given] : []), ...(tombed ? [FOUND.tombed] : []), ...(stones && choice ? [STONES[choice].given] : []), ...(done ? [done] : []), ...(rime ? [HEIR[choice!].note] : []), ...(saved && choice === 'overthrow' ? [FOUND.saved] : []), ...(founder ? [NOTES.founder] : []), ...(settled ? [CHOICE[choice!].settled, NOTES.letters] : []), ...(caused ? [CAUSED[choice!]] : []), ...(choice === 'uphold' ? (heard ? [PERMISSION, NOTES.chair] : invited ? [CHOICE.uphold.given] : []) : heard ? [CHOICE[choice!].given] : [])];
+  const since: Clue[] = [...(ending ? [ENDING[ending].told] : []), ...(summoned && choice === 'overthrow' ? [RETURNED] : []), ...(summoned ? [SUMMONS[choice!].given] : []), ...(tombed ? [FOUND.tombed] : []), ...(stones && choice ? [STONES[choice].given] : []), ...(done ? [done] : []), ...(rime ? [HEIR[choice!].note] : []), ...(saved && choice === 'overthrow' ? [FOUND.saved] : []), ...(founder ? [choice === 'uphold' ? NOTES.hand : NOTES.founder] : []), ...(settled ? [CHOICE[choice!].settled, NOTES.letters] : []), ...(caused ? [CAUSED[choice!]] : []), ...(choice === 'uphold' ? (heard ? [PERMISSION, NOTES.chair] : invited ? [CHOICE.uphold.given] : []) : heard ? [CHOICE[choice!].given] : [])];
   const left = CLUES.filter((id) => !clues.includes(id));
   const his: Clue[] = STAIR_PAGES.slice(0, hero.pages ?? 0).map((p, i) => ({ title: `The King’s page ${i + 1}`, text: `“${p.body.join(' ')}” Signed, ${p.sign}` })).reverse();
   // (As much of it as you've worked out so far.)
@@ -630,8 +630,6 @@ function Clues({ hero, tabs, onClose }: { hero: Hero; tabs: React.ReactNode; onC
 export function RookPanel({ hero, dispatch, onDone }: { hero: Hero; dispatch: (a: Action) => void; onDone: () => void }) {
   const [lines, setLines] = useState<Said[]>(() => plazaTalk(hero));
   const [i, setI] = useState(0);
-  // (What you're about to say, till you've said you mean it.)
-  const [path, setPath] = useState<Path | null>(null);
   const [asked, setAsked] = useState(false);
   const last = i >= lines.length - 1;
   const [who, line] = typeof lines[i] === 'string' ? (['rook', lines[i]] as const) : (lines[i] as [Voice, string]);
@@ -661,39 +659,13 @@ export function RookPanel({ hero, dispatch, onDone }: { hero: Hero; dispatch: (a
         </View>
       </Ask>
     );
-  const ask = choosing(hero) || comparing(hero);
-  if (asked && choosing(hero))
-    return (
-      <Ask title={path ? CHOICE[path].label : 'What are you going to do?'}>
-        {path ? (
-          <>
-            <Text style={styles.askText}>{CHOICE[path].means} You can’t take this back.</Text>
-            <View style={styles.pair}>
-              <Btn label="Let me think" size={40} onPress={() => setPath(null)} />
-              <Btn
-                label="I’m sure"
-                kind="primary"
-                size={40}
-                onPress={() => {
-                  setLines(CHOICE[path].reply);
-                  setI(0);
-                  setAsked(false);
-                  dispatch({ type: 'choose', path });
-                }}
-              />
-            </View>
-          </>
-        ) : (
-          <>
-            {(['overthrow', 'uphold'] as const).map((p) => (
-              <Answer key={p} name={CHOICE[p].label} means={CHOICE[p].means} onPress={() => setPath(p)} />
-            ))}
-            <Btn label="Not yet" size={38} onPress={onDone} />
-          </>
-        )}
-      </Ask>
-    );
-  return <Speech who={SPEAKER[who].name} color={SPEAKER[who].color} text={line} more={!last ? 'Tap to go on' : comparing(hero) ? 'Tap to compare them' : ask ? 'Tap to answer' : 'Tap to go'} onPress={() => (!last ? setI(i + 1) : ask ? setAsked(true) : onDone())} />;
+  const go = () => {
+    if (!last) return setI(i + 1);
+    if (comparing(hero)) return setAsked(true);
+    if (choosing(hero)) dispatch({ type: 'choose', path: 'uphold' });
+    onDone();
+  };
+  return <Speech who={SPEAKER[who].name} color={SPEAKER[who].color} text={line} more={!last ? 'Tap to go on' : comparing(hero) ? 'Tap to compare them' : 'Tap to go'} onPress={go} />;
 }
 
 /** What's been found (the courier's bag, or a page out of the Record House), a page at a time, with whoever's there reading
@@ -896,7 +868,7 @@ export function CellsPanel({ hero, who, onView, onDone }: { hero: Hero; who: Inm
 /** Up in the Concord's tower: the order, as it comes; or a word from Selwyn. */
 export function TowerPanel({ hero, onView, dispatch, onDone }: { hero: Hero; onView: (c: { n: number; who: string; view: TowerLine['view']; order?: TowerLine['order'] } | null) => void; dispatch: (a: Action) => void; onDone: () => void }) {
   const [asked] = useState(() => (climbing(hero) ? 'order' : heirWaiting(hero) ? 'heir' : picking(hero) ? 'war' : null));
-  const [lines] = useState<TowerLine[]>(() => (asked === 'order' ? TOWER : asked === 'war' ? WAR : asked ? HEIR.uphold.before.map(([, text]) => ({ who: 'arbiter', view: 'selwyn', order: 'hand', text })) : [{ who: 'arbiter', view: 'selwyn', text: selwynSays(hero) }]));
+  const [lines] = useState<TowerLine[]>(() => (asked === 'order' ? TOWER : asked === 'war' ? WAR : asked ? HEIR.uphold.before.map(([who, text]) => ({ who, view: who === 'you' ? 'you' : 'selwyn', order: 'hand', text })) : [{ who: 'arbiter', view: 'selwyn', text: selwynSays(hero) }]));
   const [i, setI] = useState(0);
   const line: TowerLine | undefined = lines[i];
   // (The room's shown whoever's talking, and carries on while they do.)
@@ -992,7 +964,8 @@ function HeirPanel({ path, onSay, onDone }: { path: Path; onSay: (n: number, who
           </Text>
         ))}
         <Text style={styles.sign}>{sign}</Text>
-        <Btn label={ASK} kind="primary" size={38} onPress={() => setStage('who')} />
+        {/* (Her name's on it, on this road.) */}
+        <Btn label={path === 'uphold' ? 'Give it back' : ASK} kind="primary" size={38} onPress={() => (path === 'uphold' ? (setI(0), setStage('face')) : setStage('who'))} />
       </Letter>
     );
   if (stage === 'who') {

@@ -504,7 +504,11 @@ export function stepKing(k: King, r: Rival, sim: Sim, dt: number, kit: KingKit):
       say(r, said.after!);
       return beside(p, k.rook!);
     }
-    if (k.step === 2) to(k, 'choose');
+    if (k.step === 2) {
+      // (There's nothing to ask: it's what you came for.)
+      k.ending ??= 'open';
+      to(k, 'choose');
+    }
     return null;
   }
   if (k.stage === 'kneel') {

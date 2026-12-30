@@ -1,8 +1,7 @@
 /* Act five, between the Sundering and the pick: whoever's behind the orders wants somebody to take their place, and there
-   are only two they'd have. You're one. Nobody tells you who the other is: there's a plan with no name on it, and it's for
-   you to see whose it must be. The same plan, the same question and the same answer on both roads (see STORY.md).
+   are only two they'd have. You're one, and Speaker Rime's the other, and she's written her plan already (see STORY.md).
 
-     overthrow    she's already locked up, and finding her out leaves him with nobody. You go down to the cells to ask her
+     overthrow    (put away: see story.ts) there's no name on it, and it's for you to see whose it must be. She's already locked up, and finding her out leaves him with nobody. You go down to the cells to ask her
                   (see cells.ts)
      uphold       she's gone off into the hills by herself. You follow her to see where she goes (world/stalk.ts), and she
                   tells you there: choose the next war, or hers is the one they'll use
@@ -76,13 +75,15 @@ export const HEIR: Record<Path, Heir> = {
   uphold: {
     before: [
       ['arbiter', 'Shut the door, please. I’ve sent the four advisers out, so nobody can hear us.'],
-      ['arbiter', 'There was a new order on the chair this morning. Whoever’s in charge wants somebody to take his place. He’s picked two people, and you’re one of them.'],
-      ['arbiter', 'Whichever of you plans the next war gets the chair. The other person’s written a plan already. I’m not allowed to say who it is, so I’ve covered up the name.'],
+      ['arbiter', 'There was a new order on the chair this morning. It says you did very good work. Whoever’s in charge wants somebody to take his place, and he’s picked two people: you and Speaker Rime.'],
+      ['you', 'Can I see it? That’s very old-fashioned handwriting. Whose is it?'],
+      ['arbiter', 'I don’t know. They’ve all been in the same handwriting, for as long as I’ve worked here, and he’s never signed one.'],
+      ['arbiter', 'Whichever of you plans the next war gets the chair. Speaker Rime’s finished her plan already. I think you’d better read it.'],
     ],
-    sign: 'The name has been covered up',
+    sign: 'Speaker Rime',
     follow: [
-      ['you', 'It’s Speaker Rime. She names every child in the Clans, so she’d know all their names. And Hollin was burned the same way as Eskerfell.'],
-      ['arbiter', 'I’m not allowed to tell you if you’re right. But when I sent her out, she took a lantern and went off up into the hills by herself.'],
+      ['you', 'Four villages, all in one night! And she planned Eskerfell, too. That’s where Perrin’s from. Where is she now?'],
+      ['arbiter', 'I don’t know. When I sent her out, she took a lantern and went off up into the hills by herself.'],
       ['arbiter', 'She’s always so nice to everybody. I don’t know why she frightens me.'],
     ],
     face: [

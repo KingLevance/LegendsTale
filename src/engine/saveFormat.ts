@@ -30,10 +30,16 @@ function dress(h: Robed) {
     new ones tells isn't sent back for it. (And whoever hasn't goes on from the first thing they haven't heard: nothing
     they've done is undone.) */
 function catchUp(at: Story) {
+  // (Whoever was part of the way down the road that's been put away goes back to where it left this one: at the fountain, with
+  // everything they'd found out by then. Whoever had finished it keeps how it ended.)
+  if (at.choice === 'overthrow' && !at.ending) for (const k of SINCE) delete at[k];
   if (at.revealed) at.letters = at.matched = at.searched = true;
   if (at.choice === 'overthrow' && (at.rime || at.pick || at.helped || at.summoned || at.ending)) at.saved = true;
   if (at.summoned || at.ending) at.stones = at.tombed = true;
 }
+
+/** Everything of the story there is to have done since the fountain. */
+const SINCE = ['choice', 'invited', 'heard', 'wrote', 'warned', 'caused', 'settled', 'founder', 'saved', 'traced', 'rime', 'pick', 'helped', 'stones', 'tombed', 'summoned'] as const satisfies readonly (keyof Story)[];
 
 export function serialize(state: GameState): string {
   return JSON.stringify(state);

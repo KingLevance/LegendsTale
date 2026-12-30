@@ -7,7 +7,7 @@
 import { ENDING, free, isKing, jobOf, KING, PERRIN_AFTER, PICKING, SUMMONS, VENN_AFTER_ALL, VENN_FOUND, VENN_STAIR, type Ending } from './after';
 import { CELLAR_TITLE, vennFound } from './cellar';
 import { CONTRACTS, SPELLS } from './content';
-import { featherLeft, hangsAt, pellWaiting, type Feather } from './feather';
+import { hangsAt, type Feather } from './feather';
 import { HEIR } from './heir';
 import { BELL, EMBERS, FOUND, HAND, MATCHED, RECORDS, STONES, TOMBS, TRUCE } from './records';
 import type { Hero, HuntDef, SpellId } from './types';
@@ -218,10 +218,10 @@ export function rivalFor(hero: Hero, contract: string, seed: number, other = fal
 }
 
 /** What Rook has to say in the plaza. */
-export function plazaTalk(hero: Hero): string[] {
+export function plazaTalk(hero: Hero): Said[] {
   const s = storyOf(hero);
   if (s.ending) return PERRIN_AFTER[s.ending];
-  if (s.revealed) return s.feather?.crossed ? AFTER_GATE.map((l) => (l.startsWith('And Scribe Pell') ? AND_PELL : l)) : AFTER_GATE;
+  if (s.revealed) return [...AFTER_GATE, ...CHOICE.uphold.reply];
   if (s.searched) return BEFORE_BELL;
   if (s.matched) return BEFORE_RECORDS;
   if (s.letters) return HAND.before;
@@ -310,8 +310,9 @@ export const NOTES = {
   eskerfell: { title: 'Eskerfell', text: 'This was Perrin’s village. The Concord burned it eleven years ago to start a war, and blamed Aurelia. Perrin was nine, and has believed it ever since.' },
   selwyn: { title: 'Why the Concord does it', text: 'All the nations used to hunt mages together. Mages tricked them into fighting each other instead, and the Concord has kept it going ever since. Selwyn says it can never stop: if people find out that mages started the wars, they’ll hunt mages again.' },
   rubbing: { title: 'What the missing picture showed', text: 'Mr. Sallow copied the crypt’s smashed carving a week before somebody destroyed it. It shows the mages who founded Magacia on their knees, giving a weapon to the leader of every nation. It looks like they’re giving up. But in the very next picture, the nations have stopped hunting mages and started fighting each other. Why would a present do that?' },
-  chair: { title: 'The empty chair', text: 'Somebody leaves the Concord’s orders on an empty chair at night, in a locked room, and nobody signs them. Even Arbiter Selwyn doesn’t know who writes them. Whoever does good work gets to meet the person in charge, so you’re going to do good work until you find out who it is.' },
+  chair: { title: 'The empty chair', text: 'Somebody leaves the Concord’s orders on an empty chair at night, in a locked room, and nobody signs them. Even Arbiter Selwyn doesn’t know who writes them. Whoever does good work gets to meet the person in charge, so you’re going to do good work until you find out who it is. Then you can change things.' },
   letters: { title: 'Two forged letters', text: 'Aurelia’s letter said the Clans had burned their own village and blamed Aurelia for it. The Clans’ letter said Aurelia had burned it. Both were in the same handwriting, and both ended with the same line: “Don’t listen to any messengers.”' },
+  hand: { title: 'The old-fashioned handwriting', text: 'Every order that’s left on the empty chair is in the same old-fashioned handwriting, and none of them is ever signed. The newest one says that whoever’s in charge wants somebody to take his place.' },
   founder: { title: 'The letter Venn didn’t write', text: 'Venn has a letter that he didn’t forge. Nobody signed it, and the handwriting is very old-fashioned. It’s the same writing as the orders that Selwyn brings Venn to copy out. Whoever wrote it is in charge of the Concord, and Venn has no idea who that is.' },
 };
 
@@ -319,19 +320,17 @@ export const NOTES = {
 const BEFORE_RECORDS = ['The Record House is out in the woods, an hour from here. We should go while it’s dark.', 'Let’s find out what else Venn’s been copying.'];
 const BEFORE_BELL = ['We have to be back at Drakmoor Gate before the evening bell rings.', 'I’ve got both letters, and the page about Eskerfell. If we show the captains, they’ll have to listen. Won’t they?'];
 
-/** Perrin, back at the fountain. */
-export const AFTER_GATE = [
+/** Perrin, back at the fountain; and what you've made up your mind to do. (He's never told why, not till the very end.) */
+export const AFTER_GATE: Said[] = [
   'I keep thinking about what Selwyn said. If people find out that mages started the wars, they’ll hunt us again.',
   'Thirty-one little kids live at the school. They lost their homes in the wars, the same as I did. If the nations come for mages, they’ll come for them too.',
   'But the Concord burned Eskerfell, and lied to me about it for eleven years. And it’s about to burn another village, to start its next war.',
   'I want the burning to stop. But I’m scared to tell anybody the truth. I don’t know how to do both.',
-  'And Scribe Pell says everybody’s magic is slowly draining away, and it’s all going to Aurelia. I don’t know if that’s part of this or not.',
-  'Nobody’s come to arrest us. Venn says Selwyn’s been told to leave us alone. Somebody above her wants to see what we do next.',
-  'I’ve been up all night, and I keep going around in circles. What are you going to do?',
+  'And nobody’s come to arrest us. Venn says Selwyn’s been told to leave us alone. Somebody above her wants to see what we do next.',
+  ['you', '(Somebody above Selwyn gives the orders. If I can get close to them, I can change the Concord from the inside. The burning would stop, and nobody would hunt us.)'],
+  ['you', '(But I’d have to work for the Concord again, and I can’t tell Perrin why. He can’t hide anything. Selwyn would see it on his face.)'],
+  ['you', 'I’m going back to work for them, Perrin.'],
 ];
-
-/** (Said instead, to whoever hung the feather up.) */
-export const AND_PELL = 'And there’s what you and Scribe Pell found out. Everybody’s magic is slowly draining away, and it’s all going to Aurelia. I don’t know if that’s part of this or not.';
 
 /** Grandmaster Venn at the board. */
 const VENN = ['These are the jobs that came in this week. Have a look and tell me which one you want.', 'I’m two weeks behind on these and I haven’t had lunch. Please, take one off my hands.', 'Careful, the ink’s still wet on that one. Do any of them look good to you?', 'You know, the stamp I use on the licenses gets warm every time. I asked about it once, and they told me never to ask again. Anyway! Which job do you want?'];
@@ -361,8 +360,12 @@ export function sallowScroll(hero: Hero): SpellId | null {
 export const sallowWaiting = (hero: Hero) => !!storyOf(hero).revealed && !storyOf(hero).rubbing;
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Act four, the choice: made at the fountain, and settled at the Sundering, where Perrin's on the other side of it. (How
-// it plays out on the field is in world/sunder.ts.)
+// Act four: you go back to work for the Concord, to change it, and it comes to a head at the Sundering, where Perrin's on the
+// other side of it. (How it plays out on the field is in world/sunder.ts.)
+//
+// There's one road through this: `uphold`. There used to be a second, picked at the fountain (`overthrow`: show everybody the
+// letters, and bring the Concord down). It's been put away. Nothing leads to it any more, but what's said and done on it is
+// still here, for whoever finished it before then, and in case it's wanted again (see STORY.md).
 
 export const SUNDERING = 'sundering';
 /** The night the war's given its cause: you're there to stop it, or to see it's done (see world/cause.ts). */
@@ -370,12 +373,12 @@ export const CAUSE: Record<Path, string> = { overthrow: 'cause', uphold: 'errand
 export const isCause = (id: string) => id === CAUSE.overthrow || id === CAUSE.uphold;
 export type Path = 'overthrow' | 'uphold';
 export const otherPath = (p: Path): Path => (p === 'overthrow' ? 'uphold' : 'overthrow');
-/** Perrin's asked, and is still waiting to be told. */
+/** Perrin's by the fountain, and hasn't been told what you're going to do. */
 export const choosing = (hero: Hero) => !!storyOf(hero).revealed && !storyOf(hero).choice;
 /** Venn has something for you, in their room at Lantern House. */
 export const vennWaiting = (hero: Hero) => {
   const s = storyOf(hero);
-  return !!s.choice && ((!s.heard && !(s.choice === 'uphold' && s.invited)) || (!!s.settled && !s.founder) || (s.choice !== 'uphold' && (heirWaiting(hero) || picking(hero))) || (!!s.helped && !s.summoned && (!s.stones || !!s.tombed)) || (!!s.ending && !s.cellar));
+  return !!s.choice && ((!s.heard && !(s.choice === 'uphold' && s.invited)) || (s.choice !== 'uphold' && !!s.settled && !s.founder) || (s.choice !== 'uphold' && (heirWaiting(hero) || picking(hero))) || (!!s.helped && !s.summoned && (!s.stones || !!s.tombed)) || (!!s.ending && !s.cellar));
 };
 /** ...and this time somebody else will knock, before you've gone (see RETURNS in after.ts). */
 export const callerDue = (hero: Hero) => {
@@ -395,7 +398,7 @@ export const towerOpen = (hero: Hero) => {
   return s.ending ? !!s.cellar : s.choice === 'uphold' && (!!s.invited || !!s.heard);
 };
 /** ...and it's a plan, with nobody's name on it (see heir.ts). */
-export const heirWaiting = (hero: Hero) => !!storyOf(hero).founder && (storyOf(hero).choice === 'uphold' || !!storyOf(hero).saved) && !storyOf(hero).traced && !storyOf(hero).rime && !storyOf(hero).pick;
+export const heirWaiting = (hero: Hero) => (storyOf(hero).choice === 'uphold' ? !!storyOf(hero).settled : !!storyOf(hero).founder && !!storyOf(hero).saved) && !storyOf(hero).traced && !storyOf(hero).rime && !storyOf(hero).pick;
 /** She's on her way up into the hills, and you could go after her (see world/stalk.ts). */
 export const LANTERN_ID = 'lantern';
 export const following = (hero: Hero) => storyOf(hero).choice === 'uphold' && !!storyOf(hero).traced && !storyOf(hero).rime && !storyOf(hero).pick;
@@ -469,6 +472,7 @@ export const CHOICE: Record<Path, Choice> = {
     paid: 'Both armies chipped in to pay you. There’s a button in there.',
   },
   uphold: {
+    // (Nobody's asked any more: it's just what you do.)
     label: 'Keep it standing',
     means: 'Go back to work for the Concord, so you can get close enough to find out who’s giving the orders. You can’t tell Perrin why. Perrin can’t hide anything, and the Concord would see it on his face. So Perrin will think you’ve gone over to them.',
     reply: [
@@ -478,18 +482,15 @@ export const CHOICE: Record<Path, Choice> = {
       'They’ll send you to stop me, won’t they? If it has to be somebody, I’d rather it was you.',
     ],
     venn1: [
-      'Oh, thank goodness. The Concord’s taken you back. They’ve canceled the order to have you killed.',
-      'You haven’t really gone over to them, have you? You want to find out who gives the orders. Don’t tell me. If I don’t know, I can’t let it slip.',
+      'Selwyn says you’ve asked to come back and work for the Concord. She’s canceled the order to have you killed, thank goodness.',
+      'You haven’t really gone over to them, have you? You want to get to whoever gives the orders, and change things. Don’t tell me. If I don’t know, I can’t let it slip.',
       'Arbiter Selwyn wants to see you, up in the Concord’s tower. I’ve got your invitation here.',
       'I take the letters I forge up to that door every week, and Selwyn takes them from me on the step. In all these years, they’ve never once let me inside.',
       'They’ve got a job for you. I don’t know what it is, but Selwyn wouldn’t look at me when I asked.',
     ],
     given: { title: 'An invitation', text: 'Please come to the Concord’s tower. It’s the castle at the top of the plaza, straight up the road from the fountain. Come alone, and don’t tell anybody. Signed, Arbiter Selwyn.' },
-    venn2: [
-      'Shut the door behind you, please. A letter came for you, and nobody signed it. It says you did good work, and that you’ll be sent for soon.',
-      'I didn’t write it. But look at the handwriting. It’s very old-fashioned, and it’s the same as the orders from the empty chair! Selwyn brings those down to me to copy out, so I’d know it anywhere.',
-      'So whoever’s in charge has written to you. That’s what you wanted, isn’t it? I still don’t know who it is. They write like the old charter by my board, so I always thought they’d learned from old books.',
-    ],
+    // (It's up in the tower that you're told what's next: see HEIR.)
+    venn2: [],
     venn: ['Everything’s gone back to normal, hasn’t it? So why do I feel so terrible?', 'I’ve got your forms ready. There are nine of them now, because you’re important.', 'I leave a biscuit by the fountain every night, in case Perrin comes past. It’s always gone in the morning.'],
     posted: 'Aurelia and the Clans were supposed to start fighting this morning. Then Perrin read both armies their forged letters, and they stopped. The Concord wants you to beat Perrin and get the war going again.',
     settled: { title: 'The Sundering, as planned', text: 'You told both armies that Perrin’s proof was fake, and the war went ahead. But half of the soldiers believed Perrin and went home. The Concord had planned for four hundred deaths. There were sixty-one.' },
@@ -680,14 +681,14 @@ export function storySoFar(hero: Hero): string[] {
   const known = 'The Concord starts the wars on purpose. It forges letters to each nation’s army, and burns villages and blames them on somebody else. It says it can never stop: if people find out that mages started the wars, they’ll hunt mages again.';
   if (!s.choice) return [known, 'It burned down Perrin’s village, Eskerfell, and it tried to have you both killed for finding out. Nobody knows who’s really in charge.'];
   const side = up
-    ? 'You’re still working for the Concord, because its secret leader only meets people who do good work, and you want to find out who it is. You haven’t told Perrin, who thinks you’ve taken the Concord’s side.'
+    ? 'You’re working for the Concord so that you can change it from the inside. Its secret leader only meets people who do good work, so first you have to do what it asks. You haven’t told Perrin, who thinks you’ve taken the Concord’s side.'
     : 'You’ve decided to bring the Concord down, and tell everybody the truth. Perrin’s scared that mages will be hunted for it, and is trying to stop you.';
   if (up && !s.heard) return [known, side, 'The Concord has taken you back, and Arbiter Selwyn has invited you up to its tower. She has a job for you.'];
   if (!s.caused) return [known, side, up ? 'The Concord’s next war is Aurelia against the Frostmark Clans. To start it, they want you to burn a village called Hollin.' : 'The Concord’s next war is Aurelia against the Frostmark Clans. To start it, they’re going to burn a village called Hollin tonight.'];
   if (!s.settled) return [side, CAUSED[s.choice].text];
   if (!s.founder) return [side, CHOICE[s.choice].settled.text];
   // (On the one road, there's what you got out of the fire as well.)
-  const king = 'Somebody gives the Concord its orders in old-fashioned handwriting, and never signs them. Venn has no idea who it is.';
+  const king = `Somebody gives the Concord its orders in old-fashioned handwriting, and never signs them. ${up ? 'Even Arbiter Selwyn' : 'Venn'} has no idea who it is.`;
   if (!s.rime) return [CHOICE[s.choice].settled.text, king, ...(up ? [] : [s.saved ? FOUND.saved.text : 'Now Selwyn’s people are burning down the Record House, so that nobody can ever prove what the Concord did.'])];
   if (!s.stones && !s.summoned) return [king, HEIR[s.choice].note.text, ...(s.helped ? [jobOf(s.choice, s.pick)!.done.text] : [])];
   if (!s.summoned) return [king, HEIR[s.choice].note.text, s.tombed ? FOUND.tombed.text : 'The Concord kept drawings of the tombs of nine kings of Aurelia, and Venn doesn’t know why. Eight of the tombs are on the Kings’ Hill.'];
@@ -709,36 +710,30 @@ function nextClue(hero: Hero, which: string): string {
 }
 
 /** What to do next in the story, for the corner of the screen and the notebook. */
-export function storyGoal(hero: Hero): { title: string; goal: string; contract?: string; pell?: boolean; job?: boolean } | null {
+export function storyGoal(hero: Hero): { title: string; goal: string; contract?: string; job?: boolean } | null {
   const s = storyOf(hero);
   if (hero.licensed === false) return { title: 'The License', goal: 'Take the License Exam, with Venn at the Contract Board.' };
   if (!s.revealed) {
     const left = CLUES.filter((id) => !s.clues.includes(id)).length;
-    // (Pell's feather comes along on the same contracts. Whoever'd found all six before there was one isn't kept back for it.)
-    const pell = pellWaiting(hero);
-    if (pell === 'ask' && left) return { title: 'A Tiny Bit Lighter', goal: 'Scribe Pell’s worried about everybody’s magic. Go to the Gilded Grimoire.', pell: true };
-    if (pell === 'cross') return { title: 'A Tiny Bit Lighter', goal: 'Take the feather back to Scribe Pell, at the Gilded Grimoire, and see where the lines cross.', pell: true };
-    const hang = featherLeft(hero);
+    // (Pell's feather can be had on the way, and nobody's sent for it: there's a mark over Pell, and that's all.)
     if (comparing(hero)) return { title: 'Whose Handwriting Is It?', goal: 'Take the two letters to Perrin, by the fountain.' };
     if (s.searched) return { title: 'The Evening Bell', goal: 'Go back to Drakmoor Gate, and show both captains the letters before the bell rings.', contract: BELL };
     if (s.matched) return { title: 'The Record House', goal: 'Sneak into the Concord’s Record House with Perrin, and find out what they’re hiding.', contract: RECORDS };
-    if (left === CLUES.length && !hang) return { title: 'Mage for Hire', goal: `Take your first job from the Contracts tab at the Contract Board: ${nextJob(s).name}.`, job: true };
+    if (left === CLUES.length) return { title: 'Mage for Hire', goal: `Take your first job from the Contracts tab at the Contract Board: ${nextJob(s).name}.`, job: true };
     if (left) return { title: 'Something Doesn’t Add Up', goal: nextClue(hero, `${CLUES.length - left + 1} of ${CLUES.length}`), job: true };
-    if (hang) return { title: 'A Tiny Bit Lighter', goal: `Hang up Pell’s feather in ${hang === 1 ? 'one more place' : 'two places'}. Any contract you’ve been on with Perrin will do.` };
     return { title: 'Drakmoor Gate', goal: 'Meet Perrin at the Siege of Drakmoor Gate.', contract: GATE };
   }
-  if (!s.choice) return { title: 'The Choice', goal: 'Perrin’s waiting by the fountain for your answer.' };
+  if (!s.choice) return { title: 'What Now?', goal: 'Perrin’s waiting for you by the fountain.' };
   if (climbing(hero)) return { title: 'The Invitation', goal: 'Go up to the Concord’s tower. It’s the castle at the top of the plaza, straight up the road from the fountain.' };
-  if (!s.heard) return { title: 'The Choice', goal: 'Venn wants to talk to you in private. Go to Venn’s room, in Lantern House.' };
+  if (!s.heard) return { title: 'Back to Work', goal: 'Venn wants to talk to you in private. Go to Venn’s room, in Lantern House.' };
   if (letterFor(hero)) return { title: 'A Warning', goal: s.wrote ? 'Slip the letter under Perrin’s door, in Lantern House.' : 'Write Perrin a warning, at the desk in your room in Lantern House.' };
   if (!s.caused) return { title: 'The Cause', goal: s.choice === 'overthrow' ? 'Go to Hollin tonight, and stop the Concord from burning it down.' : 'Perrin’s been warned. Go and burn down Hollin, in the Aurelian coat.', contract: CAUSE[s.choice] };
-  if (s.settled && !s.founder && pellWaiting(hero)) return { title: 'Where the Feather Points', goal: 'Scribe Pell knows where everybody’s magic is going. Go to the Gilded Grimoire.', pell: true };
-  if (s.settled && !s.founder) return { title: 'The Letter Venn Didn’t Write', goal: 'Venn’s found something strange. Go to Venn’s room, in Lantern House.' };
+  if (s.settled && !s.founder && s.choice !== 'uphold') return { title: 'The Letter Venn Didn’t Write', goal: 'Venn’s found something strange. Go to Venn’s room, in Lantern House.' };
   if (!s.settled) return { title: 'The Sundering', goal: s.choice === 'overthrow' ? 'Show both armies the forged letters, and stop the war.' : 'Beat Perrin, and get the war going again.', contract: SUNDERING };
   if (s.ending) return s.cellar === 'open' ? null : { title: CELLAR_TITLE, goal: s.cellar ? 'Go up to the Concord’s tower, and take the stairs under the chair.' : 'Venn’s found something in the Concord’s tower. Go to Venn’s room, in Lantern House.' };
   const up = s.choice === 'uphold';
   if (nightNow(hero) === EMBERS) return { title: 'Burning the Records', goal: 'Selwyn’s people are burning the Record House. Help Venn save the Concord’s records.', contract: EMBERS };
-  if (heirWaiting(hero)) return { title: 'Who Else Was Chosen?', goal: up ? 'Selwyn has a new order for you, up in the Concord’s tower.' : 'Venn’s found a plan for the next war. Go to Venn’s room, in Lantern House.' };
+  if (heirWaiting(hero)) return { title: up ? 'A New Order' : 'Who Else Was Chosen?', goal: up ? 'Selwyn has a new order for you, up in the Concord’s tower.' : 'Venn’s found a plan for the next war. Go to Venn’s room, in Lantern House.' };
   if (cellsWaiting(hero)) return { title: 'Who Else Was Chosen?', goal: 'Go down to the cells, next to the castle door, and ask Speaker Rime about her plan.' };
   if (following(hero)) return { title: 'After Speaker Rime', goal: 'She’s gone up into the hills by herself. Follow her without being seen, and find out where she goes.', contract: LANTERN_ID };
   if (!s.pick) return { title: up ? 'Choose a War' : 'Three Real Letters', goal: up ? 'Choose the next war, up in the Concord’s tower, or Speaker Rime will burn four villages on Friday.' : 'Venn has letters for you from three nations. Go to Venn’s room, in Lantern House.' };
