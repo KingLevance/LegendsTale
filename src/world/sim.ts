@@ -6,7 +6,7 @@ import { asJob, atLevel } from '../engine/harder';
 import { rolledFar, ROLL_FAR, ROLL_TIME } from './roll';
 import { bound, keenness, makeWits, watch, type Wits } from './wits';
 import { STAIR, stepAt, SUMMIT } from '../engine/climb';
-import { CONTRACT_BY_ID, ELEMENT_COLOR, ELEMENT_CORE, NATIONS, SPECIALS_READY, SPELLS, STAFFS, UNITS } from '../engine/content';
+import { CONTRACT_BY_ID, CONTRACTS, ELEMENT_COLOR, ELEMENT_CORE, NATIONS, SPECIALS_READY, SPELLS, STAFFS, UNITS } from '../engine/content';
 import { type BattleStats, LEECH_MOST } from '../engine/game';
 import { isKing, KING } from '../engine/after';
 import { BELL, EMBERS, NIGHT_IDS, RECORDS } from '../engine/records';
@@ -34,7 +34,7 @@ import { FIRST_SIGHT } from './firstsight';
 import { boosted, type Climb, type ClimbKit, hardAt, makeClimb, resumed, STAIR_R, stepClimb, wonSteps } from './climb';
 import { pullFrom } from '../engine/feather';
 import { type FeatherPost, makePost, stepPost } from './featherpost';
-import { BROKEN, guardHunt, LAIR_NEAR, makeHunt, say, shielders, stepHunt, strikeHunt, talkHunt, type Hunt } from './hunt';
+import { BROKEN, guardHunt, LAIR_NEAR, makeHunt, say, shielders, stepHunt, strikeHunt, talkHunt, fierce, tough, type Hunt } from './hunt';
 import { calmSiege, floorOf, makeSiege, RING, SECOND_WINDS, Siege, SiegeKit, stepSiege, takeBag, warnSiege } from './siege';
 import { lastStand, lastWord, makeRival, owed, Rival, RivalKit, stepRival, warnRival } from './rival';
 import { findFeet, makeMind, RookKit, RookMind, stepRook, strikeRook } from './rook';
@@ -910,6 +910,8 @@ export interface Sim {
   wits?: Wits;
   /** 0..1: how sharp those against you are (see `keenness`). */
   keen?: number;
+  /** How much more a blow of any of theirs is worth against you, past the first few jobs (see `fierce` in hunt.ts). */
+  fierce?: number;
   /** The soldier of yours whose eyes the arrival is first seen through (he stops fighting to look up). */
   witness: number | null;
   /** Where the portal has dropped you this battle, and where you last fell: it opens somewhere else each time. */
@@ -1294,7 +1296,7 @@ export function spawnUnit(sim: Sim, team: Team, kind: UnitKind, x: number, z: nu
     level,
     defense: par.defense * def.guard,
     damage: par.attack * def.damage * tough,
-    harm: par.health * def.harm * bite(level) * tough,
+    harm: par.health * def.harm * bite(level) * tough * (team === 1 ? sim.fierce ?? 1 : 1),
     state: 'move',
     timer: 0,
     target: null,
@@ -1426,6 +1428,14 @@ function spawnWave(sim: Sim, b: Battle) {
     // (In his own crypt, it's him.)
     const king = c.id === 'crypt';
     if (king) u.def = { ...u.def, name: 'Hollow King' };
+    // (Only in a job that's just what it says it is: the Stair, the King's own and the like have whoever's theirs.)
+    const { stair, harm, blow, quick, hp } = tough(c.level);
+    if (stair && sim.fierce) {
+      u.harm *= blow / fierce(c.level);
+      u.hp = u.maxHp = Math.round(u.maxHp * hp);
+      const def: HuntDef = { name: u.def.name, element: u.element ?? 'shadow', model: 'boneGolem', as: 'warlord', scale: u.def.scale, hp: 0, moves: ['ring', 'marks', 'lines', 'grasp'], at: [0, 0], seek: '', sign: '', hello: [], half: [], end: [] };
+      b.hunt = { ...makeHunt({ ...c, hunt: def }, { x: u.x, z: u.z }), who: u, harm, quick, stair, horde: true };
+    }
     feed(b, king ? 'The Hollow King’s got up!' : 'Something huge is coming!');
   } else feed(b, `Wave ${b.wave} of ${b.waves}!`);
 }
@@ -1524,10 +1534,11 @@ function arrive(sim: Sim, h: Hunt, b: Battle, x: number, z: number) {
   const u = spawnUnit(sim, 1, 'boss', x, z);
   u.def = { ...u.def, name: def.name, scale: def.scale };
   u.element = def.element;
-  u.hp = u.maxHp = Math.round(Math.max(u.maxHp * 0.6, parHere(sim).attack * def.hp * HUNT_LONG));
+  u.hp = u.maxHp = Math.round(Math.max(u.maxHp * 0.6, parHere(sim).attack * def.hp * HUNT_LONG * tough(levelOf(sim)).hp));
   u.summoned = true;
   u.yaw = Math.atan2(sim.player.x - u.x, sim.player.z - u.z);
   u.stun = 1.6;
+  u.harm *= tough(levelOf(sim)).blow / (sim.fierce ?? 1);
   h.who = u;
   say(h, def.hello);
   startAct(sim, 'hunt.arrive', def.element, { x: u.x, y: u.y, z: u.z, pow: 0 });
@@ -1542,7 +1553,7 @@ function huntOver(sim: Sim, h: Hunt, u: Unit) {
   }
   Object.assign(h, { marks: [], lines: [], waves: [], grasp: null, move: 'none', hint: null });
   say(h, h.def.end);
-  for (const o of sim.units) if (o !== u && o.team === 1 && o.state !== 'dead') damageUnit(sim, o, o.hp + 1, false, h.def.element, true); // (no shield keeps it off)
+  if (!h.horde) for (const o of sim.units) if (o !== u && o.team === 1 && o.state !== 'dead') damageUnit(sim, o, o.hp + 1, false, h.def.element, true); // (no shield keeps it off)
   startAct(sim, 'hunt.fall', h.def.element, { x: u.x, y: u.y, z: u.z, pow: 0 });
 }
 
@@ -1572,6 +1583,7 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
   if (SPECIALS_READY || contract.id === STAIR) sim.player.surge = 1;
   // (The first jobs stay as they are, whoever goes back to them; and the Stair goes by its own steps.)
   if (contract.tier > 1 && contract.id !== STAIR) sim.keen = keenness(contract.tier);
+  if (front || contract.hunt || CONTRACTS.some((c) => c.id === contract.id)) sim.fierce = fierce(contract.level);
   // Your side's of the same level as theirs, and there are fewer of them, so they're picked troops (see VETERANS): but the mage
   // for hire should make the difference.
   const steady = front ? VETERANS : 1.3;
@@ -1610,6 +1622,8 @@ export function makeBattleSim(contractId: string, seed: number, stats: BattleSta
   if (contract.hunt) {
     const [x, z] = contract.hunt.at;
     battle.hunt = makeHunt(contract, freeSpot(arena, x * GROW * (arena.place?.mirrored ? -1 : 1), z * GROW, 2));
+    const { stair, harm, quick } = tough(contract.level);
+    Object.assign(battle.hunt, { stair, harm, quick });
     battle.feed = []; // (what you're to do is at the top of the screen: see huntLabel)
     // (Drakmoor's gate, shut till whoever's got its chain lets go.)
     if (contractId === 'chainhouse') {
@@ -2210,7 +2224,7 @@ const stalkKit = (sim: Sim, b: Battle, events: SimEvent[]): StalkKit => ({
     sim.units = sim.units.filter((o) => o !== old);
     // (By herself, with nobody watching, she doesn't hold back: she fights as they do well up the Stair. At her level, whoever
     // stands there and swings is beaten, and whoever gets out of the way isn't.)
-    squareUp(sim, b, u, fight, 3.4, 0.42, 80);
+    squareUp(sim, b, u, fight, 6.5, 0.32, 92);
     // (She gets out of the way of things. She doesn't stand behind her arms and take them.)
     b.hunt!.bare = true;
     // (And nobody ever told her which school to keep to.)
@@ -4651,8 +4665,7 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   }
 
   // The special move: once its meter is full, a press unleashes it.
-  // (Up the King's Stair it's quick, and always was: whoever's on it is as tough as they are because of it.)
-  const quick = SPECIALS_READY || !!sim.battle?.climb;
+  const quick = SPECIALS_READY;
   surgeRate = ((quick ? 4 : 1) * (1 + stats.surge)) / (stats.power * SURGE_DAMAGE);
   p.surgeRoom = quick ? 1 : Math.min(SURGE_SAVED, p.surgeRoom + (dt * (1 + stats.surge)) / SURGE_SOONEST);
   // (One asked for a moment too soon is kept till it's ready, not thrown away: in the thick of it you'd not know it was.)
@@ -5891,7 +5904,8 @@ export function tactics(sim: Sim): Tactics {
   }
   const centre = sum.map((m) => (m.n ? { x: m.x / m.n, z: m.z / m.n } : { x: 0, z: 0 })) as Tactics['centre'];
   // The more harm you do, the more come for you: three at first, up to eight when you're tearing through them.
-  const huntCap = Math.min(8, 3 + Math.floor(sim.menace * 1.2));
+  // (Past the first jobs they know who's doing it all, and a good many more of them come for you.)
+  const huntCap = (sim.fierce ?? 1) > 1 ? Math.min(16, 7 + Math.floor(sim.menace * 2)) : Math.min(8, 3 + Math.floor(sim.menace * 1.2));
   // Two at once, or three, or four: and the next to come in are those who are ready and nearest (so whoever's just had
   // a swing at you gives way to somebody who hasn't).
   const swingCap = 2 + (sim.menace > 1.5 ? 1 : 0) + ((sim.battle?.contract.tier ?? 1) >= 3 ? 1 : 0) + ((sim.keen ?? 0) >= 0.5 ? 1 : 0);
@@ -6938,6 +6952,7 @@ function stepUnitOnFeet(sim: Sim, u: Unit, stats: BattleStats, dt: number, crowd
     const busy = stepHunt(sim, h, u, dt, {
       hurt: (share, by) => damagePlayer(sim, parHere(sim).health * share * (h.harm ?? 1), stats, by, by),
       act: (id, o) => void startAct(sim, id, h.def.element, o),
+      clear: (x, z) => freeSpot(arena, x, z, 0.5 * u.def.scale),
       hold(sec) {
         if (p.safe <= 0 && !p.travel) p.bound = sec;
       },

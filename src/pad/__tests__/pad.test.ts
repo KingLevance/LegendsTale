@@ -248,6 +248,25 @@ describe('a controller, about a window', () => {
     l.off();
   });
 
+  test('sideways off a list, it goes to what’s beside it: before the tabs, and what’s over the top', () => {
+    const roll = (x: number): Roll => ({ box: () => ({ x, y: 50, w: 100, h: 300 }), more: () => [0, 0], show: () => {}, by: () => {} });
+    const [list, about] = [roll(0), roll(110)];
+    const add = (id: number, r: Rect, inside?: Roll, first = false) => addSpot({ id, layer: 2, first, back: false, press: () => {}, roll: inside, measure: (then) => then(r) });
+    // A list down the left (1 at the head of it, 2 at the foot), one button beside it (3), tabs down the right (4), and a way of picking over them (5).
+    const off = [add(1, { x: 0, y: 55, w: 100, h: 40 }, list), add(2, { x: 0, y: 300, w: 100, h: 40 }, list, true), add(4, { x: 220, y: 290, w: 60, h: 40 }), add(5, { x: 110, y: 10, w: 30, h: 30 })];
+    const button = add(3, { x: 110, y: 120, w: 100, h: 40 }, about);
+    settle(true);
+    expect(pickedSpot()).toBe(2);
+    go(1, 0);
+    expect(pickedSpot()).toBe(3);
+    go(-1, 0);
+    expect(pickedSpot()).toBe(1);
+    button();
+    go(1, 0);
+    expect(pickedSpot()).toBe(5);
+    off.forEach((f) => f());
+  });
+
   test('scrolled away from, it goes on from what can be seen; and when it goes, to the nearest', () => {
     const l = list();
     while (pickedSpot()! >= 90) go(0, 1);

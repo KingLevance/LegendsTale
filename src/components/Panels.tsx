@@ -47,6 +47,7 @@ import { type Accept, AgainPage, ContractsPage, QuestsPage, StairPage, StoryPage
 import { LessonTalk, QuestNews, QuestTalk } from './Quests';
 import { KNACKS } from '../engine/knacks';
 import { KnackLine } from './KnackLine';
+import { Moved } from './Stats';
 import { pill, SoundSwitches } from './SoundSwitches';
 
 export const Btn = ({ label, onPress, kind = 'plain', disabled, size }: { label: string; onPress?: () => void; kind?: ButtonKind; disabled?: boolean; size?: number }) => <Button label={label} onPress={onPress} kind={kind} disabled={disabled} size={size} />;
@@ -248,7 +249,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
                 ? `+${powerOf(hero, s.id)}% attack · a swing every ${s.rate}s · turns missiles back · ${s.id === 'ninecrown' ? 'never runs out' : 'drinks mana while lit'} · ${s.element}`
                 : `+${powerOf(hero, s.id)}% attack · ${s.kind === 'staff' ? 'a bolt' : 'an attack'} every ${s.rate}s · ${s.element}`;
           return (
-            <Row key={s.id} card={{ ...weaponArt(s), rarity: gearRarity(s), crown: isForged(hero, s.id) }} name={isForged(hero, s.id) ? `${s.name}  ♛` : s.name} detail={detail} description={s.description} active={equipped}>
+            <Row key={s.id} card={{ ...weaponArt(s), rarity: gearRarity(s), crown: isForged(hero, s.id) }} name={isForged(hero, s.id) ? `${s.name}  ♛` : s.name} detail={detail} foes={!equipped && <Moved hero={hero} on={{ staff: s.id }} />} description={s.description} active={equipped}>
               {equipped ? <Btn label="Equipped" kind="on" /> : owned ? <Btn label="Equip" onPress={() => dispatch({ type: 'equipStaff', id: s.id })} /> : (
                 <>
                   <Btn label="Try it" onPress={() => onTry(s.id)} />
@@ -298,7 +299,7 @@ export function StationPanel({ station, state, dispatch, onClose, onAccept, onEx
           const owned = hero.outfits.includes(r.id);
           const equipped = hero.loadout.outfit === r.id;
           return (
-            <Row key={r.id} card={{ ...formArt(r), rarity: gearRarity(r) }} name={enchantOf(hero, r.id) ? `${r.name}  ${'✦'.repeat(enchantOf(hero, r.id))}` : r.name} detail={outfitDetail(formOf(hero, r.id))} foes={<KnackLine of={r.id} />} description={r.description} active={equipped}>
+            <Row key={r.id} card={{ ...formArt(r), rarity: gearRarity(r) }} name={enchantOf(hero, r.id) ? `${r.name}  ${'✦'.repeat(enchantOf(hero, r.id))}` : r.name} detail={outfitDetail(formOf(hero, r.id))} foes={<>{!equipped && <Moved hero={hero} on={{ outfit: r.id }} />}<KnackLine of={r.id} /></>} description={r.description} active={equipped}>
               {equipped ? <Btn label="Holding" kind="on" /> : owned ? <Btn label="Take form" onPress={() => change({ type: 'equipOutfit', id: r.id })} /> : <BuyButton hero={hero} of={r} verb="Learn" onBuy={() => change({ type: 'buyOutfit', id: r.id })} />}
             </Row>
           );

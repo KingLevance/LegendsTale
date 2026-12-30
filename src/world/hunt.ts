@@ -91,6 +91,8 @@ export interface Hunt {
   toldShut?: boolean;
   /** They never put a guard up (a mage has nothing to put up). */
   bare?: boolean;
+  /** They came at the head of a crowd, and the crowd fights on without them. */
+  horde?: boolean;
   /** ...and that you've just had a special move or a great spell at them: it's their turn. */
   struck?: boolean;
   leapIn?: number;
@@ -101,10 +103,26 @@ export interface Hunt {
 export const LAIR_NEAR = 22;
 export const makeHunt = (c: ContractDef, lair: { x: number; z: number }): Hunt => ({ def: c.hunt!, lair, who: null, move: 'none', t: 0, step: 0, wait: 4, turn: 0, last: 'none', lore: makeLore(), marks: [], lines: [], waves: [], grasp: null, half: false, called: 0, guards: [], link: 0, line: null, lineLeft: 0, queue: [], hint: null, hintLeft: 0, told: -9, over: false });
 
+/** Past the first few jobs nobody you're sent after goes easy on you. By their level: how far up the King's Stair they'd be for
+    how they fight (they dodge, guard, follow one thing with another and see where you're running to); how much more what
+    they do is worth than it would be, and their plain blows; and how much less time they leave between. */
+export const FIRST_JOBS = 5;
+export function tough(level: number): { stair?: number; harm: number; blow: number; quick: number; hp: number } {
+  if (level <= FIRST_JOBS) return { harm: 1, blow: 1, quick: 1, hp: 1 };
+  // (By the twentieth, all that a boss of the middle has; and from the thirtieth on you've the best of what's in the shops.)
+  const mid = Math.min(1, (level - FIRST_JOBS) / 15);
+  const late = Math.max(0, Math.min(1, (level - 30) / 10));
+  return { stair: Math.round(12 + 38 * mid + 40 * late), harm: 2.9 + 0.5 * mid + 2.2 * late, blow: 2.2 + 0.4 * mid + 1.4 * late, quick: 0.72 - 0.17 * mid - 0.13 * late, hp: 1.2 + 0.3 * mid + 0.6 * late };
+}
+/** ...and everybody who's with them, or in the line against you: what a blow of theirs is worth to you. */
+export const fierce = (level: number) => (level <= FIRST_JOBS ? 1 : 1 + 3.5 * Math.min(1, (level - FIRST_JOBS) / 15) ** 0.6);
+
 export interface HuntKit {
   hurt(share: number, by: Unit): void;
   act(id: string, o: { x: number; y: number; z: number; yaw?: number; pow: number; rad?: number; targets?: Unit[] }): void;
   hold(sec: number): void;
+  /** Somewhere to stand, there or as near as there is. */
+  clear(x: number, z: number): { x: number; z: number };
   /** Up beside them: one of their guards. */
   guard(x: number, z: number, name: string): Unit;
   /** Out of the way of something, that way: over and up again, or (for the biggest of them, and whoever doesn't touch the
@@ -147,6 +165,8 @@ const WITH: Record<HuntMove, HuntMove> = { marks: 'ring', ring: 'marks', lines: 
     how far off you can be, from the second time round, before they come and find you. */
 const strings = (n: number, winded: boolean) => (n < 11 ? 0 : Math.min(0.7 + 0.1 * topmost(n), 0.1 + 0.003 * n + 0.25 * middle(n) + 0.3 * topmost(n) + (winded ? 0.2 : 0)));
 const TOO_FAR = 12;
+/** (Not from right across the field, or they’d be there waiting for you when you came back from a fall.) */
+const TOO_FAR_OFF = 45;
 /** How well they look out for themselves, 0..1: the first two don't; then a bit better with every step. */
 export const heedful = (n: number) => (n < 3 ? 0 : Math.min(1, 0.3 + 0.007 * n));
 /** The last dozen steps, 0..1: the hardest there is anywhere, and meant for whoever's got as good as they'll get. */
@@ -412,10 +432,10 @@ export function stepHunt(sim: Sim, h: Hunt, u: Unit, dt: number, kit: HuntKit): 
   if (h.stair && heedful(h.stair) && h.move === 'none' && up && !h.ends && (h.open ?? 0) <= 0 && heed(sim, h, u, d, dt, kit)) return true;
   if (h.move === 'none') {
     // Keeping your distance: not from them. Here they are, and straight into it.
-    if (h.stair && h.stair > 10 && (h.leapIn = (h.leapIn ?? 5) - dt) <= 0 && d > TOO_FAR && up && !h.ends && (h.open ?? 0) <= 0 && u.state === 'move') {
+    if (h.stair && h.stair > 10 && (h.leapIn = (h.leapIn ?? 5) - dt) <= 0 && d > TOO_FAR && d < TOO_FAR_OFF && up && !h.ends && (h.open ?? 0) <= 0 && u.state === 'move') {
       h.leapIn = Math.max(4, 9 - 0.05 * h.stair);
       const at = bound(sim, 0.4);
-      const [x, z] = [at.x - (dx / d) * 5, at.z - (dz / d) * 5];
+      const { x, z } = kit.clear(at.x - (dx / d) * 5, at.z - (dz / d) * 5);
       kit.act('hunt.arrive', { x: u.x, y: u.y, z: u.z, pow: 0 });
       Object.assign(u, { x, z, y: sim.arena.heightAt(x, z), vx: 0, vz: 0 });
       kit.act('hunt.arrive', { x, y: u.y, z, pow: 0 });

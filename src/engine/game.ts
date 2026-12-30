@@ -142,12 +142,52 @@ const BEST = {
   gifts: Object.fromEntries(Array.from({ length: TOP }, (_, i) => [i + 1, 'x'])),
   forged: ['all'] as Hero['forged'],
 };
-/** What the hero brings to a fight: level, weapon and outfit together. */
 /** How much quicker on their feet each step makes them (Apprentice +25%, and no quicker after that: any faster and
     there'd be no steering them). */
 export const RANK_SPEED = 0.05;
 
-export function battleStats(who: Pick<Hero, 'level' | 'loadout'> & Partial<Pick<Hero, 'rank' | 'storied' | 'story' | 'gifts' | 'forged' | 'kept' | 'enchanted'>>): BattleStats {
+type Who = Pick<Hero, 'level' | 'loadout'> & Partial<Pick<Hero, 'rank' | 'storied' | 'story' | 'gifts' | 'forged' | 'kept' | 'enchanted'>>;
+/** What puts something into a number: their level, their rank, what they've got on, what they've won. */
+export type From = 'level' | 'attack' | 'rank' | 'weapon' | 'storied' | 'resonance' | 'form' | 'whole' | 'stair' | 'marks';
+/** How much of it (`adds`: all of these together are the whole number), and what share that was (`by`), if it was one. */
+export interface Part {
+  from: From;
+  adds: number;
+  by?: number;
+}
+/** The numbers there's something to be said about. (`pace`: attacks a second.) */
+export type StatId = 'maxHp' | 'maxMana' | 'manaRegen' | 'power' | 'hit' | 'pace' | 'defense' | 'speed' | 'dashes' | 'dashBack' | 'thrift' | 'ease' | 'surge' | 'guard' | 'leech' | 'thorns';
+
+/** A number being put together: so much, and shares on top of that. */
+function made(from: From, much: number) {
+  const parts: Part[] = [{ from, adds: much }];
+  const it = {
+    n: much,
+    parts,
+    plus: (f: From, more: number) => {
+      parts.push({ from: f, adds: more });
+      it.n += more;
+      return it;
+    },
+    /** Shares of all there is so far, added up before they're put to it. */
+    by: (...shares: [From, number][]) => {
+      for (const [f, k] of shares) parts.push({ from: f, adds: it.n * k, by: k });
+      it.n *= shares.reduce((sum, [, k]) => sum + k, 1);
+      return it;
+    },
+  };
+  return it;
+}
+
+/** What the hero brings to a fight: level, weapon and outfit together. */
+export const battleStats = (who: Who): BattleStats => workOut(who).stats;
+/** ...and where each of the numbers comes from: the parts of it add up to it. (Nothing's left in that adds nothing.) */
+export function statParts(who: Who): Record<StatId, Part[]> {
+  const all = workOut(who).parts;
+  return Object.fromEntries(Object.entries(all).map(([id, parts]) => [id, parts.filter((p) => Math.abs(p.adds) > 1e-9)])) as Record<StatId, Part[]>;
+}
+
+function workOut(who: Who): { stats: BattleStats; parts: Record<StatId, Part[]> } {
   const hero = who.kept && !who.kept.own ? { ...who, ...BEST } : who;
   const staff = STAFFS[hero.loadout.staff];
   const worn = formOf(hero, hero.loadout.outfit);
@@ -163,22 +203,32 @@ export function battleStats(who: Pick<Hero, 'level' | 'loadout'> & Partial<Pick<
   const more = gainsOf(hero);
   // (Every bit of it adds to the rest: see levels.ts.)
   const g = grow(hero.level);
-  const power = Math.round(BASE.attack * g * (1 + powerOf(hero, staff.id) / 100 + RESONANCE_POWER[resonance] + worn.power + marks + more.might + whole.power + perk('power') + (hero.storied?.includes(staff.id) ? STORIED : 0)));
-  return {
+  const attack = made('level', BASE.attack * g).by(['weapon', powerOf(hero, staff.id) / 100], ['resonance', RESONANCE_POWER[resonance]], ['form', worn.power], ['marks', marks], ['stair', more.might], ['whole', whole.power], ['rank', perk('power')], ['storied', hero.storied?.includes(staff.id) ? STORIED : 0]);
+  const health = made('level', BASE.health * g).by(['form', worn.hp], ['stair', more.heart]);
+  const defense = made('level', BASE.defense * g).by(['form', worn.defense]);
+  const mana = made('level', 100 + 2.5 * n).plus('form', worn.mana).plus('whole', whole.mana).by(['stair', more.mana]);
+  const regen = made('level', 6 + 0.15 * n).plus('form', worn.regen).by(['stair', more.spring]);
+  const quick = made('weapon', 1).by(['form', worn.haste]).by(['stair', more.quick]);
+  const speed = made('level', 7).by(['rank', RANK_SPEED * Math.min(5, rank)]).by(['form', worn.speed]);
+  const dashBack = made('level', DASH_BACK).by(['rank', -DASH_EASE * rank]).by(['stair', -more.feet]);
+  const ease = made('rank', perk('ease')).plus('stair', more.ease * (1 - perk('ease')));
+  const surge = made('rank', perk('surge')).plus('stair', more.fury);
+  const power = Math.round(attack.n);
+  const stats: BattleStats = {
     level: hero.level,
-    maxHp: Math.round(BASE.health * g * (1 + worn.hp + more.heart)),
-    maxMana: Math.round((100 + 2.5 * n + worn.mana + whole.mana) * (1 + more.mana)),
-    manaRegen: (6 + 0.15 * n + worn.regen) * (1 + more.spring),
+    maxHp: Math.round(health.n),
+    maxMana: Math.round(mana.n),
+    manaRegen: regen.n,
     power,
     hit: power * staff.hit,
-    defense: Math.round(BASE.defense * g * (1 + worn.defense)),
-    rate: staff.rate / ((1 + worn.haste) * (1 + more.quick)),
-    speed: 7 * (1 + RANK_SPEED * Math.min(5, rank)) * (1 + worn.speed),
+    defense: Math.round(defense.n),
+    rate: staff.rate / quick.n,
+    speed: speed.n,
     dashes: DASHES[rank],
-    dashBack: DASH_BACK * (1 - DASH_EASE * rank) * (1 - more.feet),
+    dashBack: dashBack.n,
     thrift: perk('thrift'),
-    ease: perk('ease') + more.ease * (1 - perk('ease')),
-    surge: perk('surge') + more.fury,
+    ease: ease.n,
+    surge: surge.n,
     leech: worn.leech,
     thorns: worn.thorns,
     ...(worn.flies && { flies: true }),
@@ -188,6 +238,27 @@ export function battleStats(who: Pick<Hero, 'level' | 'loadout'> & Partial<Pick<
     ...(worn.element && { form: worn.element }),
     knack: worn.id,
   };
+  const all = (from: From, adds: number): Part[] => [{ from, adds }];
+  const parts: Record<StatId, Part[]> = {
+    maxHp: health.parts,
+    maxMana: mana.parts,
+    manaRegen: regen.parts,
+    power: attack.parts,
+    // (Your attack, and what this weapon makes of it.)
+    hit: [{ from: 'attack', adds: power }, { from: 'weapon', adds: power * (staff.hit - 1), by: staff.hit - 1 }],
+    pace: quick.parts.map((p) => ({ ...p, adds: p.adds / staff.rate })),
+    defense: defense.parts,
+    speed: speed.parts,
+    dashes: [...all('level', DASHES[0]), ...all('rank', DASHES[rank] - DASHES[0])],
+    dashBack: dashBack.parts,
+    thrift: all('rank', stats.thrift),
+    ease: ease.parts,
+    surge: surge.parts,
+    guard: all('stair', more.guard),
+    leech: all('form', worn.leech),
+    thorns: all('form', worn.thorns),
+  };
+  return { stats, parts };
 }
 
 /** Why a contract can't be taken yet, or null if it can. */

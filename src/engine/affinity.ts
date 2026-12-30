@@ -123,3 +123,14 @@ export function formLine(form: Element | undefined, weapon: { name: string; elem
   if (inForm(e, form) < 1) return `But your form is ${form}, and ${e} beats ${form}, so ${e} spells and your ${weapon.name} hit ${pct(CLASH)} softer. Another form would suit it better.`;
   return `Your form is ${form}, so ${form} spells hit ${pct(MATCH)} harder, and ${beatenBy(form).join(' and ')} spells hit ${pct(CLASH)} softer.`;
 }
+
+/** One element, to whoever's in that form: what it beats, and what the form makes of it. */
+export function elementNote(e: Element, form?: Element): string {
+  const wheel = `${upper(e)} beats ${beats(e).join(' and ')}, and loses to ${beatenBy(e).join(' and ')}.`;
+  if (!form) return `${wheel} Your form has no element, so none of them is anything special to you.`;
+  if (e === form) return `${wheel} It’s what your form is, so your ${e} spells and attacks hit ${pct(MATCH)} harder.`;
+  const f = fit(e, form);
+  if (f > 0) return `${wheel} Your form is ${form}, so your ${e} hits ${pct(CLASH)} softer, and theirs hurts you ${pct(HURTS_MORE)} more.`;
+  if (f < 0) return `${wheel} Your form is ${form}, so theirs hurts you ${pct(HURTS_LESS)} less.`;
+  return `${wheel} It’s nothing special to your form.`;
+}

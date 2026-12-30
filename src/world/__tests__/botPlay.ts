@@ -115,10 +115,10 @@ export function play(contract: string, hero: Hero, seed: number, call: RivalCall
   let wasDown = false;
   const was = { x: 0, z: 0, t: 0, side: 0, tries: 0 };
   let held = [0, 0];
-  // (Somebody with thumbs: a quarter of a second behind what's happening, and for a second in every three or so they're busy
-  // hitting something and don't look at all.)
+  // (Somebody with thumbs: a fifth of a second behind what's happening, though they can see a wave coming and time a jump; and
+  // for a second in every four or so they're busy hitting something, and don't look at all.)
   const late: { x: number; y: number; jump: boolean; blink: boolean }[] = [];
-  const busy = () => careful === 'human' && Math.sin(Math.floor(t) * 12.9898 + seed * 78.233) > 0.4;
+  const busy = () => careful === 'human' && Math.sin(Math.floor(t) * 12.9898 + seed * 78.233) > 0.7;
   for (; t < most && !sim.battle!.result; t += 1 / 30) {
     const p = sim.player;
     // (It reads as fast as anybody, and goes on.)
@@ -162,14 +162,15 @@ export function play(contract: string, hero: Hero, seed: number, call: RivalCall
       const foe = sim.battle!.king?.stage === 'duel' ? sim.battle!.king.who! : near;
       if (foe) input.camYaw = Math.atan2(p.x - foe.x, p.z - foe.z);
       input.jump = false;
+      const as = { moveX: input.moveX, moveY: input.moveY, blink: input.blink };
       if (foe && Math.round(t * 30) % 6 === 0) steer(sim, input, foe, stats.speed);
       else if (foe) Object.assign(input, { moveX: held[0], moveY: held[1], blink: false });
       held = [input.moveX, input.moveY];
       if (careful === 'human' && foe) {
         late.push({ x: input.moveX, y: input.moveY, jump: input.jump, blink: input.blink });
-        const then = late.length > 8 ? late.shift()! : late[0];
-        if (busy()) Object.assign(input, { moveX: 0, moveY: nd > 9 ? 1 : 0, jump: false, blink: false });
-        else Object.assign(input, { moveX: then.x, moveY: then.y, jump: then.jump, blink: then.blink });
+        const then = late.length > 6 ? late.shift()! : late[0];
+        if (busy()) Object.assign(input, as, { jump: false });
+        else Object.assign(input, { moveX: then.x, moveY: then.y, blink: then.blink });
       }
       const k = sim.battle!.king;
       if (p.surge >= 1 && foe && nd < 16 && (!k || k.spent > 0.2)) input.special = true;

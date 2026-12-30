@@ -9,16 +9,17 @@ import { useButtonLayout } from '../ui/layout';
 import { ELEMENT_COLOR, NATIONS, RANKS, SPELLS } from '../engine/content';
 import { cellsOpen } from '../engine/cells';
 import { bagDue } from '../engine/bag';
+import { Face } from './Face';
 import { trackedGoal } from '../engine/goal';
 import { MAGIC } from '../engine/schools';
 import { letterFor, storyOf, towerOpen } from '../engine/story';
-import { outfitSeen, rankOf, RESONANCE_NAME, RESONANCE_POWER, topLevel, xpToNext } from '../engine/game';
+import { rankOf, RESONANCE_NAME, RESONANCE_POWER, topLevel, xpToNext } from '../engine/game';
 import { goesBy } from '../engine/stairgifts';
 import type { Action, ContractDef, Element, GameState, Hero, SpellId } from '../engine/types';
 import { usePadKind } from '../pad/usePad';
 import { Glow } from '../ui/Glow';
 import { Icon } from '../ui/Icon';
-import { OUTFIT_ICON, SPELL_ICON, stationIcon } from '../ui/icons';
+import { SPELL_ICON, stationIcon } from '../ui/icons';
 import { Amount, Art, Bar, Button, Enter, Outlined, Pill, Plate, Say } from '../ui/kit';
 import { FishHud } from './Dock';
 import { Tracker } from './Quests';
@@ -58,16 +59,6 @@ function WaySays({ text }: { text: string | null }) {
   ) : null;
 }
 
-/** You, in the corner: the form you're in, and your level on a shield. */
-const Face = ({ hero, size = 52 }: { hero: Hero; size?: number }) => (
-  <View accessible accessibilityLabel={`Level ${hero.level}`} style={{ width: size, height: size + 6 }}>
-    <Icon name={OUTFIT_ICON(outfitSeen(hero).id)} size={size} />
-    <View style={styles.level}>
-      <Art of="level" w={25} h={26.5} style={StyleSheet.absoluteFill} />
-      <Text style={styles.levelText}>{hero.level}</Text>
-    </View>
-  </View>
-);
 /** A line of something that's true just now, under your bars. */
 const Note = ({ children, color = colors.text, icon }: { children: React.ReactNode; color?: string; icon?: string }) => (
   <Pill style={styles.note}>
@@ -463,8 +454,6 @@ const styles = StyleSheet.create({
   youIn: { width: 200, paddingLeft: 21, paddingRight: 7, paddingVertical: 4, gap: 2 },
   youName: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   youTop: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: -2 },
-  level: { position: 'absolute', left: -3, bottom: 0, width: 25, height: 26.5, alignItems: 'center', justifyContent: 'center' },
-  levelText: { ...shade, fontFamily: fonts.title, fontSize: 11.5, lineHeight: 15, color: '#ffffff', marginBottom: 2, textShadowRadius: 1 },
   vitals: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   bars: { width: 146, gap: 1 },
   notes: { alignItems: 'flex-start', gap: 2, marginTop: 2 },

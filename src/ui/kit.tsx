@@ -3,7 +3,7 @@
    a book bound in leather (`Book`, with its `Tabs` and `Card`s) or a sheet of parchment (`Sheet`, `Speech`, `Letter`).
    Whatever can be pressed is a `Button`, or a `Press` of its own with a dark line round it. */
 import React, { memo, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Image, type ImageSourcePropType, type ImageStyle, Platform, type StyleProp, StyleSheet, Text, type TextStyle, View, type ViewStyle } from 'react-native';
+import { Animated, Easing, Image, type ImageSourcePropType, type ImageStyle, Platform, type StyleProp, StyleSheet, Text, type TextStyle, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePadKind } from '../pad/usePad';
 import { Icon } from './Icon';
@@ -293,13 +293,34 @@ export function Tabs<T extends string | number>({ of, on, onPick }: { of: { id: 
   );
 }
 
+/** ...or down the edge of it, with a badge on each: where a phone on its side has more room to spare. (For the Book's
+    `side`. As tall as there's room for.) */
+export function SideTabs<T extends string | number>({ of, on, onPick }: { of: { id: T; label: string; icon: string }[]; on: T; onPick: (id: T) => void }) {
+  useTurn('pages', of.map((t) => t.id), on, onPick);
+  // (With the controller's marks at either end there's no room on a phone for the badges too.)
+  const pad = usePadKind();
+  const tight = useWindowDimensions().height < 460 && !!pad;
+  return (
+    <View style={styles.sides}>
+      <TurnMark of="l1" />
+      {of.map((t) => (
+        <Press key={t.id} first={t.id === on} onPress={() => onPick(t.id)} hitSlop={{ right: 8 }} style={[styles.side, t.id === on && styles.sideOn]} accessibilityRole="button" accessibilityLabel={t.label} accessibilityState={{ selected: t.id === on }}>
+          {!tight && <Icon name={t.icon} size={23} />}
+          <Text allowFontScaling={false} style={[styles.sideText, t.id === on && { color: paper.text }]} numberOfLines={1}>{t.label}</Text>
+        </Press>
+      ))}
+      <TurnMark of="r1" />
+    </View>
+  );
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Read.
 
 const TURNS = [{ left: -5, top: -5 }, { right: -5, top: -5, transform: [{ rotate: '90deg' }] }, { right: -5, bottom: -5, transform: [{ rotate: '180deg' }] }, { left: -5, bottom: -5, transform: [{ rotate: '270deg' }] }];
 /** A book lying open: its cover, a badge and a title at the head of it, and the page. (`head`: whatever else goes along the
-    top; `tabs` stand on the page, and are enough of a head by themselves.) */
-export function Book({ title, icon, subtitle, head, tabs, onClose, style, children }: { title?: string; icon?: string; subtitle?: React.ReactNode; head?: React.ReactNode; tabs?: React.ReactNode; onClose?: () => void; style?: StyleProp<ViewStyle>; children: React.ReactNode }) {
+    top; `tabs` stand on the page, and are enough of a head by themselves; `side` goes down the edge of it.) */
+export function Book({ title, icon, subtitle, head, tabs, side, onClose, style, children }: { side?: React.ReactNode; title?: string; icon?: string; subtitle?: React.ReactNode; head?: React.ReactNode; tabs?: React.ReactNode; onClose?: () => void; style?: StyleProp<ViewStyle>; children: React.ReactNode }) {
   return (
     <Enter style={[styles.book, GOLD, style]}>
       <View style={styles.cover}>
@@ -318,9 +339,12 @@ export function Book({ title, icon, subtitle, head, tabs, onClose, style, childr
           </View>
         ) : null}
         {tabs}
-        <View style={styles.page}>
-          <Backing of="paper" />
-          {children}
+        <View style={styles.open}>
+          <View style={styles.page}>
+            <Backing of="paper" />
+            {children}
+          </View>
+          {side}
         </View>
       </View>
       {TURNS.map((t, i) => (
@@ -470,6 +494,11 @@ const styles = StyleSheet.create({
   tabDone: { backgroundColor: '#1f8a3c' },
   tabOn: { height: 38, backgroundColor: '#f1dfb4' },
   tabText: { fontFamily: fonts.title, fontSize: 14, lineHeight: 18, color: colors.text },
+  sides: { width: 63, marginLeft: -2, marginRight: -4, gap: 4, alignItems: 'center', paddingVertical: 4, zIndex: 1 },
+  side: { flex: 1, maxHeight: 54, alignSelf: 'stretch', marginRight: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: '#5a47bc', borderWidth: 2, borderLeftWidth: 0, borderColor: INK, borderTopRightRadius: 11, borderBottomRightRadius: 11 },
+  sideOn: { backgroundColor: '#f1dfb4', marginRight: 0 },
+  sideText: { fontFamily: fonts.title, fontSize: 11.5, lineHeight: 14, color: colors.text },
+  open: { flex: 1, flexDirection: 'row' },
   book: { borderRadius: radius.lg + 3, borderWidth: 2, borderColor: INK, padding: 3 },
   cover: { flex: 1, borderRadius: radius.lg - 2, borderWidth: 1.5, borderColor: INK, padding: 9, paddingTop: 7, gap: 6, overflow: 'hidden', backgroundColor: colors.surface },
   corner: { position: 'absolute' },

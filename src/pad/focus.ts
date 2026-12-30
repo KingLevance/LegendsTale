@@ -198,7 +198,11 @@ export function go(dx: number, dy: number, leap = 1) {
       if (dy && (dy < 0 ? above : below) > 4) return mine.by(dy * 110);
     }
     // (What's scrolled out of sight in something else can't be gone to from here.)
-    const id = nextTo(f, rects.filter((q) => q.roll !== mine || !mine).filter((q) => !q.roll || !hidden(q.r, q.roll)), dx, dy);
+    const rest = rects.filter((q) => q.roll !== mine || !mine).filter((q) => !q.roll || !hidden(q.r, q.roll));
+    // (Sideways off a list, it's what's beside it that's wanted, however far up that starts: and then what's level with it,
+    // before anything over or under.)
+    const beside = dx && mine ? nextTo(f, rest.filter((q) => q.roll), dx, dy) ?? nextTo(f, rest.filter((q) => q.r.y < f.y + f.h && q.r.y + q.r.h > f.y), dx, dy) : null;
+    const id = beside ?? nextTo(f, rest, dx, dy);
     if (id !== null) return to(id);
     // (Nowhere to go: but there may be more to read.)
     if (dy && !mine) rollHere()?.by(dy * 110);

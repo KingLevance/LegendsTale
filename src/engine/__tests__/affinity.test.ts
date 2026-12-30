@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { against, beatenBy, beats, borne, CLASH, fit, foesOf, formLine, formNote, HURTS_LESS, HURTS_MORE, inForm, MATCH, STRONG, WEAK, WHEEL, WHY } from '../affinity';
+import { against, beatenBy, beats, borne, CLASH, elementNote, fit, foesOf, formLine, formNote, HURTS_LESS, HURTS_MORE, inForm, MATCH, STRONG, WEAK, WHEEL, WHY } from '../affinity';
 import { STEPS } from '../climb';
 import { CAUSES, CONTRACTS, OUTFITS, SCHOOLS, SPELLS } from '../content';
 import { battleStats, newGame, RESONANCE_POWER, resonanceNote } from '../game';
@@ -53,6 +53,14 @@ describe('the form you’re in', () => {
     expect([wearing('warchief').form, wearing('wildheart').form, wearing('wizard').form]).toEqual(['fire', 'frost', undefined]);
     const worn = new Set(Object.values(OUTFITS).map((o) => o.element));
     for (const e of WHEEL) expect(worn).toContain(e);
+  });
+
+  it('is told of one element at a time, as it is', () => {
+    expect(elementNote('shadow', 'shadow')).toBe('Shadow beats arcane and fire, and loses to light and storm. It’s what your form is, so your shadow spells and attacks hit 15% harder.');
+    expect(elementNote('light', 'shadow')).toContain('hits 15% softer, and theirs hurts you 20% more');
+    expect(elementNote('fire', 'shadow')).toContain('hurts you 20% less');
+    expect(elementNote('earth', 'shadow')).toContain('nothing special to your form');
+    expect(elementNote('earth')).toContain('no element');
   });
 
   it('never runs away with it, on top of resonance', () => {

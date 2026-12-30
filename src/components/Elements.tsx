@@ -1,14 +1,14 @@
 /* The eight elements and what beats what (see engine/affinity.ts), wherever they're shown: a small round mark for each, the
-   line on the contract board that says what to pack, and the wheel itself, in the inventory. */
+   line on the contract board that says what to pack, the table of what your form does about each, and the wheel itself. */
 import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { beatenBy, beats, foesOf, formNote, STRONG, WEAK, WHEEL, WHY } from '../engine/affinity';
+import { beatenBy, beats, borne, foesOf, formNote, inForm, STRONG, WEAK, WHEEL, WHY } from '../engine/affinity';
 import { ELEMENT_COLOR, OUTFITS, STAFFS } from '../engine/content';
 import type { ContractDef, Element, Loadout } from '../engine/types';
 import { Icon } from '../ui/Icon';
 import { ELEMENT_ICON } from '../ui/icons';
 import { Press, Scroll, useTurn } from '../ui/Press';
-import { TurnMark } from '../ui/kit';
+import { Button, TurnMark } from '../ui/kit';
 import { fonts, INK, onPaper, paper, shade, type } from '../ui/theme';
 
 const upper = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -84,9 +84,76 @@ const Line = ({ of, why }: { of: Element; why: string }) => (
   </View>
 );
 
+/** What a form does about each element: to what you do with it, and to what's done to you. What's good for you is a full
+    chip, and what's bad an empty one, whatever colour they come out as. */
+export function ElementTable({ form, essence, on, onPick }: { form?: Element; /** What they've got of each. */ essence?: Partial<Record<Element, number>>; on?: Element | null; onPick?: (e: Element) => void }) {
+  const some = !!essence && Object.values(essence).some(Boolean);
+  const cell = (k: number, good: boolean) => {
+    const n = Math.round((k - 1) * 100);
+    return (
+      <View style={[styles.cell, n !== 0 && (good ? styles.cellGood : styles.cellBad)]}>
+        <Text allowFontScaling={false} style={[styles.cellText, n !== 0 && { color: good ? '#ffffff' : paper.bad }]} numberOfLines={1}>{n ? `${n > 0 ? '+' : '−'}${Math.abs(n)}` : '·'}</Text>
+      </View>
+    );
+  };
+  return (
+    <View style={styles.table}>
+      <View style={styles.names}>
+        <View style={{ height: 28 }} />
+        <Text style={styles.cellName} numberOfLines={1}>You deal %</Text>
+        <Text style={styles.cellName} numberOfLines={1}>You take %</Text>
+        {some && <Text style={styles.cellName}>Essence</Text>}
+      </View>
+      {WHEEL.map((e) => {
+        const [give, take] = [inForm(e, form), borne(e, form)];
+        const say = `${upper(e)}: you deal ${Math.round(give * 100)}%, you take ${Math.round(take * 100)}%${some ? `, ${essence?.[e] ?? 0} essence` : ''}`;
+        const inside = (
+          <>
+            <View style={{ height: 28, alignItems: 'center', justifyContent: 'center' }}><Icon name={ELEMENT_ICON[e]} size={26} /></View>
+            {cell(give, give > 1)}
+            {cell(take, take < 1)}
+            {some && <View style={styles.cell}><Text allowFontScaling={false} style={styles.cellText}>{essence?.[e] ?? 0}</Text></View>}
+          </>
+        );
+        return onPick ? (
+          <Press key={e} onPress={() => onPick(e)} style={[styles.column, on === e && styles.columnOn]} accessibilityRole="button" accessibilityLabel={say} accessibilityState={{ selected: on === e }}>{inside}</Press>
+        ) : (
+          <View key={e} style={styles.column} accessible accessibilityLabel={say}>{inside}</View>
+        );
+      })}
+    </View>
+  );
+}
+
+const Marks = ({ of, says, good }: { of: Element[]; says: string; good: boolean }) => (
+  <View style={styles.marks} accessible accessibilityLabel={`${says} with ${of.join(' and ')}`}>
+    <View style={[styles.cell, { marginTop: 0, paddingHorizontal: 4 }, good ? styles.cellGood : styles.cellBad]}><Text style={[styles.cellText, { color: good ? '#ffffff' : paper.bad }]}>{says}</Text></View>
+    {of.map((e) => <Icon key={e} name={ELEMENT_ICON[e]} size={20} />)}
+  </View>
+);
+/** The same, by what's better and what's worse: for beside a form, in a list. */
+export function FormMarks({ form }: { form: Element }) {
+  const share = (k: number) => `${k > 1 ? '+' : '−'}${Math.round(Math.abs(k - 1) * 100)}%`;
+  const [best, worst] = [beats(form), beatenBy(form)];
+  return (
+    <View style={{ gap: 3 }}>
+      <Text style={styles.cellName}>You deal</Text>
+      <View style={styles.both}>
+        <Marks good of={[form]} says={share(inForm(form, form))} />
+        <Marks good={false} of={worst} says={share(inForm(worst[0], form))} />
+      </View>
+      <Text style={styles.cellName}>You take</Text>
+      <View style={styles.both}>
+        <Marks good of={best} says={share(borne(best[0], form))} />
+        <Marks good={false} of={worst} says={share(borne(worst[0], form))} />
+      </View>
+    </View>
+  );
+}
+
 /** The wheel: touch one to see what it beats and what beats it. */
-export function ElementChart({ loadout }: { loadout: Loadout }) {
-  const [on, setOn] = useState<Element>(STAFFS[loadout.staff].element);
+export function ElementChart({ loadout, at: first, onBack }: { loadout: Loadout; at?: Element | null; onBack?: () => void }) {
+  const [on, setOn] = useState<Element>(first ?? STAFFS[loadout.staff].element);
   useTurn('filters', WHEEL, on, setOn);
   const at = WHEEL.indexOf(on);
   const good = beats(on);
@@ -108,6 +175,7 @@ export function ElementChart({ loadout }: { loadout: Loadout }) {
         })}
         <View style={[styles.turn, { left: 0 }]}><TurnMark of="l2" /></View>
         <View style={[styles.turn, { right: 0 }]}><TurnMark of="r2" /></View>
+        {onBack && <View style={styles.out}><Button back label="Back" size={34} onPress={onBack} /></View>}
       </View>
       <Scroll style={{ flex: 1 }} contentContainerStyle={{ gap: 5, paddingBottom: 8 }}>
         <Text style={[styles.head, { color: paper.good }]}>{upper(on)} is strong against (×{STRONG} damage):</Text>
@@ -136,6 +204,18 @@ const styles = StyleSheet.create({
   spot: { position: 'absolute', width: SPOT, height: SPOT, borderRadius: SPOT / 2, borderWidth: 3, borderColor: paper.edge, backgroundColor: paper.card, alignItems: 'center', justifyContent: 'center' },
   spotOn: { borderColor: INK, backgroundColor: '#ffd046' },
   turn: { position: 'absolute', top: 0 },
+  out: { position: 'absolute', left: 0, top: WIDE - 8 },
+  table: { flexDirection: 'row' },
+  names: { width: 70 },
+  marks: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  both: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, rowGap: 3 },
+  cellName: { fontFamily: fonts.heavy, fontSize: 12, lineHeight: 20, color: paper.soft, marginTop: 2 },
+  column: { flex: 1, borderRadius: 8, paddingHorizontal: 1 },
+  columnOn: { backgroundColor: '#ffe08a' },
+  cell: { height: 20, marginTop: 2, borderRadius: 6, borderWidth: 1.5, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
+  cellGood: { backgroundColor: paper.good, borderColor: paper.good },
+  cellBad: { backgroundColor: paper.card, borderColor: paper.bad },
+  cellText: { fontFamily: fonts.heavy, fontSize: 12, lineHeight: 16, color: paper.text },
   head: { ...type.name, fontSize: 13, lineHeight: 17, marginTop: 3 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   text: { ...type.small, flex: 1, fontSize: 12, color: paper.text },
