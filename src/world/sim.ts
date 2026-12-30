@@ -22,7 +22,7 @@ import { calmSunder, floorOfRook, LIVES, makeSunder, stepSunder, type Sunder, ty
 import { rng } from '../engine/rng';
 import { against, borne, CONCORD, fit, type Fit, foeElement, inForm, WHEEL } from '../engine/affinity';
 import type { BattleReport, ContractDef, ContractResult, Element, HuntDef, Loadout, SpellDef, SpellId, StaffDef, StaffId, UnitDef, UnitKind, WeaponKind, StairRun } from '../engine/types';
-import { BED, Arena, CELLAR_GATE, crater, keepInHub, keptGround, makeBattlefield, makeCellar, makeHub, makeLodge, makeRoom, makeSchool, makeStudy, makeTower, Obstacle, Station, TOPPLES } from './arena';
+import { BED, Arena, CELLAR_GATE, crater, keepInHub, keptGround, makeBattlefield, makeCellar, makeCells, makeHub, makeLodge, makeRoom, makeSchool, makeStudy, makeTower, Obstacle, Station, TOPPLES } from './arena';
 import { castFrom, type Fish, press, stepFish } from './fishing';
 import { atHour, GROW, HALLS, PLAZA } from './places';
 import { Act, actDef, ActKit, Cue, Cut, cutDef, CutDef, MoveKit, emptyFeel, emptyProps, emptyShot, Feel, runAct, runCut } from './cutaway';
@@ -1038,7 +1038,7 @@ const petStation = ({ kind }: Mate) => {
 
 /** Magacia: nobody to fight, four stations to visit. (`seed`: a new one each visit, or its luck runs the same way every time: the same blood drawn, in the same
     order, whenever you go to the yard.) */
-export function makeHubSim(stats: BattleStats, rook = false, from?: Element | 'tower' | 'lodge', seed = 1, hob = false, vennHome = false): Sim {
+export function makeHubSim(stats: BattleStats, rook = false, from?: Element | 'tower' | 'lodge' | 'cells', seed = 1, hob = false, vennHome = false): Sim {
   return visit(makeHub(rook, from, hob, vennHome), stats, seed);
 }
 /** Inside one of its schools. */
@@ -1049,6 +1049,7 @@ export function makeSchoolSim(stats: BattleStats, school: Element, seed = 1): Si
 export function makeTowerSim(stats: BattleStats, council: string[], seed = 1, stairs = false, from?: 'cellar', laid = false): Sim {
   return visit(makeTower(council, stairs, from, laid), stats, seed);
 }
+export const makeCellsSim = (stats: BattleStats, cells: NonNullable<Arena['cells']>, seed = 1): Sim => visit(makeCells(cells), stats, seed);
 export const makeCellarSim = (stats: BattleStats, open: boolean, seed = 1): Sim => visit(makeCellar(open), stats, seed);
 /** The King's portal's no longer sealed: it's as Magacia's own from here on. */
 export function unseal(sim: Sim) {
@@ -3941,7 +3942,7 @@ function aimPoints(sim: Sim, camYaw: number, target: Unit | null, speed: number)
 }
 
 /** Somewhere there's room to fly. */
-const skyOver = ({ arena }: Sim) => !arena.school && !arena.tower && !arena.lodge && !arena.cellar;
+const skyOver = ({ arena }: Sim) => !arena.school && !arena.tower && !arena.lodge && !arena.cellar && !arena.cells;
 
 /** Spells that do something for you, whoever's about. */
 const FOR_YOU = new Set<SpellDef['kind']>(['heal', 'ward', 'raise', 'gather', 'wings', 'shade', 'slip']);

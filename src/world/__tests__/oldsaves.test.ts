@@ -8,7 +8,7 @@ import { battleStats, contractLock, newGame, reduce } from '../../engine/game';
 import { trackedGoal } from '../../engine/goal';
 import { BELL, EMBERS, RECORDS, TOMBS } from '../../engine/records';
 import { deserialize, serialize } from '../../engine/saveFormat';
-import { CAUSE, choosing, CLUES, comparing, GATE, gateReady, heirWaiting, LANTERN_ID, letterFor, nightNow, type Path, picking, rivalFor, sallowWaiting, type Story, storyGoal, storyOf, storySoFar, SUNDERING, towerWaiting, vennWaiting } from '../../engine/story';
+import { cellsWaiting, CAUSE, choosing, CLUES, comparing, GATE, gateReady, heirWaiting, LANTERN_ID, letterFor, nightNow, type Path, picking, rivalFor, sallowWaiting, type Story, storyGoal, storyOf, storySoFar, SUNDERING, towerWaiting, vennWaiting } from '../../engine/story';
 import type { GameState, Hero } from '../../engine/types';
 import { makeBattleSim } from '../sim';
 
@@ -50,6 +50,7 @@ const where = (h: Hero): string => {
   const s = storyOf(h);
   if (s.ending) return 'over';
   if (comparing(h)) return 'compare';
+  if (cellsWaiting(h)) return 'cells';
   if (choosing(h)) return 'choose';
   const night = nightNow(h);
   if (night) return night;
@@ -66,6 +67,7 @@ function on(s: GameState): GameState {
   if (at === 'clue') return won(s, CLUES.find((id) => !storyOf(s.hero).clues.includes(id))!);
   if (at === 'compare') return reduce(s, { type: 'match' });
   if (at === 'choose') return reduce(s, { type: 'choose', path: goingFor });
+  if (at === 'cells') return reduce(s, { type: 'questioned' });
   if (at === 'letter') return reduce(reduce(s, { type: 'write' }), { type: 'slip' });
   if (at === 'venn' || at === 'tower') {
     if (heirWaiting(s.hero)) return reduce(s, { type: 'heir' });

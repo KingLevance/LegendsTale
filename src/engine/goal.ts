@@ -9,7 +9,7 @@ import { houseGoal } from './lodge';
 import { petsOf } from './pets';
 import { newIn, tuckGoal } from './petroom';
 import { animalAbout, asker, giver, nextStep, offersOf, QUEST_LIST, type QuestId, teller, underWay, whereIs, type Who } from './quests';
-import { choosing, comparing, letterFor, storyGoal, storyOf, towerWaiting, vennWaiting } from './story';
+import { cellsWaiting, choosing, comparing, letterFor, storyGoal, storyOf, towerWaiting, vennWaiting } from './story';
 import type { Hero } from './types';
 
 export interface Goal {
@@ -17,7 +17,7 @@ export interface Goal {
   goal: string;
   color: string;
   /** Whoever you'd see about it. (A contract's always the board, and so Venn.) */
-  who: Who | 'rook' | 'yard' | 'arbiter' | 'tansy' | 'desk' | 'door' | 'study' | 'bag' | 'pet' | 'tuck' | 'reed';
+  who: Who | 'rook' | 'yard' | 'arbiter' | 'tansy' | 'desk' | 'door' | 'study' | 'bag' | 'pet' | 'tuck' | 'reed' | 'cells';
   /** The contract it's done on, if it's one off the board. */
   board?: string;
   /** It's a side quest, and not the story. */
@@ -69,7 +69,7 @@ export function trackedGoal(hero: Hero): Goal | null {
   const main = mainGoal(hero);
   const q = underWay(hero)[0];
   // (The story, once it's got going, unless you've said you'd rather follow something else.)
-  if (main && (!q || !(hero.aside ?? !(storyOf(hero).letters || storyOf(hero).revealed)))) return { title: main.title, goal: main.goal, color: STORY, who: main.pell ? 'arcane' : choosing(hero) || comparing(hero) ? 'rook' : towerWaiting(hero) || main.stair ? 'arbiter' : vennWaiting(hero) ? 'study' : letterFor(hero) ? (storyOf(hero).wrote ? 'door' : 'desk') : 'venn', board: main.contract && CONTRACT_BY_ID[main.contract].name };
+  if (main && (!q || !(hero.aside ?? !(storyOf(hero).letters || storyOf(hero).revealed)))) return { title: main.title, goal: main.goal, color: STORY, who: main.pell ? 'arcane' : choosing(hero) || comparing(hero) ? 'rook' : cellsWaiting(hero) ? 'cells' : towerWaiting(hero) || main.stair ? 'arbiter' : vennWaiting(hero) ? 'study' : letterFor(hero) ? (storyOf(hero).wrote ? 'door' : 'desk') : 'venn', board: main.contract && CONTRACT_BY_ID[main.contract].name };
   if (!q) return dockGoal(hero) ?? petGoal(hero);
   const step = nextStep(hero, q.id)!;
   // (It's on a contract that isn't open yet: what to do about that comes first, or they'd be sent to a shut door.)

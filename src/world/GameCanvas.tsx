@@ -95,7 +95,7 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
       if (!opened.current) onReady?.();
       opened.current = true;
     };
-    const quiet = c ? 'Mustering the armies…' : runtime.sim.arena.cellar ? 'Going down the stairs…' : runtime.sim.arena.tower ? 'Climbing the stairs…' : runtime.sim.den ? 'Finding the pets…' : runtime.sim.arena.school ? 'Finding a seat…' : 'Waking the townsfolk…';
+    const quiet = c ? 'Mustering the armies…' : runtime.sim.arena.cellar || runtime.sim.arena.cells ? 'Going down the stairs…' : runtime.sim.arena.tower ? 'Climbing the stairs…' : runtime.sim.den ? 'Finding the pets…' : runtime.sim.arena.school ? 'Finding a seat…' : 'Waking the townsfolk…';
     onLoad?.(0.05, quiet);
     // (Only a fight waits for what the hero's spells call up, or the weapon's special move: each is most of a second to
     // unpack on a phone, and somebody carrying the greatest of them had to sit through five before they saw the title.)
@@ -111,7 +111,7 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
     // (The rest come in behind the game: what's about in the town first, then what's likeliest to be wanted next.)
     void models.then(warmFxQuietly).then(() => preloadModels([...(climb ? stairModels(climb.at + 3, 2) : []), 'mAnimals', ...YARD_MODELS, ...summons, ...CHARACTER_MODELS, 'paladin', ...Object.values(SUMMONED).flat()], undefined, true));
     if (!alive.current) return;
-    await step(0.72, c ? 'Raising the battlefield…' : runtime.sim.den ? 'Making eight beds…' : runtime.sim.arena.school || runtime.sim.arena.tower || runtime.sim.arena.cellar ? 'Lighting the candles…' : 'Raising Magacia…');
+    await step(0.72, c ? 'Raising the battlefield…' : runtime.sim.den ? 'Making eight beds…' : runtime.sim.arena.school || runtime.sim.arena.tower || runtime.sim.arena.cellar || runtime.sim.arena.cells ? 'Lighting the candles…' : 'Raising Magacia…');
     if (!alive.current) return;
     try {
       let { w, h } = size();

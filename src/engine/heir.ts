@@ -2,7 +2,8 @@
    are only two they'd have. You're one. Nobody tells you who the other is: there's a plan with no name on it, and it's for
    you to see whose it must be. The same plan, the same question and the same answer on both roads (see STORY.md).
 
-     overthrow    she's already locked up, and finding her out leaves him with nobody
+     overthrow    she's already locked up, and finding her out leaves him with nobody. You go down to the cells to ask her
+                  (see cells.ts)
      uphold       if you don't choose the next war, hers is the one they'll use. You follow her to find out where it's
                   to be, and find out where she goes instead (world/stalk.ts)
 
@@ -38,12 +39,13 @@ export interface Heir {
   /** How you come to have it; what's at the bottom of it; and having it out with her. */
   before: Told[];
   sign: string;
-  /** (Overthrow: she's in a cell, and you go down there with Venn. Uphold: she's not there to be asked. She's gone off up the road, and you go after her: see AFTER_HER and LANTERN.) */
+  /** (Overthrow: she's in a cell, and this is Venn saying so; the rest is said down there. Uphold: she's not there to be asked. She's gone off up the road, and you go after her: see AFTER_HER and LANTERN.) */
   follow?: Told[];
-  face: [Voice, string][];
+  face: Told[];
   note: Clue;
 }
-const CELL: [Voice, string][] = [
+/** Down in the cells, with Venn, and Perrin who's been sent for. */
+export const CELL: Told[] = [
   ['you', 'It’s your plan. You name every child in the Clans, so you’d know all their names. And Eskerfell and Hollin were both burned the same way.'],
   ['rime', 'Hello, dears. Yes, I planned all of them. I wondered if anybody would ever notice.'],
   ['rook', 'You cried at the funeral for Eskerfell! I was nine. I stood right next to you!'],
@@ -54,6 +56,8 @@ const CELL: [Voice, string][] = [
   ['rook', 'What about me? I was in all the same battles. Not that I’d want to.'],
   ['rime', 'Oh, I expect he thought about it, dear. But you’re kind, and you can’t keep a secret. And you’d never have picked a village.'],
   ['rook', 'No. I wouldn’t.'],
+  ['venn', 'What about Selwyn? She did everything he ever asked.'],
+  ['rime', 'That’s just it, dear. She does what she’s told, and she does it beautifully. But she’s never decided anything in her life. He needed somebody who could lead, and she only knows how to follow.'],
   ['rook', 'She gave me my name. I can’t be down here anymore. I’m going back to the kids.'],
 ];
 export const HEIR: Record<Path, Heir> = {
@@ -65,7 +69,7 @@ export const HEIR: Record<Path, Heir> = {
       ['venn', 'It’s a plan for a war, and there’s no name on it. Could you read it, and work out who wrote it? I couldn’t get past the number of deaths.'],
     ],
     sign: 'In capital letters, with no name',
-    follow: [['venn', 'Speaker Rime? I knew she told lies for the Concord. I never knew she picked the villages! Come on, let’s go down to the cells and ask her. I’ve sent for Perrin. He ought to hear this.'], ...CELL],
+    follow: [['venn', 'Speaker Rime? I knew she told lies for the Concord. I never knew she picked the villages! Come on, let’s go down to the cells and ask her. I’ve sent for Perrin. He ought to hear this.']],
     face: CELL,
     note: { title: 'Nobody to take his place', text: 'Whoever’s in charge wanted somebody to take his place, and he was watching two people: you and Speaker Rime. Rime planned the burning of Eskerfell and Hollin, and she was going to burn four more villages on Friday. Now she’s in prison and you’re against him, so he has nobody left.' },
   },

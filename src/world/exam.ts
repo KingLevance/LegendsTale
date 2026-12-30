@@ -30,6 +30,7 @@ export const SPEAKER: Record<Speaker, { name: string; color: string }> = {
   tuck: { name: 'Mr. Tuck', color: '#8fd6b4' },
   reed: { name: 'Reed', color: '#8fd0ff' },
   krane: { name: 'Drakmoor’s Adviser', color: '#ff9a8a' },
+  loom: { name: 'The League’s Adviser', color: '#8fe0a0' },
   rime: { name: 'Speaker Rime', color: '#9fdcff' },
   king: { name: 'Emeric Lorne', color: '#ffc46a' },
   emeric: { name: 'Young Emeric', color: '#fff0c8' },

@@ -264,6 +264,9 @@ export const LORNE: Record<Path, KingSaid> = {
       'Did you ever think about picking me? I’d have said no. I’m only asking.',
       ['king', 'I did, once. But you’re kind, you can’t keep a secret, and you’d never have done the terrible things. So I crossed out your name.'],
       ['king', 'I should have wondered why I thought those were bad things.'],
+      ['arbiter', 'And me? I served you for so many years. You never sent for me.'],
+      ['king', 'I never had anybody better, Selwyn, or more loyal. But a leader has to stop and ask if it’s right. You only ever asked me what time.'],
+      ['arbiter', 'Yes. That’s true. I’ll have to learn how to do that.'],
       ['king', 'Whoever sits in this chair next takes my place, as the head of the Concord and the ruler of Aurelia. The rules are all in the city’s charter. You can change them. Here’s a pen.'],
       ['king', 'Take my sword, too. It’s the fifth weapon, the one I kept for myself. It’s called the Sword of Nine Kings, after the nine I pretended to be. My blood magic is on the scroll tied to it.'],
       ['king', 'I don’t have to do this anymore, do I? Then I’d like to go now. I’m not scared at all.'],
@@ -331,14 +334,13 @@ const OVERFLOW = (ending: Ending): Clue => ({
 /** The last page: what there is to do now. */
 const NOW = (ending: Ending): Clue => ({
   title: 'What’s new',
-  text: `Venn’s found something under the big chair in the Concord’s tower${ending === 'sit' ? ', though he can’t remember finding it' : ''}. He’s in his room, in Lantern House. And if there’s a strange animal you haven’t met yet, ask the teachers. You might end up with another pet.`,
+  text: `${ending === 'sit' ? '' : 'If you want to know how Selwyn and the advisers are getting on, the way down to the cells is next to the castle door. '}Venn’s found something under the big chair in the Concord’s tower${ending === 'sit' ? ', though he can’t remember finding it' : ''}. He’s in his room, in Lantern House. And if there’s a strange animal you haven’t met yet, ask the teachers. You might end up with another pet.`,
 });
 /** What became of everyone, a page at a time; and then what's new. */
 export const epilogue = (ending: Ending, path: Path, pick?: string): Clue[] => [...became(ending, path, pick), OVERFLOW(ending), NOW(ending)];
 function became(ending: Ending, path: Path, pick?: string): Clue[] {
   const job = jobOf(path, pick);
-  const advisers = 'Speaker Rime and Aurelia’s adviser are both in prison. Rime’s allowed visitors from the Clans, but nobody has come.';
-  const kraneLoom = 'Drakmoor’s adviser shows people around the crypt and tells every one of them what she did. The League’s adviser still does its books, with somebody watching him.';
+  const kept = 'They’re all in the cells under the castle now. Drakmoor’s adviser is let out in the mornings, to show people around the crypt and tell them what she did. The League’s adviser does its books in there, with somebody checking every page. Rime’s is the only door they keep locked, because she’s the only one who says she’d do it again.';
   if (ending === 'sit')
     return [
       { title: 'Emeric Lorne', text: 'He’s buried in the crypt. He died thinking that it was all finally over.' },
@@ -371,10 +373,10 @@ function became(ending: Ending, path: Path, pick?: string): Clue[] {
       title: 'Arbiter Selwyn',
       text:
         path === 'uphold'
-          ? 'Selwyn stood up at the first open meeting and read out a list of everything she’d ever done for the Concord. It took all day. Then she asked to be sent to prison.'
-          : 'Selwyn got as far as the border, and then she came back on her own. She handed in her staff, and a list of everything she’d ever done for the Concord.',
+          ? 'Selwyn stood up at the first open meeting and read out a list of everything she’d ever done for the Concord. It took all day. Then she walked down to the cells by herself, and picked one.'
+          : 'Selwyn got as far as the border, and then she came back on her own. She handed in her staff, and a list of everything she’d ever done for the Concord. Then she walked down to the cells by herself, and picked one.',
     },
-    { title: 'The advisers', text: path === 'overthrow' ? `${advisers} ${kraneLoom}` : 'All four of them were caught within a week, because Venn had kept copies of everything. Perrin read Speaker Rime’s plan out loud to the Clans, and told them who’d really burned Eskerfell. Nobody has called her Speaker since.' },
+    { title: 'The advisers', text: path === 'overthrow' ? `Two of them were caught at the Sundering, and the other two owned up. ${kept}` : `All four of them were caught within a week, because Venn had kept copies of everything. Perrin read Speaker Rime’s plan out loud to the Clans, and told them who’d really burned Eskerfell. Nobody has called her Speaker since. ${kept}` },
     ...(path === 'uphold'
       ? [
           { title: 'Hollin', text: 'You told everybody the truth from the palace steps: that you burned Hollin, that you lied about Perrin’s page, and that you chose a war. You asked the Clans to decide your punishment. They made you rebuild Hollin with your own hands, and you did.' },

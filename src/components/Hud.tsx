@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { footOf } from '../ui/buttons';
 import { useButtonLayout } from '../ui/layout';
 import { ELEMENT_COLOR, NATIONS, RANKS, SPELLS } from '../engine/content';
+import { cellsOpen } from '../engine/cells';
 import { bagDue } from '../engine/bag';
 import { trackedGoal } from '../engine/goal';
 import { MAGIC } from '../engine/schools';
@@ -119,7 +120,7 @@ const Hint = ({ children }: { children: string }) => (
   </View>
 );
 
-export function HubHud({ state, dispatch, hud, onTalk, onMenu, onWardrobe, onNotes, onGuide, school, tower, cellar, lodge, borrowed, away }: { /** Something else is up over all this: a talk, a page. */ away?: boolean; state: GameState; dispatch: (a: Action) => void; hud: HudSnapshot; onTalk: () => void; onMenu: () => void; onWardrobe: () => void; onNotes: () => void; onGuide: () => void; school?: Element; tower?: boolean; cellar?: boolean; lodge?: 'lodge' | 'room' | 'study' | 'pets'; borrowed?: string }) {
+export function HubHud({ state, dispatch, hud, onTalk, onMenu, onWardrobe, onNotes, onGuide, school, tower, cellar, cells, lodge, borrowed, away }: { /** Something else is up over all this: a talk, a page. */ away?: boolean; state: GameState; dispatch: (a: Action) => void; hud: HudSnapshot; onTalk: () => void; onMenu: () => void; onWardrobe: () => void; onNotes: () => void; onGuide: () => void; school?: Element; tower?: boolean; cellar?: boolean; cells?: boolean; lodge?: 'lodge' | 'room' | 'study' | 'pets'; borrowed?: string }) {
   const { hero } = state;
   const rank = rankOf(hero.renown);
   const next = RANKS[rank + 1];
@@ -155,8 +156,8 @@ export function HubHud({ state, dispatch, hud, onTalk, onMenu, onWardrobe, onNot
         <Tracker hero={hero} dispatch={dispatch} pet={pet?.pet && !away ? { kind: pet.pet, name: pet.name, says: lodge === 'pets' ? `Say hello to ${pet.name}` : `Pet or feed ${pet.name}`, onPress: onTalk } : null} />
         </View>
         <View pointerEvents="none" style={styles.place}>
-          <Outlined style={styles.placeName}>{lodge ? (lodge === 'room' ? 'YOUR ROOM' : lodge === 'study' ? 'VENN’S ROOM' : lodge === 'pets' ? 'THE PET ROOM' : 'LANTERN HOUSE') : cellar ? 'THE CELLAR' : tower ? 'THE TOWER' : school ? MAGIC[school].hall.toUpperCase() : 'MAGACIA'}</Outlined>
-          <Text style={styles.placeSub}>{lodge ? (lodge !== 'lodge' ? 'Lantern House' : 'Where the mages for hire live') : cellar ? 'Under the Concord’s tower' : tower ? (storyOf(hero).ending ? 'Where the Concord met' : 'Where the Concord meets') : school ? `School of ${school} magic` : 'City of mages for hire'}</Text>
+          <Outlined style={styles.placeName}>{lodge ? (lodge === 'room' ? 'YOUR ROOM' : lodge === 'study' ? 'VENN’S ROOM' : lodge === 'pets' ? 'THE PET ROOM' : 'LANTERN HOUSE') : cells ? 'THE CELLS' : cellar ? 'THE CELLAR' : tower ? 'THE TOWER' : school ? MAGIC[school].hall.toUpperCase() : 'MAGACIA'}</Outlined>
+          <Text style={styles.placeSub}>{lodge ? (lodge !== 'lodge' ? 'Lantern House' : 'Where the mages for hire live') : cells ? 'Under the castle' : cellar ? 'Under the Concord’s tower' : tower ? (storyOf(hero).ending ? 'Where the Concord met' : 'Where the Concord meets') : school ? `School of ${school} magic` : 'City of mages for hire'}</Text>
           {/* (Here, and not under the quest: that corner's full, with the jump button right below it.) */}
           {hud.scales ? <Weighed scales={hud.scales} /> : null}
           {hud.used ? <Text style={styles.used}>Last used: {hud.used}</Text> : null}
@@ -181,7 +182,7 @@ export function HubHud({ state, dispatch, hud, onTalk, onMenu, onWardrobe, onNot
               <Icon name={stationIcon(hud.near)} size={40} />
               <View style={{ flexShrink: 1 }}>
                 <Text style={styles.talkText} numberOfLines={1}>{hud.near.name}</Text>
-                <Text style={styles.talkSub}>{hud.near.id === 'meet' ? 'Tap to say hello' : hud.near.id === 'bed' ? (hud.lying ? 'Tap to get up' : 'Tap to lie down') : hud.near.id === 'leave' ? 'Tap to go out' : hud.near.id === 'cellar' ? 'Tap to go down' : hud.near.id === 'seal' ? (storyOf(hero).cellar === 'open' ? 'Tap to go up the King’s Stair' : 'Tap to look closer') : hud.near.id === 'lodge' || hud.near.id === 'mine' || hud.near.id === 'study' || hud.near.id === 'petroom' ? 'Tap to go in' : hud.near.id === 'neighbor' ? (storyOf(hero).wrote ? 'Tap to slip the letter under it' : 'Tap to knock') : hud.near.id === 'desk' ? (letterFor(hero) && !storyOf(hero).wrote ? 'Tap to write to Perrin' : 'Tap to read your notebook') : hud.near.id === 'tower' ? (towerOpen(hero) ? 'Tap to go in' : 'By invitation only') : hud.near.id === 'school' ? `School of ${hud.near.school} · tap to go in` : hud.near.away ? (hud.near.id === 'venn' ? 'Tap to read the note' : 'Tap to have a look') : `Tap to talk${hud.near.id === 'rook' ? '' : ` to ${hud.near.keeper}`}`}</Text>
+                <Text style={styles.talkSub}>{hud.near.id === 'meet' ? 'Tap to say hello' : hud.near.id === 'bed' ? (hud.lying ? 'Tap to get up' : 'Tap to lie down') : hud.near.id === 'leave' ? 'Tap to go out' : hud.near.id === 'cellar' ? 'Tap to go down' : hud.near.id === 'cells' ? (cellsOpen(hero) ? 'Tap to go down' : 'It’s locked') : hud.near.id === 'seal' ? (storyOf(hero).cellar === 'open' ? 'Tap to go up the King’s Stair' : 'Tap to look closer') : hud.near.id === 'lodge' || hud.near.id === 'mine' || hud.near.id === 'study' || hud.near.id === 'petroom' ? 'Tap to go in' : hud.near.id === 'neighbor' ? (storyOf(hero).wrote ? 'Tap to slip the letter under it' : 'Tap to knock') : hud.near.id === 'desk' ? (letterFor(hero) && !storyOf(hero).wrote ? 'Tap to write to Perrin' : 'Tap to read your notebook') : hud.near.id === 'tower' ? (towerOpen(hero) ? 'Tap to go in' : 'By invitation only') : hud.near.id === 'school' ? `School of ${hud.near.school} · tap to go in` : hud.near.away ? (hud.near.id === 'venn' ? 'Tap to read the note' : 'Tap to have a look') : `Tap to talk${hud.near.id === 'rook' ? '' : ` to ${hud.near.keeper}`}`}</Text>
               </View>
             </View>
           </Pressable>
@@ -191,7 +192,7 @@ export function HubHud({ state, dispatch, hud, onTalk, onMenu, onWardrobe, onNot
         ) : packing ? (
           <Hint>{pad ? `Press ${pad === 'ps' ? 'Options' : 'the menu button'}, and pick the glowing bag.` : 'Tap the glowing bag, at the top right.'}</Hint>
         ) : hud.way ? null : (
-          <Hint>{lodge || tower ? 'The door’s behind you.' : school ? `Talk to ${MAGIC[school].teacher} to learn a spell. The door’s behind you.` : 'Learn a spell at one of the eight schools, then take a contract at the Contract Board.'}</Hint>
+          <Hint>{lodge || tower || cells ? 'The door’s behind you.' : school ? `Talk to ${MAGIC[school].teacher} to learn a spell. The door’s behind you.` : 'Learn a spell at one of the eight schools, then take a contract at the Contract Board.'}</Hint>
         )}
       </View>
       {hud.drawn && <MyDraw lot={hud.drawn} />}

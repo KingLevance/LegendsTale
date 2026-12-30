@@ -2,10 +2,11 @@
    there, you meet the four advisers, and you're there when an order comes: Hollin. (The room itself is in
    world/chamber.ts; this is only what's said, who by, and who's being looked at.) */
 import { following, heirWaiting, storyOf, type Clue, type Voice } from './story';
+import type { Inmate } from './cells';
 import type { Hero } from './types';
 
 /** Who, or what, the picture's of. */
-export type View = 'venn' | 'study' | 'guest' | 'tansy' | 'up' | 'neighbor' | 'mine' | 'paper' | 'slip' | 'knock' | 'room' | 'selwyn' | 'chair' | 'vale' | 'krane' | 'loom' | 'rime' | 'you' | 'order' | 'tuck' | 'den' | 'reed' | 'reedyou' | 'reedclose' | 'dock' | 'pegs' | 'arch' | 'seal';
+export type View = 'venn' | 'study' | 'guest' | 'tansy' | 'up' | 'neighbor' | 'mine' | 'paper' | 'slip' | 'knock' | 'room' | 'selwyn' | 'chair' | 'vale' | 'krane' | 'loom' | 'rime' | 'you' | 'order' | 'tuck' | 'den' | 'reed' | 'reedyou' | 'reedclose' | 'dock' | 'pegs' | 'arch' | 'seal' | 'cells' | 'guests' | `cell_${Inmate}`;
 export interface TowerLine {
   who: Voice | 'venn';
   text: string;

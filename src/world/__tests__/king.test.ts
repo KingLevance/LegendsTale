@@ -10,7 +10,7 @@ import { HEIR, SUSPECTS } from '../../engine/heir';
 import { seated } from '../../engine/tower';
 import { CONTRACT_BY_ID } from '../../engine/content';
 import { battleStats, contractLock, newGame, reduce } from '../../engine/game';
-import { CLUES, following, heirWaiting, nightNow, LANTERN_ID, otherPath, type Path, picking, plazaTalk, rivalFor, rookInTown, type Said, storyGoal, storyOf, towerWaiting, vennHas, vennSays, vennWaiting } from '../../engine/story';
+import { cellsWaiting, CLUES, following, heirWaiting, nightNow, LANTERN_ID, otherPath, type Path, picking, plazaTalk, rivalFor, rookInTown, type Said, storyGoal, storyOf, towerWaiting, vennHas, vennSays, vennWaiting } from '../../engine/story';
 import { deserialize, serialize } from '../../engine/saveFormat';
 import type { ContractResult, GameState, Hero } from '../../engine/types';
 import { BLOOD, BLOODS, rollBlood } from '../blood';
@@ -142,6 +142,13 @@ describe('the other one', () => {
       expect(after.lastPayout).toMatchObject({ followed: true });
       expect(after.lastPayout!.grade).toBeUndefined();
       expect(contractLock(after.hero, CONTRACT_BY_ID[LANTERN_ID])).not.toBeNull();
+    }
+    if (path === 'overthrow') {
+      // (She's in a cell already, so you go down there and ask her; and there's no choosing till you have.)
+      expect([cellsWaiting(after.hero), picking(after.hero), vennWaiting(after.hero), following(after.hero), trackedGoal(after.hero)!.who]).toEqual([true, false, false, false, 'cells']);
+      after = reduce(after, { type: 'questioned' });
+      expect(cellsWaiting(after.hero)).toBe(false);
+      expect(reduce(after, { type: 'questioned' })).toBe(after);
     }
     expect(vennHas(after.hero)).toEqual({ lines: PICKING[path].lines });
     expect(reduce(after, { type: 'heir' })).toBe(after);

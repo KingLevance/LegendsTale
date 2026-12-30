@@ -22,7 +22,7 @@ const HALF = new Set<WeaponKind>(['drum', 'chains', 'strings', 'flail']);
 export const weaponArt = (w: Pick<StaffDef, 'id' | 'kind' | 'element'>) => (HALF.has(w.kind) ? { art: weaponIcon(w), badge: true, marked: true, element: w.element } : { art: `cut_${w.id}`, element: w.element });
 export const formArt = (o: Pick<OutfitDef, 'id' | 'element'>) => ({ art: `cut_${o.id}`, element: o.element });
 
-const STATION_ICON: Record<StationId, string> = { hob: 'galecrescent', meet: 'treat', pet: 'treat', contracts: 'contracts', staffs: 'staff', school: 'grimoire', teacher: 'grimoire', leave: 'contracts', tower: 'contracts', arbiter: 'staff', lodge: 'lantern', tansy: 'lantern', petroom: 'pets', tuck: 'pets', reed: 'rod_earth', fish: 'rod_earth', cellar: 'lantern', seal: 'kingsmark', mine: 'lantern', neighbor: 'spear', desk: 'notes', study: 'lantern', venn: 'contracts', bed: 'bed', robes: 'robes', rook: 'spear' };
+const STATION_ICON: Record<StationId, string> = { hob: 'galecrescent', meet: 'treat', pet: 'treat', contracts: 'contracts', staffs: 'staff', school: 'grimoire', teacher: 'grimoire', leave: 'contracts', tower: 'contracts', arbiter: 'staff', lodge: 'lantern', tansy: 'lantern', petroom: 'pets', tuck: 'pets', reed: 'rod_earth', fish: 'rod_earth', cellar: 'lantern', seal: 'kingsmark', cells: 'lock', inmate: 'lock', mine: 'lantern', neighbor: 'spear', desk: 'notes', study: 'lantern', venn: 'contracts', bed: 'bed', robes: 'robes', rook: 'spear' };
 
 /** The badge for whoever or whatever you're standing by: a school's door and its teacher have their own element's. */
 export const stationIcon = (s: { id: StationId; school?: Element }): string => ((s.id === 'school' || s.id === 'teacher') && s.school ? ELEMENT_ICON[s.school] : STATION_ICON[s.id]);

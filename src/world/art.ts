@@ -10,8 +10,9 @@ import { rng } from '../engine/rng';
 import { buildNoticeBoard } from './noticeboard';
 import { glint, METAL, SHINE } from './shine';
 import { snowy } from './snow';
-import { Arena, Obstacle, PORTAL_AT } from './arena';
+import { Arena, CELLS_DOOR, Obstacle, PORTAL_AT } from './arena';
 import { buildCastleDoor } from './castledoor';
+import { buildCellsDoor } from './cells';
 import { CASTLE } from './places';
 
 /**
@@ -158,6 +159,7 @@ const HALL_LIGHT: Record<string, Partial<Palette>> = {
   'hall-shadow': indoors('#b48aff', '#30224a', '#cfa8ff'),
   'hall-light': indoors('#fff0c8', '#b89a62', '#fff4d4'),
   'hall-tower': indoors('#ffdca0', '#2c2a4a', '#ffe0a8', { ambient: 1.25, sunPower: 2 }),
+  'hall-cells': indoors('#d4c8e8', '#262438', '#ffd2a0', { ambient: 1.2, sunPower: 1.3 }),
   'hall-cellar': indoors('#ffb890', '#2a2038', '#ffc8a8', { ambient: 1.15, sunPower: 1.2 }),
   'hall-lodge': indoors('#ffd9a0', '#4a3a5c', '#ffe6b8', { ambient: 1.35 }),
   'hall-room': indoors('#ffdcae', '#5a4660', '#ffe6c0', { ambient: 1.3 }),
@@ -563,5 +565,8 @@ export function buildHubProps(obstacles: Obstacle[], heightAt: (x: number, z: nu
   const door = buildCastleDoor();
   door.group.position.set(0, heightAt(0, -CASTLE.door), -CASTLE.face);
   group.add(door.group);
+  const cells = buildCellsDoor();
+  cells.position.set(CELLS_DOOR.x, heightAt(CELLS_DOOR.x, CELLS_DOOR.z + 1), CELLS_DOOR.z);
+  group.add(cells);
   return { group, spin, portal };
 }

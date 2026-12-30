@@ -575,6 +575,7 @@ export type Action =
   | { type: 'write' }
   | { type: 'slip' }
   | { type: 'heir' }
+  | { type: 'questioned' }
   /** Which job first, or which war. */
   | { type: 'pick'; id: string }
   | { type: 'equipStaff'; id: StaffId }

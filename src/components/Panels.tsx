@@ -20,12 +20,13 @@ import { ENOUGH, FEATHER_NOTE, pellWaiting } from '../engine/feather';
 import { busyWith, nextStep, petMeeting, stepsDone, underWay, type Who, wordWith } from '../engine/quests';
 import { PellPanel } from './Feather';
 import { ELEMENTS, MAGIC } from '../engine/schools';
-import { type Adviser, AFTER_HER, ASK, HEIR, PLAN, SUSPECTS } from '../engine/heir';
+import { cellTalk, type Inmate } from '../engine/cells';
+import { type Adviser, AFTER_HER, ASK, CELL, HEIR, PLAN, SUSPECTS, type Told } from '../engine/heir';
 import { PERMISSION, selwynSays, TOWER, type TowerLine, WAR } from '../engine/tower';
 import { deskNote, HOSTED, hostSays } from '../engine/lodge';
 import { FOUND, HAND, MATCHED, pagesFor, STONES } from '../engine/records';
 import { playSfx } from '../audio/sound';
-import { CAUSED, CHOICE, choosing, CLUES, climbing, type Clue, comparing, NOTES, type Path, picking, plazaTalk, REVEAL, RISING, type Said, type Voice, SALLOW, sallowScroll, sallowWaiting, SETTLED_GOLD, storyOf, heirWaiting, vennHas, vennSays, vennWaiting } from '../engine/story';
+import { CAUSED, cellsWaiting, CHOICE, choosing, CLUES, climbing, type Clue, comparing, NOTES, type Path, picking, plazaTalk, REVEAL, RISING, type Said, type Voice, SALLOW, sallowScroll, sallowWaiting, SETTLED_GOLD, storyOf, heirWaiting, vennHas, vennSays, vennWaiting } from '../engine/story';
 import type { Action, ContractDef, Element, GameState, Hero, OutfitId, Payout, SpellDef, StaffId, StairRun } from '../engine/types';
 import { Icon, Signed } from '../ui/Icon';
 import { formArt, SPELL_ICON, stationIcon, weaponArt } from '../ui/icons';
@@ -744,7 +745,7 @@ function SallowPanel({ hero, onTake }: { hero: Hero; onTake: () => void }) {
 }
 
 /** Up in Venn's room: the first time you've seen it, and then whatever it is that couldn't be said at the board. */
-export function StudyPanel({ hero, away, onView, dispatch, onDone }: { hero: Hero; away?: boolean; onView: (c: { n: number; who: string; view: TowerLine['view'] } | null) => void; dispatch: (a: Action) => void; onDone: () => void }) {
+export function StudyPanel({ hero, away, onView, dispatch, onCells, onDone }: { hero: Hero; away?: boolean; onView: (c: { n: number; who: string; view: TowerLine['view'] } | null) => void; dispatch: (a: Action) => void; onCells: () => void; onDone: () => void }) {
   const [asked] = useState(() => (!vennWaiting(hero) ? null : heirWaiting(hero) ? 'heir' : 'venn'));
   const [lines] = useState<TowerLine[]>(() => (!hero.hosted ? HOSTED : asked ? [] : [{ who: 'venn', view: 'venn', text: hostSays(hero) }]));
   const [i, setI] = useState(0);
@@ -784,8 +785,9 @@ export function StudyPanel({ hero, away, onView, dispatch, onDone }: { hero: Her
         path={storyOf(hero).choice!}
         onSay={say}
         onDone={() => {
+          // (He's on his feet already, and you go straight down there with him.)
           dispatch({ type: 'heir' });
-          onDone();
+          onCells();
         }}
       />
     );
@@ -860,6 +862,26 @@ const Paper = ({ over, title, text, button, onDone }: { over: string; title: str
     <Btn label={button} kind="primary" size={40} onPress={onDone} />
   </Letter>
 );
+
+/** (How many times you've been up to each of them, so they don't say the same thing twice running.) */
+const CALLS = new Map<Inmate, number>();
+/** Down in the cells: having it out with Speaker Rime, the once; and after that, a word with whoever's in them. */
+export function CellsPanel({ hero, who, onView, onDone }: { hero: Hero; who: Inmate; onView: (c: { n: number; who: string; view: TowerLine['view'] } | null) => void; onDone: (asked: boolean) => void }) {
+  const [asked] = useState(() => cellsWaiting(hero));
+  const [lines] = useState<Told[]>(() => (asked ? CELL : cellTalk(hero, who, CALLS.get(who) ?? 0)));
+  const [i, setI] = useState(0);
+  const view = useEffectEvent(onView);
+  useEffect(() => {
+    const [says] = lines[i];
+    view({ n: i, who: says, view: !asked || says === 'rime' ? `cell_${who}` : i === 0 ? 'cells' : 'guests' });
+  }, [i, lines, asked, who]);
+  useEffect(() => {
+    CALLS.set(who, (CALLS.get(who) ?? 0) + 1);
+    return () => view(null);
+  }, [who]);
+  const [says, text] = lines[i];
+  return <Speech dim="transparent" who={SPEAKER[says].name} color={SPEAKER[says].color} text={text} onPress={() => (i < lines.length - 1 ? setI(i + 1) : onDone(asked))} />;
+}
 
 /** Up in the Concord's tower: the order, as it comes; or a word from Selwyn. */
 export function TowerPanel({ hero, onView, dispatch, onDone }: { hero: Hero; onView: (c: { n: number; who: string; view: TowerLine['view']; order?: TowerLine['order'] } | null) => void; dispatch: (a: Action) => void; onDone: () => void }) {
@@ -945,7 +967,7 @@ function HeirPanel({ path, onSay, onDone }: { path: Path; onSay: (n: number, who
   const [stage, setStage] = useState<'before' | 'plan' | 'who' | 'face' | 'after'>('before');
   const [i, setI] = useState(0);
   const [wrong, setWrong] = useState<Adviser[]>([]);
-  // (Whoever's talking has the picture. Only on the one road she's in a cell, a long way under Venn's room, and it's dark down there.)
+  // (Whoever's talking has the picture. On the one road she's in a cell, and that's for when you're down there: see CellsPanel.)
   const say = useEffectEvent((n: number, who: string) => onSay(n, who));
   useEffect(() => {
     if (stage === 'before' || stage === 'face') say(i + (stage === 'face' ? 50 : 0), (stage === 'before' ? HEIR[path].before : (HEIR[path].follow ?? HEIR[path].face))[i][0]);
@@ -990,9 +1012,8 @@ function HeirPanel({ path, onSay, onDone }: { path: Path; onSay: (n: number, who
   }
   const lines = stage === 'before' ? before : follow;
   const [who, text] = lines[i];
-  const cell = stage === 'face' && path === 'overthrow' && i > 0;
   const next = () => (i < lines.length - 1 ? setI(i + 1) : stage === 'before' ? setStage('plan') : path === 'uphold' ? setStage('after') : onDone());
-  return <Speech dim={cell ? '#080618' : 'transparent'} who={SPEAKER[who].name} color={SPEAKER[who].color} text={text} onPress={next} />;
+  return <Speech dim="transparent" who={SPEAKER[who].name} color={SPEAKER[who].color} text={text} onPress={next} />;
 }
 
 /** He's beaten: what happens to him, or to the seat, is up to you. The world stands still for it. */

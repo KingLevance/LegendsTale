@@ -146,7 +146,7 @@ export interface Story {
   saved?: boolean;
   /** Act five (see heir.ts, and then after.ts): that you've found out who else was up for the King's place; which job you took on first, or which war you chose; that you've done it; that the King's
       sent word; and how it ended. */
-  /** (Uphold: you know whose plan it is, and she's gone off up the road with a lantern.) */
+  /** You know whose plan it is. (Uphold: and she's gone off up the road with a lantern. Overthrow: and she's to be asked, down in the cells.) */
   traced?: boolean;
   /** (Uphold: you've been in Emeric's head, as far as what's waiting there.) */
   recalled?: boolean;
@@ -260,7 +260,7 @@ export const rookInTown = (hero: Hero) => {
   return !s.choice || free(s.ending);
 };
 
-export type Voice = 'you' | 'venn' | 'rook' | 'arbiter' | 'captain' | 'marshal' | 'soldier' | 'warden' | 'villager' | 'raider' | 'vale' | 'krane' | 'rime' | 'tansy' | 'king' | 'emeric' | 'husk' | 'friend' | 'child' | 'nan' | 'sallow' | 'jory' | 'tuck' | 'reed';
+export type Voice = 'you' | 'venn' | 'rook' | 'arbiter' | 'captain' | 'marshal' | 'soldier' | 'warden' | 'villager' | 'raider' | 'vale' | 'krane' | 'loom' | 'rime' | 'tansy' | 'king' | 'emeric' | 'husk' | 'friend' | 'child' | 'nan' | 'sallow' | 'jory' | 'tuck' | 'reed';
 export type Said = string | [Voice, string];
 export const SIEGE: Record<'hello' | 'courier' | 'turn' | 'first' | 'second' | 'arrive' | 'seal' | 'safe' | 'long' | 'seal2' | 'nobody' | 'yield' | 'end', Said[]> = {
   hello: ['You made it! I asked to fight on your side, and for once they just said yes. That’s a little strange.', 'Watch for a courier, somebody carrying letters. We need to see those orders.'],
@@ -393,7 +393,9 @@ export const towerOpen = (hero: Hero) => {
 export const heirWaiting = (hero: Hero) => !!storyOf(hero).founder && (storyOf(hero).choice === 'uphold' || !!storyOf(hero).saved) && !storyOf(hero).traced && !storyOf(hero).rime && !storyOf(hero).pick;
 /** She's on her way up into the hills, and you could go after her (see world/stalk.ts). */
 export const LANTERN_ID = 'lantern';
-export const following = (hero: Hero) => !!storyOf(hero).traced && !storyOf(hero).rime && !storyOf(hero).pick;
+export const following = (hero: Hero) => storyOf(hero).choice === 'uphold' && !!storyOf(hero).traced && !storyOf(hero).rime && !storyOf(hero).pick;
+/** ...or she's in a cell already, and it's down there you ask her (see cells.ts). */
+export const cellsWaiting = (hero: Hero) => storyOf(hero).choice === 'overthrow' && !!storyOf(hero).traced && !storyOf(hero).rime && !storyOf(hero).pick;
 /** ...and it's a question: which of three. */
 export const picking = (hero: Hero) => !!storyOf(hero).founder && !!storyOf(hero).rime && !storyOf(hero).pick;
 /** (Uphold.) There's a warning to be left for Perrin, before you go and do it: about Hollin, or the war you've chosen. */
@@ -732,6 +734,7 @@ export function storyGoal(hero: Hero): { title: string; goal: string; contract?:
   const up = s.choice === 'uphold';
   if (nightNow(hero) === EMBERS) return { title: 'Burning the Records', goal: 'Selwyn’s people are burning the Record House. Help Venn save the Concord’s records.', contract: EMBERS };
   if (heirWaiting(hero)) return { title: 'Who Else Was Chosen?', goal: up ? 'Selwyn has a new order for you, up in the Concord’s tower.' : 'Venn’s found a plan for the next war. Go to Venn’s room, in Lantern House.' };
+  if (cellsWaiting(hero)) return { title: 'Who Else Was Chosen?', goal: 'Go down to the cells, next to the castle door, and ask Speaker Rime about her plan.' };
   if (following(hero)) return { title: 'After Speaker Rime', goal: 'Follow her into the hills without being seen, and find out which villages she’s going to burn.', contract: LANTERN_ID };
   if (!s.pick) return { title: up ? 'Choose a War' : 'Three Real Letters', goal: up ? 'Choose the next war, up in the Concord’s tower.' : 'Venn has letters for you from three nations. Go to Venn’s room, in Lantern House.' };
   if (!s.helped) return { title: up ? 'The Next War' : 'Work That Isn’t War', goal: up ? `Fight in the war you chose: ${jobOf(s.choice, s.pick)!.label}.` : `${jobOf(s.choice, s.pick)!.label}.`, contract: s.pick };

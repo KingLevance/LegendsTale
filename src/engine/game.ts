@@ -8,7 +8,7 @@ import { lessonFor, STARTERS } from './forms';
 import { asker, QUESTS, huntOpen, questsWon, stepOn, stepsDone, STORIED } from './quests';
 import { BELL, EMBERS, FOUND, NIGHT_IDS, RECORDS } from './records';
 import { ENOUGH, hangsAt, PELL_GOLD, pellScroll, pellWaiting, PLACES } from './feather';
-import { CAUSE, cellarWaiting, CHOICE, choosing, climbing, comparing, following, GATE, LANTERN_ID, heirWaiting, letterFor, isCause, nightNow, picking, RISING, sallowScroll, sallowWaiting, SETTLED_GOLD, storyGoal, storyOf, SUNDERING, vennWaiting } from './story';
+import { CAUSE, cellarWaiting, cellsWaiting, CHOICE, choosing, climbing, comparing, following, GATE, LANTERN_ID, heirWaiting, letterFor, isCause, nightNow, picking, RISING, sallowScroll, sallowWaiting, SETTLED_GOLD, storyGoal, storyOf, SUNDERING, vennWaiting } from './story';
 import { setTesting, testing, whileTesting } from './testing';
 import { keeps, payFor, STAIR, STEPS, TOP_GOLD } from './climb';
 import { canEnchant, enchantCost, enchantOf, essenceClimbed, essenceWon, formOf, FULL, plusEssence } from './enchant';
@@ -575,7 +575,9 @@ function act(state: GameState, action: Action): GameState {
       return withLog({ ...state, hero: { ...hero, story: { ...s, wrote: undefined, warned: which === 'hollin' ? 1 : 2 } } }, 'You left a warning under Perrin’s door, with no name on it.');
     }
     case 'heir':
-      return heirWaiting(hero) ? { ...state, hero: { ...hero, story: { ...storyOf(hero), ...(storyOf(hero).choice === 'uphold' ? { traced: true } : { rime: true }) } } } : state;
+      return heirWaiting(hero) ? { ...state, hero: { ...hero, story: { ...storyOf(hero), traced: true } } } : state;
+    case 'questioned':
+      return cellsWaiting(hero) ? { ...state, hero: { ...hero, story: { ...storyOf(hero), rime: true } } } : state;
     case 'pick': {
       const s = storyOf(hero);
       const job = jobOf(s.choice, action.id);

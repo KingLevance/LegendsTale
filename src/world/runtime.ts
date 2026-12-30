@@ -20,14 +20,15 @@ import { testing } from '../engine/testing';
 import { hobAbout, petWaiting, waiting } from '../engine/quests';
 import { type Way, wayOf } from './guide';
 import type { Ending } from '../engine/after';
-import { choosing, climbing, type Path, rivalFor, rookInTown, storyOf, towerWaiting, vennWaiting } from '../engine/story';
+import { inCells, type Inmate } from '../engine/cells';
+import { cellsWaiting, choosing, climbing, type Path, rivalFor, rookInTown, storyOf, towerWaiting, vennWaiting } from '../engine/story';
 import { seated } from '../engine/tower';
 import type { Fit } from '../engine/affinity';
 import { PET_KINDS, type PetKind, petWith } from '../engine/pets';
 import { petsIn } from '../engine/petroom';
 import { SPELL_ICON, weaponIcon } from '../ui/icons';
 import type { Action, ContractDef, Element, GameState, Hero, Loadout, SpellId, StairRun } from '../engine/types';
-import { CELLAR_GATE, DESK_Z, doorOf, HALL_R, NEIGHBOR, type Station, VENN_AT } from './arena';
+import { cellAt, CELLAR_GATE, DESK_Z, doorOf, HALL_R, NEIGHBOR, type Station, VENN_AT } from './arena';
 import { CHARGE_FULL } from './arms2';
 import { BLOODS, LOT, type Blood } from './blood';
 import { BLOOD_CUT, READ } from './moves15';
@@ -46,13 +47,13 @@ import { type ClimbView, climbLabel, climbView } from './climb';
 import { huntLabel, huntTalk, huntView, hurryHunt, lastWords } from './hunt';
 import type { Marked } from './plate';
 import { dealWays } from './arrivals';
-import { bringPet, canPay, closeTo, fedPet, fuss, setWaiting, aimTarget, dashesLeft, depart, deploy, duelFoe, type Pop, inYard, lieDown, lockedUnit, makeBattleSim, makeExamSim, makeHubSim, makeLodgeSim, makePetroomSim, makeRoomSim, makeSchoolSim, makeStudySim, makeTowerSim, makeCellarSim, unseal, rookLeaves, seatPets, setLock, Sim, specialFor, step, Unit } from './sim';
+import { bringPet, canPay, closeTo, fedPet, fuss, setWaiting, aimTarget, dashesLeft, depart, deploy, duelFoe, type Pop, inYard, lieDown, lockedUnit, makeBattleSim, makeExamSim, makeHubSim, makeLodgeSim, makePetroomSim, makeRoomSim, makeSchoolSim, makeStudySim, makeTowerSim, makeCellarSim, makeCellsSim, unseal, rookLeaves, seatPets, setLock, Sim, specialFor, step, Unit } from './sim';
 
 /** (`from`: just come out of that school.) */
 /** What's marked, on the way to your desk, or Perrin's door, or Mrs. Tansy: Lantern House itself, and then whatever's in it. */
 const indoorsAt = (who?: string): Record<string, 'step'> => (who === 'tansy' ? { lodge: 'step', tansy: 'step' } : who === 'desk' ? { lodge: 'step', mine: 'step', desk: 'step' } : who === 'door' ? { lodge: 'step', door: 'step' } : who === 'study' ? { lodge: 'step', study: 'step', host: 'step' } : who === 'tuck' ? { lodge: 'step', petroom: 'step', tuck: 'step' } : {});
 
-export type Mode = { kind: 'hub'; from?: Element | 'tower' | 'lodge' } | { kind: 'lodge'; from?: 'room' | 'study' | 'pets' } | { kind: 'pets' } | { kind: 'room' } | { kind: 'study' } | { kind: 'school'; school: Element } | { kind: 'tower'; from?: 'cellar' } | { kind: 'cellar' } | { kind: 'exam'; seed: number } | { kind: 'battle'; contract: string; seed: number; other?: boolean; from?: number; run?: StairRun; level?: number };
+export type Mode = { kind: 'hub'; from?: Element | 'tower' | 'lodge' | 'cells' } | { kind: 'lodge'; from?: 'room' | 'study' | 'pets' } | { kind: 'pets' } | { kind: 'room' } | { kind: 'study' } | { kind: 'school'; school: Element } | { kind: 'tower'; from?: 'cellar' } | { kind: 'cellar' } | { kind: 'cells'; asking?: boolean } | { kind: 'exam'; seed: number } | { kind: 'battle'; contract: string; seed: number; other?: boolean; from?: number; run?: StairRun; level?: number };
 
 /** What the HUD shows, read a few times a second. */
 /** Whether the frame-rate readout is showing: tap the health panel in battle to bring it up or put it away. */
@@ -312,7 +313,7 @@ export class WorldRuntime {
     this.stats = battleStats(state.hero);
     this.loadout = state.hero.loadout;
     this.view = { ...this.loadout, spells: [null, null, null] };
-    this.sim = mode.kind === 'hub' ? makeHubSim(this.stats, rookInTown(state.hero), mode.from, anew(), hobAbout(state.hero, rankOf(state.hero.renown)), vennWaiting(state.hero)) : mode.kind === 'school' ? makeSchoolSim(this.stats, mode.school, anew()) : mode.kind === 'tower' ? makeTowerSim(this.stats, seated(state.hero), anew(), !!storyOf(state.hero).ending, mode.from, climbing(state.hero)) : mode.kind === 'cellar' ? makeCellarSim(this.stats, storyOf(state.hero).cellar === 'open', anew()) : mode.kind === 'lodge' ? makeLodgeSim(this.stats, !state.hero.housed && rookInTown(state.hero), mode.from, anew()) : mode.kind === 'room' ? makeRoomSim(this.stats, anew()) : mode.kind === 'study' ? makeStudySim(this.stats, anew(), vennWaiting(state.hero)) : mode.kind === 'pets' ? makePetroomSim(this.stats, anew()) : mode.kind === 'exam' ? makeExamSim(mode.seed, this.stats) : makeBattleSim(mode.contract, mode.seed, this.stats, rivalFor(state.hero, mode.contract, mode.seed, mode.other), scrollFor(state.hero, mode.contract, mode.seed), mode.from, !mode.other && hangsAt(state.hero, mode.contract), mode.run, mode.level);
+    this.sim = mode.kind === 'hub' ? makeHubSim(this.stats, rookInTown(state.hero), mode.from, anew(), hobAbout(state.hero, rankOf(state.hero.renown)), vennWaiting(state.hero)) : mode.kind === 'school' ? makeSchoolSim(this.stats, mode.school, anew()) : mode.kind === 'tower' ? makeTowerSim(this.stats, seated(state.hero), anew(), !!storyOf(state.hero).ending, mode.from, climbing(state.hero)) : mode.kind === 'cells' ? makeCellsSim(this.stats, { inside: inCells(state.hero), over: !!storyOf(state.hero).ending, asking: !!mode.asking }, anew()) : mode.kind === 'cellar' ? makeCellarSim(this.stats, storyOf(state.hero).cellar === 'open', anew()) : mode.kind === 'lodge' ? makeLodgeSim(this.stats, !state.hero.housed && rookInTown(state.hero), mode.from, anew()) : mode.kind === 'room' ? makeRoomSim(this.stats, anew()) : mode.kind === 'study' ? makeStudySim(this.stats, anew(), vennWaiting(state.hero)) : mode.kind === 'pets' ? makePetroomSim(this.stats, anew()) : mode.kind === 'exam' ? makeExamSim(mode.seed, this.stats) : makeBattleSim(mode.contract, mode.seed, this.stats, rivalFor(state.hero, mode.contract, mode.seed, mode.other), scrollFor(state.hero, mode.contract, mode.seed), mode.from, !mode.other && hangsAt(state.hero, mode.contract), mode.run, mode.level);
     if (testing(state.hero)) this.sim.lots = 0;
     if (this.sim.battle?.climb) this.sim.battle.climb.read = state.hero.pages ?? 0;
     this.pets(state.hero);
@@ -450,7 +451,7 @@ export class WorldRuntime {
     this.loadout = state.hero.loadout;
     if (!this.sim.battle) this.pets(state.hero);
     this.kit(state.hero);
-    this.sim.marks = this.sim.battle ? undefined : { ...(lessonFor(state.hero) && { bim: lessonFor(state.hero) === 'first' ? 'offer' : 'step' }), ...waiting(state.hero, rankOf(state.hero.renown)), ...(choosing(state.hero) && { rook: 'step' }), ...(towerWaiting(state.hero) && { arbiter: 'step' }), ...(vennWaiting(state.hero) && indoorsAt('study')), ...indoorsAt(trackedGoal(state.hero)?.who), ...(reedWaiting(state.hero) && { reed: 'offer' }) };
+    this.sim.marks = this.sim.battle ? undefined : { ...(lessonFor(state.hero) && { bim: lessonFor(state.hero) === 'first' ? 'offer' : 'step' }), ...waiting(state.hero, rankOf(state.hero.renown)), ...(choosing(state.hero) && { rook: 'step' }), ...(towerWaiting(state.hero) && { arbiter: 'step' }), ...(cellsWaiting(state.hero) && { cells: 'step' }), ...(vennWaiting(state.hero) && indoorsAt('study')), ...indoorsAt(trackedGoal(state.hero)?.who), ...(reedWaiting(state.hero) && { reed: 'offer' }) };
     this.told = !!storyOf(state.hero).choice;
     this.goal = trackedGoal(state.hero);
     this.trying = state.hero.shaping === 1;
@@ -502,6 +503,11 @@ export class WorldRuntime {
       // (Up in front of the portal, and a little to one side of it.)
       if (!this.sim.council) Object.assign(p, { x: -0.9, z: CELLAR_GATE.z + 2.5, yaw: Math.atan2(0.9, -2.5), vx: 0, vz: 0 });
       if (council.order === 'open') unseal(this.sim);
+    } else if (council && this.sim.arena.cells) {
+      // (Back from the bars a way, so it's them the picture's of, and not your hat.)
+      const who = this.sim.arena.cells.asking ? 'rime' : (council.view.slice(5) as Inmate);
+      const [x, z] = cellAt(who, this.sim.arena.cells.asking ? 3.9 : 3.2, -0.3);
+      if (!this.sim.council) Object.assign(p, { x, z, yaw: Math.atan2(x, z), vx: 0, vz: 0 });
     } else if (council?.view === 'slip' || council?.view === 'knock') {
       // (At Perrin's door, near enough to knock on it.)
       const [x, z] = doorOf(NEIGHBOR, HALL_R - (council.view === 'slip' ? 1.75 : 1.2));
