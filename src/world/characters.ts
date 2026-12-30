@@ -32,6 +32,7 @@ import { aloft, bear, CARRIES, floats, heldUp, type Kept, lower as lowered, MANN
 import { liveRing, ringInHand, type LiveRing } from './commonwood';
 import { flailHaft, liveFlail, type LiveFlail } from './holdfast';
 import { frostAxe } from './frostaxe';
+import { hangSkirts, skirtsOf } from './skirts';
 import { DUSK_AT, longShadow, tenthStep } from './stairarms';
 import { makeStaff } from './staffs';
 import type { HairId, OutfitId, StaffId, WeaponKind } from '../engine/types';
@@ -335,6 +336,7 @@ function prepare(name: ModelName, hero = false, worn: Worn | null = null): Prepa
     // Taller and leaner, made into the model's own rest pose (no bone is scaled, so nothing shears as it moves).
     const made = measure(scene) ?? undefined;
     const moved = rebuild(scene, (hero && HERO_BUILD[name]) || OWN_BUILD[name] || proportions());
+    hangSkirts(scene);
     // (What carries how high the clips have its feet: see `legLift`.)
     const soles = new THREE.Object3D();
     soles.name = SOLES;
@@ -934,6 +936,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const legs = ['l', 'r'].map((s) => ['upperleg', 'lowerleg', 'foot'].map((n) => body.getObjectByName(n + s))).filter((b) => b.every((o) => o)) as unknown as Leg[];
   const soles = body.getObjectByName(SOLES);
   const stretch = hipsBone && soles && legs.length === 2 ? { hips: hipsBone, legs, soles } : null;
+  const skirts = skirtsOf(body);
   root.add(body);
   root.scale.setScalar(opts.scale ?? 1);
 
@@ -1676,6 +1679,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       if (shape && into > 0.004) under = toward(dashed, under ?? JOG, shape, soft(into));
       // (Where the cloak's about to have every part of him worked out for itself, once is enough.)
       if (under) (poser ??= new Poser(root, body)).apply(under, !!cloak && !gun && dt > 0 && (!ch.far || (idleFrames + 1) % 3 === 0), ch.stance || cutting ? undefined : loose.flung);
+      skirts?.();
       // (On the shoulder: wherever all that has put it.)
       gun?.update(dt, free && !ch.empty);
       if (cloak) {

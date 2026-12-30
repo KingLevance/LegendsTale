@@ -32,6 +32,20 @@ export function constant(source, name, scope = {}) {
 export const WEAPONS = { staff: 'archstaff', wand: 'wand', sword: 'manasword', kingsword: 'ninecrown', spear: 'skypiercer', scythe: 'longshadow', hammer: 'worldbreaker', axe: 'winterkeep', flail: 'holdfast', ring: 'commonwood', bow: 'dawnbow', gauntlets: 'titanfists', daggers: 'twinfangs', fans: 'galefans', chains: 'spiritchains', talismans: 'sealtags', cannon: 'aethercannon', drum: 'wardrum', mirror: 'dawnmirror', strings: 'heartstrings', none: undefined };
 const kindOf = (weapon) => (weapon === 'wand' ? 'staff' : weapon === 'kingsword' ? 'sword' : weapon);
 
+/** Everybody with a model and a part of their own, wherever they're written down. */
+export function hunted(...modules) {
+  const out = [];
+  const seen = new Set();
+  const look = (o) => {
+    if (!o || typeof o !== 'object' || seen.has(o)) return;
+    seen.add(o);
+    if (o.name && o.model && o.as) out.push(o);
+    for (const v of Object.values(o)) look(v);
+  };
+  modules.forEach((m) => look({ ...m }));
+  return out;
+}
+
 /** Name: [kind of character, what it's asked for as, what it's called for by]. */
 export function bodiesOf(W, scene) {
   const { STAFFS, SKIN_TONES } = W;
@@ -39,20 +53,26 @@ export function bodiesOf(W, scene) {
   const out = {};
   const robe = { dye: '#c9ccd2', capeDye: '#c9ccd2', skin: '#7a4a2c', hat: false, cape: false, form: 'wizard' };
   out.hero = ['mage', { ...robe, ...armed('wand') }];
-  for (const [form, outfit] of Object.entries(constant(scene, 'OUTFIT_MODEL'))) out[`form.${form}`] = ['mage', { dye: '#5b6fd8', capeDye: '#8c1f3c', form, outfit, ...armed('wand'), wings: W.WINGS_OF?.[form] }];
+  for (const [form, outfit] of Object.entries(constant(scene, 'OUTFIT_MODEL'))) out[`form.${form}`] = ['mage', { dye: '#5b6fd8', capeDye: '#8c1f3c', form, outfit, ...armed('wand'), wings: W.WINGS_OF[form] }];
   for (const weapon of Object.keys(WEAPONS)) out[`arms.${weapon}`] = ['mage', { ...robe, cape: true, ...armed(weapon) }];
-  const looks = ['ROOK_LOOK', 'ARBITER_LOOK', 'KING_LOOK', 'LORNE_LOOK', 'RIME_LOOK', 'FRIEND_LOOK', 'TUCK_LOOK', 'REED_LOOK', 'VENN_LOOK', 'KID_LOOK'];
+  // (Everybody there is a part for: each look in scene.ts, in the order they lean on one another.)
   const scope = { STAFFS, SKIN_TONES };
-  for (const n of looks) {
-    const look = constant(scene, n, scope);
-    if (look) out[`folk.${n.replace('_LOOK', '').toLowerCase()}`] = ['mage', look];
-    scope[n] = look;
+  for (const n of ['ROOK_LOOK', 'ARBITER_LOOK', 'KING_LOOK', 'LORNE_LOOK', 'RIME_LOOK', 'FRIEND_LOOK', 'FADED_LOOK', 'HUSK_LOOK', 'BLANK_LOOK', 'COUNCIL', 'PEOPLE', 'TUCK_LOOK', 'REED_LOOK', 'FRIENDS', 'KID_LOOK', 'KIDS', 'VENN_LOOK']) {
+    const look = (scope[n] = constant(scene, n, scope));
+    const called = n.replace('_LOOK', '').toLowerCase();
+    if (!look) throw new Error(`nobody called ${n} in scene.ts`);
+    if (n.endsWith('_LOOK')) {
+      if (n !== 'KID_LOOK') out[`folk.${called}`] = ['mage', look];
+    } else for (const [k, one] of Object.entries(look)) out[`folk.${called.toLowerCase()}.${k}`] = ['mage', n === 'PEOPLE' ? { dye: '#5b6fd8', tip: '#ffe27a', seed: 0.37, ...one } : n === 'KIDS' ? { ...one, scale: 0.62 } : one];
   }
+  // Soldiers, and the dead; each nation's own.
   for (const kind of ['knight', 'archer', 'champion', 'minion', 'boneMage', 'warlord', 'warMage']) {
     out[`foe.${kind}`] = [kind, { dye: '#c8472f' }];
-    for (const [who, roster] of Object.entries(W.ROSTERS)) if (roster[kind]) out[`foe.${kind}.${roster[kind]}`] ??= [kind, { dye: '#c8472f', outfit: roster[kind] }, who];
+    for (const roster of Object.values(W.ROSTERS)) if (roster[kind]) out[`foe.${kind}.${roster[kind]}`] ??= [kind, { dye: '#c8472f', outfit: roster[kind] }];
   }
-  for (const [outfit, as] of [['karrow', 'warlord'], ['boneGolem', 'warlord'], ['frostGolem', 'warlord'], ['bNurse', 'warlord'], ['bStove', 'warlord'], ['bTailor', 'warlord'], ['bBridge', 'warlord'], ['bAdmiral', 'warlord'], ['bMoth', 'warlord'], ['bToad', 'warlord'], ['bBell', 'warlord'], ['bBoar', 'warlord'], ['bKeeper', 'warlord']]) out[`boss.${outfit}`] ??= [as, { outfit }];
+  out['foe.sworn'] = ['knight', { dye: '#f2c14e', outfit: 'paladin' }];
+  // Whoever's hunted, and whoever's up the tower.
+  for (const f of W.HUNTED) out[`boss.${f.name.replace(/[^A-Za-z]+/g, '')}`] ??= [f.as, { dye: f.dye, staff: f.holds, floats: f.floats, scale: f.scale, seed: 0.618, outfit: f.model }];
   return out;
 }
 

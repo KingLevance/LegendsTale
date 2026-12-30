@@ -12,7 +12,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire, registerHooks } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { bodiesOf, constant, deedsOf, Driven, toldAt } from './figures.mjs';
+import { bodiesOf, constant, deedsOf, Driven, hunted, toldAt } from './figures.mjs';
 
 const arg = (n) => {
   const i = process.argv.indexOf(`--${n}`);
@@ -58,11 +58,12 @@ console.warn = (...a) => /texture|image|Multiple instances/i.test(String(a[0])) 
 console.error = (...a) => /texture/i.test(String(a[0])) || quiet(...a);
 const get = (f) => import(pathToFileURL(path.join(ROOT, 'src', f)).href);
 const THREE = await import('three');
-const [characters, models, cuts, footwork, falls, deeds, stance, content, spells, hair] = await Promise.all(['world/characters.ts', 'world/models.ts', 'world/cuts.ts', 'world/footwork.ts', 'world/falls.ts', 'world/deeds.ts', 'world/stance.ts', 'engine/content.ts', 'engine/content.ts', 'engine/content.ts'].map(get));
+const [characters, models, cuts, footwork, falls, deeds, stance, content, ...books] = await Promise.all(['world/characters.ts', 'world/models.ts', 'world/cuts.ts', 'world/footwork.ts', 'world/falls.ts', 'world/deeds.ts', 'world/stance.ts', 'engine/content.ts', 'engine/quests.ts', 'engine/petquests.ts', 'engine/climb.ts', 'engine/rime.ts'].map(get));
 const scene = readFileSync(path.join(ROOT, 'src/world/scene.ts'), 'utf8');
 const looks = readFileSync(path.join(ROOT, 'src/world/formwings.ts'), 'utf8');
-const { bodies: ONLY, tones } = { bodies: arg('body')?.split(','), tones: Object.values({ ...content, ...hair }).find((o) => Array.isArray(o) && o[4]?.color && o[0]?.color) };
-const W = { THREE, ...characters, CUTS: cuts.CUTS, lunging: footwork.lunging, falling: falls.falling, rising: falls.rising, DEEDS: deeds.DEEDS, setAt: deeds.setAt, lasts: deeds.lasts, blank: stance.blank, STAFFS: content.STAFFS, SPELLS: spells.SPELLS, SKIN_TONES: tones ?? Array.from({ length: 12 }, () => ({ color: '#c2855a' })), CAST: constant(scene, 'CAST'), WINGS_OF: constant(looks, 'WINGS_OF') };
+const figured = readFileSync(path.join(ROOT, 'src/world/characters.ts'), 'utf8');
+const ONLY = arg('body')?.split(',');
+const W = { THREE, ...characters, CUTS: cuts.CUTS, lunging: footwork.lunging, falling: falls.falling, rising: falls.rising, DEEDS: deeds.DEEDS, setAt: deeds.setAt, lasts: deeds.lasts, blank: stance.blank, STAFFS: content.STAFFS, SPELLS: content.SPELLS, SKIN_TONES: content.SKIN_TONES, CAST: constant(scene, 'CAST'), WINGS_OF: constant(looks, 'WINGS_OF'), ROSTERS: constant(figured, 'ROSTERS'), HUNTED: hunted(content, ...books) };
 const names = Object.keys(models.MODEL_FILES).filter((n) => !/^(pet_|m[A-Z]|places)/.test(n));
 await models.preloadModels(names);
 const library = models.modelNow('anims').animations;
@@ -189,8 +190,7 @@ class Gauge {
         const wrong = out.dot(ahead) > 0.55 && arm.y < -0.3 && out.y > -0.4;
         this.note('elbow', wrong ? bent * out.dot(ahead) : 0, t);
       }
-      this.note('wrist', v[18].subVectors(Wr, E).angleTo(v[19].set(0, 1, 0).applyQuaternion(b[`hand${s}`].getWorldQuaternion(q1))) * DEG, t);
-      void Ha;
+      this.note('wrist', v[18].subVectors(Wr, E).angleTo(v[19].subVectors(Ha, Wr)) * DEG, t);
     });
     if (afoot && !d.dash) this.note('hovers', this.way === 'goes' && Math.hypot(d.vx, d.vz) > 1.9 ? 0 : Math.min(...heights), t);
     if (settled) {
@@ -257,7 +257,8 @@ class Gauge {
         way.divideScalar(far || 1);
         for (const k of near) {
           const hit = through(from, way, at(S.cloth[k], v[9]), at(S.cloth[k + 1], v[10]), at(S.cloth[k + 2], v[11]));
-          if (hit !== null && hit > far * 0.15 && hit < far) this.note('pokes', (far - hit) / this.long, t);
+          // (Out through the outside of it.)
+          if (hit !== null && hit > far * 0.15 && hit < far && h.crossVectors(e1, e2).dot(way) > 0) this.note('pokes', (far - hit) / this.long, t);
         }
       }
     }
@@ -330,7 +331,12 @@ function shapeOf(gauge, m) {
       else if (/Body|Skirt|Armor|Robe|Coat|Belt|Tabard|Cloth/i.test(p.name)) body.push(k);
     }
     if (!isLeg && /Body|Skirt|LegArmor|Robe|Coat|Tabard/i.test(p.name))
-      for (let k = i; k < i + p.count; k += 3) if (Math.min(P(k).y, P(k + 1).y, P(k + 2).y) < hipY + (chestY - hipY) * 0.35) cloth.push(k, k + 1, k + 2);
+      for (let k = i; k < i + p.count; k += 3) {
+        const [a, b, c] = [P(k), P(k + 1), P(k + 2)];
+        // (Not what closes it off underneath, between the legs: a leg comes out through that as it should.)
+        const faces = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+        if (Math.min(a.y, b.y, c.y) < hipY + (chestY - hipY) * 0.35 && faces.y > -0.55) cloth.push(k, k + 1, k + 2);
+      }
     i += p.count;
   }
   // The skin of each leg that's under the clothes as he stands: what there's cloth outside of.
@@ -383,7 +389,8 @@ function shapeOf(gauge, m) {
   // Every so many edges, over the whole of it.
   const edges = [];
   const long = [];
-  const scale = gauge.body.scale.y * gauge.root.scale.y;
+  // (A skin's own numbers are in units of its own: how many of ours to one of them.)
+  const scale = gauge.long / (jointAt('upperlegl').distanceTo(jointAt('lowerlegl')) + jointAt('lowerlegl').distanceTo(jointAt('footl')));
   const heads = new RegExp('^(head|hand[lr]|toes[lr])$');
   for (let k = 0; k + 2 < pos.count; k += 3)
     for (const [a, b] of [[k, k + 1], [k + 1, k + 2], [k + 2, k]]) {

@@ -1,0 +1,228 @@
+/* What hangs below the belt: the skirts of a robe, a coat's tails, a knight's tabard, the bottom of a jerkin. The models came with
+   it tied to the hips (or half to the spine, so that it swung with the shoulders), which did for legs as short as theirs were. On
+   legs with a stride to them a knee came straight out through the front of it.
+
+   So whatever hangs there is tied anew, by where it is. At the sides it goes with the leg that's in it; in front it goes with
+   whichever leg's further forward, and behind with whichever's further back, as cloth does that's pushed by the one and not held by
+   the other. Nothing in a skeleton does that, so it's given bones that do: one in front and one behind, set by the legs each time
+   they've moved; and another pair at the knees, for whoever's wearing something that long. */
+import * as THREE from 'three';
+
+const FRONT = 'skirtf';
+const BACK = 'skirtb';
+const LOW_FRONT = 'hemf';
+const LOW_BACK = 'hemb';
+/** What of a figure isn't cloth, whatever's hung there: limbs, heads, and what's on the back. */
+const NOT_CLOTH = /Leg_?(Left|Right|L|R)$|Arm_?(Left|Right|L|R)$|Head|Hat|Helmet|Hood|Hair|Eyes|Jaw|Teeth|Cape|Cloak|Tail|Backpack|Quiver|Wing/i;
+/** Below this much of a leg down from the hip, it's long enough to want the bones at the knee. */
+const LONG = 0.52;
+
+const smooth = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/** Corners that hang together (a pouch, a buckle, a book on a strap), told by the places they share: for each corner, which. */
+function pieces(pos: ArrayLike<number>, from: number, to: number): Int32Array {
+  const of = new Int32Array(to - from).map((_, i) => i);
+  const root = (i: number) => {
+    while (of[i] !== i) i = of[i] = of[of[i]];
+    return i;
+  };
+  const at = new Map<string, number>();
+  for (let i = from; i < to; i++) {
+    const key = `${Math.round(pos[i * 3] * 4096)},${Math.round(pos[i * 3 + 1] * 4096)},${Math.round(pos[i * 3 + 2] * 4096)}`;
+    const same = at.get(key);
+    if (same === undefined) at.set(key, i - from);
+    else of[root(i - from)] = root(same);
+    const first = i - from - ((i - from) % 3);
+    of[root(i - from)] = root(first);
+  }
+  return of.map((_, i) => root(i));
+}
+
+/** Everything that hangs below the belt of a figure (as `rebuild` has left it) tied to the bones that should carry it. */
+export function hangSkirts(scene: THREE.Object3D) {
+  scene.updateMatrixWorld(true);
+  const bone = (n: string) => scene.getObjectByName(n) as THREE.Bone | undefined;
+  const [hips, ul, ur, ll, lr, fl] = ['hips', 'upperlegl', 'upperlegr', 'lowerlegl', 'lowerlegr', 'footl'].map(bone);
+  if (!hips || !ul || !ur || !ll || !lr || !fl) return;
+  const place = (o: THREE.Object3D) => new THREE.Vector3().setFromMatrixPosition(o.matrixWorld);
+  const [L, R, K, A] = [place(ul), place(ur), place(ll), place(fl)];
+  const mid = L.clone().add(R).multiplyScalar(0.5);
+  const leg = L.y - A.y;
+  const half = Math.abs(L.x - R.x) / 2;
+  const knee = (L.y - K.y) / leg;
+  const skins: THREE.SkinnedMesh[] = [];
+  scene.traverse((o) => {
+    if ((o as THREE.SkinnedMesh).isSkinnedMesh) skins.push(o as THREE.SkinnedMesh);
+  });
+  interface Job {
+    mesh: THREE.SkinnedMesh;
+    at: Float32Array;
+    runs: [from: number, to: number][];
+  }
+  const jobs: Job[] = [];
+  let longest = 0;
+  const v = new THREE.Vector3();
+  for (const mesh of skins) {
+    const g = mesh.geometry;
+    const parts = (g.userData.parts as { name: string; count: number }[] | undefined) ?? [{ name: mesh.name, count: g.attributes.position.count }];
+    const runs: Job['runs'] = [];
+    let i = 0;
+    for (const p of parts) {
+      if (!NOT_CLOTH.test(p.name)) runs.push([i, i + p.count]);
+      i += p.count;
+    }
+    if (!runs.length || g.index) continue;
+    // (Where each corner is, stood at rest: every bone carries it to the same place then, near enough.)
+    const at = new Float32Array(g.attributes.position.count * 3);
+    const { skeleton } = mesh;
+    const rest = new THREE.Matrix4().multiplyMatrices(hips.matrixWorld, skeleton.boneInverses[skeleton.bones.indexOf(hips)]).multiply(mesh.bindMatrix);
+    for (const [a, b] of runs)
+      for (let k = a; k < b; k++) {
+        v.fromBufferAttribute(g.attributes.position, k).applyMatrix4(rest).toArray(at, k * 3);
+        longest = Math.max(longest, (L.y - v.y) / leg);
+      }
+    jobs.push({ mesh, at, runs });
+  }
+  // (One that's all of a piece from head to foot isn't wearing a skirt: his legs are in it.)
+  if (longest < 0.03 || longest > 1.05) return;
+  const made: Record<string, THREE.Bone> = {};
+  const toHips = new THREE.Matrix4().copy(hips.matrixWorld).invert();
+  const add = (name: string, parent: THREE.Object3D, y: number, of: THREE.Object3D) => {
+    const b = new THREE.Bone();
+    b.name = name;
+    b.position.copy(v.set(mid.x, y, mid.z)).applyMatrix4(of === hips ? toHips : new THREE.Matrix4().copy(of.matrixWorld).invert());
+    parent.add(b);
+    b.updateMatrixWorld(true);
+    made[name] = b;
+  };
+  add(FRONT, hips, mid.y, hips);
+  add(BACK, hips, mid.y, hips);
+  if (longest > LONG) {
+    add(LOW_FRONT, made[FRONT], K.y, made[FRONT]);
+    add(LOW_BACK, made[BACK], K.y, made[BACK]);
+  }
+  const fresh = Object.values(made);
+  const done = new Set<THREE.Skeleton>();
+  for (const mesh of skins) {
+    const sk = mesh.skeleton;
+    if (done.has(sk)) continue;
+    done.add(sk);
+    const i = sk.bones.indexOf(hips);
+    const rest = new THREE.Matrix4().multiplyMatrices(hips.matrixWorld, sk.boneInverses[i]);
+    for (const b of fresh) {
+      sk.bones.push(b);
+      sk.boneInverses.push(new THREE.Matrix4().copy(b.matrixWorld).invert().multiply(rest));
+    }
+    // (As many as it has bones: it's worked out when it's made.)
+    sk.init();
+  }
+
+  for (const { mesh, at, runs } of jobs) {
+    const g = mesh.geometry;
+    const sk = mesh.skeleton;
+    const no = (o: THREE.Object3D) => sk.bones.indexOf(o as THREE.Bone);
+    const [iHips, iL, iR, iLL, iLR, iF, iB] = [hips, ul, ur, ll, lr, made[FRONT], made[BACK]].map(no);
+    const [iLowF, iLowB] = made[LOW_FRONT] ? [no(made[LOW_FRONT]), no(made[LOW_BACK])] : [-1, -1];
+    const [was, share] = [g.attributes.skinIndex, g.attributes.skinWeight];
+    const n = was.count;
+    const si = new Uint16Array(n * 4);
+    const sw = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++)
+      for (let k = 0; k < 4; k++) {
+        si[i * 4 + k] = was.getComponent(i, k);
+        sw[i * 4 + k] = share.getComponent(i, k);
+      }
+    const tie = new Map<number, number>();
+    const give = (b: number, w: number) => w > 0 && tie.set(b, (tie.get(b) ?? 0) + w);
+    for (const [from, to] of runs) {
+      const of = pieces(at, from, to);
+      // How big each piece is, and where the middle of it is: a small one goes all together.
+      const box = new Map<number, THREE.Box3>();
+      for (let i = from; i < to; i++) {
+        const p = of[i - from];
+        let b = box.get(p);
+        if (!b) box.set(p, (b = new THREE.Box3()));
+        b.expandByPoint(v.fromArray(at, i * 3));
+      }
+      for (let i = from; i < to; i++) {
+        const b = box.get(of[i - from])!;
+        if (b.min.y > L.y + leg * 0.1) continue;
+        const small = b.max.x - b.min.x < half * 1.7 && b.max.y - b.min.y < leg * 0.4 && b.max.z - b.min.z < half * 1.7;
+        if (small) b.getCenter(v);
+        else v.fromArray(at, i * 3);
+        const down = (L.y - v.y) / leg;
+        if (down < -0.1) continue;
+        // How far it's let go of the hips; and there, it isn't the spine's at all.
+        const loose = smooth(-0.05, 0.13, down);
+        const belt = smooth(-0.1, 0, down);
+        tie.clear();
+        for (let k = 0; k < 4; k++) {
+          const w = sw[i * 4 + k];
+          if (w) give(si[i * 4 + k], w * (1 - belt));
+        }
+        give(iHips, belt * (1 - loose));
+        // Round it: how far to the front or the back it is, and how much one leg's it is.
+        const [x, z] = [(v.x - mid.x) / half, (v.z - mid.z) / half];
+        const side = smooth(0.25, 1.05, Math.abs(x));
+        const ahead = smooth(-0.35, 0.35, z);
+        // (Right out at the side it's the leg's own; and between the legs, neither's.)
+        const own = side * loose;
+        const between = (1 - side) * loose;
+        const low = iLowF < 0 ? 0 : smooth(knee - 0.12, knee + 0.12, down);
+        give(x > 0 ? iL : iR, own * (1 - low));
+        give(x > 0 ? iLL : iLR, own * low);
+        give(iF, between * ahead * (1 - low));
+        give(iB, between * (1 - ahead) * (1 - low));
+        if (low) {
+          give(iLowF, between * ahead * low);
+          give(iLowB, between * (1 - ahead) * low);
+        }
+        const four = [...tie].sort((a, b) => b[1] - a[1]).slice(0, 4);
+        const all = four.reduce((s, t) => s + t[1], 0) || 1;
+        for (let k = 0; k < 4; k++) {
+          si[i * 4 + k] = four[k]?.[0] ?? 0;
+          sw[i * 4 + k] = (four[k]?.[1] ?? 0) / all;
+        }
+      }
+    }
+    g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
+    g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+  }
+}
+
+const d = new THREE.Vector3();
+/** How far forward a bone points (they run down along their own y), and how far to the left. */
+const swung = (q: THREE.Quaternion, out: [number, number]) => {
+  d.set(0, 1, 0).applyQuaternion(q);
+  out[0] = Math.atan2(d.z, -d.y);
+  out[1] = Math.asin(Math.max(-1, Math.min(1, d.x)));
+};
+const q = new THREE.Quaternion();
+const turn = new THREE.Euler();
+const [tl, tr, sl, sr] = [0, 0, 0, 0].map(() => [0, 0] as [number, number]);
+
+/** A figure's skirts, set by where its legs have been put. (None, if it hasn't any.) */
+export function skirtsOf(body: THREE.Object3D): (() => void) | null {
+  const [f, b, lf, lb, ul, ur, ll, lr] = [FRONT, BACK, LOW_FRONT, LOW_BACK, 'upperlegl', 'upperlegr', 'lowerlegl', 'lowerlegr'].map((n) => body.getObjectByName(n));
+  if (!f || !b || !ul || !ur || !ll || !lr) return null;
+  return () => {
+    swung(ul.quaternion, tl);
+    swung(ur.quaternion, tr);
+    const [most, least] = [Math.max(tl[0], tr[0]), Math.min(tl[0], tr[0])];
+    const aside = (tl[1] + tr[1]) / 2;
+    // (Sat down, it's sat on: it isn't left sticking out behind.)
+    const fore = Math.max(most, -0.1);
+    const aft = least > 0 ? least * 0.7 : least;
+    f.quaternion.setFromEuler(turn.set(-fore, 0, aside));
+    b.quaternion.setFromEuler(turn.set(-aft, 0, aside));
+    if (!lf || !lb) return;
+    // Below the knee it hangs, but for a shin that's in the way.
+    swung(q.multiplyQuaternions(ul.quaternion, ll.quaternion), sl);
+    swung(q.multiplyQuaternions(ur.quaternion, lr.quaternion), sr);
+    lf.quaternion.setFromEuler(turn.set(fore - Math.max(sl[0], sr[0], -0.05), 0, 0));
+    lb.quaternion.setFromEuler(turn.set(aft - Math.max(-1.25, Math.min(sl[0], sr[0], 0.05)), 0, 0));
+  };
+}
