@@ -3,6 +3,7 @@
    threads it feeds you by. Three draws for all of those who have it, made the first time there's one to draw. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { UnitKind } from '../engine/types';
 import type { PropKind } from './cutaway';
 import { type Feast, FEEDS, JUMP, phaseOf, SPREADS } from './parasite';
 import type { Look } from './props2';
@@ -12,6 +13,8 @@ import type { Unit } from './sim';
 const MOST = 48;
 const FED = 26;
 const LEAPS = 24;
+/** How much closer it has to wind round some of them. */
+const THIN: Partial<Record<UnitKind, number>> = { archer: 0.68, mage: 0.68, fiend: 0.76, spitter: 0.76 };
 const TAU = Math.PI * 2;
 const clamp01 = (k: number) => (k < 0 ? 0 : k > 1 ? 1 : k);
 const sm = (k: number) => k * k * (3 - 2 * k);
@@ -276,8 +279,8 @@ export class ParasiteView {
       const flat = u.down > 0 || u.air > 0.5;
       const y = u.y - (u.sunk ?? 0) - (flat ? 0.66 * size : 0);
       q.setFromAxisAngle(UP, u.yaw);
-      // (An archer's half as wide as a man in armour, and has no cape to get round.)
-      const wide = size * (0.9 + 0.1 * grown) * (u.def.kind === 'archer' || u.def.kind === 'mage' ? 0.68 : 1);
+      // (An archer's half as wide as a man in armour, and bones are hardly any wider; and neither has a cape to get round.)
+      const wide = size * (0.9 + 0.1 * grown) * (THIN[u.def.kind] ?? (/Bone|Hollow/.test(u.def.name) ? 0.82 : 1));
       coils.setMatrixAt(n, m.compose(p.set(u.x, y, u.z), q, s.set(wide, size * (0.75 + 0.25 * grown), wide)));
       own.setXY(n, (u.uid * 0.618) % 1, phase === 1 ? 0.12 : phase === 2 ? 0.55 : 1);
       n++;

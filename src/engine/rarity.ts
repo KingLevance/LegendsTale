@@ -37,7 +37,7 @@ export function amountOf(s: SpellDef, power: number): { amount: string; of: stri
   if (s.gathers) return s.gathers.of.length > 1 ? { amount: 'All of it', of: 'gold, health, mana and scrolls' } : { amount: { gold: 'Gold', health: 'Health', mana: 'Mana', scroll: 'Scrolls' }[s.gathers.of[0]], of: 'off the ground, to you' };
   if (s.id === 'locustswarm') return { amount: 'Distracts', of: 'no damage' };
   if (isWeather(s.id)) return SKIES[s.id];
-  if (s.id === 'parasite') return { amount: '+1 a second', of: 'Attack and Defense, out of theirs' };
+  if (s.id === 'parasite') return { amount: '+1 a sec', of: 'Attack and Defense, out of theirs' };
   if (s.id === 'scalesoftruth') return { amount: `${n(a)}+`, of: 'damage' };
   if (s.id === 'grudgestar') return { amount: `${n(a)}+`, of: 'damage, more the more it takes' };
   if (s.id === 'rampart') return { amount: n(a * 0.8 * 7), of: 'blocked, by seven stones' };
