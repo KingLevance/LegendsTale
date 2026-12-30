@@ -18,8 +18,8 @@ const SIXTY = (() => {
   return lo;
 })();
 const foe = (x: number, level = SIXTY, defense = 60): Host => ({ x, z: 0, level, defense });
-const feed = (f: Feast, seconds: number, all: Host[] = [], o: { level?: number; random?: () => number; gone?: (u: Host) => boolean } = {}) => {
-  for (let i = 0; i < Math.round(seconds / DT); i++) stepFeast(f, DT, { random: o.random ?? (() => 0.999), level: o.level ?? 1, gone: o.gone ?? (() => false), waits: () => false, open: () => all });
+const feed = (f: Feast, seconds: number, all: Host[] = [], o: { level?: number; random?: () => number; gone?: (u: Host) => boolean; died?: (u: Host) => boolean } = {}) => {
+  for (let i = 0; i < Math.round(seconds / DT); i++) stepFeast(f, DT, { random: o.random ?? (() => 0.999), level: o.level ?? 1, gone: o.gone ?? o.died ?? (() => false), died: o.died ?? (() => false), waits: () => false, open: () => all });
 };
 
 describe('Parasite, by itself', () => {
@@ -69,7 +69,23 @@ describe('Parasite, by itself', () => {
     expect(g.on.length).toBe(1);
   });
 
-  it('dies with whoever has it, and you keep what you have had', () => {
+  it('jumps off whoever is killed, at once, to the nearest who has not got it, on the same chance', () => {
+    const go = (luck: number, far = 2) => {
+      const all = [foe(0), foe(far), foe(far + 1)];
+      const f = newFeast();
+      infect(f, all[0]);
+      feed(f, 1, all, { level: 60, random: () => luck });
+      feed(f, DT, all.slice(1), { level: 60, random: () => luck, died: (u) => u === all[0] });
+      return { f, all };
+    };
+    const took = go(0.59);
+    expect(took.f.on).toEqual([took.all[1]]);
+    expect([took.all[0].parasite, took.f.jumps.length, took.all[1].parasite!.t < 0.1]).toEqual([undefined, 1, true]);
+    expect(go(0.61).f.on).toEqual([]);
+    expect(go(0, NEAR + 1).f.on).toEqual([]);
+  });
+
+  it('dies with whoever has it if there is nobody to go to, and you keep what you have had', () => {
     const a = foe(0);
     const f = newFeast();
     infect(f, a);

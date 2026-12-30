@@ -1,7 +1,7 @@
 /* Parasite: something small and hungry that you throw at one of them. Whether it takes is your level, in a hundred. For a while
    it only sits there. Then whoever has it can give it to whoever's near him, on the same chance (yours). Then it starts to
    feed: a point of his attack and a point of his defense every second, and both of them come to you, till he's none left or
-   he's dead. What's come to you is yours till the fight's over.
+   he's dead. And if he's killed, however long he's had it, it's off him and at whoever's nearest, on the same chance. What's come to you is yours till the fight's over.
    (sim.ts throws it and counts it in; parasiteview.ts is how it looks on them, spells14.ts is it being thrown.) */
 import { parOf } from '../engine/levels';
 
@@ -10,7 +10,7 @@ export const SPREADS = 8;
 export const FEEDS = 16;
 /** Once it can, how often each of them might give it to somebody, and how near they've to be. */
 export const EVERY = 4;
-export const NEAR = 6;
+export const NEAR = 9;
 /** Seconds it takes to jump from one to the next (it's only drawn: he has it from the start of it). */
 export const JUMP = 0.6;
 
@@ -63,24 +63,45 @@ export interface FeastKit<U extends Host> {
   random(): number;
   /** Your level. */
   level: number;
-  /** He's done with (dead, or not theirs any more for good): it dies with him. */
+  /** He's done with (dead, or not theirs any more for good): it can't stay in him. */
   gone(u: U): boolean;
+  /** And it's that he was killed: it goes for somebody else. */
+  died(u: U): boolean;
   /** Out of it just now (talking, or on your strings): it waits. */
   waits(u: U): boolean;
   /** Everybody it could get into. */
   open(): U[];
 }
 
+/** Whoever's nearest to him, and hasn't got it. */
+function nearest<U extends Host>(u: U, open: U[]): U | null {
+  let to: U | null = null;
+  let far = NEAR;
+  for (const o of open) {
+    const d = Math.hypot(o.x - u.x, o.z - u.z);
+    if (o.parasite || o === u || d >= far) continue;
+    far = d;
+    to = o;
+  }
+  return to;
+}
+
 /** A step of it. */
 export function stepFeast<U extends Host>(f: Feast<U>, dt: number, kit: FeastKit<U>) {
   for (const j of f.jumps) j.t += dt;
   if (f.jumps.length) f.jumps = f.jumps.filter((j) => j.t < JUMP);
+  let open: U[] | null = null;
+  const orphans: U[] = [];
   f.on = f.on.filter((u) => {
     if (!u.parasite || !kit.gone(u)) return !!u.parasite;
     cure(u);
+    if (kit.died(u)) orphans.push(u);
     return false;
   });
-  let open: U[] | null = null;
+  for (const u of orphans) {
+    const to = nearest(u, (open ??= kit.open()));
+    if (to && kit.random() < oddsOf(kit.level)) infect(f, to, u);
+  }
   // (Not those who've just been given it: `on` grows as they are.)
   for (const u of f.on.slice()) {
     const p = u.parasite!;
@@ -96,18 +117,9 @@ export function stepFeast<U extends Host>(f: Feast<U>, dt: number, kit: FeastKit
       f.atk += atk;
       f.def += def;
     }
-    // Whoever's nearest to him, and hasn't got it.
     if (p.t < SPREADS + p.goes * EVERY) continue;
     p.goes++;
-    open ??= kit.open();
-    let to: U | null = null;
-    let far = NEAR;
-    for (const o of open) {
-      const d = Math.hypot(o.x - u.x, o.z - u.z);
-      if (o.parasite || o === u || d >= far) continue;
-      far = d;
-      to = o;
-    }
+    const to = nearest(u, (open ??= kit.open()));
     if (to && kit.random() < oddsOf(kit.level)) infect(f, to, u);
   }
 }

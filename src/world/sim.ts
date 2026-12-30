@@ -2620,6 +2620,7 @@ function feast(sim: Sim, f: Feast<Unit>, stats: BattleStats, dt: number) {
     random: sim.random,
     level: stats.level,
     gone: (u) => u.state === 'dead' || !here!.has(u) || !!u.watching || !!u.post || (u.team !== 1 && !u.strung),
+    died: (u) => u.state === 'dead',
     waits: (u) => !!u.strung || beyond(sim, u),
     open: () => sim.units.filter((u) => hostable(sim, u)),
   });
