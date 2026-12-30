@@ -96,6 +96,7 @@ import { Snowfall } from './snow';
 import { FloodView } from './flood';
 import { floodAt } from './floodwater';
 import { LatticeView } from './latticeview';
+import { upTo } from './clearshot';
 
 /** What the scene needs to know that the sim doesn't: colours. */
 /** Changing shape: when the light opens, and when it's over, in seconds. */
@@ -4873,6 +4874,13 @@ export class WorldScene {
       return Math.max(2.4, Math.min(max, (-m + Math.sqrt(Math.max(0, m * m - q * (p.x * p.x + p.z * p.z - R * R)))) / q));
     }
     for (const o of sim.arena.obstacles) {
+      if (o.kind === 'fountain') {
+        // (Low to stand on, but there's a second bowl over it, and the camera went in under that. The bowl's all there is to
+        // keep out of, so it needn't stop as far short of it as of a house; told along the line it's really on, off to the side.)
+        const c = Math.hypot(dx, dz) || 1;
+        best = Math.min(best, Math.max(2, upTo(o.x - p.x, o.z - p.z, dx + (0.14 * dz) / c, dz - (0.14 * dx) / c, 2.6 * o.s)));
+        continue;
+      }
       if (o.h < 2.5 || o.broken || THIN.has(o.kind)) continue; // low cover (or what's been knocked down) doesn't block the view
       const ox = o.x - p.x;
       const oz = o.z - p.z;

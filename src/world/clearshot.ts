@@ -68,3 +68,14 @@ export function shot(n: number, k: number, at: (k: number, s: number) => void) {
   at(k, s);
   camAt(E[0], E[1] + up, E[2], E[3], E[4], E[5], E[6], E[7] * s);
 }
+
+/** How far along (ex, ez) from here the camera can go before it's within `r` of something round at (ox, oz) from here;
+    or no limit, if it never is, or we're within that ourselves. */
+export function upTo(ox: number, oz: number, ex: number, ez: number, r: number): number {
+  const q = ex * ex + ez * ez;
+  const m = ox * ex + oz * ez;
+  const c = ox * ox + oz * oz - r * r;
+  const under = m * m - q * c;
+  if (c <= 0 || m <= 0 || q === 0 || under <= 0) return Infinity;
+  return (m - Math.sqrt(under)) / q;
+}
