@@ -1446,7 +1446,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       marching = !!ch.gait;
       tick(dt);
       if (opts.child) head?.scale.setScalar(1.2);
-      loose.update(dt, root, lower.held, upper.busy > 0 || lower.busy > 0 || !!cutting, STANDS.has(lower.curName) && !afloat, !!kept && !ch.empty && !ONE_HANDED.has(kept));
+      loose.update(dt, root, lower.held, upper.busy > 0 || lower.busy > 0 || !!cutting, STANDS.has(lower.curName) && !afloat, !!kept && !ch.empty && !ONE_HANDED.has(kept), afloat ? 0 : lower.curName === 'Idle' ? 1 : STANDS.has(lower.curName) ? 0.5 : 0);
       if (bowHold) {
         // (Turned upright in the hand as it comes up to shoot, and level again as it's lowered.)
         const up = upper.curName.startsWith('Ranged_Bow') && (upper.busy > 0 || lower.held);

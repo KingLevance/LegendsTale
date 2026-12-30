@@ -33,6 +33,11 @@ describe('a figure’s own weight', () => {
   it('goes from one leg to the other, and the feet stay where they are', () => {
     const { root, body, bones, at } = figure();
     const loose = new Loose(body, 1);
+    // (Once it's stood up straight, which brings them in under it.)
+    for (let i = 0; i < 180; i++) {
+      loose.undo();
+      loose.update(1 / 60, root);
+    }
     const [l, r] = [at('footl'), at('footr')];
     const x: number[] = [];
     for (let i = 0; i < 900; i++) {
@@ -42,8 +47,11 @@ describe('a figure’s own weight', () => {
       expect(at('footl').distanceTo(l)).toBeLessThan(0.004);
       expect(at('footr').distanceTo(r)).toBeLessThan(0.004);
     }
-    expect(Math.max(...x)).toBeGreaterThan(0.05);
-    expect(Math.min(...x)).toBeLessThan(-0.05);
+    // (Enough to see, and not so far that both legs lean: a twentieth of one, or so.)
+    for (const most of [Math.max(...x), -Math.min(...x)]) {
+      expect(most).toBeGreaterThan(0.02);
+      expect(most).toBeLessThan(0.05);
+    }
     // (And nothing's left of it for the clips to find.)
     loose.undo();
     expect(at('hips').distanceTo(new THREE.Vector3(0, 0.55, 0))).toBeLessThan(1e-6);
