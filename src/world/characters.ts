@@ -34,6 +34,7 @@ import { liveRing, ringInHand, type LiveRing } from './commonwood';
 import { flailHaft, liveFlail, type LiveFlail } from './holdfast';
 import { frostAxe } from './frostaxe';
 import { hangSkirts, skirtsOf } from './skirts';
+import { tipOf, toesOf } from './toes';
 import { DUSK_AT, longShadow, tenthStep } from './stairarms';
 import { makeStaff } from './staffs';
 import { Wrists } from './wrists';
@@ -262,17 +263,18 @@ const prepared = new Map<string, Prepared | null>();
 
 /** The shared clips in two halves, for a figure that stands like this one: each fitted to its legs (see refit.ts), and the ways of
     going made for them (gait.ts). `made`: its measures as it was modelled; `moved`: how far the rebuild moved each joint from
-    where it was in the bone before it; `big`: how much larger a skeleton it's on than the clips'. */
-function clipsFor(scene: THREE.Group, made: Lower | undefined, moved: Map<string, THREE.Vector3>, big: number): Pick<Prepared, 'upper' | 'lower'> {
+    where it was in the bone before it; `big`: how much larger a skeleton it's on than the clips'; `tip`: how far its toes stick out. */
+function clipsFor(scene: THREE.Group, made: Lower | undefined, moved: Map<string, THREE.Vector3>, big: number, tip = 0): Pick<Prepared, 'upper' | 'lower'> {
   const bones: THREE.Object3D[] = [];
   scene.traverse((o) => (o as THREE.Bone).isBone && bones.push(o));
-  const key = `${big.toFixed(3)}|${bones.map((o) => `${o.name}:${o.position.toArray().map((x) => x.toFixed(3)).join()}`).join(' ')}`;
+  const key = `${big.toFixed(3)}|${tip.toFixed(1)}|${bones.map((o) => `${o.name}:${o.position.toArray().map((x) => x.toFixed(3)).join()}`).join(' ')}`;
   const has = fitted.get(key);
   if (has) return has;
   const library = modelNow('anims')!;
   const byName = new Map(library.animations.filter((c) => !c.tracks.some((t) => t.name.endsWith('.scale'))).map((c) => [c.name, c]));
   const theirs = measure(library.scene);
   const ours = measure(scene, made);
+  if (tip) for (const l of ours?.legs ?? []) l.tip = tip;
   const slim = ours ? slimness(ours.half / ours.long) : 0;
   // The bones of the upper body: the spine and everything hung from it (arms, head).
   const above = new Set<string>();
@@ -301,7 +303,8 @@ function clipsFor(scene: THREE.Group, made: Lower | undefined, moved: Map<string
     const clip = byName.get(name);
     const legs = theirs && ours ? (isGait(name) ? strideOf(GAITS[name], ours) : refit(clip!, theirs, ours)) : null;
     const time = isGait(name) ? GAITS[name].time : clip!.duration;
-    const kept = (t: THREE.KeyframeTrack) => (legs ? /^(root|toes[lr])$/.test(boneOf(t)) : true);
+    const kept = (t: THREE.KeyframeTrack) => (legs ? boneOf(t) === 'root' : true);
+    // (His toes are his feet's own business: see toes.ts.)
     // (Which way the whole of him's turned to go sideways is in the clip it's made from.)
     const from = clip ?? (isGait(name) && SIDEWAYS.test(name) ? paced(byName.get(topOf(name))!, time) : undefined);
     const rest = from?.tracks.filter((t) => !above.has(boneOf(t)) && names.has(boneOf(t)) && kept(t)) ?? [];
@@ -347,12 +350,13 @@ function prepare(name: ModelName, hero = false, worn: Worn | null = null): Prepa
     const made = measure(scene) ?? undefined;
     const moved = rebuild(scene, (hero && HERO_BUILD[name]) || OWN_BUILD[name] || proportions());
     hangSkirts(scene);
+    const tip = tipOf(scene);
     // (What carries how high the clips have its feet: see `legLift`.)
     const soles = new THREE.Object3D();
     soles.name = SOLES;
-    if (made) Object.assign(soles.userData, { flat: made.legs[0].ankleAt.y, low: made.legs[0].ballAt.y, balls: made.legs.map((l) => l.ball), fore: made.legs.map((l) => new THREE.Vector3(0, 0, 1).applyQuaternion(l.lies[2].clone().invert())), square: made.legs.map((l) => l.down[1].angleTo(new THREE.Vector3(0, 0, 1))) });
+    if (made) Object.assign(soles.userData, { tip, flat: made.legs[0].ankleAt.y, low: made.legs[0].ballAt.y, balls: made.legs.map((l) => l.ball), fore: made.legs.map((l) => new THREE.Vector3(0, 0, 1).applyQuaternion(l.lies[2].clone().invert())), square: made.legs.map((l) => l.down[1].angleTo(new THREE.Vector3(0, 0, 1))) });
     scene.getObjectByName('hips')?.parent?.add(soles);
-    out = { scene, ...(plain ?? clipsFor(scene, made, moved, big)) };
+    out = { scene, ...(plain ?? clipsFor(scene, made, moved, big, tip)) };
   } catch (e) {
     console.warn(`could not prepare model ${name}`, e);
   }
@@ -528,6 +532,8 @@ float within(vec4 r, vec2 p) { return step(r.x, p.x) * step(p.x, r.z) * step(r.y
 /** How long an arm takes to go up into a wave or a shrug, and down again. */
 const RAISED = 0.3;
 const LOWERED = 0.6;
+/** Coming to a stand, his legs are quick to know how they'll stand: his feet are on their way there (see plant.ts). */
+const SETTLES = 0.16;
 /** On the floor, or on the way down to it, or up from it. */
 const LAID_OUT = /^(Lie|Sit|Death)/;
 
@@ -1002,6 +1008,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const soles = body.getObjectByName(SOLES);
   const stretch = hipsBone && soles && legs.length === 2 ? { hips: hipsBone, legs, soles } : null;
   const skirts = skirtsOf(body);
+  const toes = soles ? toesOf(body, soles.userData.low ?? 0, soles.userData.tip ?? 0.05) : null;
   root.add(body);
   root.scale.setScalar(opts.scale ?? 1);
 
@@ -1342,6 +1349,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   let poser: Poser | null = null;
   /** Where its feet are down (see plant.ts): for whoever has any that touch the ground. */
   const plants = !opts.floats && !!stretch;
+  let toed = 1;
   const planted = { it: new Footing(), dt: 0, mood: { going: false, quick: false, off: true } as Mood };
   // How far into the ninja's run it is, and whether a script has it walking (see `gait`).
   let sprint = 0;
@@ -1442,7 +1450,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       if (opts.floats) [clip, rate] = [how?.idle && upper.has(how.idle) ? how.idle : stance?.idle || 'Idle', pace];
       base = clip;
       baseSpeed = rate;
-      if (lower.busy <= 0 && !lower.held) lower.play(clip, { loop: true, speed: rate, fade: 0.26, at: (STRIDES.has(clip) && STRIDES.has(lower.curName)) || (sidelong && SIDELONG[sidelong].includes(lower.curName)) ? inStep(lower.curName, lower.time(), clip) : undefined });
+      if (lower.busy <= 0 && !lower.held) lower.play(clip, { loop: true, speed: rate, fade: STRIDES.has(lower.curName) && !STRIDES.has(clip) ? SETTLES : 0.26, at: (STRIDES.has(clip) && STRIDES.has(lower.curName)) || (sidelong && SIDELONG[sidelong].includes(lower.curName)) ? inStep(lower.curName, lower.time(), clip) : undefined });
       if (upper.busy <= 0 && !upper.held) {
         // A long weapon is carried in both hands while the legs run under it; anything else swings with the stride.
         if (!ch.empty && (airborne ? stance?.air : stance?.carry) && upper.has(stance!.idle)) upper.play(stance!.idle, { loop: true, fade: 0.25 });
@@ -1775,6 +1783,11 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       if (!feet) planted.it.forget();
       if (under || feet) (poser ??= new Poser(root, body)).apply(under ?? JOG, !!cloak && !gun && dt > 0 && (!ch.far || (idleFrames + 1) % 3 === 0), ch.stance || cutting ? undefined : loose.flung, feet);
       skirts?.();
+      // (Off the ground they trail; and they're up again to meet it as he comes down.)
+      const flies = !!ch.motion && !ch.motion.ground;
+      const level = flies ? Math.min(1, Math.max(0, -ch.motion!.up / 4)) : planted.mood.off ? 0 : 1;
+      toed += Math.max(-10 * dt, Math.min(10 * dt, level - toed));
+      toes?.(ch.far || ch.gait ? 0 : toed);
       // (On the shoulder: wherever all that has put it.)
       gun?.update(dt, free && !ch.empty);
       if (ch.far) wrists.forget();

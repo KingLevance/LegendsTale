@@ -247,6 +247,8 @@ export class Poser {
   /** How high its ankles are, stood flat (as the hips' own parent has it). */
   private flat?: number;
   private low = 0;
+  /** ...and how far his toes go on past them. */
+  private tip = 0;
   /** The ball of each foot, from its ankle, as the foot has it; and how high that is, stood flat. */
   private balls: THREE.Vector3[] = [];
   /** The way each foot points, as it has it; and how square that is to its shin, at rest (radians from the shin's way down). */
@@ -256,7 +258,7 @@ export class Poser {
   private setIn = new THREE.Quaternion();
   private stuck = new THREE.Quaternion();
   private stick = new THREE.Vector3();
-  private wants: Want[] = [0, 1].map(() => ({ x: 0, z: 0, yaw: 0, down: false }));
+  private wants: Want[] = [0, 1].map(() => ({ x: 0, z: 0, yaw: 0, down: false, high: 0 }));
   private ground = { x: 0, z: 0, ox: 0, oz: 0 };
 
   constructor(
@@ -292,6 +294,7 @@ export class Poser {
     const soles = body.getObjectByName(SOLES)?.userData;
     this.flat = soles?.flat;
     this.low = soles?.low ?? 0;
+    this.tip = soles?.tip ?? 0;
     this.balls = this.legs.map((l) => (soles?.balls as THREE.Vector3[] | undefined)?.[l.side > 0 ? 0 : 1] ?? new THREE.Vector3());
     this.fores = this.legs.map((l) => (soles?.fore as THREE.Vector3[] | undefined)?.[l.side > 0 ? 0 : 1] ?? new THREE.Vector3(0, 0, 1));
     this.square = this.legs.map((l) => (soles?.square as number[] | undefined)?.[l.side > 0 ? 0 : 1] ?? Math.PI / 2);
@@ -568,7 +571,8 @@ export class Poser {
       e.set(1, 0, 0).applyQuaternion(end.lies);
       [w.x, w.z, w.yaw] = [ball.x - O.x + ground.x, ball.z - O.z + ground.z, Math.atan2(-e.z, e.x)];
       // (Down if the ball of it is; the heel may be up.)
-      w.down = b.sub(O).dot(U) - this.low * size < 0.03 * long && a.subVectors(end.at, O).dot(U) - flat < 0.45 * long;
+      w.high = Math.max(0, b.sub(O).dot(U) - this.low * size) / long;
+      w.down = w.high < 0.03 && a.subVectors(end.at, O).dot(U) - flat < 0.45 * long;
     }
     // (Laid out, or being thrown about: there's no up and down to it.)
     it.update(dt, ground.x, ground.z, long, this.wants, U.y < 0.97 ? { ...mood, off: true } : mood);
@@ -587,6 +591,13 @@ export class Poser {
       place.x += f.x;
       place.y += f.lift * long;
       place.z += f.z;
+      if (f.sits > 0) {
+        // (Come down off the air ahead of the pose; and level, if it was coming down on its heel.)
+        const up = b.subVectors(place, O).dot(U) - (this.low * size + f.lift * long);
+        if (up > 0) place.addScaledVector(U, -up * f.sits);
+        const toes = b.copy(this.fores[i]).applyQuaternion(sole.q).dot(U);
+        if (toes > 0) sole.q.premultiply(q.setFromAxisAngle(d.set(1, 0, 0).applyQuaternion(sole.q), Math.asin(Math.min(1, toes)) * f.level));
+      }
       // (And never under it, whichever way the pose has it tipped.)
       const deep = (this.low * size + f.lift * long) - b.subVectors(place, O).dot(U);
       if (deep > 0) place.addScaledVector(U, deep * Math.min(1, it.own * 2.5));
@@ -595,11 +606,15 @@ export class Poser {
       sole.to.copy(place).sub(b.copy(ball).applyQuaternion(sole.q));
       // (Too far off to reach flat, he's up on the ball of it: that's how a foot's left behind.)
       const across = G5.set(1, 0, 0).applyQuaternion(sole.q);
+      // (And picked up off the ends of its toes, not through the ground on them.)
+      if (f.roll > 0 && !w.down) place.addScaledVector(U, Math.sin(f.roll) * this.tip * size * (1 - f.sits));
       if (f.roll > 0) tipped(sole, place, ball, across, f.roll);
       // (On the run he's off it before the leg's drawn out straight behind him.)
       if (mood.runs && sole.to.distanceTo(top) > 0.975 * long) f.go();
       // (Nor is it left behind across the other: a hip hasn't that in it.)
-      if (mood.going && b.subVectors(sole.to, top).dot(d.set(-l.side, 0, 0).applyQuaternion(this.hips!.lies)) > 0.3 * long) f.go();
+      if (mood.going && b.subVectors(sole.to, top).dot(d.set(-l.side, 0, 0).applyQuaternion(this.hips!.lies)) > 0.2 * long) f.go();
+      // (Nor further behind him than it swings.)
+      if (mood.going && Math.hypot(f.x, f.z) > 0.05 * long && b.subVectors(sole.to, top).addScaledVector(U, -b.dot(U)).length() > 0.56 * long) f.go();
       for (let k = 0; k < 5 && f.roll < 0.55 && sole.to.distanceTo(top) > 0.99 * long; k++) {
         // (Or till he's on tiptoe: then it's time it was picked up.)
         if (b.copy(this.fores[i]).applyQuaternion(sole.q).angleTo(d.subVectors(sole.to, top)) < this.square[i] - POINTS) {

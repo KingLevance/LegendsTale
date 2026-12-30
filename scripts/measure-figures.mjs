@@ -85,6 +85,9 @@ export const FAULTS = {
   crouch: { most: 24, says: 'knees bent, stood at ease (deg)' },
   slant: { most: 9, says: 'leg off upright, stood at ease (deg)' },
   slide: { most: 0.09, says: 'a planted foot dragged along the ground (legs)' },
+  skates: { most: 0.16, says: "a foot going along the ground, on his way (of how far he went meanwhile: the middling step)" },
+  drags: { most: 0.06, says: 'a foot going along the ground after he has stopped (legs, all told)' },
+  digs: { most: 0.09, says: 'a heel or the end of a toe under the ground (legs)' },
   sinks: { most: 0.035, says: 'a foot under the ground (legs)' },
   hovers: { most: 0.05, says: 'neither foot on the ground (legs)' },
   leans: { most: 13, says: 'trunk off upright, stood at ease (deg)' },
@@ -163,6 +166,34 @@ class Gauge {
     this.skins = [];
     this.body.traverse((o) => o.isSkinnedMesh && o.visible && this.skins.push(o));
     this.flat = null;
+    // The two ends of each sole: whatever's lowest of the foot, at the back of it and at the front, and the bone that has it.
+    this.ends = ['l', 'r'].map((s) => {
+      const on = [];
+      for (const m of this.skins) {
+        const { position: pos, skinIndex: si, skinWeight: sw } = m.geometry.attributes;
+        const [f, t] = ['foot', 'toes'].map((n) => m.skeleton.bones.findIndex((o) => o.name === n + s));
+        for (let i = 0; i < pos.count; i++) {
+          let [wf, wt] = [0, 0];
+          for (let k = 0; k < 4; k++) {
+            const j = si.getComponent(i, k);
+            if (j === f) wf += sw.getComponent(i, k);
+            if (j === t) wt += sw.getComponent(i, k);
+          }
+          if (wf + wt < 0.7) continue;
+          const p = new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(m.bindMatrix);
+          const j = wf >= wt ? f : t;
+          on.push({ y: p.y, z: p.z, bone: m.skeleton.bones[j], loc: p.applyMatrix4(m.skeleton.boneInverses[j]) });
+        }
+      }
+      if (!on.length) return null;
+      const [lo, hi] = [Math.min(...on.map((p) => p.y)), Math.max(...on.map((p) => p.y))];
+      const low = on.filter((p) => p.y <= lo + (hi - lo) * 0.22).sort((p, q) => p.z - q.z);
+      const n = Math.max(1, Math.floor(low.length * 0.12));
+      return [low.slice(0, n), low.slice(-n)].map((ps) => {
+        const same = ps.filter((p) => p.bone === ps[0].bone);
+        return { bone: ps[0].bone, loc: same.reduce((q, p) => q.add(p.loc), new THREE.Vector3()).divideScalar(same.length), was: new THREE.Vector3() };
+      });
+    });
   }
   at(n, out) {
     return out.setFromMatrixPosition(this.b[n].matrixWorld);
@@ -185,6 +216,10 @@ class Gauge {
     this.flew = -1;
     this.trail = null;
     this.lay = this.lain = this.by1 = this.by2 = null;
+    this.treads = [];
+    this.tread = [null, null];
+    this.drug = [0, 0];
+    this.rested = 0;
   }
   frame(d, t, dt, end) {
     const { b, long, half } = this;
@@ -199,6 +234,37 @@ class Gauge {
     const floats = this.floats;
     const settled = this.way === 'stands' && t > end - 0.7;
     const afoot = d.ground && !lies && !floats && d.fell === 0;
+    // How far each foot goes over the ground while there's nothing to speak of between them.
+    const went = Math.hypot(d.root.position.x - (this.px ?? d.root.position.x), d.root.position.z - (this.pz ?? d.root.position.z));
+    [this.px, this.pz] = [d.root.position.x, d.root.position.z];
+    this.rested = this.way === 'stands' && afoot && t > 0.3 && went < 0.08 * dt ? this.rested + dt : 0;
+    if (afoot && !d.dash)
+      this.ends.forEach((ends, i) => {
+        if (!ends) return;
+        const now = ends.map((e) => v[22].copy(e.loc).applyMatrix4(e.bone.matrixWorld).clone());
+        const k = now[0].y <= now[1].y ? 0 : 1;
+        const over = now[k].y - ground;
+        this.note('digs', -over / long, t, `${'lr'[i]} ${k ? 'toe' : 'heel'}`);
+        const by = Math.hypot(now[k].x - ends[k].was.x, now[k].z - ends[k].was.z);
+        const step = this.tread[i];
+        if (over > 0.053 * long || (step && step.t < t - 2 * dt)) {
+          if (step && step.from > 0.7 && step.by > 0.1 * long) this.treads.push(step.slid / step.by);
+          this.tread[i] = null;
+        }
+        if (over <= 0.053 * long) {
+          const on = (this.tread[i] ??= { from: t, slid: -by, by: -went });
+          on.t = t;
+          on.slid += by;
+          on.by += went;
+          if (this.rested > dt && dt > 0) this.drug[i] += by;
+        }
+        ends.forEach((e, j) => e.was.copy(now[j]));
+      });
+    if (this.treads.length > 2 && this.way === 'goes' && !d.told?.lock) {
+      const steps = this.treads.slice().sort((x, y) => x - y);
+      this.seen.skates = { most: steps[steps.length >> 1], at: t };
+    }
+    if (this.rested) this.drug.forEach((x, i) => this.note('drags', x / long, t, 'lr'[i]));
     const heights = [];
     const feet = [];
     ['l', 'r'].forEach((s, i) => {
@@ -353,6 +419,8 @@ class Gauge {
   }
   /** What's in his hands: how much of it's inside him, and how far under the ground. */
   carried(S, t) {
+    // (Put away, there's nothing in them.)
+    if (this.ch.empty) return;
     const legs = ['l', 'r'].flatMap((s) => [[`upperleg${s}`, `lowerleg${s}`], [`lowerleg${s}`, `foot${s}`]]);
     const head = S.skull && S.skull.inv.copy(S.skull.bone.matrixWorld).invert();
     for (const s of ['l', 'r']) {

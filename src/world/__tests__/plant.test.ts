@@ -4,7 +4,7 @@ import { Footing, type Mood, type Want } from '../plant';
 const STOOD: Mood = { going: false, quick: false, off: false };
 const DT = 1 / 60;
 const LEG = 0.5;
-const feet = (x = 0, yaw = 0): Want[] => [-1, 1].map((s) => ({ x: x + s * 0.08 * Math.cos(yaw), z: -s * 0.08 * Math.sin(yaw), yaw, down: true }));
+const feet = (x = 0, yaw = 0): Want[] => [-1, 1].map((s) => ({ x: x + s * 0.08 * Math.cos(yaw), z: -s * 0.08 * Math.sin(yaw), yaw, down: true, high: 0 }));
 /** Where a foot is: where it's wanted, and how far off that it is. */
 const at = (it: Footing, w: Want[], i: number) => [w[i].x + it.feet[i].x, w[i].z + it.feet[i].z];
 
@@ -74,5 +74,41 @@ describe('feet with weight on them', () => {
       it0.feet.forEach((f) => expect(Math.hypot(f.x, f.z)).toBeLessThan(1e-9));
     }
     expect(own).toBe(1);
+  });
+
+  it('come down where they were hanging as he lands, and not where he’d have them stood', () => {
+    const it0 = new Footing();
+    const hung = feet().map((w, i) => ({ ...w, z: i ? 0.2 : -0.1, down: false, high: 0.2 }));
+    for (let i = 0; i < 10; i++) it0.update(DT, 0, 0, LEG, hung, { ...STOOD, off: true });
+    it0.update(DT, 0, 0, LEG, feet(), STOOD);
+    expect([0, 1].map((k) => at(it0, feet(), k)[1])).toEqual([expect.closeTo(-0.1, 2), expect.closeTo(0.2, 2)]);
+  });
+
+  it('don’t both hang in the air when he pulls up, nor go along the ground when he has', () => {
+    // (At a run, with neither of them down: one ahead of him and one behind.)
+    const it0 = new Footing();
+    let [x, v] = [0, 6];
+    const flying = (at: number): Want[] => feet(at).map((w, i) => ({ ...w, x: w.x + (i ? 0.15 : -0.25), down: false, high: i ? 0.1 : 0.25 }));
+    for (let i = 0; i < 20; i++) it0.update(DT, (x += v * DT), 0, LEG, flying(x), { ...STOOD, going: true, runs: true });
+    let [up, slid, still] = [0, 0, 0];
+    let was: number[][] = [];
+    for (let i = 0; i < 50; i++) {
+      v = v < 0.3 ? 0 : v * 0.7;
+      x += v * DT;
+      const going = v > 0;
+      // (The one pose gives way to the other over a tenth of a second and a bit.)
+      if (!going) still++;
+      const k = Math.max(0, 1 - still / 9);
+      const w = feet(x).map((f, j) => ({ ...f, x: f.x + (flying(x)[j].x - f.x) * k, high: flying(x)[j].high * k, down: flying(x)[j].high * k < 0.03 }));
+      it0.update(DT, x, 0, LEG, w, { ...STOOD, going, runs: going });
+      const high = it0.feet.map((f, k) => w[k].high * (1 - f.sits) + f.lift);
+      if (Math.min(...high) > 0.03) up++;
+      const now = [0, 1].map((k) => at(it0, w, k));
+      if (!v) now.forEach((p, k) => (slid += high[k] >= 0.03 ? 0 : Math.hypot(p[0] - was[k][0], p[1] - was[k][1])));
+      was = now;
+    }
+    expect(up * DT).toBeLessThan(0.15);
+    expect(slid / LEG).toBeLessThan(0.06);
+    expect(it0.feet.every((f, k) => Math.abs(at(it0, feet(x), k)[0] - feet(x)[k].x) < 0.05 * LEG && f.lift === 0)).toBe(true);
   });
 });

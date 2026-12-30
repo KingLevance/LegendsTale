@@ -27,6 +27,8 @@ export interface Limb {
   /** Where the ankle and the ball of the foot are, at rest. */
   ankleAt: THREE.Vector3;
   ballAt: THREE.Vector3;
+  /** How far on past the ball its toes go. */
+  tip: number;
 }
 /** A figure from the hips down, left leg and right. */
 export interface Lower {
@@ -39,6 +41,8 @@ export interface Lower {
   size: number;
 }
 const SIDES = ['l', 'r'] as const;
+/** How far the ends of the toes are past the ball, of how far the ball's from the ankle: if nobody's looked. */
+const TIP = 0.4;
 /** The bones it's all put to, and the object that carries how high each ankle's to be (see `legLift` in rig.ts). */
 export const LEG_BONES = ['hips', 'upperlegl', 'lowerlegl', 'footl', 'upperlegr', 'lowerlegr', 'footr'];
 export const SOLES = 'soles';
@@ -84,6 +88,7 @@ export function measure(scene: THREE.Object3D, made?: Lower): Lower | null {
       across: down.map((d) => X.clone().addScaledVector(d, -d.x).normalize()) as Limb['across'],
       ankleAt: at[2],
       ballAt: ball.clone().applyQuaternion(lies[2]).add(at[2]),
+      tip: TIP * ball.length(),
     });
   }
   const stood = hips.position.clone();
