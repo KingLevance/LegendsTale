@@ -355,3 +355,37 @@ function moments(clip: THREE.AnimationClip): number[] {
   }
   return out;
 }
+
+/** Those with the one thing in both hands: move either arm and it's let go of. */
+const TWO_HANDED = /^(2H_|Block|Ranged_Bow)/;
+/** How much nearer to straight down an arm hangs that hung `a` out from it (radians). Out past the shoulder it's meant to be there. */
+export const inward = (a: number) => (a <= 0.17 ? 0 : 0.62 * (a - 0.17) * (1 - between(0.7, 1.45, a)));
+/** The arms of a clip brought in to a slighter body's sides. They were held clear of a trunk like a barrel, and round one that's half
+    of it they stick out into the air: whatever a hand's not doing anything with is let hang where it would. `slim`: how much slighter
+    it is (0..1). The clip's own tracks are left alone; this gives back one of its own. */
+export function closeIn(clip: THREE.AnimationClip, scene: THREE.Object3D, slim: number): THREE.AnimationClip {
+  if (slim <= 0 || TWO_HANDED.test(clip.name)) return clip;
+  const tracks = clip.tracks.slice();
+  SIDES.forEach((s, i) => {
+    const k = tracks.findIndex((t) => t.name === `upperarm${s}.quaternion`);
+    const [fore, wrist, hand] = ['lowerarm', 'wrist', 'hand'].map((n) => scene.getObjectByName(n + s));
+    if (k < 0 || !fore || !wrist || !hand) return;
+    const elbow = reader(clip, `lowerarm${s}.quaternion`, fore.quaternion.toArray());
+    const t = tracks[k].clone();
+    const n = [0, 0, 0, 0];
+    const side = i ? -1 : 1;
+    const long = fore.position.length() + wrist.position.length();
+    const [up, at, turn] = [new THREE.Quaternion(), new THREE.Vector3(), new THREE.Quaternion()];
+    const Z = new THREE.Vector3(0, 0, 1);
+    for (let j = 0; j < t.times.length; j++) {
+      elbow(t.times[j], n);
+      up.fromArray(t.values, j * 4);
+      // (Where the hand is from the shoulder, as the chest has it: up its own y, and out of the front of it along z.)
+      at.copy(wrist.position).applyQuaternion(turn.set(n[0], n[1], n[2], n[3]).normalize()).add(fore.position).applyQuaternion(up);
+      const by = inward(Math.atan2(at.x * side, -at.y)) * slim * between(0.3, 0.7, Math.hypot(at.x, at.y) / long);
+      up.premultiply(turn.setFromAxisAngle(Z, -by * side)).toArray(t.values, j * 4);
+    }
+    tracks[k] = t;
+  });
+  return new THREE.AnimationClip(clip.name, clip.duration, tracks);
+}

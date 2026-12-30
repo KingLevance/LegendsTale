@@ -29,6 +29,9 @@ const AHEAD = new Set(['Walking_A', 'Jogging', 'Running_A']);
 /** Standing: the clip's arms were held out round a barrel of a body with hardly an arm's length to it, and on anybody else they
  *  stick out from the sides like a scarecrow's. They hang, a little bent and a little to the front, with a breath in them. */
 const AT_EASE: Swing = { back: [0.19, -0.935, 0.07], mid: [0.2, -0.925, 0.11], front: [0.215, -0.91, 0.15], twist: 0 };
+/** Off the ground: out for balance, and bent, rather than straight out from the shoulder like a signpost's. */
+const ALOFT: Swing = { back: [0.62, -0.52, 0.1], mid: [0.64, -0.48, 0.14], front: [0.66, -0.44, 0.18], twist: 0 };
+const STILL: Record<string, Swing> = { Idle: AT_EASE, Jump_Idle: ALOFT };
 /** How much of it the right does (there's something in it, as a rule). */
 const RIGHT = 0.85;
 const FRAMES = 16;
@@ -57,8 +60,8 @@ export function swingArms(scene: THREE.Object3D, upper: Library, lower: Library)
   const was: { o: THREE.Object3D; p: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3 }[] = [];
   scene.traverse((o) => was.push({ o, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() }));
   const v = new THREE.Vector3();
-  for (const [name, swing] of Object.entries({ ...SWINGS, Idle: AT_EASE })) {
-    const still = swing === AT_EASE;
+  for (const [name, swing] of Object.entries({ ...SWINGS, ...STILL })) {
+    const still = name in STILL;
     const [up, low] = [upper.get(name), lower.get(name)];
     if (!up || !low) continue;
     const mixer = new THREE.AnimationMixer(scene);
