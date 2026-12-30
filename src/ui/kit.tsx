@@ -299,13 +299,15 @@ export function SideTabs<T extends string | number>({ of, on, onPick }: { of: { 
   useTurn('pages', of.map((t) => t.id), on, onPick);
   // (With the controller's marks at either end there's no room on a phone for the badges too.)
   const pad = usePadKind();
-  const tight = useWindowDimensions().height < 460 && !!pad;
+  // (On a phone there are too many for the badge to stand over its name: it goes beside it.)
+  const short = useWindowDimensions().height < 460;
+  const tight = short && !!pad;
   return (
-    <View style={styles.sides}>
+    <View style={[styles.sides, short && !tight && styles.sidesLong]}>
       <TurnMark of="l1" />
       {of.map((t) => (
-        <Press key={t.id} first={t.id === on} onPress={() => onPick(t.id)} hitSlop={{ right: 8 }} style={[styles.side, t.id === on && styles.sideOn]} accessibilityRole="button" accessibilityLabel={t.label} accessibilityState={{ selected: t.id === on }}>
-          {!tight && <Icon name={t.icon} size={23} />}
+        <Press key={t.id} first={t.id === on} onPress={() => onPick(t.id)} hitSlop={{ right: 8 }} style={[styles.side, short && !tight && styles.sideLong, t.id === on && styles.sideOn]} accessibilityRole="button" accessibilityLabel={t.label} accessibilityState={{ selected: t.id === on }}>
+          {!tight && <Icon name={t.icon} size={short ? 20 : 23} />}
           <Text allowFontScaling={false} style={[styles.sideText, t.id === on && { color: paper.text }]} numberOfLines={1}>{t.label}</Text>
         </Press>
       ))}
@@ -391,7 +393,7 @@ export function Ribbon({ children, of = 'royal', size = 22, style }: { children:
     </View>
   );
 }
-const BANDS = { ruby: grad('#e23a34', '#ff5a4a', '#c8161e'), royal: grad('#7040e4', '#8d5cff', '#5423c8'), slate: grad('#696e90', '#8388a8', '#4f5478'), leaf: grad('#30b454', '#4ed46a', '#149245'), sky: grad('#348ef0', '#4fb4ff', '#1a68dc') };
+export const BANDS = { ruby: grad('#e23a34', '#ff5a4a', '#c8161e'), royal: grad('#7040e4', '#8d5cff', '#5423c8'), slate: grad('#696e90', '#8388a8', '#4f5478'), leaf: grad('#30b454', '#4ed46a', '#149245'), sky: grad('#348ef0', '#4fb4ff', '#1a68dc') };
 
 /** A line across the page, with a diamond in the middle of it. */
 export const Rule = ({ style }: { style?: StyleProp<ViewStyle> }) => (
@@ -496,6 +498,8 @@ const styles = StyleSheet.create({
   tabText: { fontFamily: fonts.title, fontSize: 14, lineHeight: 18, color: colors.text },
   sides: { width: 63, marginLeft: -2, marginRight: -4, gap: 4, alignItems: 'center', paddingVertical: 4, zIndex: 1 },
   side: { flex: 1, maxHeight: 54, alignSelf: 'stretch', marginRight: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: '#5a47bc', borderWidth: 2, borderLeftWidth: 0, borderColor: INK, borderTopRightRadius: 11, borderBottomRightRadius: 11 },
+  sidesLong: { width: 91 },
+  sideLong: { flexDirection: 'row', justifyContent: 'flex-start', gap: 3, paddingLeft: 4 },
   sideOn: { backgroundColor: '#f1dfb4', marginRight: 0 },
   sideText: { fontFamily: fonts.title, fontSize: 11.5, lineHeight: 14, color: colors.text },
   open: { flex: 1, flexDirection: 'row' },

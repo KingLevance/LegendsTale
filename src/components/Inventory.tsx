@@ -2,7 +2,8 @@
    edge. It opens on what they are and what it all comes to (You.tsx). Weapons and forms are listed by name: touch one and
    the mage tries it out, with what it would do to each of your numbers beside it. (What isn't theirs yet is a question
    mark, that says where to look and not what it is.) There are three sets of gear to change between (weapon, outfit and
-   spells together), the spells you carry (SpellPage.tsx), your pets, and how you look. */
+   spells together), the spells you carry (SpellPage.tsx), your pets, and how you look. The rest of what there is to keep is in it too: what you've got to do
+   (QuestPage.tsx), what you've written down (NotesPage.tsx) and the settings (SettingsPage.tsx). */
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Press as Pressable, Scroll as ScrollView, Shown } from '../ui/Press';
@@ -36,17 +37,24 @@ import { cutDef } from '../world/cutaway';
 import { specialFor } from '../world/sim';
 import { KnackLine } from './KnackLine';
 import { Stats } from './Stats';
+import type { Accept } from './Board';
+import { NotesPage } from './NotesPage';
+import { QuestPage } from './QuestPage';
+import { SettingsPage } from './SettingsPage';
 import { SpellPage } from './SpellPage';
 import { YouPage } from './You';
 
-type Tab = 'you' | 'spells' | 'weapon' | 'outfit' | 'pets' | 'look';
+export type Tab = 'you' | 'quests' | 'spells' | 'weapon' | 'outfit' | 'pets' | 'look' | 'notes' | 'settings';
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'you', label: 'You', icon: 'outfitWizard' },
+  { id: 'quests', label: 'Quests', icon: 'contracts' },
   { id: 'spells', label: 'Spells', icon: 'grimoire' },
   { id: 'weapon', label: 'Weapons', icon: 'sword' },
   { id: 'outfit', label: 'Forms', icon: 'robes' },
   { id: 'pets', label: 'Pets', icon: 'pets' },
   { id: 'look', label: 'Look', icon: 'trail' },
+  { id: 'notes', label: 'Notes', icon: 'notes' },
+  { id: 'settings', label: 'Settings', icon: 'menu' },
 ];
 const KIND_NAME: Record<WeaponKind, string> = { staff: 'Staff', grimoire: 'Grimoire', sword: 'Sword', chains: 'Chains', scythe: 'Scythe', gauntlets: 'Gauntlets', bow: 'Bow', spear: 'Spear', daggers: 'Daggers', hammer: 'Hammer', axe: 'Axe', flail: 'Flail', ring: 'Throwing ring', fans: 'War fans', talismans: 'Seals', cannon: 'Cannon', drum: 'Drum', mirror: 'Mirror', strings: 'Strings' };
 
@@ -162,7 +170,8 @@ export function outfitDetail(o: OutfitDef): string {
   return [o.element && `${o.element} form`, pct(o.hp, 'health'), o.mana && `+${o.mana} mana`, o.regen && `+${o.regen} mana/s`, pct(o.defense, 'defense'), pct(o.power, 'attack'), pct(o.haste, 'attack speed'), pct(o.speed, 'speed'), o.leech && `drains ${Math.round(o.leech * 100)}%`, o.thorns && `hits back ${Math.round(o.thorns * 100)}%`, o.flies && 'flies'].filter(Boolean).join(' · ');
 }
 
-export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state: GameState; dispatch: (a: Action) => void; trial: Trial | null; onTrial: (t: Trial | null) => void; onClose: () => void }) {
+/** (`at`: the page to open it on. `onAccept`: they can set out from here.) */
+export function Inventory({ state, dispatch, trial, onTrial, at = 'you', onAccept, onPadHelp, onLeave, onClose }: { state: GameState; dispatch: (a: Action) => void; trial: Trial | null; onTrial: (t: Trial | null) => void; at?: Tab; onAccept?: Accept; onPadHelp: () => void; onLeave: () => void; onClose: () => void }) {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { hero } = state;
@@ -170,11 +179,11 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
   const [part, after] = bagDue(hero);
   // Over the whole screen, if that's how they like it. (Not while they're being shown round: that's told beside it.)
   const full = useFullBook() && !part;
-  const wide = full ? Math.min(1100, width - insets.left - insets.right - 20) : Math.min(600, Math.max(456, width * 0.62));
+  const wide = full ? Math.min(1100, width - insets.left - insets.right - 20) : Math.min(600, Math.max(476, width * 0.64));
   const small = wide < 500;
   /** There's room for things to be bigger, and side by side. */
   const big = full && wide > 620;
-  const [tab, setTab] = useState<Tab>(part ? TAB_OF[part] : 'you');
+  const [tab, setTab] = useState<Tab>(part ? TAB_OF[part] : at);
   // The wheel of what beats what, over the first page: and what it's turned to.
   const [wheel, setWheel] = useState<{ at: Element | null } | null>(null);
   // Being shown round: what they'd equipped when they came in; and whether they've put a spell away yet, and got one out again.
@@ -203,6 +212,8 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
     dispatch({ type: 'toggleSpell', id });
   };
   const gear = tab === 'weapon' || tab === 'outfit';
+  /** (Nothing to do with what they're wearing.) */
+  const papers = tab === 'quests' || tab === 'notes' || tab === 'settings';
   const show = (t: Tab) => {
     setTab(t);
     onTrial(null);
@@ -286,7 +297,7 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
         head={
           <>
             {!small && <Amount of="coin" size={19}>{hero.gold.toLocaleString('en-US')}</Amount>}
-            <View style={styles.sets}>
+            {!papers && <View style={styles.sets}>
               <Text style={styles.setOf}>{big ? 'Saved gear' : 'Gear'}</Text>
               {[0, 1, 2].map((n) => {
                 const at = (hero.set ?? 0) === n;
@@ -296,13 +307,19 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
                   </Pressable>
                 );
               })}
-            </View>
+            </View>}
             {!part && <Opener full={full} onPress={() => setFullBook(!full)} />}
             <Button label="Done" kind="primary" size={36} back={!wheel} onPress={onClose} />
           </>
         }>
-      {tab !== 'look' && tab !== 'you' && tab !== 'pets' && <View style={styles.filters}><Filters key={tab} on={only} onPick={(f) => setPicks({ ...picks, [tab]: f })} magic mine={tab === 'spells' ? 'Equipped' : 'Yours'} rest={tab === 'spells' ? 'Put away' : 'Not yet'} signs={wide < (tab === 'spells' ? 570 : 500) ? ['✓', tab === 'spells' ? '+' : '?'] : undefined} /></View>}
-      {gear ? (
+      {(gear || tab === 'spells') && <View style={styles.filters}><Filters key={tab} on={only} onPick={(f) => setPicks({ ...picks, [tab]: f })} magic mine={tab === 'spells' ? 'Equipped' : 'Yours'} rest={tab === 'spells' ? 'Put away' : 'Not yet'} signs={wide < (tab === 'spells' ? 570 : 500) ? ['✓', tab === 'spells' ? '+' : '?'] : undefined} /></View>}
+      {tab === 'quests' ? (
+        <QuestPage hero={hero} cols={wide > 700 ? 3 : 2} dispatch={dispatch} onAccept={onAccept} onWay={onClose} />
+      ) : tab === 'notes' ? (
+        <NotesPage hero={hero} />
+      ) : tab === 'settings' ? (
+        <SettingsPage hero={hero} dispatch={dispatch} onPadHelp={onPadHelp} onLeave={onLeave} />
+      ) : gear ? (
         <View style={styles.gear}>
           <ScrollView key={tab + only} style={[styles.list, small && styles.listSmall, big && { width: wide * 0.4 }]} contentContainerStyle={styles.rows}>
             {tab === 'weapon'

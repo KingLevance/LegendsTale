@@ -10,13 +10,13 @@ import { BattleHud, ExamHud, HubHud, MyDraw } from '../components/Hud';
 import { DuetPrompt } from '../components/Duet';
 import { MoveBanner } from '../components/MoveBanner';
 import { TowerTitle } from '../components/Stair';
-import { AfterPanel, CellarPanel, CellsPanel, KingPanel, LicensePanel, NotebookPanel, PetsPanel, PapersPanel, PayoutPanel, RookPanel, RunPanel, RetreatPanel, SkipPanel, StairPagePanel, StairPanel, StationPanel, StudyPanel, TowerPanel } from '../components/Panels';
+import { AfterPanel, CellarPanel, CellsPanel, KingPanel, LicensePanel, PetsPanel, PapersPanel, PayoutPanel, RookPanel, RunPanel, RetreatPanel, SkipPanel, StairPagePanel, StairPanel, StationPanel, StudyPanel, TowerPanel } from '../components/Panels';
 import { LodgePanel } from '../components/LodgePanel';
 import { GuestPanel, TuckPanel } from '../components/PetRoom';
 import { ReedPanel } from '../components/Dock';
 import { DamageNumbers } from '../components/DamageNumbers';
 import { TouchControls } from '../components/TouchControls';
-import { Inventory, Trial } from '../components/Inventory';
+import { Inventory, type Tab, type Trial } from '../components/Inventory';
 import { CONTRACT_BY_ID, ELEMENT_COLOR, EXAM, NATIONS, OUTFITS, STAFFS } from '../engine/content';
 import { glowOf } from '../engine/enchant';
 import { isKing, KING } from '../engine/after';
@@ -98,10 +98,9 @@ const LODGE_PANEL = new Set<string>(['tansy', 'desk', 'neighbor', 'mine', 'study
 
 function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => void }) {
   const [panel, setPanel] = useState<Station | null>(null);
-  const [wardrobe, setWardrobe] = useState(false);
+  const [wardrobe, setWardrobe] = useState<Tab | null>(null);
   // Something tried on: in the inventory, or borrowed to take out to the training yard. (Never on a contract.)
   const [trial, setTrial] = useState<Trial | null>(null);
-  const [notes, setNotes] = useState(false);
   // It's all over, and what came after is being told.
   const [telling, setTelling] = useState(false);
   // The exam: leaving it early, being asked about.
@@ -151,9 +150,8 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   const go = (next: Mode) => {
     const w = enter(next);
     setPanel(null);
-    setWardrobe(false);
+    setWardrobe(null);
     setTrial(null);
-    setNotes(false);
     setLeaving(false);
     setRetreating(false);
     // (The first time in at Lantern House, there's somebody waiting to show you round.)
@@ -188,7 +186,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
     else if (s.id === 'pet' && mode.kind === 'pets') {
       runtime.goUp(s.pet!);
       setPanel(s);
-    } else if (s.id === 'desk' && (!letterFor(state.hero) || storyOf(state.hero).wrote)) setNotes(true);
+    } else if (s.id === 'desk' && (!letterFor(state.hero) || storyOf(state.hero).wrote)) setWardrobe('quests');
     else if (s.id === 'tower') {
       if (towerOpen(state.hero)) go({ kind: 'tower' });
     }
@@ -283,12 +281,12 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   }, [payout]);
   const reading = !!hud.siege?.reading || hud.page !== null;
   useEffect(() => {
-    if (panel || wardrobe || notes || reading) playSfx('open');
-  }, [panel, wardrobe, notes, reading]);
+    if (panel || wardrobe || reading) playSfx('open');
+  }, [panel, wardrobe, reading]);
   useEffect(() => runtime.setState(dressed), [runtime, dressed]);
   const asking = back && !!state.hero.run && mode.kind === 'hub' && held === null && !hud.travel && !payout;
-  const paused = !!panel || asking || wardrobe || notes || leaving || retreating || reading || held !== null || (mode.kind === 'hub' && !!payout);
-  useEffect(() => runtime.pose(wardrobe), [runtime, wardrobe]);
+  const paused = !!panel || asking || !!wardrobe || leaving || retreating || reading || held !== null || (mode.kind === 'hub' && !!payout);
+  useEffect(() => runtime.pose(!!wardrobe), [runtime, wardrobe]);
   // (For the stall log: what the interface has just done.)
   const cutting = !!hud.cut;
   const travelling = hud.travel;
@@ -378,7 +376,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
           world mounted, still running and drawing underneath the new one.) */}
       <GameCanvas key={world.id} runtime={runtime} look={look} onLoad={loaded} onReady={ready} />
       <DamageNumbers key={`n${world.id}`} runtime={runtime} />
-      {!talking && !telling && !heeding && <TouchControls key={`t${world.id}`} input={runtime.input} hud={hud.fishing ? { ...hud, wheel: 0, special: '' } : hud} spellIcons={hud.fishing ? NO_SPELLS : spellIcons} tags={hud.fishing ? undefined : tags} peekIcons={peekIcons} castIcon={hud.fishing ? 'rod_earth' : weaponIcon(STAFFS[staff])} calls={hud.fishing?.does === 'pull'} onTap={(x, y) => runtime.tap(x, y)} onLock={() => runtime.toggleLock()} onFlick={(side) => runtime.switchLock(side)} lookOnly={wardrobe} noFight={hud.unarmed} noDash={hud.noDash} />}
+      {!talking && !telling && !heeding && <TouchControls key={`t${world.id}`} input={runtime.input} hud={hud.fishing ? { ...hud, wheel: 0, special: '' } : hud} spellIcons={hud.fishing ? NO_SPELLS : spellIcons} tags={hud.fishing ? undefined : tags} peekIcons={peekIcons} castIcon={hud.fishing ? 'rod_earth' : weaponIcon(STAFFS[staff])} calls={hud.fishing?.does === 'pull'} onTap={(x, y) => runtime.tap(x, y)} onLock={() => runtime.toggleLock()} onFlick={(side) => runtime.switchLock(side)} lookOnly={!!wardrobe} noFight={hud.unarmed} noDash={hud.noDash} />}
       {hud.cut?.name ? <MoveBanner key={hud.cut.key} icon={hud.cut.icon} name={hud.cut.name} note={hud.cut.note} combo={hud.cut.combo} spell={hud.cut.spell} color={hud.cut.color} seconds={hud.cut.dur} hits={hud.cut.hits} dealt={hud.cut.dealt} total={hud.cut.total} /> : null}
       {hud.clash !== null && !hud.over ? <PushBack k={hud.clash} them={contract && isKing(contract.id) ? 'EMERIC' : 'PERRIN'} icon={weaponIcon(STAFFS[staff])} onPush={() => runtime.pushBack()} /> : null}
       {hud.duet && !hud.over ? hud.duet.map((d, i) => <DuetPrompt key={d.key} duet={d} along={d.taken ? 0 : i} onTake={() => runtime.duet(d.key)} />) : null}
@@ -400,7 +398,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
         </PadLayer>
       )}
       <PadLayer flat on={!hud.cut}>
-      {contract ? !hud.intro && <View pointerEvents={hud.cut ? 'none' : 'box-none'} style={[StyleSheet.absoluteFill, hud.cut && styles.unseen]}><BattleHud hud={hud} hero={dressed.hero} contract={contract} guided={!state.hero.unguided} onGuide={() => dispatch({ type: 'guide' })} onRetreat={() => setRetreating(true)} onHurry={() => runtime.hurryExam()} onTaken={(share, sides) => runtime.take(share, sides)} /></View> : sitting ? hud.exam && !hud.cut && !passed && <ExamHud hud={hud} hero={state.hero} exam={hud.exam} onHurry={() => runtime.hurryExam()} onSkip={() => setLeaving(true)} onTaken={(share, sides) => runtime.take(share, sides)} /> : !hud.travel && !wardrobe && !hud.cut && !talking && !telling && <HubHud away={paused} borrowed={trial?.staff && STAFFS[trial.staff].name} state={state} dispatch={dispatch} hud={hud} school={mode.kind === 'school' ? mode.school : undefined} tower={mode.kind === 'tower'} cellar={mode.kind === 'cellar'} cells={mode.kind === 'cells'} lodge={mode.kind === 'lodge' || mode.kind === 'room' || mode.kind === 'study' || mode.kind === 'pets' ? mode.kind : undefined} onTalk={() => hud.near && visit(hud.near)} onMenu={() => router.back()} onWardrobe={() => setWardrobe(true)} onNotes={() => setNotes(true)} onGuide={() => dispatch({ type: 'guide' })} />}
+      {contract ? !hud.intro && <View pointerEvents={hud.cut ? 'none' : 'box-none'} style={[StyleSheet.absoluteFill, hud.cut && styles.unseen]}><BattleHud hud={hud} hero={dressed.hero} contract={contract} guided={!state.hero.unguided} onGuide={() => dispatch({ type: 'guide' })} onRetreat={() => setRetreating(true)} onHurry={() => runtime.hurryExam()} onTaken={(share, sides) => runtime.take(share, sides)} /></View> : sitting ? hud.exam && !hud.cut && !passed && <ExamHud hud={hud} hero={state.hero} exam={hud.exam} onHurry={() => runtime.hurryExam()} onSkip={() => setLeaving(true)} onTaken={(share, sides) => runtime.take(share, sides)} /> : !hud.travel && !wardrobe && !hud.cut && !talking && !telling && <HubHud away={paused} borrowed={trial?.staff && STAFFS[trial.staff].name} state={state} dispatch={dispatch} hud={hud} school={mode.kind === 'school' ? mode.school : undefined} tower={mode.kind === 'tower'} cellar={mode.kind === 'cellar'} cells={mode.kind === 'cells'} lodge={mode.kind === 'lodge' || mode.kind === 'room' || mode.kind === 'study' || mode.kind === 'pets' ? mode.kind : undefined} onTalk={() => hud.near && visit(hud.near)} onWardrobe={() => setWardrobe('you')} onGuide={() => dispatch({ type: 'guide' })} />}
       </PadLayer>
       <PadLayer>
       {wardrobe && (
@@ -409,13 +407,16 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
           dispatch={dispatch}
           trial={trial}
           onTrial={setTrial}
+          at={wardrobe}
+          onAccept={mode.kind === 'hub' ? (...of) => (setTrial(null), setWardrobe(null), accept(...of)) : undefined}
+          onPadHelp={() => setPadHelp(true)}
+          onLeave={() => router.back()}
           onClose={() => {
             setTrial(null);
-            setWardrobe(false);
+            setWardrobe(null);
           }}
         />
       )}
-      {notes && <NotebookPanel hero={state.hero} dispatch={dispatch} onAccept={mode.kind === 'hub' ? (c) => (setNotes(false), accept(c)) : undefined} onClose={() => setNotes(false)} />}
       {panel?.id === 'pet' && mode.kind === 'pets' && (
         <GuestPanel
           hero={state.hero}

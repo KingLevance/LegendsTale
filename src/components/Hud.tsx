@@ -111,7 +111,7 @@ const Hint = ({ children }: { children: string }) => (
   </View>
 );
 
-export function HubHud({ state, dispatch, hud, onTalk, onMenu, onWardrobe, onNotes, onGuide, school, tower, cellar, cells, lodge, borrowed, away }: { /** Something else is up over all this: a talk, a page. */ away?: boolean; state: GameState; dispatch: (a: Action) => void; hud: HudSnapshot; onTalk: () => void; onMenu: () => void; onWardrobe: () => void; onNotes: () => void; onGuide: () => void; school?: Element; tower?: boolean; cellar?: boolean; cells?: boolean; lodge?: 'lodge' | 'room' | 'study' | 'pets'; borrowed?: string }) {
+export function HubHud({ state, dispatch, hud, onTalk, onWardrobe, onGuide, school, tower, cellar, cells, lodge, borrowed, away }: { /** Something else is up over all this: a talk, a page. */ away?: boolean; state: GameState; dispatch: (a: Action) => void; hud: HudSnapshot; onTalk: () => void; onWardrobe: () => void; onGuide: () => void; school?: Element; tower?: boolean; cellar?: boolean; cells?: boolean; lodge?: 'lodge' | 'room' | 'study' | 'pets'; borrowed?: string }) {
   const { hero } = state;
   const rank = rankOf(hero);
   const called = goesBy(hero);
@@ -153,9 +153,7 @@ export function HubHud({ state, dispatch, hud, onTalk, onMenu, onWardrobe, onNot
         </View>
         <View style={styles.corners}>
           <GuideButton on={!hero.unguided} onPress={onGuide} />
-          <CornerButton label="Notebook" onPress={onNotes} icon="notes" />
           <CornerButton label="Inventory" onPress={onWardrobe} icon="bag" glow={packing && !away} />
-          <CornerButton label="Menu" onPress={onMenu} icon="menu" />
         </View>
       </View>
       {/* (Your pet's by you and you're being shown the way as well: both are to be read.) */}

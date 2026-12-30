@@ -15,6 +15,7 @@ import { asPosted, atLevel, rungsOf } from '../engine/harder';
 import { tuckGoal } from '../engine/petroom';
 import { PETS } from '../engine/pets';
 import { askedAt, asker, giver, held, nextStep, offersOf, QUEST_LIST, questDone, type QuestDef, readyFor, stepsDone, underWay, whereIs } from '../engine/quests';
+import { contractIcon } from '../engine/questcards';
 import { gearRarity } from '../engine/rarity';
 import { NIGHT_IDS, nightKind, RECORDS } from '../engine/records';
 import { perksOf } from '../engine/stairgifts';
@@ -35,10 +36,10 @@ export type Accept = (c: ContractDef, other?: boolean, from?: number, run?: Stai
 // ---------------------------------------------------------------------------------------------------------------------
 // A list, and whichever of it's picked.
 
-type Item = { id: string; icon: string; name: string; sub: string; /** What's over it, if it's the first of its sort. */ head?: string; mark?: 'done' | 'lock' | 'new' | 'on' };
+export type Item = { id: string; icon: string; name: string; sub: string; /** What's over it, if it's the first of its sort. */ head?: string; mark?: 'done' | 'lock' | 'new' | 'on' };
 const MARK = { done: ['✓', paper.good], new: ['!', paper.link], on: ['◆', paper.gold], lock: ['', paper.soft] } as const;
 
-function Split({ items, on, onPick, note, children }: { items: Item[]; on: string; onPick: (id: string) => void; note?: string; children: React.ReactNode }) {
+export function Split({ items, on, onPick, note, children }: { items: Item[]; on: string; onPick: (id: string) => void; note?: string; children: React.ReactNode }) {
   const [first] = useState(on);
   return (
     <View style={styles.split}>
@@ -47,11 +48,11 @@ function Split({ items, on, onPick, note, children }: { items: Item[]; on: strin
           <React.Fragment key={it.id}>
             {it.head && <Text style={styles.head}>{it.head}</Text>}
             <Shown on={it.id === first} after={0.6}>
-              <Press first={it.id === on} onPress={() => onPick(it.id)} style={[styles.item, it.id === on && styles.itemOn]} accessibilityRole="button" accessibilityLabel={`${it.name}, ${it.sub}`} accessibilityState={{ selected: it.id === on }}>
+              <Press first={it.id === on} onPress={() => onPick(it.id)} style={[styles.item, it.id === on && styles.itemOn]} accessibilityRole="button" accessibilityLabel={it.sub ? `${it.name}, ${it.sub}` : it.name} accessibilityState={{ selected: it.id === on }}>
                 <Icon name={it.icon} size={30} />
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.itemName} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{it.name}</Text>
-                  <Text style={styles.itemSub} numberOfLines={1}>{it.sub}</Text>
+                  <Text style={styles.itemName} numberOfLines={it.sub ? 1 : 3} adjustsFontSizeToFit minimumFontScale={0.8}>{it.name}</Text>
+                  {it.sub ? <Text style={styles.itemSub} numberOfLines={1}>{it.sub}</Text> : null}
                 </View>
                 {it.mark === 'lock' ? <Icon name="lock" size={16} /> : it.mark ? <Text style={[styles.mark, { color: MARK[it.mark][1] }]}>{MARK[it.mark][0]}</Text> : null}
               </Press>
@@ -65,21 +66,26 @@ function Split({ items, on, onPick, note, children }: { items: Item[]; on: strin
   );
 }
 /** What's picked: all about it, and what you can do about it along the bottom, wherever the rest's been scrolled to. */
-const About = ({ name, over, id, foot, children }: { id: string; name: string; over: string; foot?: React.ReactNode; children: React.ReactNode }) => (
+const About = ({ name, over, id, foot, back, children }: { id: string; name: string; over: string; foot?: React.ReactNode; /** It's a page to itself: the way back. */ back?: () => void; children: React.ReactNode }) => (
   <>
     <Scroll key={id} style={{ flex: 1 }} contentContainerStyle={styles.about}>
       <Text style={styles.name}>{name}</Text>
       <Text style={leaf.link}>{over}</Text>
       {children}
     </Scroll>
-    {foot ? <View style={styles.foot}>{foot}</View> : null}
+    {foot || back ? (
+      <View style={styles.foot}>
+        {back && <Button label="Back" says="Back to all of them" size={38} back onPress={back} />}
+        {back && <View style={{ flex: 1 }} />}
+        {foot}
+      </View>
+    ) : null}
   </>
 );
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Contracts.
 
-const iconOf = (c: ContractDef) => (c.hunt && !NIGHT_IDS.includes(c.id) ? 'hunt' : c.id === LANTERN_ID || c.id === RECORDS ? 'lantern' : c.kind === 'front' ? 'front' : 'raid');
 /** Nobody's at war any more. (The armies still turn out for a mage who wants the practice, though.) */
 const peaceful = (hero: Hero) => {
   const s = storyOf(hero);
@@ -162,7 +168,7 @@ export function ContractsPage({ hero, onAccept }: { hero: Hero; onAccept: Accept
     const lock = contractLock(hero, c);
     const wins = hero.completed[c.id];
     const clue = !lock && !!clueOn(hero, c)?.todo;
-    return { id: c.id, icon: iconOf(c), name: c.name, sub: lock ?? `Level ${c.level}${c === up ? ' · do this next' : clue ? ' · for the story' : wins ? ` · won ×${wins}` : ''}`, mark: lock ? 'lock' : clue || c === up ? 'new' : wins ? 'done' : undefined };
+    return { id: c.id, icon: contractIcon(c), name: c.name, sub: lock ?? `Level ${c.level}${c === up ? ' · do this next' : clue ? ' · for the story' : wins ? ` · won ×${wins}` : ''}`, mark: lock ? 'lock' : clue || c === up ? 'new' : wins ? 'done' : undefined };
   });
   return (
     <Split items={items} on={on} onPick={setOn} note={up ? 'Win one and the next one opens. You can do the old ones again for more gold and XP.' : 'You’ve won them all. You can do them again, or pick a harder level.'}>
@@ -173,7 +179,7 @@ export function ContractsPage({ hero, onAccept }: { hero: Hero; onAccept: Accept
 
 /** Everything that's been done once: the story's own fights, the hunts, and the exam. */
 export function AgainPage({ hero, onAccept, onExam }: { hero: Hero; onAccept: Accept; onExam: () => void }) {
-  const row = (c: ContractDef): Item => ({ id: c.id, icon: iconOf(c), name: c.name, sub: c.id === RECORDS ? 'From the story' : `Level ${c.level}` });
+  const row = (c: ContractDef): Item => ({ id: c.id, icon: contractIcon(c), name: c.name, sub: c.id === RECORDS ? 'From the story' : `Level ${c.level}` });
   const items = [
     ...againContracts(hero).map((c, i) => ({ ...row(c), head: i ? undefined : 'FROM THE STORY' })),
     ...oldHunts(hero).map((c, i) => ({ ...row(c), head: i ? undefined : 'HUNTS' })),
@@ -264,47 +270,58 @@ const Prize = ({ q, had }: { q: QuestDef; had?: boolean }) => (
   </View>
 );
 
-/** What you're on, who's got something to ask, and what you've done. (`onWay`: they'd like to be shown the way to somebody.) */
-export function QuestsPage({ hero, dispatch, onAccept, onWay }: { hero: Hero; dispatch: (a: Action) => void; onAccept?: Accept; onWay?: () => void }) {
-  const rank = rankOf(hero);
+/** Which of them's being followed, as the lists have it. */
+function followed(hero: Hero): string | null {
   const now = trackedGoal(hero);
-  const active = underWay(hero);
   const dock = dockGoal(hero);
-  const offers = offersOf(hero, rank);
-  const done = QUEST_LIST.filter((q) => questDone(hero, q.id));
+  return now?.side ? (underWay(hero)[0]?.id ?? null) : dock && now?.who === dock.who ? 'dock' : now?.ask ? `ask-${now.who}` : null;
+}
+/** All about one of them, and what can be done about it. (`id`: as in questcards.ts. `back`: it's got the page to itself.) */
+export function QuestAbout({ hero, id: on, dispatch, onAccept, onWay, back }: { hero: Hero; id: string; dispatch: (a: Action) => void; onAccept?: Accept; onWay?: () => void; back?: () => void }) {
+  const now = trackedGoal(hero);
+  const dock = dockGoal(hero);
+  const following = followed(hero);
   // (Not till Bim's or Mr. Tuck's done with you: there's nothing else followed till then.)
   const busy = !!lessonGoal(hero) || !!tuckGoal(hero);
-  const following = now?.side && active[0] ? active[0].id : dock && now?.who === dock.who ? 'dock' : now?.ask ? `ask-${now.who}` : null;
-  const items: Item[] = [
-    ...active.map((q): Item => ({ id: q.id, icon: ELEMENT_ICON[giver(q)], name: q.name, sub: `For ${nameOf(asker(q))}`, mark: following === q.id ? 'on' : undefined })),
-    ...(dock ? [{ id: 'dock', icon: 'rod_earth', name: dock.title, sub: 'Fishing', mark: following === 'dock' ? ('on' as const) : undefined }] : []),
-  ];
-  if (items[0]) items[0].head = 'YOU’RE ON THESE';
-  items.push(...offers.map(({ quest, who }, i): Item => ({ id: `ask-${who}`, icon: ELEMENT_ICON[giver(quest)], name: nameOf(who), sub: 'Has something to ask you', head: i ? undefined : 'NEW', mark: following === `ask-${who}` ? 'on' : 'new' })));
-  items.push(...done.map((q, i): Item => ({ id: q.id, icon: ELEMENT_ICON[giver(q)], name: q.name, sub: q.staff ? STAFFS[q.staff].name : PETS[q.pet!].name, head: i ? undefined : 'DONE', mark: 'done' })));
-  const [picked, setPicked] = useState<string | null>(following);
-  const on = items.find((it) => it.id === picked)?.id ?? items[0]?.id;
-  // (What's still to come, in a line: it used to be a line to each.)
-  const later = QUEST_LIST.filter((q) => stepsDone(hero, q.id) === 0 && !readyFor(hero, rank, q));
-  const soon = Math.min(...later.map(askedAt));
-  const waits = QUEST_LIST.some((q) => stepsDone(hero, q.id) === 0 && readyFor(hero, rank, q) && held(hero, q));
-  const note = [later.length > 0 && `There’ll be more when you reach level ${soon}.`, waits && 'Some people are waiting till later in the story to ask you.'].filter(Boolean).join(' ');
-  if (!on) return <Text style={[leaf.body, { padding: 14 }]}>Nobody’s got anything to ask you just now. {note}</Text>;
-
+  const main = storyGoal(hero);
+  if ((on === 'first' || on === 'story') && now) {
+    const next = on === 'first' ? now : (main ?? now);
+    const c = on === 'story' && main?.contract ? CONTRACT_BY_ID[main.contract] : undefined;
+    const lock = c ? contractLock(hero, c) : null;
+    return (
+      <About
+        id={on}
+        back={back}
+        name={next.title}
+        over={on === 'first' ? 'Before anything else' : 'The story'}
+        foot={
+          <>
+            {on === 'story' && main && (now.side || now.ask) && !busy && <Button label="Follow" says={`Follow ${next.title}`} size={38} onPress={() => dispatch({ type: 'track', id: 'story' })} />}
+            {c && onAccept && (lock ? <Signed name="lock" style={styles.locked}>{lock}</Signed> : <Button label={hero.completed[c.id] ? 'Go again' : 'Set out'} says={`Set out for ${c.name}`} kind="primary" size={38} onPress={() => onAccept(c)} />)}
+          </>
+        }
+      >
+        <Text style={leaf.over}>WHAT TO DO NOW</Text>
+        <Text style={styles.now}>{next.goal}</Text>
+        {c && <Text style={leaf.link}>{[c.name, c.id !== RECORDS && `Level ${c.level}`, sortOf(hero, c)].filter(Boolean).join(' · ')}</Text>}
+        {c && <Particulars hero={hero} c={c} lock={lock} />}
+      </About>
+    );
+  }
   const follow = (id: string, go: () => void) => (busy ? null : following === id ? <Text style={styles.following}>◆ You’re following this</Text> : <Button label="Follow" says="Follow this quest" size={38} onPress={go} />);
   const q = QUEST_LIST.find((o) => o.id === on);
-  const offer = offers.find((o) => `ask-${o.who}` === on);
-  let about: React.ReactNode;
+  const offer = offersOf(hero, rankOf(hero)).find((o) => `ask-${o.who}` === on);
   if (on === 'dock' && dock)
-    about = (
-      <About id={on} name={dock.title} over="Fishing" foot={follow('dock', () => dispatch({ type: 'track', id: 'dock' }))}>
+    return (
+      <About back={back} id={on} name={dock.title} over="Fishing" foot={follow('dock', () => dispatch({ type: 'track', id: 'dock' }))}>
         <Text style={leaf.over}>WHAT TO DO NOW</Text>
         <Text style={styles.now}>{dock.goal}</Text>
       </About>
     );
-  else if (offer)
-    about = (
+  if (offer)
+    return (
       <About
+        back={back}
         id={on}
         name={offer.quest.name}
         over={`${nameOf(offer.who)}, ${whereIs(offer.quest)}`}
@@ -314,19 +331,20 @@ export function QuestsPage({ hero, dispatch, onAccept, onWay }: { hero: Hero; di
         <Prize q={offer.quest} />
       </About>
     );
-  else if (q && questDone(hero, q.id))
-    about = (
-      <About id={on} name={q.name} over={`For ${nameOf(asker(q))} · done`}>
+  if (q && questDone(hero, q.id))
+    return (
+      <About back={back} id={on} name={q.name} over={`For ${nameOf(asker(q))} · done`}>
         <Text style={leaf.body}>{q.about}</Text>
         <Prize q={q} had />
       </About>
     );
-  else if (q) {
+  if (q) {
     const step = nextStep(hero, q.id)!;
     const c = 'contract' in step ? CONTRACT_BY_ID[step.contract] : undefined;
     const lock = c ? contractLock(hero, c) : null;
-    about = (
+    return (
       <About
+        back={back}
         id={`${on}${stepsDone(hero, q.id)}`}
         name={q.name}
         over={`For ${nameOf(asker(q))}`}
@@ -349,7 +367,38 @@ export function QuestsPage({ hero, dispatch, onAccept, onWay }: { hero: Hero; di
       </About>
     );
   }
-  return <Split items={items} on={on} onPick={setPicked} note={note}>{about}</Split>;
+  return null;
+}
+
+/** What you're on, who's got something to ask, and what you've done. (`onWay`: they'd like to be shown the way to somebody.) */
+export function QuestsPage({ hero, dispatch, onAccept, onWay }: { hero: Hero; dispatch: (a: Action) => void; onAccept?: Accept; onWay?: () => void }) {
+  const rank = rankOf(hero);
+  const active = underWay(hero);
+  const dock = dockGoal(hero);
+  const offers = offersOf(hero, rank);
+  const done = QUEST_LIST.filter((q) => questDone(hero, q.id));
+  const following = followed(hero);
+  const items: Item[] = [
+    ...active.map((q): Item => ({ id: q.id, icon: ELEMENT_ICON[giver(q)], name: q.name, sub: `For ${nameOf(asker(q))}`, mark: following === q.id ? 'on' : undefined })),
+    ...(dock ? [{ id: 'dock', icon: 'rod_earth', name: dock.title, sub: 'Fishing', mark: following === 'dock' ? ('on' as const) : undefined }] : []),
+  ];
+  if (items[0]) items[0].head = 'YOU’RE ON THESE';
+  items.push(...offers.map(({ quest, who }, i): Item => ({ id: `ask-${who}`, icon: ELEMENT_ICON[giver(quest)], name: nameOf(who), sub: 'Has something to ask you', head: i ? undefined : 'NEW', mark: following === `ask-${who}` ? 'on' : 'new' })));
+  items.push(...done.map((q, i): Item => ({ id: q.id, icon: ELEMENT_ICON[giver(q)], name: q.name, sub: q.staff ? STAFFS[q.staff].name : PETS[q.pet!].name, head: i ? undefined : 'DONE', mark: 'done' })));
+  const [picked, setPicked] = useState<string | null>(following);
+  const on = items.find((it) => it.id === picked)?.id ?? items[0]?.id;
+  // (What's still to come, in a line: it used to be a line to each.)
+  const later = QUEST_LIST.filter((q) => stepsDone(hero, q.id) === 0 && !readyFor(hero, rank, q));
+  const soon = Math.min(...later.map(askedAt));
+  const waits = QUEST_LIST.some((q) => stepsDone(hero, q.id) === 0 && readyFor(hero, rank, q) && held(hero, q));
+  const note = [later.length > 0 && `There’ll be more when you reach level ${soon}.`, waits && 'Some people are waiting till later in the story to ask you.'].filter(Boolean).join(' ');
+  if (!on) return <Text style={[leaf.body, { padding: 14 }]}>Nobody’s got anything to ask you just now. {note}</Text>;
+
+  return (
+    <Split items={items} on={on} onPick={setPicked} note={note}>
+      <QuestAbout hero={hero} id={on} dispatch={dispatch} onAccept={onAccept} onWay={onWay} />
+    </Split>
+  );
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

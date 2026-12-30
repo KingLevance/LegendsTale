@@ -4,20 +4,19 @@ import React, { memo, useEffect, useEffectEvent, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Press as Pressable, Scroll as ScrollView } from '../ui/Press';
 import { CONTRACT_BY_ID, FREE_GEAR, NATIONS, OUTFITS, RANKS, SPELLS, spellWords, STAFFS, STIPEND } from '../engine/content';
-import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, PICKING, RETURNED, RETURNS, STAMP, SUMMONS, WHOLE } from '../engine/after';
+import { ENDED_GOLD, ENDING, type Ending, ENDINGS, epilogue, free, JOBS, jobOf, PICKING, RETURNS, STAMP, WHOLE } from '../engine/after';
 import { boardTab, type BoardTab, boardTabs } from '../engine/board';
 import { type BoonId, BOONS, payFor, SUMMIT, TOP_GOLD } from '../engine/climb';
 import { gearRarity, inFormOf, rarityOf } from '../engine/rarity';
 import { STAIR_PAGES } from '../engine/stairpages';
-import { BREAKING, CELLAR_NOTE, RULES, SO_THATS } from '../engine/cellar';
+import { BREAKING, RULES, SO_THATS } from '../engine/cellar';
 import { isForged, owedGifts, powerOf } from '../engine/stairgifts';
-import { trackedGoal } from '../engine/goal';
 import { newlyOpen, opened, opensAt } from '../engine/opens';
 import { battleStats, rankGift, rankOf, resonanceNote, spellLock, topLevel } from '../engine/game';
 import { GRADE_COLOR, GRADE_WORD } from '../engine/grade';
 import { bimSays, lessonFor } from '../engine/forms';
 import { canEnchant, enchantCost, enchanted, enchantOf, type Essence, formOf } from '../engine/enchant';
-import { ENOUGH, FEATHER_NOTE, pellWaiting } from '../engine/feather';
+import { ENOUGH, pellWaiting } from '../engine/feather';
 import { busyWith, nextStep, petMeeting, stepsDone, underWay, type Who, wordWith } from '../engine/quests';
 import { PellPanel } from './Feather';
 import { ELEMENTS, MAGIC } from '../engine/schools';
@@ -25,7 +24,7 @@ import { cellTalk, type Inmate } from '../engine/cells';
 import { type Adviser, AFTER_HER, ASK, CELL, HEIR, PLAN, SUSPECTS, type Told as Line } from '../engine/heir';
 import { PERMISSION, selwynSays, TOWER, type TowerLine, WAR } from '../engine/tower';
 import { deskNote, HOSTED, hostSays } from '../engine/lodge';
-import { FOUND, HAND, MATCHED, pagesFor, STONES } from '../engine/records';
+import { FOUND, HAND, pagesFor } from '../engine/records';
 import { playSfx } from '../audio/sound';
 import { callerDue, CAUSED, cellsWaiting, CHOICE, choosing, CLUES, climbing, type Clue, comparing, NOTES, type Path, picking, plazaTalk, REVEAL, RISING, type Said, type Voice, SALLOW, sallowScroll, sallowWaiting, SETTLED_GOLD, storyOf, heirWaiting, vennHas, vennSays, vennWaiting } from '../engine/story';
 import type { OutfitDef, StaffDef, Action, ContractDef, Element, GameState, Hero, OutfitId, Payout, SpellDef, StaffId, StairRun } from '../engine/types';
@@ -563,68 +562,11 @@ const Paid = ({ of, n, what, delay }: { of: 'coin' | 'gem'; n: number; what: str
   </Enter>
 );
 
-/** Your notebook: what doesn't add up, and what you've yet to find. */
 /** Who's come along with you, who else could, and something to eat. (`onFuss`: you're stood next to it.) */
-export function PetsPanel({ hero, dispatch, onClose, onFuss, tabs }: { hero: Hero; dispatch: (a: Action) => void; onClose: () => void; onFuss?: () => void; tabs?: React.ReactNode }) {
+export function PetsPanel({ hero, dispatch, onClose, onFuss }: { hero: Hero; dispatch: (a: Action) => void; onClose: () => void; onFuss?: () => void }) {
   return (
-    <Window title={tabs ? 'Notebook' : 'Pets'} icon="pets" subtitle="One can come with you at a time. The rest are in the Pet Room, at Lantern House." right={<SnackRow snacks={hero.snacks} />} tabs={tabs} page="pets" onClose={onClose}>
+    <Window title="Pets" icon="pets" subtitle="One can come with you at a time. The rest are in the Pet Room, at Lantern House." right={<SnackRow snacks={hero.snacks} />} page="pets" onClose={onClose}>
       <PetsPage hero={hero} dispatch={dispatch} onFuss={onFuss} />
-    </Window>
-  );
-}
-
-export function NotebookPanel({ hero, dispatch, onAccept, onClose }: { hero: Hero; dispatch: (a: Action) => void; onAccept?: (c: ContractDef) => void; onClose: () => void }) {
-  const [page, setPage] = useState<'main' | 'side' | 'pets' | 'clues'>(() => (trackedGoal(hero)?.side || trackedGoal(hero)?.ask ? 'side' : 'main'));
-  const pages: { id: typeof page; label: string }[] = [
-    { id: 'main', label: 'Story' },
-    { id: 'side', label: sideLabel(hero) },
-    ...(petsOf(hero).length ? [{ id: 'pets' as const, label: 'Pets' }] : []),
-    ...(hero.story?.clues.length ? [{ id: 'clues' as const, label: 'Things that don’t add up' }] : []),
-  ];
-  const tabs = <Tabs of={pages} on={page} onPick={setPage} />;
-  if (page === 'pets') return <PetsPanel hero={hero} dispatch={dispatch} tabs={tabs} onClose={onClose} />;
-  if (page !== 'clues')
-    return (
-      <Window title="Notebook" icon="grimoire" subtitle="What you’ve said you’d do, and who for." tabs={tabs} flat onClose={onClose}>
-        {page === 'side' ? <QuestsPage hero={hero} dispatch={dispatch} onAccept={onAccept} onWay={onClose} /> : <StoryPage hero={hero} dispatch={dispatch} onAccept={onAccept} />}
-      </Window>
-    );
-  return <Clues hero={hero} tabs={tabs} onClose={onClose} />;
-}
-
-function Clues({ hero, tabs, onClose }: { hero: Hero; tabs: React.ReactNode; onClose: () => void }) {
-  const { clues, revealed, rubbing, choice, invited, heard, caused, settled, founder, rime, pick, helped, summoned, ending, letters, matched, searched, saved, stones, tombed, feather, cellar } = storyOf(hero);
-  const pell: Clue[] = [...(feather?.palace ? [FEATHER_NOTE.palace] : []), ...(feather?.crossed ? [FEATHER_NOTE.crossed] : [])];
-  const done = helped && jobOf(choice, pick)?.done;
-  const since: Clue[] = [...(ending ? [ENDING[ending].told] : []), ...(summoned && choice === 'overthrow' ? [RETURNED] : []), ...(summoned ? [SUMMONS[choice!].given] : []), ...(tombed ? [FOUND.tombed] : []), ...(stones && choice ? [STONES[choice].given] : []), ...(done ? [done] : []), ...(rime ? [HEIR[choice!].note] : []), ...(saved && choice === 'overthrow' ? [FOUND.saved] : []), ...(founder ? [choice === 'uphold' ? NOTES.hand : NOTES.founder] : []), ...(settled ? [CHOICE[choice!].settled, NOTES.letters] : []), ...(caused ? [CAUSED[choice!]] : []), ...(choice === 'uphold' ? (heard ? [PERMISSION, NOTES.chair] : invited ? [CHOICE.uphold.given] : []) : heard ? [CHOICE[choice!].given] : [])];
-  const left = CLUES.filter((id) => !clues.includes(id));
-  const his: Clue[] = STAIR_PAGES.slice(0, hero.pages ?? 0).map((p, i) => ({ title: `The King’s page ${i + 1}`, text: `“${p.body.join(' ')}” Signed, ${p.sign}` })).reverse();
-  // (As much of it as you've worked out so far.)
-  const first: Clue[] = [...(searched ? [NOTES.eskerfell, NOTES.courts, NOTES.sundering] : []), ...(matched ? [MATCHED] : []), ...(letters ? [FOUND.letters] : [])];
-  return (
-    <Window title="Things that don’t add up" icon="grimoire" subtitle={revealed ? 'It adds up now.' : letters ? 'Somebody wrote all of it, and you’re getting close.' : left.length ? `${clues.length} of ${CLUES.length} found. Perrin keeps spotting them.` : 'All six of them lead back to the Concord.'} tabs={tabs} page="clues" onClose={onClose}>
-      {(revealed ? [...his, ...(cellar === 'open' ? [CELLAR_NOTE] : []), ...since, ...(rubbing ? [NOTES.rubbing] : []), NOTES.selwyn, REVEAL, ...pell, ...first] : [...pell, ...first]).map((n) => (
-        <View key={n.title} style={leaf.card}>
-          <Text style={styles.noteTitle}>{n.title}</Text>
-          <Text style={styles.noteText}>{n.text}</Text>
-        </View>
-      ))}
-      {clues.map((id) => (
-        <View key={id} style={leaf.card}>
-          <Text style={styles.noteTitle}>{RISING[id].clue.title}</Text>
-          <Text style={styles.noteText}>{RISING[id].clue.text}</Text>
-          <Text style={styles.noteFrom}>{CONTRACT_BY_ID[id].name}</Text>
-        </View>
-      ))}
-      <View style={leaf.card}>
-        <Text style={styles.noteTitle}>The tithe</Text>
-        <Text style={styles.noteText}>The Concord has taken {num(hero.tithed ?? 0)} gold on the wars you’ve fought in so far.</Text>
-      </View>
-      {left.map((id) => (
-        <Text key={id} style={styles.locked2}>
-          Nothing yet from {CONTRACT_BY_ID[id].name}
-        </Text>
-      ))}
     </Window>
   );
 }
@@ -1260,8 +1202,6 @@ const styles = StyleSheet.create({
   stamp: { position: 'absolute', right: 14, bottom: 12, transform: [{ rotate: '-12deg' }] },
   noteTitle: { ...type.name, color: paper.head },
   noteText: { ...type.body, color: paper.text },
-  noteFrom: { fontFamily: fonts.slant, fontSize: 13, lineHeight: 17, color: paper.gold },
-  locked2: { ...type.small, fontSize: 12.5, color: paper.soft, paddingHorizontal: spacing.md },
   // How it went.
   rays: { position: 'absolute', opacity: 0.55 },
   slip: { maxWidth: '100%', maxHeight: '100%' },
