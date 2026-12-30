@@ -111,6 +111,8 @@ export const FAULTS = {
   pokes: { most: 0.02, says: 'a leg through the clothes over it (legs)' },
   caped: { most: 0.02, says: 'the body through the cape at its back (legs)' },
   buried: { most: 0.045, says: 'a hand or a forearm inside the body (legs)' },
+  through: { most: 6, says: "what's in his hands, inside him (% of it)" },
+  dug: { most: 0.06, says: "what's in his hands, under the ground (legs)" },
   torn: { most: 2.6, says: 'cloth or skin drawn out (times as long)' },
 };
 
@@ -191,7 +193,7 @@ class Gauge {
     const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
     const left = v[20].set(cos, 0, -sin);
     const ahead = v[21].set(sin, 0, cos);
-    const ground = d.y;
+    const ground = (this.ground = d.y);
     const lies = this.way === 'lies';
     // (Some have no feet on the ground whatever they're doing: nothing that's asked of a foot is asked of theirs.)
     const floats = this.floats;
@@ -349,6 +351,48 @@ class Gauge {
     this.lay = set;
     this.lain ??= TURNERS.map((n) => b[n]?.getWorldQuaternion(new THREE.Quaternion()));
   }
+  /** What's in his hands: how much of it's inside him, and how far under the ground. */
+  carried(S, t) {
+    const legs = ['l', 'r'].flatMap((s) => [[`upperleg${s}`, `lowerleg${s}`], [`lowerleg${s}`, `foot${s}`]]);
+    const head = S.skull && S.skull.inv.copy(S.skull.bone.matrixWorld).invert();
+    for (const s of ['l', 'r']) {
+      const slot = this.b[`handslot${s}`];
+      if (!slot) continue;
+      const near = this.at(`hand${s}`, v[14]);
+      let [n, inside, low] = [0, 0, Infinity];
+      slot.traverseVisible((o) => {
+        if (!o.isMesh || !o.geometry.attributes.position || o.material?.transparent) return;
+        o.updateWorldMatrix(true, false);
+        const p = o.geometry.attributes.position;
+        const step = Math.max(1, Math.floor(p.count / 48));
+        for (let i = 0; i < p.count; i += step) {
+          const x = v[13].fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld);
+          low = Math.min(low, x.y);
+          // (The fist it's in, it's to be in.)
+          if (x.distanceTo(near) < 0.2 * this.long) continue;
+          n++;
+          let within = false;
+          for (const slab of S.trunk) {
+            const q = v[5].copy(x).applyMatrix4(slab.inv.copy(slab.bone.matrixWorld).invert());
+            if (q.y >= slab.lo && q.y < slab.hi && Math.hypot((q.x - slab.x) / slab.rx, (q.z - slab.z) / slab.rz) < 0.88) within = true;
+          }
+          for (const [a, b] of within ? [] : legs) {
+            const [A, B] = [this.at(a, v[6]), this.at(b, v[7])];
+            const axis = B.sub(A);
+            const u = Math.min(1, Math.max(0, v[8].subVectors(x, A).dot(axis) / axis.lengthSq()));
+            if (v[8].addScaledVector(axis, -u).length() < 0.8 * (S.thick[a] ?? 0)) within = true;
+          }
+          if (!within && head) {
+            const q = v[5].copy(x).applyMatrix4(head).sub(S.skull.mid).divide(S.skull.half);
+            if (q.length() < 0.85) within = true;
+          }
+          if (within) inside++;
+        }
+      });
+      if (n > 6) this.note('through', (100 * inside) / n, t, s);
+      if (low < Infinity) this.note('dug', (this.ground - low) / this.long, t, s);
+    }
+  }
   /** The skin of it. `parts`: what's leg and what's clothes, so many corners at a time. */
   skin(t) {
     const m = this.skins.find((s) => s.geometry.userData.parts);
@@ -450,6 +494,7 @@ class Gauge {
           if (k < 1) this.note('buried', ((1 - k) * Math.min(slab.rx, slab.rz) * slab.size) / this.long, t);
         }
     }
+    this.carried(S, t);
     // And how far any of it's drawn out.
     let worst = 0;
     let where = 0;
@@ -571,6 +616,29 @@ function shapeOf(gauge, m) {
       trunk.push({ bone: o, lo: y0, hi: y1, x: (x0 + x1) / 2, z: (z0 + z1) / 2, rx: (x1 - x0) / 2 || 1e-3, rz: (z1 - z0) / 2 || 1e-3, size: gauge.body.scale.y * gauge.root.scale.y, inv: new THREE.Matrix4() });
     }
   }
+  // How thick each part of a leg is, and how big a head: what a thing in his hand might be inside of.
+  const thick = {};
+  for (const s of ['l', 'r'])
+    for (const [top, low] of [['upperleg', 'lowerleg'], ['lowerleg', 'foot']]) {
+      const [a, b] = [jointAt(top + s), jointAt(low + s)];
+      const far = legParts.filter((k) => share(k, new RegExp(`^${top}${s}$`)) > 0.6).map((k) => {
+        const p = P(k).sub(a);
+        return p.addScaledVector(b.clone().sub(a), -p.dot(b.clone().sub(a)) / a.distanceToSquared(b)).length();
+      }).sort((x, y) => x - y);
+      if (far.length) thick[top + s] = (far[Math.floor(far.length * 0.7)] * gauge.long) / (jointAt('upperlegl').distanceTo(jointAt('lowerlegl')) + jointAt('lowerlegl').distanceTo(jointAt('footl')));
+    }
+  let skull = null;
+  {
+    const o = bones.find((b) => b.name === 'head');
+    const inv = m.skeleton.boneInverses[bones.indexOf(o)];
+    const box = new THREE.Box3();
+    let k0 = 0;
+    for (const p of g.userData.parts) {
+      if (/Head$/i.test(p.name)) for (let k = k0; k < k0 + p.count; k++) box.expandByPoint(P(k).applyMatrix4(inv));
+      k0 += p.count;
+    }
+    if (!box.isEmpty()) skull = { bone: o, mid: box.getCenter(new THREE.Vector3()), half: box.getSize(new THREE.Vector3()).multiplyScalar(0.5), inv: new THREE.Matrix4() };
+  }
   // Every so many edges, over the whole of it.
   const edges = [];
   const long = [];
@@ -592,7 +660,7 @@ function shapeOf(gauge, m) {
     for (const p of g.userData.parts) if ((k -= p.count) < 0) return p.name;
     return '';
   };
-  return { legs, back, cloth, trunk, edges, rest: long, floor, used: [...used], partOf };
+  return { legs, back, cloth, trunk, thick, skull, edges, rest: long, floor, used: [...used], partOf };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
