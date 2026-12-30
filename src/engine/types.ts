@@ -307,6 +307,9 @@ export interface Hero {
   level: number;
   /** Experience towards the next level. */
   xp: number;
+  /** The last arc there was when their level was counted: missing from before the levels were spread out over the first of
+      them (see saveFormat.ts). */
+  arc?: number;
   gold: number;
   /** A rank they'd already got to when ranks went by something besides level: never any lower than that (see rankOf). */
   rank?: number;

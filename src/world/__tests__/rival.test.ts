@@ -110,6 +110,7 @@ describe('Perrin, each time you’ve beaten him', () => {
   const at = { ...base, ...GEAR[4], level: 20 } as Hero;
   const met = (grown: number, wait = false) => {
     const did = { hp: 0, small: 0, call: 0, great: '', level: 0, spent: 0 };
+    let was = 'none';
     const r = play('dunes', at, 6, { contract: 'dunes', side: 'foe', again: false, grown, seed: 6 }, (sim) => {
       const v = sim.battle!.rival!;
       const u = v.rook;
@@ -121,8 +122,10 @@ describe('Perrin, each time you’ve beaten him', () => {
         sim.player.hp = Math.max(sim.player.hp, battleStats(at).maxHp);
         u.hp = Math.max(u.hp, u.maxHp * (did.spent < 20 ? 0.8 : 0.55));
       }
-      if (u.casts?.stage === 'small' && u.casts.t < 1 / 30) did.small++;
-      if (u.casts?.stage === 'call' && u.casts.t < 1 / 30) did.call++;
+      const now = u.casts?.stage ?? 'none';
+      if (now !== was && now === 'small') did.small++;
+      if (now !== was && now === 'call') did.call++;
+      was = now;
       if (sim.cut?.foe) did.great = sim.cut.id;
     }, 200);
     return { ...did, result: r.result };

@@ -1,8 +1,8 @@
 /* Turning a game into text and back, kept apart from storage so it can be tested. Old or broken saves come back as
    null (a fresh start) rather than crashing the app. When GameState changes shape, bump `version` and migrate here. */
 import { KINGS_SPELL, KINGS_SWORD } from './after';
-import { OUTFITS, SCHOOLS, SPELLS } from './content';
-import { rankOf } from './game';
+import { MAX_LEVEL, OUTFITS, SCHOOLS, SPELLS } from './content';
+import { rankOf, xpToNext } from './game';
 import { FROM_ROBE } from './outfits';
 import { stockUp } from './testing';
 import type { Story } from './story';
@@ -37,6 +37,26 @@ function promote(h: Hero & { renown?: number }) {
   delete h.renown;
 }
 
+/** Levels used to run out at about seventeen by the end of the first arc, with all the rest left for after it. They go up to
+    fifty by then now, and everything there is to fight with them; so whoever was part of the way along is as far along as
+    they were. (What a level was, and what it is.) */
+const SPREAD: [number, number][] = [[1, 1], [3, 5], [5, 11], [6, 17], [8, 22], [10, 29], [11, 33], [12, 38], [13, 42], [15, 47], [17, 50], [100, 100]];
+/** What it used to take to get from one to the next. */
+const TOOK = (level: number) => Math.round(level <= 20 ? 60 * level ** 1.5 : 60 * 20 ** 1.5 + 60 * (level - 20));
+function spread(h: Hero) {
+  if (h.arc) return;
+  h.arc = 1;
+  const i = SPREAD.findIndex(([was]) => was >= h.level);
+  // (Past the top already: they stay where they are.)
+  if (i < 0) return;
+  const [[a, b], [c, d]] = [SPREAD[Math.max(0, i - 1)], SPREAD[i]];
+  const to = Math.round(a === c ? b : b + ((d - b) * (h.level - a)) / (c - a));
+  const part = Math.min(0.99, h.xp / TOOK(h.level));
+  // (And whoever's beaten the King's as good as he was, whatever they were when they did it.)
+  h.level = h.story?.ending ? Math.max(50, to) : to;
+  h.xp = h.level >= MAX_LEVEL ? 0 : Math.floor(part * xpToNext(h.level));
+}
+
 /** The story used to be told over fewer nights than it is now (see records.ts). Whoever's already heard what one of the
     new ones tells isn't sent back for it. (And whoever hasn't goes on from the first thing they haven't heard: nothing
     they've done is undone.) */
@@ -65,6 +85,7 @@ export function deserialize(raw: string | null): GameState | null {
     // (Empty slots from the days of three fixed slots go too: the wheel holds only what's carried.)
     s.hero.loadout.spells = s.hero.loadout.spells.filter((id) => id && SPELLS[id] && !SPELLS[id].archived);
     dress(s.hero as unknown as Robed);
+    spread(s.hero);
     promote(s.hero);
     // (Whoever saw the end of it before there was a sword to be given, or a scroll with it, has them now.)
     if (s.hero.story?.ending) {

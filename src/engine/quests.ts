@@ -480,77 +480,77 @@ export const STORIED = 0.08;
 // The hunted. Each is a contract of its own: something out there to put down, on a field that's like one you know. You go
 // alone: it was you that was asked. (So there are fewer in the way than a raid of the same tier would send.)
 
-const foe = (id: string, name: string, description: string, on: Pick<ContractDef, 'like' | 'biome' | 'tier' | 'employer'>, h: HuntDef): ContractDef => ({
+const foe = (id: string, name: string, description: string, on: Pick<ContractDef, 'like' | 'biome' | 'tier' | 'employer' | 'level'>, h: HuntDef): ContractDef => ({
   id, name, description, kind: 'raid', ...on, rank: 0, allies: 0, enemies: 2 + on.tier, reserves: 2,
-  level: [0, 3, 5, 8, 12][on.tier], pay: [0, 120, 260, 520, 900][on.tier], xp: [0, 250, 500, 1100, 2200][on.tier], hunt: h,
+  pay: [0, 120, 260, 520, 900][on.tier], xp: 5 * Math.round((20 + 3 * on.level + 0.2 * on.level ** 2) * 0.8), hunt: h,
 });
 export const HUNTS: ContractDef[] = [
-  foe('pit', 'The Red Pit', 'Grusk has been champion here for six years, and he can’t take his gloves off. He’s expecting somebody.', { like: 'dunes', biome: 'desert', tier: 1, employer: 'drakmoor' }, {
+  foe('pit', 'The Red Pit', 'Grusk has been champion here for six years, and he can’t take his gloves off. He’s expecting somebody.', { like: 'dunes', biome: 'desert', tier: 1, level: 6, employer: 'drakmoor' }, {
     name: 'Grusk', element: 'fire', model: 'orcBrute', as: 'champion', scale: 1.9, hp: 80, moves: ['ring', 'lines'], at: [24, -50], seek: 'Grusk is in the pit, among the old ribs', sign: '#ff8a4a',
     hello: ['Did Odile send you? Is she well? Tell her I can’t open doors!', 'We’ll still have to fight, though. There’s a crowd, and I can’t let them down.'],
     half: ['Oh, that was good! You’re really good! Do that again!'],
     end: ['They’re off! Look at my hands! I’d forgotten I had thumbs!'],
   }),
-  foe('bramble', 'Past the Bridge', 'Steam’s been coming up off the marsh all winter. Something’s sitting on Nan’s coal.', { like: 'bog', biome: 'plains', tier: 2, employer: 'verdane' }, {
+  foe('bramble', 'Past the Bridge', 'Steam’s been coming up off the marsh all winter. Something’s sitting on Nan’s coal.', { like: 'bog', biome: 'plains', tier: 2, level: 12, employer: 'verdane' }, {
     name: 'The Bramble King', element: 'earth', model: 'plantWarrior', as: 'warlord', scale: 2.3, hp: 115, moves: ['marks', 'lines', 'grasp'], at: [1, -54], seek: 'Follow the steam, over the bridge', sign: '#eef6f4',
     hello: ['It’s mine. It’s warm. I was cold for a hundred years.', 'You’ve got a fire at home, haven’t you? Go and sit by that one!'],
     half: ['No! It’ll go dark again!'],
     end: ['Oh. Is it winter already?'],
   }),
-  foe('ridge', 'The Ridge', 'There’s somebody up there with a spear in the air, and there has been for sixty years.', { like: 'pass', biome: 'snow', tier: 2, employer: 'frostmark' }, {
+  foe('ridge', 'The Ridge', 'There’s somebody up there with a spear in the air, and there has been for sixty years.', { like: 'pass', biome: 'snow', tier: 2, level: 14, employer: 'frostmark' }, {
     name: 'Captain Harrow', element: 'storm', model: 'blackKnight', as: 'warlord', scale: 1.8, hp: 115, moves: ['marks', 'ring', 'marks'], at: [-2, -50], seek: 'Climb to the spear on the ridge', sign: '#b79cff',
     hello: ['Halt! Who goes there? Are you the relief?', 'You’re very late. I’ll have to be sure you can hold it.'],
     half: ['Good! Again! They’ll come at you harder than this!'],
     end: ['That’ll do. It’s your watch now.', 'Would it be all right if I sat down?'],
   }),
-  foe('glass', 'Four Hundred Mirrors', 'Bim’s most particular customer lives up here. He doesn’t get many callers.', { like: 'crypt', biome: 'ruins', tier: 2, employer: 'aurelia' }, {
+  foe('glass', 'Four Hundred Mirrors', 'Bim’s most particular customer lives up here. He doesn’t get many callers.', { like: 'crypt', biome: 'ruins', tier: 2, level: 16, employer: 'aurelia' }, {
     name: 'Count Vesper', element: 'light', model: 'vampire', as: 'knight', scale: 1.5, hp: 110, moves: ['lines', 'grasp', 'marks'], at: [0, -52], seek: 'The Count is at home, in the ruined church', sign: '#fff0b8',
     hello: ['Good evening. You’re not Bim.', 'I’ve got four hundred and twelve mirrors, and I’m not in any of them. Do you know what that does to a person?'],
     half: ['Is my hair all right? Be honest. No, don’t!'],
     end: ['You could have just told me I looked nice.'],
   }),
-  foe('karrow', 'What’s Left of Karrow', 'It was a kingdom once. Whatever ate it has gone back there.', { like: 'crypt', biome: 'ruins', tier: 3, employer: 'aurelia' }, {
+  foe('karrow', 'What’s Left of Karrow', 'It was a kingdom once. Whatever ate it has gone back there.', { like: 'crypt', biome: 'ruins', tier: 3, level: 30, employer: 'aurelia' }, {
     name: 'Karrowmaw', element: 'shadow', model: 'karrow', as: 'warlord', scale: 2.5, hp: 110, moves: ['marks', 'ring', 'grasp', 'lines'], at: [0, -52], seek: 'Karrowmaw is in what’s left of the church', sign: '#a35ae0',
     guards: { name: 'Sworn King', say: 'Get up, my kings. There’s somebody at the door.', tell: 'The kings take your hits for Karrowmaw! Hit hard enough and it goes right through.' },
     hello: ['Another one. They always send me one more.', 'I was a gift, did they tell you that? Somebody tied a ribbon on me.'],
     half: ['I ate a whole kingdom, and I never once felt full!'],
     end: ['Pick me up, then. Go on. You’ll be hungry by the morning.'],
   }),
-  foe('warden', 'Behind the Barrow Door', 'Hesper Vane shut something in here forty years ago, and her staff’s nearly run down.', { like: 'nest', biome: 'snow', tier: 3, employer: 'frostmark' }, {
+  foe('warden', 'Behind the Barrow Door', 'Hesper Vane shut something in here forty years ago, and her staff’s nearly run down.', { like: 'nest', biome: 'snow', tier: 3, level: 22, employer: 'frostmark' }, {
     name: 'The Barrow Warden', element: 'frost', model: 'frostGolem', as: 'warlord', scale: 2.5, hp: 95, moves: ['ring', 'marks', 'grasp'], at: [0, -34], seek: 'Find the barrow door', sign: '#8fdcff',
     guards: { name: 'Lost Patrol', say: 'Come and help me with the door, all of you.', tell: 'The lost patrol’s taking your hits for him! Hit hard enough and it goes right through.' },
     hello: ['She said she’d only be a minute.', 'I’ve counted all of them. Are you her?'],
     half: ['You’re very warm. Please stop it.'],
     end: ['She isn’t coming back, is she?'],
   }),
-  foe('hild', 'Behind the Second Door', 'Three hundred and twelve people went into the barrow to keep something shut in there. They’re still doing it.', { like: 'nest', biome: 'snow', tier: 3, employer: 'frostmark' }, {
+  foe('hild', 'Behind the Second Door', 'Three hundred and twelve people went into the barrow to keep something shut in there. They’re still doing it.', { like: 'nest', biome: 'snow', tier: 3, level: 36, employer: 'frostmark' }, {
     name: 'Chief Hild', element: 'frost', model: 'barbarian', as: 'champion', dye: '#a9dcf6', holds: 'winterkeep', scale: 2.1, hp: 105, moves: ['lines', 'ring', 'marks', 'grasp'], at: [0, -34], seek: 'Find the second door, at the back of the barrow', sign: '#bdf0ff',
     guards: { name: 'Hild’s Clan', say: 'On your feet, everyone. Somebody’s come for it.', tell: 'Her clan takes your hits for Chief Hild! Hit hard enough and it goes right through.' },
     hello: ['Put it down. I don’t care who you are, we said no.', 'My people could have won with this, and I let them lose. You’re not having it.'],
     half: ['You haven’t asked me what it does. Everybody asks that first.'],
     end: ['All right. You carry it, then.', 'We’ll come if you need us. We’re all still here.'],
   }),
-  foe('chainhouse', 'The Weight on the Gate', 'Drakmoor’s great gate won’t open. The man who looks after the chain hasn’t let go of it for nineteen years.', { like: 'gate', biome: 'ruins', tier: 3, employer: 'drakmoor' }, {
+  foe('chainhouse', 'The Weight on the Gate', 'Drakmoor’s great gate won’t open. The man who looks after the chain hasn’t let go of it for nineteen years.', { like: 'gate', biome: 'ruins', tier: 3, level: 38, employer: 'drakmoor' }, {
     name: 'Dunstan', element: 'earth', model: 'blackKnight', as: 'champion', dye: '#b9a58c', holds: 'holdfast', scale: 2.2, hp: 99, moves: ['ring', 'grasp', 'lines', 'ring'], at: [0, -7], seek: 'Go up the road to the great gate', sign: '#ff9a3c',
     guards: { name: 'Old Gatekeeper', say: 'Gatekeepers! Take hold of the chain with me!', tell: 'The gatekeepers take your hits for Dunstan! Hit hard enough and it goes right through.' },
     hello: ['The gate’s shut. Go home, please.', 'If I let go of this, it’ll take somebody else. So I’m not letting go.'],
     half: ['Don’t pull it! You don’t know what it does to people!'],
     end: ['It’s let go of me. Look, I can open my hands.', 'Can somebody open the gate now? Everybody’s hungry.'],
   }),
-  foe('nightwatch', 'The Night Watch at Corncross', 'Captain Fennick has guarded Corncross’s piece of the ring for eleven nights without any sleep, because she doesn’t trust anybody else to do it.', { like: 'border', biome: 'plains', tier: 2, employer: 'verdane' }, {
+  foe('nightwatch', 'The Night Watch at Corncross', 'Captain Fennick has guarded Corncross’s piece of the ring for eleven nights without any sleep, because she doesn’t trust anybody else to do it.', { like: 'border', biome: 'plains', tier: 2, level: 32, employer: 'verdane' }, {
     name: 'Captain Fennick', element: 'wind', model: 'rogueHooded', as: 'knight', dye: '#3fae5a', scale: 1.9, hp: 112, moves: ['lines', 'ring', 'lines', 'marks'], at: [-8, -48], seek: 'Captain Fennick is in the watch camp, over the bridge', sign: '#9dea4e',
     hello: ['Stop there! Did Threeferry send you? Everybody wants our piece.', 'I’ve been awake for eleven nights looking after this. You’ll have to beat me for it.'],
     half: ['I wasn’t asleep! I was resting my eyes!'],
     end: ['All right, you win. Nobody can say I just gave it away.', 'You look after it now. I’m going to bed.'],
   }),
-  foe('elderhay', 'The Last Mayor of Elderhay', 'Everybody left Elderhay a long time ago, except for the mayor who let the giant tree be cut down. Ashdown still has the last piece, and wants the other three.', { biome: 'plains', tier: 3, employer: 'verdane' }, {
+  foe('elderhay', 'The Last Mayor of Elderhay', 'Everybody left Elderhay a long time ago, except for the mayor who let the giant tree be cut down. Ashdown still has the last piece, and wants the other three.', { biome: 'plains', tier: 3, level: 40, employer: 'verdane' }, {
     name: 'Mayor Ashdown', element: 'earth', model: 'plantWarrior', as: 'warlord', dye: '#c9a25a', scale: 2.2, hp: 86, moves: ['marks', 'lines', 'grasp', 'marks'], at: [0, -45], seek: 'Mayor Ashdown is by the stump of the giant tree', sign: '#9dea4e',
     guards: { name: 'Elderhay Councilor', say: 'Councilors, please stand up. We’re taking a vote.', tell: 'The councilors take your hits for Mayor Ashdown! Hit hard enough and it goes right through.' },
     hello: ['You’ve brought the other three pieces. Give them to me, please.', 'I let them cut our tree down. If I have all four, I can grow it back.'],
     half: ['I know what it would do to the towns! I just want to see it again!'],
     end: ['Take it, then. I’ve held on to it for too long.', 'If you ever get it to grow, let people sit under it.'],
   }),
-  foe('overdue', 'One More Page', 'Mortimer’s at the back of the ruins with a candle. He’s been about to go to bed for two hundred years.', { like: 'crypt', biome: 'ruins', tier: 3, employer: 'aurelia' }, {
+  foe('overdue', 'One More Page', 'Mortimer’s at the back of the ruins with a candle. He’s been about to go to bed for two hundred years.', { like: 'crypt', biome: 'ruins', tier: 3, level: 24, employer: 'aurelia' }, {
     name: 'Mortimer', element: 'shadow', model: 'necromancer', as: 'boneMage', scale: 1.7, hp: 85, moves: ['marks', 'grasp', 'lines', 'marks'], at: [0, -52], seek: 'Look for the candle, at the back of the ruins', sign: '#ffc46a',
     guards: { name: 'Footnote', say: 'Will you all deal with this, please? I’m reading.', tell: 'The footnotes take your hits for Mortimer! Hit hard enough and it goes right through.' },
     hello: ['Shh! I’m nearly at the end.', 'I’ve only got a page left. I’ve only ever got a page left.'],

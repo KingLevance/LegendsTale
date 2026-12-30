@@ -91,7 +91,7 @@ describe('after Speaker Rime', () => {
 });
 
 describe('Speaker Rime, by the stone', () => {
-  const ready = { ...hero, ...GEAR[5], level: 20 } as Hero;
+  const ready = { ...hero, ...GEAR[5], level: 40 } as Hero;
   const back = { ...ready, story: { ...ready.story!, trailed: true } } as Hero;
   /** Up to her, to have it out. */
   const go = (sim: Sim) => {

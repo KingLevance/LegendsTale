@@ -12,10 +12,10 @@ import { readOn } from './readOn';
 /** Gear that fits each tier. */
 export const GEAR: Record<number, Partial<Hero>> = {
   1: {},
-  2: { level: 5, loadout: { staff: 'emberrod', outfit: 'cleric', spells: ['firebolt', 'fireball', 'mend'] } },
-  3: { level: 8, loadout: { staff: 'stormcaller', outfit: 'cleric', spells: ['firebolt', 'fireball', 'chainlightning'] } },
-  4: { level: 11, loadout: { staff: 'stormcaller', outfit: 'cleric', spells: ['meteor', 'fireball', 'chainlightning'] } },
-  5: { level: 15, loadout: { staff: 'archstaff', outfit: 'regalia', spells: ['meteor', 'fireball', 'chainlightning'] } },
+  2: { level: 9, loadout: { staff: 'emberrod', outfit: 'cleric', spells: ['firebolt', 'fireball', 'mend'] } },
+  3: { level: 17, loadout: { staff: 'stormcaller', outfit: 'cleric', spells: ['firebolt', 'fireball', 'chainlightning'] } },
+  4: { level: 24, loadout: { staff: 'stormcaller', outfit: 'cleric', spells: ['meteor', 'fireball', 'chainlightning'] } },
+  5: { level: 45, loadout: { staff: 'archstaff', outfit: 'regalia', spells: ['meteor', 'fireball', 'chainlightning'] } },
 };
 
 /** Somebody who reads what's written on the ground: which way to go (in the world), and whether to jump or dash. They look

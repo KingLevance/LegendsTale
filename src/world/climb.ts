@@ -70,9 +70,9 @@ export function resumed(run: StairRun, perks?: Perks): Climb {
 /** Steps won, this time up. */
 export const wonSteps = (c: Climb) => c.at - (c.stage === 'choose' || c.stage === 'rise' || c.stage === 'won' ? 0 : 1);
 
-/** What level whoever's on step `n` is: up to the hundredth over the first twenty, and on past anything you can be yourself,
+/** What level whoever's on step `n` is: a little past the King at the first, up to the hundredth over the first twenty, and on past anything you can be yourself,
     to twice that at the top. */
-export const stairLevel = (n: number) => (n <= 20 ? 20 + 4 * n : 100 + 1.25 * (n - 20));
+export const stairLevel = (n: number) => (n <= 20 ? 50 + 2.5 * n : 100 + 1.25 * (n - 20));
 /** The long middle of it, from about the sixtieth step to the ninetieth: 0 below that and in the last ten, 1 from the sixty
     second to the seventy sixth, and going off again after. What you've won by then would otherwise carry you up it with no
     more trouble than the fortieth was. (See `strings` in hunt.ts too.) */

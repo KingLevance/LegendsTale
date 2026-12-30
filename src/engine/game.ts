@@ -17,7 +17,7 @@ import { noticed, shown } from './bag';
 import { CONTRACT_BY_ID, CONTRACTS, DASH_BACK, DASH_EASE, DASHES, FREE_GEAR, MAX_LEVEL, OUTFITS, PERKS, RANKS, SCHOOLS, SPELLS, STAFFS, STIPEND, TITHE } from './content';
 import { betterGrade, gradeOf } from './grade';
 import { BASE, grow } from './levels';
-import { atLevel, rungsOf } from './harder';
+import { asPosted, atLevel, rungsOf } from './harder';
 import { rng } from './rng';
 import type { StairRun, Loadout, TitleId, TrailId, OutfitDef, OutfitId, SpellId, StaffDef, Action, Appearance, BattleReport, ContractDef, ContractResult, Element, GameState, Hero, Payout, School } from './types';
 
@@ -45,11 +45,9 @@ export function robeColorOf(hero: Pick<Hero, 'appearance' | 'loadout'>): string 
   return appearanceOf(hero).robeColor ?? outfitSeen(hero).color;
 }
 
-/** Experience needed to go from `level` to the next: steeper and steeper to begin with, and a steady climb from 20 on, so
-    the top is a long way off and not out of reach. */
-export function xpToNext(level: number): number {
-  return Math.round(level <= 20 ? 60 * Math.pow(level, 1.5) : 60 * Math.pow(20, 1.5) + 60 * (level - 20));
-}
+/** Experience needed to go from `level` to the next: a little more every time. (What the first arc's missions are worth is set
+    against this: they bring you to about forty by the King, and he's of the fiftieth. See THE WAY UP in content.ts.) */
+export const xpToNext = (level: number): number => Math.round(100 + 15 * level + 1.05 * level * level);
 /** Nowhere further to go. */
 export const topLevel = (hero: Pick<Hero, 'level'>) => hero.level >= MAX_LEVEL;
 /** So much more experience, and whatever levels that comes to. */
@@ -230,6 +228,7 @@ export function newGame(seed: number, name: string, school: School): GameState {
     school,
     level: 1,
     xp: 0,
+    arc: 1,
     gold: 60,
     kills: 0,
     staffs: ['wand'],
@@ -644,7 +643,7 @@ function act(state: GameState, action: Action): GameState {
       const posted = CONTRACT_BY_ID[action.result.contract];
       if (!posted) return state;
       const { level } = action.result;
-      const c = atLevel(posted, level);
+      const c = level ? atLevel(posted, level) : asPosted(hero, posted);
       const last = action.result.scroll;
       if (last && !hero.spells.includes(last)) state = reduce(state, { type: 'foundScroll', id: last });
       const { hero: paid, payout } = settle(state, c, action.result.victory, Math.max(0, action.result.kills), Math.max(0, action.result.loot), action.result.report, action.result.climb);

@@ -2,7 +2,7 @@
    tested. In Magacia (the hub) there is no battle, only walking and talking; on a contract, `battle` holds the fight.
    Each step returns events for the runtime to act on (a station talked to, a contract finished). */
 import { bite, parOf, through } from '../engine/levels';
-import { atLevel } from '../engine/harder';
+import { asJob, atLevel } from '../engine/harder';
 import { rolledFar, ROLL_FAR, ROLL_TIME } from './roll';
 import { bound, keenness, makeWits, watch, type Wits } from './wits';
 import { STAIR, stepAt, SUMMIT } from '../engine/climb';
@@ -304,13 +304,13 @@ const ROOK_SPENT = 1.5;
 /** Arbiter Selwyn's. */
 const ARB_HP = 100;
 /** ...and the King's, over all three parts of it. */
-const KING_HP = 580;
+const KING_HP = 700;
 const ROOK_WAR_GROW = 0.25;
 /** ...and how much harder he hits beside you, for each of those. */
 const ROOK_ALLY_GROW = 0.15;
 /** ...and in the war you picked, over what he'd have on any other day. */
 const ROOK_LAST = 1.3;
-const ROOK_BEST = 15;
+const ROOK_BEST = 46;
 const ROOK_ALLY_HP = 2.2;
 /** What a whole health bar's worth of one of their moves does to a foe, in blows of a champion. */
 const ROOK_ALLY_BLOW = 4.5;
@@ -1542,13 +1542,10 @@ function huntOver(sim: Sim, h: Hunt, u: Unit) {
   startAct(sim, 'hunt.fall', h.def.element, { x: u.x, y: u.y, z: u.z, pow: 0 });
 }
 
-/** The least hard any of the wars picked late in the story is. (The first contracts are easier than this for whoever's just starting.) */
-const LATE_JOB = 11;
 /** A battlefield with both sides mustered for the given contract. */
 export function makeBattleSim(contractId: string, seed: number, stats: BattleStats, call: RivalCall | null = null, scroll: SpellId | null = null, from = 1, feather = false, run?: StairRun, level?: number): Sim {
   const posted = atLevel(CONTRACT_BY_ID[contractId], level);
-  // (Back on one near the end of the story, it isn't as gentle as it was for somebody new.)
-  const contract = call?.job ? { ...posted, level: Math.max(posted.level, LATE_JOB) } : posted;
+  const contract = call?.job ? asJob(posted) : posted;
   const arena = makeBattlefield(contract, seed);
   const front = contract.kind === 'front';
   const last = arena.points.length - 1;

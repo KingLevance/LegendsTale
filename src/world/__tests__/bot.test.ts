@@ -10,7 +10,7 @@ describe('a bot with fitting gear', () => {
   const base = newGame(1, 'Bot', 'fire').hero;
   for (const c of CONTRACTS) {
     it(`wins ${c.name}`, () => {
-      const r = play(c.id, { ...base, ...GEAR[c.tier] } as Hero, 11);
+      const r = play(c.id, { ...base, ...GEAR[c.tier], level: c.level } as Hero, 11);
       if (process.env.BOT_REPORT) console.log(c.id, JSON.stringify(r));
       expect(r.result).toBe('victory');
       // The grade's par is set by what this bot does (see engine/grade.ts): it should earn a B or better everywhere.

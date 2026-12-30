@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
-import { CONTRACT_BY_ID, CONTRACTS, DYES, SKIN_TONES, FREE_GEAR, OUTFITS, RANKS, SPELLS, STAFFS } from '../content';
-import { seenAs, spoilsOf, scrollFor, spellLock, appearanceOf, battleStats, contractLock, DEFAULT_APPEARANCE, newGame, nextRank, rankOf, reduce, resonanceOf, robeColorOf } from '../game';
+import { CONTRACT_BY_ID, CONTRACTS, DYES, SKIN_TONES, FREE_GEAR, HUNTS, OUTFITS, RANKS, SPELLS, STAFFS } from '../content';
+import { seenAs, spoilsOf, scrollFor, spellLock, appearanceOf, battleStats, contractLock, DEFAULT_APPEARANCE, newGame, nextRank, rankOf, reduce, resonanceOf, robeColorOf, xpToNext } from '../game';
 import { BASE } from '../levels';
 import { CLUES, gateReady } from '../story';
 import { deserialize, serialize } from '../saveFormat';
@@ -99,13 +99,13 @@ describe('game rules', () => {
   it('goes by level for a rank, and leaves nobody lower than renown had got them', () => {
     const s = newGame(1, 'Aria', 'fire');
     RANKS.forEach((r, i) => expect(rankOf({ level: r.level })).toBe(i));
-    const old = (level: number, renown: number) => deserialize(JSON.stringify({ ...s, hero: { ...s.hero, level, renown } }))!.hero;
+    const old = (level: number, renown: number) => deserialize(JSON.stringify({ ...s, hero: { ...s.hero, arc: undefined, level, renown } }))!.hero;
     expect([rankOf(old(20, 41000)), rankOf(old(64, 41000)), rankOf(old(14, 0))]).toEqual([9, 9, 5]);
-    expect([1, 9, 10, 64, 100].map((level) => [RANKS[rankOf({ level })].name, nextRank({ level })?.level])).toEqual([['Novice', 10], ['Novice', 10], ['Apprentice', 30], ['Magus', 75], ['Legend', undefined]]);
+    expect([1, 13, 14, 25, 64, 100].map((level) => [RANKS[rankOf({ level })].name, nextRank({ level })?.level])).toEqual([['Novice', 14], ['Novice', 14], ['Apprentice', 25], ['Adept', 50], ['Magus', 75], ['Legend', undefined]]);
     expect(old(20, 41000)).not.toHaveProperty('renown');
     expect(old(100, 41000)).not.toHaveProperty('rank');
     // (And one that's further up by level than by renown isn't held back by it.)
-    expect(rankOf(old(50, 450))).toBe(7);
+    expect(rankOf(old(50, 450))).toBe(rankOf({ level: 68 }));
     expect(rankOf(deserialize(serialize({ ...s, hero: old(20, 41000) }))!.hero)).toBe(9);
   });
 
@@ -181,14 +181,44 @@ describe('game rules', () => {
     expect(reduce(won, { type: 'dismissPayout' }).lastPayout).toBeNull();
   });
 
-  it('has you about as good as the King by the time you get to him, on the story alone', () => {
+  it('has whoever was part of the way through the story as far along as they were, now there are more levels to it', () => {
+    const s = newGame(1, 'Aria', 'fire');
+    const old = (level: number, more: object = {}) => deserialize(JSON.stringify({ ...s, hero: { ...s.hero, level, arc: undefined, ...more } }))!;
+    const to = Array.from({ length: 100 }, (_, i) => old(i + 1).hero.level);
+    expect(to[0]).toBe(1);
+    expect(to[99]).toBe(100);
+    // (Nobody's put back, or level with somebody they were ahead of, and what each was ready for they're ready for still.)
+    to.forEach((l, i) => expect(l).toBeGreaterThanOrEqual(i ? to[i - 1] + (i < 17 ? 1 : 0) : 0));
+    to.forEach((l, i) => expect(l).toBeGreaterThanOrEqual(i + 1));
+    for (const [was, id] of [[4, 'crypt'], [7, 'nest'], [11, 'gate'], [15, 'sundering']] as const) expect(to[was - 1]).toBeGreaterThanOrEqual(CONTRACT_BY_ID[id].level!);
+    // (It's only done the once, and whoever's beaten the King's as good as he is.)
+    const again = deserialize(serialize(old(8)))!;
+    expect(again.hero.level).toBe(old(8).hero.level);
+    expect(deserialize(serialize(s))!.hero.level).toBe(1);
+    expect(old(12, { story: { clues: [], met: 0, beaten: 0, choice: 'uphold', ending: 'open' } }).hero.level).toBe(50);
+    const half = old(8, { xp: 700 }).hero;
+    expect(half.xp / xpToNext(half.level)).toBeCloseTo(0.52, 1);
+  });
+
+  it('has you at about forty by the King on the story alone, and the rest of the way with what else there is to do', () => {
     let s = licensed(newGame(1, 'Aria', 'fire'));
     for (const id of ['bog', 'border', 'crypt', 'dunes', 'nest', 'pass', 'gate', 'records', 'bell', 'cause', 'sundering', 'lantern', 'pass', 'tombs']) {
+      // (The second time, it's the war you've picked to stop.)
+      if (id === 'pass' && s.hero.completed.pass) s = { ...s, hero: { ...s.hero, story: { clues: [...CLUES], met: 9, beaten: 4, revealed: true, choice: 'uphold', caused: true, settled: true, founder: true, rime: true, pick: 'pass' } } };
       // (And never far behind any of them.)
-      expect(CONTRACT_BY_ID[id].level! - s.hero.level).toBeLessThan(4);
+      expect(CONTRACT_BY_ID[id].level! - s.hero.level).toBeLessThan(9);
       s = win(s, id, CONTRACT_BY_ID[id].enemies ? 15 : 0);
     }
-    expect(Math.abs(CONTRACT_BY_ID.seat.level! - s.hero.level)).toBeLessThan(2);
+    expect(s.hero.level).toBeGreaterThanOrEqual(39);
+    expect(s.hero.level).toBeLessThanOrEqual(42);
+    // (Everything the teachers and the pets ask of you, on top of that, is most of what's left; and going again's as good.)
+    let all = s;
+    for (const h of HUNTS) all = win(all, h.id, 6);
+    expect(all.hero.level).toBeGreaterThanOrEqual(46);
+    let more = s;
+    let n = 0;
+    for (; more.hero.level < 50; n++) more = win(more, 'sundering', 15);
+    expect(n).toBeLessThanOrEqual(6);
   });
 
   it('opens one contract at a time, by winning the one before and the rank that comes with it', () => {

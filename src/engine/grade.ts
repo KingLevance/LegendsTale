@@ -6,7 +6,7 @@
 
    The par is tied to the game's balance: a bot plays every contract with fitting gear in world/__tests__/bot.test.ts,
    and must earn a B or better. If that test fails after combat numbers change, retune `parDps` here. */
-import { parOf } from './levels';
+import { grown, parOf } from './levels';
 import type { BattleReport, ContractDef, Grade } from './types';
 
 export const GRADES: Grade[] = ['S', 'A', 'B', 'C', 'D'];
@@ -20,7 +20,7 @@ export function parDps(c: Pick<ContractDef, 'kind' | 'level' | 'hunt'> & { id?: 
   // (A hunt you go on alone, with a walk to it and one great foe at the end: there's less to hit, and nobody to keep the rest off.)
   // (At the fire it's boxes you're there for, and there aren't many to stop you.)
   // (The first fronts are easier marks than the rest: there's less to hit, and a new mage hits it with less.)
-  const on = Math.min(1, (c.level - 1) / 14);
+  const on = grown(c.level);
   return parOf(c.level).attack * (c.kind === 'front' ? 2.3 + 2.8 * on : (2.3 + 1.6 * on) * (c.hunt ? 0.52 : c.id === 'embers' ? 0.7 : 1));
 }
 

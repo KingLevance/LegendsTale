@@ -2,7 +2,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { HUNTS } from '../../engine/content';
 import { battleStats, newGame } from '../../engine/game';
-import type { Hero } from '../../engine/types';
+import type { ContractDef, Hero } from '../../engine/types';
 import { wayOf } from '../guide';
 import { huntLabel } from '../hunt';
 import { makeInput } from '../input';
@@ -11,13 +11,13 @@ import { GEAR, play } from './botPlay';
 
 /** Somebody who's come ready. (The two at the top of it, the wind's, are harder than any job of their tier, and Hob says so:
     they want a better weapon than the job would.) */
-const READY = { ...GEAR, 4: { level: 14, loadout: { ...GEAR[5].loadout!, staff: 'reaper' } } } as typeof GEAR;
-const hero = (tier: number) => ({ ...newGame(1, 'Bot', 'fire').hero, ...READY[Math.min(4, tier)], licensed: true }) as Hero;
+const READY = { ...GEAR, 4: { loadout: { ...GEAR[5].loadout!, staff: 'reaper' } } } as typeof GEAR;
+const hero = (c: ContractDef) => ({ ...newGame(1, 'Bot', 'fire').hero, ...READY[Math.min(4, c.tier)], level: c.level, licensed: true }) as Hero;
 
 describe('the hunted', () => {
   it.each(HUNTS.map((h) => [h.id, h] as const))('%s: is somewhere, the arrow goes there, and it comes out when you do', (id, c) => {
     for (const seed of [1, 2, 3, 4, 5, 6]) {
-      const stats = battleStats(hero(c.tier));
+      const stats = battleStats(hero(c));
       const sim = makeBattleSim(id, seed, stats);
       const h = sim.battle!.hunt!;
       const p = sim.player;
@@ -27,7 +27,7 @@ describe('the hunted', () => {
       expect(wayOf(sim, null)).toMatchObject(h.lair);
       expect(huntLabel(h, 5)).toBe(c.hunt!.seek);
       const go = (sec: number) => {
-        for (let t = 0; t < sec; t += 1 / 30) step(sim, makeInput(), stats, hero(c.tier).loadout, 1 / 30);
+        for (let t = 0; t < sec; t += 1 / 30) step(sim, makeInput(), stats, hero(c).loadout, 1 / 30);
       };
       // (Nobody left to fight isn't the end of it, nor does it come to you.)
       sim.units = sim.units.filter((u) => u.team === 0);
@@ -47,7 +47,7 @@ describe('the hunted', () => {
     let shielded = 0;
     let came = 0;
     let after = 0;
-    const r = play(id, hero(c.tier), 7, null, (sim, t) => {
+    const r = play(id, hero(c), 7, null, (sim, t) => {
       const h = sim.battle!.hunt!;
       company = Math.max(company, sim.units.filter((u) => u.team === 0).length);
       if (h.line && said[said.length - 1] !== h.line) said.push(h.line);
@@ -75,11 +75,11 @@ describe('the hunted', () => {
 
   it('has guards who take a blow for them, and what’s too much for the guards goes through', () => {
     const c = HUNTS.find((h) => h.id === 'karrow')!;
-    const stats = battleStats(hero(c.tier));
+    const stats = battleStats(hero(c));
     const sim = makeBattleSim(c.id, 7, stats);
     const h = sim.battle!.hunt!;
     const go = (sec: number) => {
-      for (let t = 0; t < sec; t += 1 / 30) step(sim, makeInput(), stats, hero(c.tier).loadout, 1 / 30);
+      for (let t = 0; t < sec; t += 1 / 30) step(sim, makeInput(), stats, hero(c).loadout, 1 / 30);
     };
     sim.player.travel = null;
     Object.assign(sim.player, { x: h.lair.x + 14, z: h.lair.z + 14 });

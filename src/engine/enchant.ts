@@ -5,7 +5,7 @@
    Essence comes out of whoever was hardest to beat, and it's of whatever they were. */
 import { foeElement } from './affinity';
 import { stepAt } from './climb';
-import { ELEMENT_COLOR, OUTFITS } from './content';
+import { CONTRACT_BY_ID, ELEMENT_COLOR, OUTFITS } from './content';
 import { RUNGS } from './harder';
 import { WORTH } from './outfits';
 import type { ContractDef, Element, Hero, OutfitDef, OutfitId } from './types';
@@ -64,7 +64,7 @@ export function glowOf(hero: Pick<Hero, 'enchanted' | 'loadout' | 'appearance'>)
 
 /** What a won contract has in it: a boss is worth more than an army, and an army's comes from its champions. */
 export function essenceWon(c: ContractDef): Essence {
-  const more = c.level ? RUNGS.indexOf(c.level) + 1 : 0;
+  const more = c.level !== CONTRACT_BY_ID[c.id].level ? RUNGS.indexOf(c.level) + 1 : 0;
   if (c.hunt) return { [c.hunt.element]: Math.min(4, 1 + Math.ceil(c.tier * 0.6)) + more };
   if (c.essence) return { [c.essence]: Math.ceil(c.tier / 2) + more };
   if (!c.enemies || c.id === 'stair') return {};

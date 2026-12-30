@@ -172,59 +172,59 @@ export const PET_QUESTS: Record<`pet-${Element}`, QuestDef> = {
 };
 
 /** What's after each of them. (Told as the rest of the hunted are: see HUNTS in quests.ts, where these are made.) */
-export const PET_HUNTS: [id: string, name: string, description: string, on: Pick<ContractDef, 'like' | 'biome' | 'tier' | 'employer'>, h: HuntDef][] = [
-  ['coldcinder', 'The Last Warm Thing', 'Something’s going from fire to fire in the old pits, and putting them out by sitting on them.', { like: 'dunes', biome: 'desert', tier: 1, employer: 'drakmoor' }, {
+export const PET_HUNTS: [id: string, name: string, description: string, on: Pick<ContractDef, 'like' | 'biome' | 'tier' | 'employer' | 'level'>, h: HuntDef][] = [
+  ['coldcinder', 'The Last Warm Thing', 'Something’s going from fire to fire in the old pits, and putting them out by sitting on them.', { like: 'dunes', biome: 'desert', tier: 1, level: 8, employer: 'drakmoor' }, {
     name: 'Cold Cinder', element: 'fire', model: 'orcBrute', as: 'champion', dye: '#7a6a66', scale: 2.3, hp: 80, moves: ['ring', 'marks', 'grasp'], at: [24, -50], seek: 'Something’s sitting on the fire in the pits', sign: '#ff8a4a',
     hello: ['I smell something warm. Is it yours?', 'Give it to me. I’ve been cold for three hundred years.'],
     half: ['It’s so little! How’s it so warm?'],
     end: ['It came and sat on me. Did you see that?', 'Let it stay by a fire. That’s all I wanted.'],
   }],
-  ['longwinter', 'Under the Snow', 'There’s a very small nest in Frostmark Pass, made of socks. Something enormous is asleep next to it, and it’s waking up.', { like: 'pass', biome: 'snow', tier: 3, employer: 'frostmark' }, {
+  ['longwinter', 'Under the Snow', 'There’s a very small nest in Frostmark Pass, made of socks. Something enormous is asleep next to it, and it’s waking up.', { like: 'pass', biome: 'snow', tier: 3, level: 28, employer: 'frostmark' }, {
     name: 'The Long Winter', element: 'frost', model: 'frostGolem', as: 'warlord', scale: 2.7, hp: 115, moves: ['ring', 'lines', 'ring', 'grasp'], at: [-2, -50], seek: 'Something’s breathing under the snow', sign: '#8fdcff',
     hello: ['Something’s thumping. I can feel it through the floor.', 'I sleep till spring. If I’m up, then so is winter.'],
     half: ['THUMP, THUMP, THUMP. Do you hear it?'],
     end: ['Oh. It’s only small. It was trying to wake me up.', 'It must have thought I was dead. That’s kind.'],
   }],
-  ['jars', 'Lightning in a Jar', 'Somebody’s put up four hundred poles in the dunes, with a jar under every one.', { like: 'dunes', biome: 'desert', tier: 2, employer: 'aurelia' }, {
+  ['jars', 'Lightning in a Jar', 'Somebody’s put up four hundred poles in the dunes, with a jar under every one.', { like: 'dunes', biome: 'desert', tier: 2, level: 15, employer: 'aurelia' }, {
     name: 'Jarvis Coyle', element: 'storm', model: 'rogueHooded', as: 'knight', dye: '#5a5fd0', scale: 1.9, hp: 112, moves: ['lines', 'marks', 'lines', 'ring'], at: [24, -50], seek: 'Somebody’s out there with a lot of jars', sign: '#ffe45a',
     guards: { name: 'Jar Carrier', say: 'Boys! Somebody’s here about the jars!', tell: 'Coyle’s hiding behind his jar carriers!' },
     hello: ['Shh! You’ll frighten it. I’ve nearly got the last one.', 'Do you know what people pay for a jar of lightning?'],
     half: ['Mind the jars! MIND THE JARS!'],
     end: ['Fine. I’ll let it all out. You’ll want to stand back.', 'No, further than that.'],
   }],
-  ['rockbreaker', 'What’s Inside', 'Every rock in the high pass has been broken in half, and it’s starting on the big ones.', { like: 'nest', biome: 'snow', tier: 3, employer: 'frostmark' }, {
+  ['rockbreaker', 'What’s Inside', 'Every rock in the high pass has been broken in half, and it’s starting on the big ones.', { like: 'nest', biome: 'snow', tier: 3, level: 26, employer: 'frostmark' }, {
     name: 'The Rockbreaker', element: 'earth', model: 'boneGolem', as: 'warlord', dye: '#9a8468', scale: 2.5, hp: 110, moves: ['ring', 'ring', 'marks', 'lines'], at: [0, -34], seek: 'Follow the broken rocks', sign: '#d8b070',
     hello: ['I open them up. There’s something in one of them. I know there is.', 'That last one rolled away from me! They don’t do that!'],
     half: ['What are YOU like inside?'],
     end: ['Nothing. I’ve opened nine thousand, and there was never anything in there.', 'The outsides were nice, though. I should’ve looked.'],
   }],
-  ['gullet', 'The Big Breath In', 'There hasn’t been any wind in Frostmark Pass for a week. All of it went into the same person.', { like: 'pass', biome: 'snow', tier: 4, employer: 'frostmark' }, {
+  ['gullet', 'The Big Breath In', 'There hasn’t been any wind in Frostmark Pass for a week. All of it went into the same person.', { like: 'pass', biome: 'snow', tier: 4, level: 42, employer: 'frostmark' }, {
     name: 'Gullet', element: 'wind', model: 'barbarian', as: 'champion', dye: '#7fd8b8', scale: 2.8, hp: 90, moves: ['grasp', 'ring', 'lines'], at: [-2, -50], seek: 'The wind’s all going the same way', sign: '#a8ffe0',
     hello: ['Mmf! Mmf mmf!', '...Don’t make me talk! It’ll all get out!'],
     half: ['Mmf! That tickles!'],
     end: ['HAAAAAAAAAAAH.', 'Oh, that’s so much better. I only wanted to see if I could.'],
   }],
-  ['temper', 'Three Hundred Years of Shouting', 'A storm’s been standing over the border for a week, and it hasn’t moved. If you listen, there are words in it.', { like: 'border', biome: 'plains', tier: 4, employer: 'verdane' }, {
+  ['temper', 'Three Hundred Years of Shouting', 'A storm’s been standing over the border for a week, and it hasn’t moved. If you listen, there are words in it.', { like: 'border', biome: 'plains', tier: 4, level: 46, employer: 'verdane' }, {
     name: 'The Old Temper', element: 'storm', model: 'necromancer', as: 'boneMage', dye: '#8d93b8', scale: 2.9, hp: 96, moves: ['marks', 'ring', 'lines'], at: [-8, -48], seek: 'Walk into the middle of the storm', sign: '#c8d4ff',
     guards: { name: 'Gust', say: 'EVERYBODY SHOUT!', tell: 'The gusts take your hits for the Old Temper! Hit hard enough and it goes right through.' },
     hello: ['THREE HUNDRED YEARS! AND NOBODY EVER LET ME SAY IT!', 'WHERE IS SHE? SHE KNOWS HOW TO SAY THINGS!'],
     half: ['I’M NOT FINISHED!', 'I’VE HARDLY STARTED!'],
     end: ['...', 'Oh. That’s all it was. I feel a lot better, actually.'],
   }],
-  ['lamplighter', 'No More Shadows', 'There’s a man at the old crypt with a very bright lantern. He says that he’s only tidying up.', { like: 'crypt', biome: 'ruins', tier: 2, employer: 'aurelia' }, {
+  ['lamplighter', 'No More Shadows', 'There’s a man at the old crypt with a very bright lantern. He says that he’s only tidying up.', { like: 'crypt', biome: 'ruins', tier: 2, level: 18, employer: 'aurelia' }, {
     name: 'Mr. Wick', element: 'light', model: 'vampire', as: 'knight', dye: '#f2e2a0', scale: 2, hp: 112, moves: ['lines', 'lines', 'marks', 'ring'], at: [0, -52], seek: 'Somebody’s got a very bright lantern', sign: '#fff0b8',
     hello: ['Evening. Don’t mind me, I’m only getting rid of the dark.', 'There’s one bit of it that keeps running away. Have you seen it?'],
     half: ['Hold still! You’re casting one too!'],
     end: ['You’ve put my lantern out. It’s very dark now.', 'Do you know, I don’t hate it. It’s restful.'],
   }],
-  ['snuffer', 'Lights Out', 'Every lamp on the marsh road has gone out, one after another, and somebody’s telling them good night.', { like: 'bog', biome: 'plains', tier: 1, employer: 'verdane' }, {
+  ['snuffer', 'Lights Out', 'Every lamp on the marsh road has gone out, one after another, and somebody’s telling them good night.', { like: 'bog', biome: 'plains', tier: 1, level: 10, employer: 'verdane' }, {
     name: 'Auntie Gloam', element: 'shadow', model: 'necromancer', as: 'boneMage', dye: '#6a4a8a', scale: 2.1, hp: 68, moves: ['marks', 'grasp', 'marks', 'lines'], at: [1, -54], seek: 'Go where the lamps have gone out', sign: '#a35ae0',
     guards: { name: 'Sleepwalker', say: 'Up you get, dears. There’s a light on.', tell: 'The sleepwalkers take your hits for Auntie Gloam! Hit hard enough and it goes right through.' },
     hello: ['Put that light out, dear. Some of us are trying to sleep.', 'I’ve nearly got them all. There’s only the little one with the legs.'],
     half: ['It’s so BRIGHT! How’s anybody meant to sleep in this?'],
     end: ['Is that the sun? Is it morning already?', 'Oh. Then I must have slept after all. How lovely.'],
   }],
-  ['headmaster', 'Detention', 'There’s a light on in the old crypt, and somebody in there is calling the register. Nobody’s answered it for two hundred years.', { like: 'crypt', biome: 'ruins', tier: 2, employer: 'aurelia' }, {
+  ['headmaster', 'Detention', 'There’s a light on in the old crypt, and somebody in there is calling the register. Nobody’s answered it for two hundred years.', { like: 'crypt', biome: 'ruins', tier: 2, level: 20, employer: 'aurelia' }, {
     name: 'Professor Mould', element: 'arcane', model: 'necromancer', as: 'boneMage', dye: '#5a6a9a', scale: 1.9, hp: 106, moves: ['lines', 'marks', 'marks', 'grasp'], at: [0, -52], seek: 'Somebody’s calling the register', sign: '#b9a0ff',
     guards: { name: 'Prefect', say: 'Prefects! This one’s out of uniform!', tell: 'The prefects take your hits for Professor Mould! Hit hard enough and it goes right through.' },
     hello: ['You’re late. Where’s that bird? She told me I’d spelled “necessary” wrong.', 'I’ve been a teacher for two hundred years, and I’ve never once been wrong.'],

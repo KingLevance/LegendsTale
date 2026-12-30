@@ -11,7 +11,7 @@ import { dockGoal } from '../engine/fishing';
 import { lessonGoal } from '../engine/forms';
 import { contractLock, rankOf } from '../engine/game';
 import { trackedGoal } from '../engine/goal';
-import { atLevel, rungsOf } from '../engine/harder';
+import { asPosted, atLevel, rungsOf } from '../engine/harder';
 import { tuckGoal } from '../engine/petroom';
 import { PETS } from '../engine/pets';
 import { asker, giver, held, nextStep, offersOf, QUEST_LIST, questDone, type QuestDef, stepsDone, underWay, whereIs } from '../engine/quests';
@@ -110,13 +110,14 @@ function Particulars({ hero, c, lock }: { hero: Hero; c: ContractDef; lock: stri
       <FoeMarks c={c} />
       {clue && !lock && <Text style={[styles.say, { color: clue.todo ? paper.gold : paper.good }]}>{clue.text}</Text>}
       {c.id === GATE && gateReady(hero) && <Text style={styles.say}>Perrin’s waiting for you there.</Text>}
-      {!lock && c.level > hero.level + 4 && <Text style={[styles.say, { color: paper.bad }]}>{`You’re level ${hero.level}. Everybody here is level ${c.level}, so this will hurt.`}</Text>}
+      {!lock && c.level > hero.level + 5 && <Text style={[styles.say, { color: paper.bad }]}>{`You’re level ${hero.level}. Everybody here is level ${c.level}, so this will hurt.`}</Text>}
     </>
   );
 }
 const payOf = (c: ContractDef) => `${c.pay ? `${c.pay} gold` : 'No pay'} · ${c.xp.toLocaleString('en-US')} XP`;
 
-function Contract({ hero, c: posted, onAccept }: { hero: Hero; c: ContractDef; onAccept: Accept }) {
+function Contract({ hero, c: listed, onAccept }: { hero: Hero; c: ContractDef; onAccept: Accept }) {
+  const posted = asPosted(hero, listed);
   // (At its own level, or one of the harder ones once it's been won: see harder.ts.)
   const rungs = rungsOf(hero, posted.id);
   const [level, setLevel] = useState<number>();
@@ -235,7 +236,7 @@ export function StoryPage({ hero, dispatch, onAccept, onJobs, onExam }: { hero: 
         </View>
       ) : (
         <View style={[leaf.card, leaf.cardOn]}>
-          <Text style={styles.name}>You’ve finished the story!</Text>
+          <Text style={styles.name}>You’ve finished Arc 1!</Text>
           <Text style={leaf.body}>Its last fights are on the Contract Board, under Play again.</Text>
         </View>
       )}

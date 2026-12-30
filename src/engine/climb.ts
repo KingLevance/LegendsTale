@@ -221,7 +221,7 @@ export function dealt(n: number): BoonId[] {
 }
 
 /** What step `n` pays. */
-export const payAt = (n: number) => ({ gold: 160 + 40 * Math.min(n, 30) + 15 * Math.min(70, Math.max(0, n - 30)), xp: 150 + 50 * Math.min(n, 30) + 20 * Math.min(70, Math.max(0, n - 30)) });
+export const payAt = (n: number) => ({ gold: 160 + 40 * Math.min(n, 30) + 15 * Math.min(70, Math.max(0, n - 30)), xp: 500 + 25 * Math.min(n, 30) + 15 * Math.min(70, Math.max(0, n - 30)) });
 /** ...and the steps from `from` to `to`, together. */
 export function payFor(from: number, to: number) {
   const all = { gold: 0, xp: 0 };

@@ -216,8 +216,9 @@ const LOST = 0.4;
 const WIDE = 1.75;
 const OPEN = { 1: 1.8, 2: 1.5, 3: 1.3 } as const;
 /** How much harder he hits than what's in HARM: the same from first to last, however many times you fall. (It's made for
-    somebody in one of the better forms: see WORTH in outfits.ts.) */
-const HEAVY = 1.45;
+    somebody about his own level, in one of the better forms: ten levels short of him, you'd have to get out of the way of
+    nearly everything. See WORTH in outfits.ts.) */
+const HEAVY = 2.3;
 const FROM = 24;
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 

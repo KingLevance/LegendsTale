@@ -27,14 +27,17 @@ export interface Par {
   defense: number;
 }
 const made = new Map<number, Par>();
+/** How much of what the shops, the schools and the first arc's fights have to give somebody has by this level: none of it at
+    the first, about half by the fifteenth, and all of it from the thirty fifth on. */
+export const grown = (level: number) => Math.min(1, ((level - 1) / 34) ** 0.8);
 /** A mage of this level who's looked after themselves: what they'd have on by then is in it (a good staff and form by about
-    the fifteenth, and what there is to be won after the story by the hundredth). */
+    the thirty fifth, and what there is to be won after the King, who's of the fiftieth, by the hundredth). */
 export function parOf(level: number): Par {
   let par = made.get(level);
   if (!par) {
     const g = grow(level);
-    const young = Math.min(1, (level - 1) / 14);
-    const old = Math.max(0, (level - 15) / 85);
+    const young = grown(level);
+    const old = Math.max(0, (level - 50) / 50);
     par = { health: BASE.health * g * (1 + 0.25 * young + 0.35 * old), attack: BASE.attack * g * (1 + 0.6 * young + 0.7 * old), defense: BASE.defense * g * (1 + 0.2 * young + 0.3 * old) };
     made.set(level, par);
   }
@@ -47,4 +50,4 @@ export function through(level: number, defense: number): number {
 }
 /** Things hit harder for their level the further on you are: from a bit over half as hard, at the very start, to a third
     harder. (It's a gentle world to be new in.) */
-export const bite = (level: number) => 0.6 + 0.7 * Math.min(1, (level - 1) / 14);
+export const bite = (level: number) => 0.6 + 0.7 * grown(level);
