@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 import { CONTRACT_BY_ID, CONTRACTS, DYES, SKIN_TONES, FREE_GEAR, OUTFITS, RANKS, SPELLS, STAFFS } from '../content';
-import { seenAs, spoilsOf, scrollFor, spellLock, appearanceOf, battleStats, contractLock, DEFAULT_APPEARANCE, newGame, rankOf, reduce, resonanceOf, robeColorOf } from '../game';
+import { seenAs, spoilsOf, scrollFor, spellLock, appearanceOf, battleStats, contractLock, DEFAULT_APPEARANCE, newGame, nextRank, rankOf, reduce, resonanceOf, robeColorOf } from '../game';
 import { BASE } from '../levels';
 import { CLUES, gateReady } from '../story';
 import { deserialize, serialize } from '../saveFormat';
@@ -101,6 +101,7 @@ describe('game rules', () => {
     RANKS.forEach((r, i) => expect(rankOf({ level: r.level })).toBe(i));
     const old = (level: number, renown: number) => deserialize(JSON.stringify({ ...s, hero: { ...s.hero, level, renown } }))!.hero;
     expect([rankOf(old(20, 41000)), rankOf(old(64, 41000)), rankOf(old(14, 0))]).toEqual([9, 9, 5]);
+    expect([1, 9, 10, 64, 100].map((level) => [RANKS[rankOf({ level })].name, nextRank({ level })?.level])).toEqual([['Novice', 10], ['Novice', 10], ['Apprentice', 30], ['Magus', 75], ['Legend', undefined]]);
     expect(old(20, 41000)).not.toHaveProperty('renown');
     expect(old(100, 41000)).not.toHaveProperty('rank');
     // (And one that's further up by level than by renown isn't held back by it.)
@@ -112,7 +113,7 @@ describe('game rules', () => {
     let s = newGame(1, 'Aria', 'fire');
     expect(reduce(s, { type: 'buyStaff', id: 'oakstaff' })).toBe(s); // 60 gold, costs 200
     s = { ...s, hero: { ...s.hero, gold: 5000 } };
-    expect(reduce(s, { type: 'buyStaff', id: 'manasword' })).toBe(s); // needs an Apprentice
+    expect(reduce(s, { type: 'buyStaff', id: 'manasword' })).toBe(s); // needs level 3
     // Nor is what's found, or earned, for sale to anyone.
     const famous = { ...s, hero: { ...s.hero, rank: 6 } };
     for (const id of ['reaper', 'demonblade'] as const) expect(reduce(famous, { type: 'buyStaff', id })).toBe(famous);
@@ -180,6 +181,16 @@ describe('game rules', () => {
     expect(reduce(won, { type: 'dismissPayout' }).lastPayout).toBeNull();
   });
 
+  it('has you about as good as the King by the time you get to him, on the story alone', () => {
+    let s = licensed(newGame(1, 'Aria', 'fire'));
+    for (const id of ['bog', 'border', 'crypt', 'dunes', 'nest', 'pass', 'gate', 'records', 'bell', 'cause', 'sundering', 'lantern', 'pass', 'tombs']) {
+      // (And never far behind any of them.)
+      expect(CONTRACT_BY_ID[id].level! - s.hero.level).toBeLessThan(4);
+      s = win(s, id, CONTRACT_BY_ID[id].enemies ? 15 : 0);
+    }
+    expect(Math.abs(CONTRACT_BY_ID.seat.level! - s.hero.level)).toBeLessThan(2);
+  });
+
   it('opens one contract at a time, by winning the one before and the rank that comes with it', () => {
     let s = licensed(newGame(1, 'Aria', 'fire'));
     const open = () => CONTRACTS.filter((c) => !contractLock(s.hero, c)).map((c) => c.id);
@@ -190,7 +201,7 @@ describe('game rules', () => {
       expect(open()).toEqual(CONTRACTS.slice(0, i + 1).map((x) => x.id));
       s = win(s, c.id, 15);
     }
-    expect(RANKS[rankOf(s.hero)].name).toBe('Adept');
+    expect(RANKS[rankOf(s.hero)].name).toBe('Apprentice');
     const poor = { ...licensed(newGame(1, 'Aria', 'fire')).hero, completed: { bog: 1, border: 1 } };
     expect(contractLock(poor, CONTRACT_BY_ID.crypt)).toBe('Reach level 3 first');
   });

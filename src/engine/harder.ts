@@ -7,10 +7,10 @@ import type { ContractDef, Hero } from './types';
 
 export const RUNGS = [30, 50, 75, 100];
 const PAY: Record<number, { pay: number; xp: number }> = {
-  30: { pay: 2800, xp: 2600 },
-  50: { pay: 3800, xp: 3600 },
-  75: { pay: 5000, xp: 4800 },
-  100: { pay: 6500, xp: 6000 },
+  30: { pay: 2800, xp: 6000 },
+  50: { pay: 3800, xp: 9000 },
+  75: { pay: 5000, xp: 13000 },
+  100: { pay: 6500, xp: 18000 },
 };
 const RISE = new Set([...CONTRACTS, ...HUNTS, ...LANTERNS, ...KINGS].map((c) => c.id));
 

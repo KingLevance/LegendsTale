@@ -41,6 +41,10 @@ describe('a harder version of a job', () => {
     }
   });
 
+  it('never teaches less than the job itself does', () => {
+    for (const c of Object.values(CONTRACT_BY_ID)) if (rungsOf({ completed: { [c.id]: 1 } }, c.id).length) expect([c.id, atLevel(c, RUNGS[0]).xp > c.xp]).toEqual([c.id, true]);
+  });
+
   it('isn’t offered for the Stair, or where there’s nobody to fight', () => {
     const hero = { completed: { stair: 3, records: 1 } };
     for (const id of ['stair', 'records']) expect(rungsOf(hero, id)).toEqual([]);

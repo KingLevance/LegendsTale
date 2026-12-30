@@ -22,7 +22,7 @@ describe('going further', () => {
     expect(win(near).hero.level).toBe(MAX_LEVEL);
     expect(win(at({ level: 130 })).hero.level).toBe(130);
   });
-  it('there are ranks past Archmage, in order, each worth something', () => {
+  it('there are ranks past Apprentice, in order, each worth something', () => {
     RANKS.forEach((r, i) => i && expect(r.level).toBeGreaterThan(RANKS[i - 1].level));
     expect(RANKS.at(-1)).toMatchObject({ name: 'Legend', level: MAX_LEVEL });
     for (const [what, p] of Object.entries(PERKS)) {

@@ -59,14 +59,16 @@ function wiser(hero: Hero, xp: number): Hero {
   return topLevel(next) ? { ...next, xp: 0 } : next;
 }
 
-/** What the guild calls them (an index into RANKS): it goes by their level, and never down. */
+/** How far up they've got (an index into RANKS): it goes by their level, and never down. */
 export function rankOf(hero: Pick<Hero, 'level' | 'rank'>): number {
   let r = hero.rank ?? 0;
   for (let i = 0; i < RANKS.length; i++) if (hero.level >= RANKS[i].level) r = Math.max(r, i);
   return r;
 }
 
-/** What a rank brings, in words. */
+/** The next thing the guild will call them, and when (undefined: there's nothing past what they are). */
+export const nextRank = (hero: Pick<Hero, 'level' | 'rank'>) => RANKS.slice(rankOf(hero)).find((r) => r.name !== RANKS[rankOf(hero)].name);
+/** What a step up brings, in words. */
 export const rankGift = (rank: number) => [RANKS[rank].perk, DASHES[rank] > (DASHES[rank - 1] ?? 1) ? `You can dash ${DASHES[rank]} times in a row now.` : 'Your dash comes back sooner.'].filter(Boolean).join(' ');
 
 /** The most of your health one blow can drink back. */
@@ -90,7 +92,7 @@ export interface BattleStats {
   /** Dashes to spend, one after another, and how long each takes to come back. */
   dashes: number;
   dashBack: number;
-  /** What the ranks past Archmage bring (see PERKS): off a spell's mana, off its cooldown, and on the special's meter. */
+  /** What the ranks past Apprentice bring (see PERKS): off a spell's mana, off its cooldown, and on the special's meter. */
   thrift: number;
   ease: number;
   surge: number;
@@ -142,7 +144,7 @@ const BEST = {
   forged: ['all'] as Hero['forged'],
 };
 /** What the hero brings to a fight: level, weapon and outfit together. */
-/** How much quicker on their feet each rank makes them (Novice 1, Archmage +25%, and no quicker after that: any faster and
+/** How much quicker on their feet each step makes them (Apprentice +25%, and no quicker after that: any faster and
     there'd be no steering them). */
 export const RANK_SPEED = 0.05;
 
@@ -380,7 +382,7 @@ function settle(state: GameState, c: ContractDef, victory: boolean, kills: numbe
   const some = Object.keys(essence).length > 0;
   if (some) hero = { ...hero, essence: plusEssence(hero.essence, essence) };
   const rankAfter = rankOf(hero);
-  const payout: Payout = { contract: c.id, victory, gold, xp, kills, drop, ...(dropId && { dropId }), ...(some && { essence }), tithe, levelsGained, rankUp: rankAfter > rankBefore ? RANKS[rankAfter].name : null, ...(climb && { climb: { ...climb, ...(climb.to >= climb.from && { snacks: snacksFrom(climb.from, climb.to) }), best: Math.max(best, climb.to), ...(topped && { topped }), ...(gifts.length && { gifts }) }, newBest: climb.to > best, report }) };
+  const payout: Payout = { contract: c.id, victory, gold, xp, kills, drop, ...(dropId && { dropId }), ...(some && { essence }), tithe, levelsGained, rankUp: RANKS[rankAfter].name !== RANKS[rankBefore].name ? RANKS[rankAfter].name : null, ...(rankAfter > rankBefore && { step: rankAfter }), ...(climb && { climb: { ...climb, ...(climb.to >= climb.from && { snacks: snacksFrom(climb.from, climb.to) }), best: Math.max(best, climb.to), ...(topped && { topped }), ...(gifts.length && { gifts }) }, newBest: climb.to > best, report }) };
   // The grade: for how you fought with what you went in with.
   if (report && !climb) {
     const g = gradeOf(c, report, victory, battleStats(state.hero).maxHp);

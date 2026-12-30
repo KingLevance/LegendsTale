@@ -40,22 +40,24 @@ export const DYES: { name: string; color: string }[] = [
 
 /** As far as a mage can go. (Anybody who'd got further before there was an end to it keeps what they have.) */
 export const MAX_LEVEL = 100;
-/** The first six open what's in the story, so they come as it goes along; the rest are at the levels a contract can be taken at
-    again (RUNGS in harder.ts), and the last is at the top. */
+/** What a mage gets better by, a step at a time, and what the guild calls them on the way. The first few steps are close
+    together: they open the next contract, and what's in the shops and the schools, so they come as the story goes along; but
+    it's one name for all of those. From Adept on they're at the levels a contract can be taken at again (RUNGS in harder.ts),
+    each is worth something of its own, and the last is at the top. (`rank`, on a thing or a contract, is which of these it
+    takes.) */
 export const RANKS: RankDef[] = [
   { name: 'Novice', level: 1 },
-  { name: 'Apprentice', level: 3 },
-  { name: 'Journeyman', level: 4 },
-  { name: 'Adept', level: 6 },
-  { name: 'Magus', level: 8 },
-  { name: 'Archmage', level: 12 },
-  // Past what the guild ever expected of anybody: each of these is worth something of its own.
-  { name: 'Sage', level: 30, perk: 'Your spells cost 8% less mana.' },
-  { name: 'Oracle', level: 50, perk: 'Your special move is ready 15% sooner.' },
-  { name: 'Ascendant', level: 75, perk: 'Your spells come back 10% sooner.' },
+  { name: 'Novice', level: 3 },
+  { name: 'Novice', level: 4 },
+  { name: 'Novice', level: 6 },
+  { name: 'Novice', level: 8 },
+  { name: 'Apprentice', level: 10 },
+  { name: 'Adept', level: 30, perk: 'Your spells cost 8% less mana.' },
+  { name: 'Magus', level: 50, perk: 'Your special move is ready 15% sooner.' },
+  { name: 'Archmage', level: 75, perk: 'Your spells come back 10% sooner.' },
   { name: 'Legend', level: MAX_LEVEL, perk: 'Everything you cast is 10% stronger.' },
 ];
-/** What the ranks past Archmage are worth, by the rank it takes (see `perk`): what's off a spell's mana and its
+/** What the ranks past Apprentice are worth, by the rank it takes (see `perk`): what's off a spell's mana and its
     cooldown, and what's added to the special move's meter and to your power. */
 export const PERKS = { thrift: { rank: 6, by: 0.08 }, surge: { rank: 7, by: 0.15 }, ease: { rank: 8, by: 0.1 }, power: { rank: 9, by: 0.1 } } as const;
 /** How many dashes a mage has in them at once, by rank, and how long each takes to come back (seconds: a little less with
@@ -247,30 +249,30 @@ const c = (x: ContractDef) => x;
     experience brings you to the level for the next, so nobody has to take the same one twice. How hard each is was set with a
     mage as they'd be by then, played carelessly: the first two are to be got through by anybody. */
 export const CONTRACTS: ContractDef[] = [
-  c({ id: 'bog', name: 'Marsh Road Bones', description: 'The dead are walking the old marsh road again, and the Verdane League will pay you to put them back down. You’ll have a few soldiers with you.', kind: 'raid', tier: 1, rank: 0, employer: 'verdane', biome: 'plains', allies: 3, enemies: 6, reserves: 3, level: 1, pay: 100, xp: 70 }),
-  c({ id: 'border', name: 'Border Skirmish', description: 'Aurelia and Drakmoor are fighting on the border, and King Anselm of Aurelia wants a mage. Hold the banners until Drakmoor’s line breaks.', kind: 'front', tier: 1, rank: 0, employer: 'aurelia', enemy: 'drakmoor', biome: 'plains', allies: 8, enemies: 8, reserves: 55, level: 2, pay: 120, xp: 80 }),
-  c({ id: 'crypt', name: 'Crypt of the Hollow King', description: 'Aurelia wants the ruins quiet again. Four waves, and something large at the bottom.', kind: 'raid', tier: 2, rank: 1, employer: 'aurelia', biome: 'ruins', allies: 4, enemies: 8, reserves: 4, level: 4, pay: 280, xp: 170 }),
-  c({ id: 'dunes', name: 'The Dune Line', description: 'Drakmoor and the Verdane League are fighting over the salt flats. March with Drakmoor in the red sands.', kind: 'front', tier: 2, rank: 1, employer: 'drakmoor', enemy: 'verdane', biome: 'desert', allies: 10, enemies: 11, reserves: 70, level: 5, pay: 300, xp: 180 }),
-  c({ id: 'nest', name: 'The Frozen Barrow', description: 'Frostmark patrols keep vanishing near the old barrow, and the dead keep climbing out of the ice. Bring friends.', kind: 'raid', tier: 3, rank: 2, employer: 'frostmark', biome: 'snow', allies: 5, enemies: 10, reserves: 5, level: 7, pay: 650, xp: 380 }),
-  c({ id: 'pass', name: 'Frostmark Pass', description: 'The Clans will pay well to throw Aurelia back down the mountain.', kind: 'front', tier: 3, rank: 2, employer: 'frostmark', enemy: 'aurelia', biome: 'snow', allies: 12, enemies: 13, reserves: 85, level: 8, pay: 700, xp: 400 }),
-  c({ id: 'gate', name: 'Siege of Drakmoor Gate', description: 'The League and its allies storm Drakmoor’s gate. Every mage for hire in Magacia is going.', kind: 'front', tier: 4, rank: 3, employer: 'verdane', enemy: 'drakmoor', biome: 'ruins', allies: 14, enemies: 15, reserves: 100, level: 11, pay: 1600, xp: 900 }),
-  c({ id: 'sundering', name: 'The Sundering', description: 'The last front of the war, and the fee to match. Only a Magus need apply.', kind: 'front', tier: 5, rank: 4, employer: 'aurelia', enemy: 'frostmark', biome: 'desert', allies: 15, enemies: 17, reserves: 120, level: 15, pay: 3600, xp: 2000 }),
+  c({ id: 'bog', name: 'Marsh Road Bones', description: 'The dead are walking the old marsh road again, and the Verdane League will pay you to put them back down. You’ll have a few soldiers with you.', kind: 'raid', tier: 1, rank: 0, employer: 'verdane', biome: 'plains', allies: 3, enemies: 6, reserves: 3, level: 1, pay: 100, xp: 200 }),
+  c({ id: 'border', name: 'Border Skirmish', description: 'Aurelia and Drakmoor are fighting on the border, and King Anselm of Aurelia wants a mage. Hold the banners until Drakmoor’s line breaks.', kind: 'front', tier: 1, rank: 0, employer: 'aurelia', enemy: 'drakmoor', biome: 'plains', allies: 8, enemies: 8, reserves: 55, level: 2, pay: 120, xp: 220 }),
+  c({ id: 'crypt', name: 'Crypt of the Hollow King', description: 'Aurelia wants the ruins quiet again. Four waves, and something large at the bottom.', kind: 'raid', tier: 2, rank: 1, employer: 'aurelia', biome: 'ruins', allies: 4, enemies: 8, reserves: 4, level: 4, pay: 280, xp: 400 }),
+  c({ id: 'dunes', name: 'The Dune Line', description: 'Drakmoor and the Verdane League are fighting over the salt flats. March with Drakmoor in the red sands.', kind: 'front', tier: 2, rank: 1, employer: 'drakmoor', enemy: 'verdane', biome: 'desert', allies: 10, enemies: 11, reserves: 70, level: 5, pay: 300, xp: 700 }),
+  c({ id: 'nest', name: 'The Frozen Barrow', description: 'Frostmark patrols keep vanishing near the old barrow, and the dead keep climbing out of the ice. Bring friends.', kind: 'raid', tier: 3, rank: 2, employer: 'frostmark', biome: 'snow', allies: 5, enemies: 10, reserves: 5, level: 7, pay: 650, xp: 1200 }),
+  c({ id: 'pass', name: 'Frostmark Pass', description: 'The Clans will pay well to throw Aurelia back down the mountain.', kind: 'front', tier: 3, rank: 2, employer: 'frostmark', enemy: 'aurelia', biome: 'snow', allies: 12, enemies: 13, reserves: 85, level: 8, pay: 700, xp: 1900 }),
+  c({ id: 'gate', name: 'Siege of Drakmoor Gate', description: 'The League and its allies storm Drakmoor’s gate. Every mage for hire in Magacia is going.', kind: 'front', tier: 4, rank: 3, employer: 'verdane', enemy: 'drakmoor', biome: 'ruins', allies: 14, enemies: 15, reserves: 100, level: 11, pay: 1600, xp: 2600 }),
+  c({ id: 'sundering', name: 'The Sundering', description: 'The last front of the war, and the fee to match. Beginners needn’t apply.', kind: 'front', tier: 5, rank: 4, employer: 'aurelia', enemy: 'frostmark', biome: 'desert', allies: 15, enemies: 17, reserves: 120, level: 15, pay: 3600, xp: 4500 }),
 ];
 
 /** Hollin, the night the Sundering's given its cause (see CAUSE in story.ts): one or the other of them, once the choice is
     made. They aren't for hire: they're only on the board for whoever's been told. */
 export const CAUSES: ContractDef[] = [
-  c({ id: 'cause', name: 'A Fire at Hollin', description: 'Tonight, at the foot of Frostmark Pass, mages from the Concord are going to burn a Frostmark village while they’re dressed as Aurelian soldiers. Aurelia will get the blame, and it will start a war. Stop them. Nobody’s paying you for this one.', from: 'Nobody’s hired you for this one', kind: 'raid', tier: 4, rank: 0, employer: 'frostmark', enemy: 'aurelia', biome: 'snow', like: 'pass', allies: 5, enemies: 8, reserves: 3, level: 10, pay: 0, xp: 900 }),
-  c({ id: 'errand', name: 'An Errand at Hollin', description: 'The Concord wants you to burn a Frostmark village while you’re dressed as an Aurelian soldier. Aurelia will get the blame, and it will start a war. Your warning should have gotten everybody out.', from: 'For the Concord, in secret', kind: 'raid', tier: 4, rank: 0, employer: 'aurelia', enemy: 'frostmark', biome: 'snow', like: 'pass', allies: 5, enemies: 8, reserves: 3, level: 10, pay: 1600, xp: 900 }),
+  c({ id: 'cause', name: 'A Fire at Hollin', description: 'Tonight, at the foot of Frostmark Pass, mages from the Concord are going to burn a Frostmark village while they’re dressed as Aurelian soldiers. Aurelia will get the blame, and it will start a war. Stop them. Nobody’s paying you for this one.', from: 'Nobody’s hired you for this one', kind: 'raid', tier: 4, rank: 0, employer: 'frostmark', enemy: 'aurelia', biome: 'snow', like: 'pass', allies: 5, enemies: 8, reserves: 3, level: 10, pay: 0, xp: 1900 }),
+  c({ id: 'errand', name: 'An Errand at Hollin', description: 'The Concord wants you to burn a Frostmark village while you’re dressed as an Aurelian soldier. Aurelia will get the blame, and it will start a war. Your warning should have gotten everybody out.', from: 'For the Concord, in secret', kind: 'raid', tier: 4, rank: 0, employer: 'aurelia', enemy: 'frostmark', biome: 'snow', like: 'pass', allies: 5, enemies: 8, reserves: 3, level: 10, pay: 1600, xp: 1900 }),
 ];
 
 /** What there is to do between the big battles (see records.ts): only while it's time for each. */
 export const NIGHTS: ContractDef[] = [
-  c({ id: 'records', name: 'The Record House', description: 'The Concord keeps a copy of everything it writes in a walled yard out in the woods. Sneak in with Perrin tonight, and find out what’s in there. There’s no fighting in this one: stay out of the light of the guards’ lanterns.', kind: 'raid', tier: 3, rank: 0, employer: 'verdane', biome: 'plains', like: 'recordhouse', allies: 0, enemies: 0, reserves: 1, level: 8, pay: 0, xp: 500 }),
-  c({ id: 'bell', name: 'The Evening Bell', description: 'Both armies at Drakmoor Gate have stopped for an hour, to carry off their wounded. When the evening bell rings, they’ll open a second letter. Show both captains the first ones before it does.', kind: 'front', tier: 4, rank: 0, employer: 'verdane', enemy: 'drakmoor', biome: 'ruins', like: 'gate', allies: 14, enemies: 15, reserves: 100, level: 10, pay: 1200, xp: 700 }),
-  c({ id: 'embers', name: 'Burning the Records', description: 'Arbiter Selwyn’s people are burning down the Record House, so that nobody can ever prove what the Concord did. Carry the boxes of records to Venn’s cart before the fire gets them. Nobody’s paying you for this one.', kind: 'raid', tier: 4, rank: 0, employer: 'verdane', biome: 'plains', like: 'recordhouse', allies: 0, enemies: 0, reserves: 1, level: 11, pay: 0, xp: 800 }),
+  c({ id: 'records', name: 'The Record House', description: 'The Concord keeps a copy of everything it writes in a walled yard out in the woods. Sneak in with Perrin tonight, and find out what’s in there. There’s no fighting in this one: stay out of the light of the guards’ lanterns.', kind: 'raid', tier: 3, rank: 0, employer: 'verdane', biome: 'plains', like: 'recordhouse', allies: 0, enemies: 0, reserves: 1, level: 8, pay: 0, xp: 1000 }),
+  c({ id: 'bell', name: 'The Evening Bell', description: 'Both armies at Drakmoor Gate have stopped for an hour, to carry off their wounded. When the evening bell rings, they’ll open a second letter. Show both captains the first ones before it does.', kind: 'front', tier: 4, rank: 0, employer: 'verdane', enemy: 'drakmoor', biome: 'ruins', like: 'gate', allies: 14, enemies: 15, reserves: 100, level: 10, pay: 1200, xp: 1300 }),
+  c({ id: 'embers', name: 'Burning the Records', description: 'Arbiter Selwyn’s people are burning down the Record House, so that nobody can ever prove what the Concord did. Carry the boxes of records to Venn’s cart before the fire gets them. Nobody’s paying you for this one.', kind: 'raid', tier: 4, rank: 0, employer: 'verdane', biome: 'plains', like: 'recordhouse', allies: 0, enemies: 0, reserves: 1, level: 11, pay: 0, xp: 1500 }),
   c({
-    id: 'tombs', name: 'The Kings’ Hill', description: 'Eight kings of Aurelia have tombs on this hill, and the Concord kept a drawing of every one. Go up the hill, and read the stone on every tomb.', kind: 'raid', tier: 4, rank: 0, employer: 'aurelia', biome: 'plains', like: 'kingshill', allies: 0, enemies: 0, reserves: 1, level: 12, pay: 0, xp: 800,
+    id: 'tombs', name: 'The Kings’ Hill', description: 'Eight kings of Aurelia have tombs on this hill, and the Concord kept a drawing of every one. Go up the hill, and read the stone on every tomb.', kind: 'raid', tier: 4, rank: 0, employer: 'aurelia', biome: 'plains', like: 'kingshill', allies: 0, enemies: 0, reserves: 1, level: 12, pay: 0, xp: 1700,
     hunt: {
       name: 'The Kings’ Keeper', element: 'light', model: 'blackKnight', as: 'knight', scale: 2.3, hp: 60, moves: ['ring', 'lines', 'marks'], at: [0, -62], seek: 'Read the stone on every tomb', sign: '#ffe0a0',
       hello: ['You’ve read the stones. The King told me not to let anybody leave who had.'],
@@ -282,13 +284,13 @@ export const NIGHTS: ContractDef[] = [
 
 /** Speaker Rime, off up the road with a lantern (see LANTERN in heir.ts): only while there's somebody to follow. */
 export const LANTERNS: ContractDef[] = [
-  c({ id: 'lantern', essence: 'frost', name: 'After Speaker Rime', description: 'Speaker Rime wants to burn four villages, and nobody knows which. She’s gone up into the Frostmark hills by herself tonight. Follow her lantern, and find out where she’s going. Stay back, and don’t let her see you. She’s one of the strongest mages alive, so be ready in case she does.', from: 'Nobody’s hired you for this one', kind: 'raid', tier: 5, rank: 0, employer: 'frostmark', biome: 'snow', like: 'eskerfell', allies: 0, enemies: 0, reserves: 1, level: 15, pay: 0, xp: 1500 }),
+  c({ id: 'lantern', essence: 'frost', name: 'After Speaker Rime', description: 'Speaker Rime wants to burn four villages, and nobody knows which. She’s gone up into the Frostmark hills by herself tonight. Follow her lantern, and find out where she’s going. Stay back, and don’t let her see you. She’s one of the strongest mages alive, so be ready in case she does.', from: 'Nobody’s hired you for this one', kind: 'raid', tier: 5, rank: 0, employer: 'frostmark', biome: 'snow', like: 'eskerfell', allies: 0, enemies: 0, reserves: 1, level: 15, pay: 0, xp: 2800 }),
 ];
 
 /** Emeric Lorne, King of Aurelia (see after.ts): in the square, or at his own empty tomb, once he's sent word. */
 export const KINGS: ContractDef[] = [
-  c({ id: 'square', essence: 'arcane', name: 'The King in the Square', description: 'Emeric Lorne has stayed alive for three hundred years by taking magic from every mage with a license. You stopped him, so he’s coming to Magacia’s square tonight to take everybody’s magic at once. Nobody’s paying you for this one.', from: 'Nobody’s hired you for this one', kind: 'raid', tier: 5, rank: 0, employer: 'aurelia', biome: 'plains', like: 'magacia', allies: 0, enemies: 0, reserves: 1, level: 16, pay: 0, xp: 2500 }),
-  c({ id: 'seat', essence: 'arcane', name: 'The Empty Tomb', description: 'Emeric Lorne is the King of Aurelia, and the secret leader of the Concord. He’s stayed alive for three hundred years by taking magic from every mage with a license. Now he wants you to take his place.', from: 'The King has sent for you', kind: 'raid', tier: 5, rank: 0, employer: 'aurelia', biome: 'ruins', like: 'mind', allies: 0, enemies: 0, reserves: 1, level: 16, pay: 0, xp: 2500 }),
+  c({ id: 'square', essence: 'arcane', name: 'The King in the Square', description: 'Emeric Lorne has stayed alive for three hundred years by taking magic from every mage with a license. You stopped him, so he’s coming to Magacia’s square tonight to take everybody’s magic at once. Nobody’s paying you for this one.', from: 'Nobody’s hired you for this one', kind: 'raid', tier: 5, rank: 0, employer: 'aurelia', biome: 'plains', like: 'magacia', allies: 0, enemies: 0, reserves: 1, level: 16, pay: 0, xp: 4500 }),
+  c({ id: 'seat', essence: 'arcane', name: 'The Empty Tomb', description: 'Emeric Lorne is the King of Aurelia, and the secret leader of the Concord. He’s stayed alive for three hundred years by taking magic from every mage with a license. Now he wants you to take his place.', from: 'The King has sent for you', kind: 'raid', tier: 5, rank: 0, employer: 'aurelia', biome: 'ruins', like: 'mind', allies: 0, enemies: 0, reserves: 1, level: 16, pay: 0, xp: 4500 }),
 ];
 
 /** The exam for a Mage License, held in the Concord's own ring (see world/exam.ts). It isn't on the board with the rest:

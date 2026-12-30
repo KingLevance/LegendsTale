@@ -493,6 +493,8 @@ export interface Payout {
   tithe?: number;
   levelsGained: number;
   rankUp: string | null;
+  /** ...or a step up that hasn't got a name of its own (an index into RANKS). */
+  step?: number;
   /** The clue that came out of it, by the contract it belongs to (see story.ts); or that Rook had something to tell you
       and you never heard it. */
   clue?: string;

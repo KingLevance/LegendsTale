@@ -1122,8 +1122,8 @@ const news = !!(payout.clue || payout.revealed || payout.quests || payout.feathe
   const drop = payout.dropId;
   const form = !!drop && drop in OUTFITS;
   const wins: Win[] = [
-    payout.levelsGained > 0 && { picture: 'level' as const, n: hero.level, over: 'LEVEL UP', name: `You’re level ${hero.level}!`, text: topLevel(hero) ? 'That’s as high as it goes.' : undefined },
-    payout.rankUp && { picture: 'fame' as const, over: 'THE GUILD NAMES YOU', name: `${payout.rankUp}!`, text: rankGift(RANKS.findIndex((r) => r.name === payout.rankUp)) },
+    payout.levelsGained > 0 && { picture: 'level' as const, n: hero.level, over: 'LEVEL UP', name: `You’re level ${hero.level}!`, text: topLevel(hero) ? 'That’s as high as it goes.' : payout.step && !payout.rankUp ? `${rankGift(payout.step)} There’s more for you in the shops and the schools, too.` : undefined },
+    payout.rankUp && { picture: 'fame' as const, over: 'THE GUILD NAMES YOU', name: `${payout.rankUp}!`, text: rankGift(payout.step!) },
     payout.scroll && { card: { art: SPELL_ICON(payout.scroll), badge: true, element: SPELLS[payout.scroll].element, rarity: rarityOf(SPELLS[payout.scroll]) }, over: 'LEARNED FROM A SCROLL', name: `${SPELLS[payout.scroll].name}!`, text: 'It’s on your spell buttons.' },
     payout.drop && { card: form ? { ...formArt(OUTFITS[drop as OutfitId]), rarity: gearRarity(OUTFITS[drop as OutfitId]) } : drop && drop in STAFFS ? { ...weaponArt(STAFFS[drop as StaffId]), rarity: gearRarity(STAFFS[drop as StaffId]) } : { art: 'purse', badge: true }, over: form ? 'THE PATTERN OF A NEW FORM' : 'FOUND IN THE SPOILS', name: `${payout.drop}!`, text: form ? `${KNACKS[drop as OutfitId].does} It’s in your Inventory, back in Magacia.` : drop ? 'It’s in your Inventory, back in Magacia.' : 'It’s on your spell buttons.' },
   ].filter((w) => !!w);

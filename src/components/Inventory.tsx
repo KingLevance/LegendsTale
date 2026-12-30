@@ -12,7 +12,7 @@ import { type Filter, Filters, passes } from './Filters';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CONTRACTS, DYES, ELEMENT_COLOR, HAIR, HAIR_COLORS, HAIRED, HATS, OUTFITS, RANKS, SKIN_TONES, SPELLS, spellWords, STAFFS } from '../engine/content';
 import { canEnchant, enchantOf, essenceFor, FULL } from '../engine/enchant';
-import { appearanceOf, BattleStats, battleStats, LEECH_MOST, outfitSeen, rankOf, resonanceNote, resonanceOf, spellLock, topLevel } from '../engine/game';
+import { appearanceOf, BattleStats, battleStats, LEECH_MOST, nextRank, outfitSeen, rankOf, resonanceNote, resonanceOf, spellLock, topLevel } from '../engine/game';
 import { formNote } from '../engine/affinity';
 import { bagDue, type BagPart } from '../engine/bag';
 import { canLayer } from '../engine/forms';
@@ -164,7 +164,7 @@ export function whereFrom(d: Pick<StaffDef | OutfitDef, 'id' | 'rank' | 'price' 
   if (d.from === 'found') return `${form ? 'You’d have to beat one to get its pattern. It turns up' : 'Turns up'} in the spoils of ${needs ? `“${needs.name}”, or any harder contract` : 'any contract'}.`;
   if (d.from === 'quest') {
     const q = questFor(d.id);
-    return `It can’t be ${form ? 'taught' : 'bought'}. ${q ? `Ask ${MAGIC[giver(q)].teacher}, at ${MAGIC[giver(q)].hall.replace(/^The/, 'the')}${q.rank ? `, once you’re level ${RANKS[q.rank].level} or better`.replace('an J', 'a J') : ''}${q.after ? `, and after “${QUESTS[q.after].name}”` : ''}${q.told ? ', and once the story has taken you to Drakmoor Gate' : ''}.` : 'Somebody in one of the schools knows about it.'}`;
+    return `It can’t be ${form ? 'taught' : 'bought'}. ${q ? `Ask ${MAGIC[giver(q)].teacher}, at ${MAGIC[giver(q)].hall.replace(/^The/, 'the')}${q.rank ? `, once you’re level ${RANKS[q.rank].level}` : ''}${q.after ? `, and after “${QUESTS[q.after].name}”` : ''}${q.told ? ', and once the story has taken you to Drakmoor Gate' : ''}.` : 'Somebody in one of the schools knows about it.'}`;
   }
   return `${shop} ${form ? 'teaches' : 'sells'} it: ${d.price} gold${d.rank ? `, once you’re level ${RANKS[d.rank].level}` : ''}.`;
 }
@@ -259,6 +259,7 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
   // What's picked: what's being tried on, or else what's worn.
   const staff = STAFFS[trial?.staff ?? loadout.staff];
   const outfit = OUTFITS[trial?.outfit ?? loadout.outfit];
+  const upTo = nextRank(hero);
   const lost = asked && (tab === 'weapon' ? STAFFS[asked as StaffId] : OUTFITS[asked as OutfitId]);
   const def = tab === 'weapon' ? staff : outfit;
   const on = tab === 'weapon' ? loadout.staff === staff.id : loadout.outfit === outfit.id;
@@ -377,7 +378,7 @@ export function Inventory({ state, dispatch, trial, onTrial, onClose }: { state:
             {tab === 'outfit' && !!then.leech && <Text style={page.soft}>Life drain heals you for {Math.round(then.leech * 100)}% of the damage you do, up to {Math.round(LEECH_MOST * 100)}% of your health a hit.</Text>}
             {tab === 'outfit' && <Text style={page.soft}>{formNote(outfit.element)}</Text>}
             {RANKS.slice(0, rankOf(hero) + 1).map((r) => r.perk && <Text key={r.name} style={page.soft}><Text style={{ color: paper.gold, fontFamily: fonts.heavy }}>{r.name}:</Text> {r.perk}</Text>)}
-            {RANKS[rankOf(hero) + 1] && <Text style={page.soft}>You’ll be made {/^[AEIO]/.test(RANKS[rankOf(hero) + 1].name) ? 'an' : 'a'} {RANKS[rankOf(hero) + 1].name} at level {RANKS[rankOf(hero) + 1].level}.</Text>}
+            {upTo && <Text style={page.soft}>You’ll be made {/^[AEIO]/.test(upTo.name) ? 'an' : 'a'} {upTo.name} at level {upTo.level}.</Text>}
             {tab === 'weapon' && <Text style={page.soft}>Special move: <Text style={{ color: paper.text, fontFamily: fonts.heavy }}>{cutDef(specialFor({ ...loadout, staff: staff.id }))?.name}</Text></Text>}
             {tab === 'weapon' && <Text style={[page.soft, resonanceOf(hero) > 0 && on && { color: onPaper(ELEMENT_COLOR[element]) }]}>{on ? resonanceNote(hero) : ''}</Text>}
             </>
