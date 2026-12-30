@@ -59,20 +59,44 @@ const mask = Buffer.from(`<svg width="${S}" height="${S}"><circle cx="64" cy="64
               const [x, y, z] = m ? [m[12], m[13], m[14]] : [it.position.x, it.position.y + 1.4 * k, it.position.z];
               const way = yaw + 0.36, far = 4.5 * k;
               cam.fov = 26; cam.near = 0.1; cam.updateProjectionMatrix();
-              cam.position.set(x + Math.sin(way) * far, y + 0.55 * k, z + Math.cos(way) * far); cam.lookAt(x, y + 0.2 * k, z); cam.updateMatrixWorld();
+              cam.position.set(x + Math.sin(way) * far, y + (at ? -0.2 : 0.55) * k, z + Math.cos(way) * far); cam.lookAt(x, y + 0.2 * k, z); cam.updateMatrixWorld();
             }
             g.plain(sc, cam, ...a);
           };
           for (const e of document.querySelectorAll('*')) if (!e.querySelector('canvas') && e.tagName !== 'CANVAS' && e.closest('#root')) e.style.visibility = 'hidden';
         }, [AT[name] ?? name, kind === 'battle']);
+        // (Whoever's hunted won't stand still for it, nor put their shield down: the fight's stopped, and they're stood there.)
+        if (kind === 'battle')
+          await p.evaluate(() => {
+            const s = __scene, it = s.units.get(__runtime.sim.battle.hunt.who.uid).body;
+            __runtime.frame = () => {};
+            s.update = () => {};
+            it.ch.release();
+            // (And by daylight, whatever the hour and the spells going off.)
+            const sc = it.root.parent;
+            for (const l of sc.children) {
+              if (!l.isLight) continue;
+              l.color.set('#ffffff');
+              if (l.isPointLight || l.isSpotLight) l.intensity = 0;
+              else l.intensity = l.isDirectionalLight ? 1.7 : 1.5;
+            }
+            for (let k = 0; k < 150; k++) {
+              it.ch.locomote(0, false);
+              it.ch.update(1 / 30);
+            }
+            // (Some of them stoop: back up straight, and chin up.)
+            for (const n of ['spine', 'chest', 'head']) {
+              const o = it.root.getObjectByName(n);
+              if (!o) continue;
+              it.root.updateMatrixWorld(true);
+              const as = o.quaternion.clone();
+              it.root.getWorldQuaternion(as);
+              o.quaternion.copy(o.parent.getWorldQuaternion(o.quaternion.clone()).invert().multiply(as));
+            }
+          });
         await p.waitForTimeout(900);
         const id = kind === 'battle' ? what : kind === 'school' ? what : name;
-        // (Whoever's hunted won't stand still for it: a few of them, to pick from.)
-        for (let i = 0; i < (kind === 'battle' ? 6 : 1); i++) {
-          const to = `${raw}/head_${id}${i || ''}.png`;
-          await sharp(await p.screenshot()).resize(S, S).composite([{ input: ring }, { input: mask, blend: 'dest-in' }]).png({ palette: true, colours: 128 }).toFile(to);
-          if (kind === 'battle') await p.evaluate(() => { for (let k = 0; k < 14; k++) __runtime.frame(1 / 30); });
-        }
+        await sharp(await p.screenshot()).resize(S, S).composite([{ input: ring }, { input: mask, blend: 'dest-in' }]).png({ palette: true, colours: 128 }).toFile(`${raw}/head_${id}.png`);
         console.log('ok', id, kind === 'battle' || (await p.evaluate((n) => __scene.keepers.some((k) => k.station === n && k.body), AT[name] ?? name)) ? '' : 'BUT NOT THERE');
       }
     } catch (e) {
