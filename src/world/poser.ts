@@ -190,7 +190,7 @@ function roomy(girth: Girth, l: Limb & { side: number }, to: THREE.Vector3, hint
   }
   if (short <= 0) return false;
   // (By as much as it's short, near enough: looked for any finer, there'd be ways it was found and ways it wasn't, side by side.)
-  const by = Math.min(1.2, (1.3 * short * arm) / out) * Math.min(1, (out / l1 - 0.08) * 6);
+  const by = Math.min(1.2, (1.3 * short * arm) / out) * Math.min(1, (out / l1 - 0.08) * 2.5);
   hint.multiplyScalar(Math.cos(by)).addScaledVector(over, Math.sin(by));
   return true;
 }
@@ -288,6 +288,8 @@ const REACH = 0.96;
 const FOLDED = 0.5;
 /** ...and at the very nearest, down on his haunches: his calf's against his thigh. */
 const SQUAT = 0.35;
+/** ...and how much of its reach a leg comes to by degrees. */
+const EASES = 0.012;
 /** How far up off the ground his hips stay, whatever he's down there for (leg's lengths). */
 const SEAT = 0.2;
 /** How far into the ground a thing's let go (arm's lengths): the edge of it. */
@@ -969,7 +971,11 @@ export class Poser {
     if (far < least) way.addScaledVector(c.set(l.side, 0, 0).applyQuaternion(this.hips!.lies), least - far);
     way.normalize();
     // (A knee folds till the calf's against the thigh, and no more.)
-    const dist = Math.min((l1 + l2) * 0.9995, Math.max(Math.abs(l1 - l2) + 1e-3, least, far));
+    // (Nor does it lock out straight: the last hundredth of its reach is come to by degrees. Straight, it had to bend by a quarter of a
+    // right angle at once for its foot to come up off the ground at all.)
+    const last = (far / (l1 + l2) - 1 + EASES) / EASES;
+    const reach = last > 0 ? (l1 + l2) * (1 - EASES * Math.exp(-last)) : far;
+    const dist = Math.max(Math.abs(l1 - l2) + 1e-3, least, reach);
     const along = (l1 * l1 - l2 * l2 + dist * dist) / (2 * dist);
     const front = p.copy(hint).addScaledVector(way, -hint.dot(way)).normalize();
     const hinge = c.crossVectors(front, way).normalize();

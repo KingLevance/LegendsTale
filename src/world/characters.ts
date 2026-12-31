@@ -239,6 +239,8 @@ interface Prepared {
 }
 /** Clips by name, each made ready when it's first wanted: there are sixty of them, and most figures only ever play a few. */
 class Clips {
+  /** Every bone that any of them has a say in, his legs' and all. */
+  moves = new Set<string>();
   private made = new Map<string, THREE.AnimationClip>();
   constructor(
     private names: Set<string>,
@@ -303,6 +305,7 @@ function clipsFor(scene: THREE.Group, made: Lower | undefined, moved: Map<string
     const top = closeIn(new THREE.AnimationClip(`${name}#up`, clip.duration, clip.tracks.filter((t) => above.has(boneOf(t))).map(shifted)), scene, Math.max(0.8, slim));
     return isGait(name) ? paced(top, GAITS[name].time) : top;
   });
+  for (const clip of byName.values()) for (const t of clip.tracks) if (names.has(boneOf(t))) upper.moves.add(boneOf(t));
   const lower: Clips = new Clips(new Set([...byName.keys(), ...Object.keys(GAITS)]), (name) => {
     const clip = byName.get(name);
     const legs = theirs && ours ? (isGait(name) ? strideOf(GAITS[name], ours) : refit(clip!, theirs, ours)) : null;
@@ -1525,7 +1528,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       next = null;
       if (!ch.far && upper.has(clip)) {
         if (!over) {
-          const names = new Set([prep.upper, prep.lower].flatMap((m) => [...(m.get(clip)?.tracks ?? [])].map((t) => t.name.split('.')[0])));
+          const names = prep.upper.moves;
           const bones: THREE.Object3D[] = [];
           body.traverse((o) => void (names.has(o.name) && bones.push(o)));
           over = new Handover(bones, body.getObjectByName('hips'));
