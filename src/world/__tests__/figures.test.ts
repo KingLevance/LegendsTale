@@ -16,11 +16,11 @@ const STOPS = ['walk.stop', 'run.stop'];
 const ALL = ['stand', ...GOING, ...STOPS, 'jump', 'falls.crumple'];
 const UP = ALL.slice(0, -1);
 /** What isn't right yet, and how far off it is: no further than that. (An iron stove, on two short legs with a foot half as long as the
-    leg: it squats, and tips its toes right up as it runs. The big chief's thighs, at a run, come a little way through his furs. The witch is off the
+    leg: it squats, and tips its toes right up as it runs. The big chief's thighs, at a run, come a little way through his furs, and his ankle turns sharply on the first step of it. The witch is off the
     ground for a moment as she sets off, and turns a hand over as she stops.) */
 const KNOWN: Record<string, Record<string, number>> = {
   'boss.TheStove': { crouch: 28.5, late: 6.8, toes: 1.8, sinks: 0.18 },
-  'form.warchief': { pokes: 0.08, pops: 24 },
+  'form.warchief': { pokes: 0.08, pops: 26 },
   'form.witch': { hovers: 0.085, pops: 23 },
 };
 

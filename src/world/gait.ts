@@ -15,7 +15,7 @@ export interface Gait {
   duty: number;
   ahead: number;
   behind: number;
-  /** How high the ball of a foot's picked up; how far out it goes (a share of how far out its hip is), and turned out (radians);
+  /** How high the ball of a foot's picked up; how far out it goes (leg's lengths, or under its hip if that's nearer), and turned out (radians);
       how far its heel comes up as it pushes off, and how far its toes as it comes down. */
   lift: number;
   apart: number;
@@ -35,20 +35,20 @@ export interface Gait {
 }
 export const GAITS = {
   // Upright, the leg all but straight as he goes over it: the hips are highest then, and lowest with both feet down.
-  Walking_A: { time: 1, duty: 0.6, ahead: 0.36, behind: -0.45, lift: 0.045, apart: 0.62, out: 0.1, push: 0.78, land: -0.3, drop: 0.022, bob: 0.018, low: 0.05, hip: 0.09, dip: 0.055, over: 0.022 },
+  Walking_A: { time: 1, duty: 0.6, ahead: 0.36, behind: -0.45, lift: 0.045, apart: 0.13, out: 0.1, push: 0.78, land: -0.3, drop: 0.022, bob: 0.018, low: 0.05, hip: 0.09, dip: 0.055, over: 0.022 },
   // Weight forward, each foot well down: how anybody covers a few yards with something in their hands.
-  Jogging: { time: 0.66, duty: 0.33, ahead: 0.31, behind: -0.51, lift: 0.2, apart: 0.5, out: 0.06, push: 0.9, land: -0.16, drop: 0.055, bob: 0.03, low: 0.17, hip: 0.12, dip: 0.06, over: 0.014 },
-  Running_A: { time: 0.46, duty: 0.2, ahead: 0.29, behind: -0.5, lift: 0.34, apart: 0.36, out: 0.03, push: 1, land: -0.14, drop: 0.06, bob: 0.035, low: 0.12, hip: 0.17, dip: 0.07, over: 0.01 },
+  Jogging: { time: 0.66, duty: 0.33, ahead: 0.31, behind: -0.51, lift: 0.2, apart: 0.13, out: 0.06, push: 0.9, land: -0.16, drop: 0.055, bob: 0.03, low: 0.17, hip: 0.12, dip: 0.06, over: 0.014 },
+  Running_A: { time: 0.46, duty: 0.2, ahead: 0.29, behind: -0.5, lift: 0.34, apart: 0.13, out: 0.03, push: 1, land: -0.14, drop: 0.06, bob: 0.035, low: 0.12, hip: 0.17, dip: 0.07, over: 0.01 },
   // Up on the balls of the feet, knees bent, reaching back for the ground.
-  Backpedal: { time: 0.56, duty: 0.42, ahead: -0.46, behind: 0.3, lift: 0.1, apart: 0.95, out: 0.1, push: 0.1, land: 0.5, drop: 0.09, bob: 0.02, low: 0.2, hip: 0.08, dip: 0.03, over: 0.012 },
+  Backpedal: { time: 0.56, duty: 0.42, ahead: -0.46, behind: 0.3, lift: 0.1, apart: 0.133, out: 0.1, push: 0.1, land: 0.5, drop: 0.09, bob: 0.02, low: 0.2, hip: 0.08, dip: 0.03, over: 0.012 },
   // Side on to the way he's going, and looking at whoever it is: turned most of the way to it from the waist down, and the feet go
   // the rest across him.
-  Running_Strafe_Left: { time: 0.54, duty: 0.4, ahead: 0.29, behind: -0.36, lift: 0.13, apart: 0.8, out: 0.02, push: 0.7, land: -0.06, drop: 0.09, bob: 0.02, low: 0.19, hip: 0.08, dip: 0.03, over: 0.01, slant: 0.45 },
-  Running_Strafe_Right: { time: 0.54, duty: 0.4, ahead: 0.29, behind: -0.36, lift: 0.13, apart: 0.8, out: 0.02, push: 0.7, land: -0.06, drop: 0.09, bob: 0.02, low: 0.19, hip: 0.08, dip: 0.03, over: 0.01, slant: -0.45 },
+  Running_Strafe_Left: { time: 0.54, duty: 0.4, ahead: 0.29, behind: -0.36, lift: 0.13, apart: 0.115, out: 0.02, push: 0.7, land: -0.06, drop: 0.09, bob: 0.02, low: 0.19, hip: 0.08, dip: 0.03, over: 0.01, slant: 0.45 },
+  Running_Strafe_Right: { time: 0.54, duty: 0.4, ahead: 0.29, behind: -0.36, lift: 0.13, apart: 0.115, out: 0.02, push: 0.7, land: -0.06, drop: 0.09, bob: 0.02, low: 0.19, hip: 0.08, dip: 0.03, over: 0.01, slant: -0.45 },
   // The same with nobody to be careful of, or somebody quicker: at a run, whichever way he's looking.
-  Back_Run: { time: 0.44, duty: 0.3, ahead: -0.52, behind: 0.4, lift: 0.17, apart: 0.7, out: 0.06, push: 0.35, land: 0.6, drop: 0.1, bob: 0.03, low: 0.15, hip: 0.1, dip: 0.04, over: 0.01 },
-  Left_Run: { time: 0.46, duty: 0.28, ahead: 0.38, behind: -0.52, lift: 0.24, apart: 0.7, out: 0.02, push: 0.9, land: -0.1, drop: 0.085, bob: 0.03, low: 0.14, hip: 0.1, dip: 0.04, over: 0.01, slant: 0.42 },
-  Right_Run: { time: 0.46, duty: 0.28, ahead: 0.38, behind: -0.52, lift: 0.24, apart: 0.7, out: 0.02, push: 0.9, land: -0.1, drop: 0.085, bob: 0.03, low: 0.14, hip: 0.1, dip: 0.04, over: 0.01, slant: -0.42 },
+  Back_Run: { time: 0.44, duty: 0.3, ahead: -0.52, behind: 0.4, lift: 0.17, apart: 0.125, out: 0.06, push: 0.35, land: 0.6, drop: 0.1, bob: 0.03, low: 0.15, hip: 0.1, dip: 0.04, over: 0.01 },
+  Left_Run: { time: 0.46, duty: 0.28, ahead: 0.38, behind: -0.52, lift: 0.24, apart: 0.115, out: 0.02, push: 0.9, land: -0.1, drop: 0.085, bob: 0.03, low: 0.14, hip: 0.1, dip: 0.04, over: 0.01, slant: 0.42 },
+  Right_Run: { time: 0.46, duty: 0.28, ahead: 0.38, behind: -0.52, lift: 0.24, apart: 0.115, out: 0.02, push: 0.9, land: -0.1, drop: 0.085, bob: 0.03, low: 0.14, hip: 0.1, dip: 0.04, over: 0.01, slant: -0.42 },
 } satisfies Record<string, Gait>;
 export type GaitName = keyof typeof GAITS;
 export const isGait = (clip: string): clip is GaitName => clip in GAITS;
@@ -107,8 +107,8 @@ function spread(m: number[], most: number) {
 }
 /** How far back of the ankle the heel is, for every one of the foot's length ahead of it: what it comes down on. */
 const HEEL = 0.35;
-/** How far in from under its hip a foot's ever set (leg's lengths). */
-const INWARD = 0.1;
+/** How far out a broad figure's feet go: this share of how far out its hips are. */
+const BROAD = 0.82;
 const Y = new THREE.Vector3(0, 1, 0);
 /** One gait's legs and hips, for this build. (Told as `refit` tells them.) */
 export function strideOf(g: Gait, to: Lower): THREE.KeyframeTrack[] {
@@ -154,9 +154,10 @@ export function strideOf(g: Gait, to: Lower): THREE.KeyframeTrack[] {
       b.copy(l.ball).applyQuaternion(sole);
       const level = r.setFromAxisAngle(Y, way * g.out);
       const pivot = bend >= 0 ? a.applyQuaternion(level).sub(b) : a.set(0, -l.ankleAt.y, -HEEL * l.ball.length()).applyQuaternion(level).sub(b.set(0, -l.ankleAt.y, -HEEL * l.ball.length()).applyQuaternion(soleAt(l, way * g.out, bend, r).multiply(out[0].copy(l.lies[2]).invert())));
-      // (In under him by no more than that: hips a yard across, it'd have its legs crossed.)
+      // (Out far enough for one boot to go by the other, which are thick for the legs they're on: any nearer and they went through each
+      // other at every step. And hips a yard across, in under him by only so much of it.)
       const wide = Math.abs(l.ankleAt.x);
-      foot.set(way * Math.max(wide * g.apart, wide - INWARD * to.long), l.ankleAt.y + up * to.long, to.hips.z);
+      foot.set(way * Math.max(Math.min(wide, g.apart * to.long), wide * BROAD), l.ankleAt.y + up * to.long, to.hips.z);
       foot.x += (along * sin) * to.long;
       foot.z += (along * cos) * to.long;
       foot.add(pivot);
