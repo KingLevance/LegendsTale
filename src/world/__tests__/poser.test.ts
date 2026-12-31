@@ -28,6 +28,11 @@ function figure() {
   }
   return { root, all };
 }
+/** Into a stance, and where that puts every bone worked out: which is left, in the game, till he's drawn. */
+function put(poser: Poser, root: THREE.Object3D, s: Partial<Stance>) {
+  poser.apply({ ...REST, ...s });
+  root.updateWorldMatrix(true, true);
+}
 const STANCES: Partial<Stance>[] = [
   { drop: 0.3, hip: 0.4, lean: 0.5, twist: -0.8, tip: 0.2, nod: 0.3, look: -0.4, r: [-0.2, 0.9, 0.3], rt: [0, 0.7, 0.7], rf: [-0.4, 0, 0.5], lf: [0.4, 0.1, -0.5] },
   { drop: 0.1, l: [0.2, 0.2, 0.9], lp: 1, hang: 1 },
@@ -40,10 +45,15 @@ describe('a figure put into a stance', () => {
     const { root, all } = figure();
     const poser = new Poser(root, root);
     for (const s of STANCES) {
-      poser.apply({ ...REST, ...s });
-      const was = Object.values(all).map((o) => o.matrixWorld.toArray());
-      root.updateWorldMatrix(true, true);
-      Object.values(all).forEach((o, i) => o.matrixWorld.toArray().forEach((v, k) => expect(v).toBeCloseTo(was[i][k], 9)));
+      put(poser, root, s);
+      const joints = (poser as unknown as { all: { o: THREE.Object3D; at: THREE.Vector3; lies: THREE.Quaternion }[] }).all;
+      expect(joints.length).toBeGreaterThan(15);
+      for (const { o, at, lies } of joints) {
+        // (Whatever size he is, it's all worked out as if he were the size he was made.)
+        const from = root.position;
+        expect(o.getWorldPosition(new THREE.Vector3()).sub(from).divide(root.scale).add(from).distanceTo(at)).toBeLessThan(1e-6);
+        expect(o.getWorldQuaternion(new THREE.Quaternion()).angleTo(lies)).toBeLessThan(1e-6);
+      }
       poser.undo();
     }
   });
@@ -58,7 +68,7 @@ describe('a figure put into a stance', () => {
     // (Out to the side and up from however the clip has it, a frame at a time: no frame of it may jump.)
     for (let i = 1; i <= 40; i++) {
       const k = i / 40;
-      poser.apply({ ...REST, drop: 0, walk: 1, l: [0.24, -0.36, 0.62], r: [-0.24, -0.36, 0.62], ls: 1 - k, rs: 1 - k });
+      put(poser, root, { drop: 0, walk: 1, l: [0.24, -0.36, 0.62], r: [-0.24, -0.36, 0.62], ls: 1 - k, rs: 1 - k });
       const now = elbows();
       now.forEach((e, j) => expect(e.distanceTo(was[j])).toBeLessThan(4 * 0.05));
       was = now;
@@ -69,7 +79,7 @@ describe('a figure put into a stance', () => {
   it('puts the hand where it was asked for', () => {
     const { root, all } = figure();
     const len = 4 * (all.lowerarmr.position.length() + all.handr.position.length());
-    new Poser(root, root).apply({ ...REST, r: [0, 0.2, 0.7] });
+    put(new Poser(root, root), root, { r: [0, 0.2, 0.7] });
     const from = new THREE.Vector3().setFromMatrixPosition(all.upperarmr.matrixWorld);
     const to = new THREE.Vector3().setFromMatrixPosition(all.handr.matrixWorld).sub(from).divideScalar(len);
     const turned = to.applyAxisAngle(new THREE.Vector3(0, 1, 0), -0.8);
@@ -82,7 +92,7 @@ describe('a figure put into a stance', () => {
     let last = -Infinity;
     for (const grip of [-0.6, 0.2, 0.9]) {
       const poser = new Poser(root, root);
-      poser.apply({ ...REST, r: [0.3, -0.4, 0.45], rt: [0.3, 0.9, 0.2], both: 1, grip });
+      put(poser, root, { r: [0.3, -0.4, 0.45], rt: [0.3, 0.9, 0.2], both: 1, grip });
       root.updateWorldMatrix(true, true);
       // (How far the left fist is off the line through the right one, in the way that points.)
       const way = new THREE.Vector3(0, 1, 0).applyQuaternion(all.handslotr.getWorldQuaternion(new THREE.Quaternion()));
@@ -101,7 +111,7 @@ describe('a figure put into a stance', () => {
       const { root, all } = figure();
       // (The clip under it turns the trunk too, on the run.)
       all.chest.rotation.y += hip - 0.4;
-      new Poser(root, root).apply({ ...REST, hip, twist: 0.3, l: [0.03, -0.6, -0.56], back: 1 });
+      put(new Poser(root, root), root, { hip, twist: 0.3, l: [0.03, -0.6, -0.56], back: 1 });
       const at = (n: string) => new THREE.Vector3().setFromMatrixPosition(all[n].matrixWorld);
       const across = at('upperarml').sub(at('upperarmr')).normalize();
       const behind = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), across);
@@ -132,7 +142,7 @@ describe('a figure put into a stance', () => {
         const poser = new Poser(root, root);
         for (const rt of [[0, -1, 0], [0.2, -0.8, 0.6], [0, -0.3, 1]] as [number, number, number][]) {
           poser.raised = raised;
-          poser.apply({ ...REST, drop: 0.1, r: [-0.2, -0.3, 0.9], rt });
+          put(poser, root, { drop: 0.1, r: [-0.2, -0.3, 0.9], rt });
           thing.updateWorldMatrix(true, false);
           const p = thing.geometry.attributes.position;
           let low = Infinity;
@@ -153,7 +163,7 @@ describe('a figure put into a stance', () => {
     const apart = () => new THREE.Vector3().setFromMatrixPosition(all.upperlegr.matrixWorld).distanceTo(new THREE.Vector3().setFromMatrixPosition(all.footr.matrixWorld)) / long;
     let was = Infinity;
     for (const rh of [0.05, 0.2, 0.5, 1]) {
-      poser.apply({ ...REST, drop: 0, walk: 1, rs: 1, ls: 1, rh });
+      put(poser, root, { drop: 0, walk: 1, rs: 1, ls: 1, rh });
       expect(apart()).toBeGreaterThan(0.48);
       expect(apart()).toBeLessThan(was);
       was = apart();
@@ -168,7 +178,7 @@ describe('a figure put into a stance', () => {
     const up = (o: THREE.Object3D) => (new THREE.Vector3().setFromMatrixPosition(o.matrixWorld).y - root.position.y) / 4;
     let was = 0;
     for (let k = 0; k <= 40; k++) {
-      poser.apply({ ...REST, drop: 0.2, rf: [-0.2, 0, 0.5 + 0.02 * k], lf: [0.2, 0, -0.3] });
+      put(poser, root, { drop: 0.2, rf: [-0.2, 0, 0.5 + 0.02 * k], lf: [0.2, 0, -0.3] });
       const now = up(all.hips);
       expect(now).toBeGreaterThan(0.15);
       if (k) expect(Math.abs(now - was)).toBeLessThan(0.08);

@@ -585,10 +585,11 @@ export class Poser {
   raised = 0;
   /** ...and by his own measure, as all of this is worked out: a giant's metre isn't one of those. */
   private lifted = 0;
-  /** `follows`: whoever's next will be working out where everything on the figure is, so it needn't be done here.
+  /** (Where everything on the figure is in the world is left to be worked out once, when it's drawn: whoever wants to know of any of it
+      before then asks for that bone.)
       `flung`: how far each hand's been carried from where it's put by its own weight (the right, the left; arm's lengths).
       `feet`: where his feet are, if they're to be kept there (see plant.ts). */
-  apply(s: Stance, follows = false, flung?: [Three, Three], feet?: { it: Footing; dt: number; mood: Mood } | null) {
+  apply(s: Stance, flung?: [Three, Three], feet?: { it: Footing; dt: number; mood: Mood } | null) {
     if (!this.hips || !this.spine || this.legs.length < 2 || this.arms.length < 2) return;
     for (let i = 0; i < this.bones.length; i++) {
       this.kept[i].q.copy(this.bones[i].o.quaternion);
@@ -804,7 +805,6 @@ export class Poser {
       }
       if (moved && on) o.position.copy(a.copy(here).sub(on.at).applyQuaternion(qp.copy(on.lies).invert()).divide(on.size));
     }
-    if (!follows) this.hips.o.updateWorldMatrix(true, true);
   }
 
   /** The other hand on what the first is holding, `far` along it (or as near to that as it can reach: it slides, as a hand

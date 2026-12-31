@@ -992,6 +992,10 @@ const MADE_HATS: Record<MadeHat, { geo: () => THREE.BufferGeometry; color: strin
 };
 const madeHats = new Map<string, THREE.BufferGeometry>();
 
+const unasked = () => {};
+/** A bone's turn as three angles, as it is now: to be changed, and the bone's changed with it. */
+export const angled = (bone: THREE.Object3D) => bone.rotation.setFromQuaternion(bone.quaternion, undefined, false);
+
 /** A hat to wear in place of an outfit's own: off another figure's head (`from`), or made here. A hat with cloth marked
     out for dye takes the hat's dye or else the robe's; any other is itself unless the hat is given a dye of its own. */
 function headwear(from: ModelName | MadeHat, hatDye: string | undefined, dye: string | undefined): THREE.Mesh | null {
@@ -1035,6 +1039,9 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const root = new THREE.Group();
   const body = cloneSkinned(prep.scene) as THREE.Group;
   shed(body);
+  // (Every turn a bone's given was worked out as three angles too, and there are thirty or forty given it a frame, and nobody asks. Whoever
+  // does want to turn one by its angles has them brought up to date first: see `angled`.)
+  body.traverse((o) => (o as THREE.Bone).isBone && o.quaternion._onChange(unasked));
   const own = MODEL_FIT[name] ?? 1;
   const fit = own * (opts.size ?? 1);
   body.scale.setScalar(MODEL_SCALE * fit);
@@ -1848,13 +1855,12 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       }
       scripted = !!ch.stance;
       wore = under;
-      // (Where the cloak's about to have every part of him worked out for itself, once is enough.)
       const feet = plants && !ch.far && !ch.gait ? ((planted.dt = dt), (planted.mood = { faces: root.rotation.y, going: going && !cutting, runs: quick, quick: !!cutting || broken > 0 || lower.busy > 0, off: !!ch.dash || fly || afloat || (!!ch.motion && !ch.motion.ground) || base === 'Jump_Idle' || (lower.held && LAID_OUT.test(lower.curName)) }), planted) : null;
       if (!feet) planted.it.forget();
       if (under || feet) {
         poser ??= new Poser(root, body);
         poser.raised = ch.raised;
-        poser.apply(under ?? JOG, !!cloak && !gun && dt > 0 && (!ch.far || (idleFrames + 1) % 3 === 0), ch.stance || cutting ? undefined : loose.flung, feet);
+        poser.apply(under ?? JOG, ch.stance || cutting ? undefined : loose.flung, feet);
       }
       ch.raised = 0;
       skirts?.();
@@ -1867,7 +1873,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       // (On the shoulder: wherever all that has put it.)
       gun?.update(dt, free && !ch.empty);
       if (ch.far) wrists.forget();
-      else wrists.update(!ch.empty, !!cloak, dt, !!cutting);
+      else wrists.update(!ch.empty, dt, !!cutting);
       if (cloak) {
         owed += dt;
         if (!ch.far || ++idleFrames % 3 === 0 || !owed) {

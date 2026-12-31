@@ -104,6 +104,7 @@ export function capeOf(body: THREE.Object3D): (() => void) | null {
   const flares = cape.userData.flares as number;
   return () => {
     // (How far his back's the side of him that's up.)
+    hips.updateWorldMatrix(true, false);
     const up = -hips.matrixWorld.elements[9] / (Math.hypot(hips.matrixWorld.elements[8], hips.matrixWorld.elements[9], hips.matrixWorld.elements[10]) || 1);
     cape.rotation.x = up > 0.3 ? -flares * smooth(0.3, 0.85, up) : 0;
   };

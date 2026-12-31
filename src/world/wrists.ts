@@ -133,9 +133,8 @@ export class Wrists {
   forget() {
     this.known = false;
   }
-  /** `holding`: what's in their hands is out, and not put away. `follows`: somebody else will be working out where it all is. `dt`: how
-      long since the last; and `quick`: in the middle of a blow. */
-  update(holding: boolean, follows: boolean, dt: number, quick: boolean) {
+  /** `holding`: what's in their hands is out, and not put away. `dt`: how long since the last; and `quick`: in the middle of a blow. */
+  update(holding: boolean, dt: number, quick: boolean) {
     const { r, s, h, fold, way } = Wrists;
     this.on = true;
     const most = this.known && dt < 0.2 ? (quick ? STRIKES : QUICK) * dt : Infinity;
@@ -183,7 +182,6 @@ export class Wrists {
       // (Half at the wrist and half at the root of the hand, that neither's wrung.)
       wrist.quaternion.identity().slerp(r, 0.5);
       hand.quaternion.copy(wrist.quaternion).invert().multiply(r);
-      if (!follows) upper.updateWorldMatrix(false, true);
     }
   }
 }

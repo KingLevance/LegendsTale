@@ -63,7 +63,7 @@ import { WING_LIGHT, WINGS_OF } from './formwings';
 import { Aura, AURA_SIZE, dreaded, enchantBurst, type Enchantment, enchantPaint, hasAura, Shade, shedGlow, starlit, STARS_TIME } from './aura';
 import { floats, MANNERS } from './manners';
 import { gild, GOLD_TIME, leaveTrail } from './finery';
-import { Character, CharacterKind, makeCharacter, ownBody, PACKED_GLOW, rosterModel, twistOf } from './characters';
+import { angled, Character, CharacterKind, makeCharacter, ownBody, PACKED_GLOW, rosterModel, twistOf } from './characters';
 import { stepAt } from '../engine/climb';
 import { CROWNING, RISE, stairModels } from './climb';
 import { READING, SAID, speaking } from './speak';
@@ -2934,7 +2934,7 @@ export class WorldScene {
         this.drawUnit(sim, u, v, p, cut && !caught ? dt * cut.scale : dt * pace, caught, !!cut);
         if (caught?.look && !dead) {
           const head = v.body.root.getObjectByName('head');
-          if (head) head.rotation.y += caught.look;
+          if (head) angled(head).y += caught.look;
         }
         if (!dead && v.body.root.visible) crowd.blob(u.x, u.y - u.air - (u.leap ?? 0), u.z, 1.25 * u.def.scale * Math.max(0.4, 1 - (u.air + (u.leap ?? 0)) * 0.15), sim.arena.slopeAt?.(u.x, u.z, this.slope));
         continue;
@@ -3045,12 +3045,12 @@ export class WorldScene {
       if (v) {
         // ...and he tips his head back to stare up at the sky.
         const head = v.body.root.getObjectByName('head');
-        if (head && this.introUp > 0) head.rotation.x -= 0.75 * this.introUp;
+        if (head && this.introUp > 0) angled(head).x -= 0.75 * this.introUp;
         // (His foe stares up too.)
         const w = sim.units.find((o) => o.uid === sim.witness);
         const foe = w && w.target && w.target !== 'player' ? this.units.get(w.target.uid) : undefined;
         const fhead = foe?.body.root.getObjectByName('head');
-        if (fhead && this.introUp > 0) fhead.rotation.x -= 0.6 * this.introUp;
+        if (fhead && this.introUp > 0) angled(fhead).x -= 0.6 * this.introUp;
       }
     }
 
