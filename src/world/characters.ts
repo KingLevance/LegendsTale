@@ -236,6 +236,8 @@ interface Prepared {
   /** The clips for a body of this build (every body of the same build has the same). */
   upper: Clips;
   lower: Clips;
+  /** Those that'll be wanted before long whoever it is, and aren't ready yet: one's made a frame, or the first he runs he stops dead. */
+  soon: string[];
 }
 /** Clips by name, each made ready when it's first wanted: there are sixty of them, and most figures only ever play a few. */
 class Clips {
@@ -256,7 +258,7 @@ class Clips {
   }
 }
 /** By build (how far apart every joint is, and which there are): what's been made ready for it. */
-const fitted = new Map<string, Pick<Prepared, 'upper' | 'lower'>>();
+const fitted = new Map<string, Omit<Prepared, 'scene'>>();
 const WHOLE: [number, number, number, number][] = [[0, 0, 1, 1]];
 // (Not the paladin's helm: there's no head under it, it is the head.)
 const HEADGEAR = /^(?!Paladin_).*_(Hat|Helmet|Hood|Crown)$/;
@@ -267,7 +269,7 @@ const prepared = new Map<string, Prepared | null>();
 /** The shared clips in two halves, for a figure that stands like this one: each fitted to its legs (see refit.ts), and the ways of
     going made for them (gait.ts). `made`: its measures as it was modelled; `moved`: how far the rebuild moved each joint from
     where it was in the bone before it; `big`: how much larger a skeleton it's on than the clips'; `tip`: how far its toes stick out. */
-function clipsFor(scene: THREE.Group, made: Lower | undefined, moved: Map<string, THREE.Vector3>, big: number, tip = 0): Pick<Prepared, 'upper' | 'lower'> {
+function clipsFor(scene: THREE.Group, made: Lower | undefined, moved: Map<string, THREE.Vector3>, big: number, tip = 0): Omit<Prepared, 'scene'> {
   const bones: THREE.Object3D[] = [];
   scene.traverse((o) => (o as THREE.Bone).isBone && bones.push(o));
   const key = `${big.toFixed(3)}|${tip.toFixed(1)}|${bones.map((o) => `${o.name}:${o.position.toArray().map((x) => x.toFixed(3)).join()}`).join(' ')}`;
@@ -315,7 +317,7 @@ function clipsFor(scene: THREE.Group, made: Lower | undefined, moved: Map<string
     const rest = from?.tracks.filter((t) => !above.has(boneOf(t)) && names.has(boneOf(t)) && kept(t)) ?? [];
     return new THREE.AnimationClip(`${name}#low`, time, [...(legs ?? []), ...rest]);
   });
-  const out = { upper, lower };
+  const out = { upper, lower, soon: ['Running_A', 'Jogging', 'Walking_A', 'Jump_Idle'] };
   fitted.set(key, out);
   return out;
 }
@@ -1596,6 +1598,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       return upper.busy > 0 || lower.busy > 0 || lower.held || !!cutting;
     },
     update(dt) {
+      if (prep.soon.length) prep.upper.get(prep.soon.pop()!);
       wrists.undo();
       poser?.undo();
       rest?.undo();
