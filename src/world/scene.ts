@@ -450,6 +450,8 @@ const ROLL_MID = 0.72;
 const ROLL_LOW = 0.52;
 /** How a fighter stands with a foe in front of him and no blow in hand: on guard, not at ease. (Not a champion:
     his long axe held out at the ready would be through the man in front of him.) */
+/** How long after a shot he goes on being drawn facing what he shot at (seconds): long enough for the next. */
+const AIMS = 0.35;
 const ON_GUARD: Partial<Record<UnitKind, string>> = { soldier: 'Unarmed_Idle', fiend: 'Unarmed_Idle' };
 
 /** A blow that has the whole of him, struck on the run: what the arms and the trunk do over legs that go on running. (One he'd
@@ -929,6 +931,9 @@ export class WorldScene {
   private morph = -1;
   private cocoon: Record<'shell' | 'ring', THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>> | null = null;
   private downhill = new Downhill();
+  /** What he last let fly at: which way that was, how long he's still to be drawn facing it, and which of the ways of going sideways his
+      legs are in for it. */
+  private aimed: { yaw: number; for: number; off: boolean; dir: 'back' | 'left' | 'right' | undefined } = { yaw: 0, for: 0, off: false, dir: undefined };
   private heroState = { rooted: false, casts: 0, down: false, blinkCd: 0, flash: 0, castColor: new THREE.Color(), castGlow: 0, blade: 0, lit: false, swing: 0, flip: 1, spin: 0, squash: 0, travel: '', slam: false, deflects: 0, fell: 0, yaw: NaN, air: false, charge: 0, shut: false, lying: false, pose: '', faced: NaN };
   /** What the hero fights with, and its colours. */
   private weapon: WeaponKind = 'staff';
@@ -3450,7 +3455,13 @@ export class WorldScene {
     else {
       // (Some dashes have to be faced; it's round to it at once, and back after as ever.)
       const faced = dashes.on && dashes.own && !dashes.back && !dashes.def.glides;
-      const to = faced ? dashes.yaw : p.yaw;
+      // (Between one shot and the next he's reckoned to turn and run: seven frames of it, and round again. He was drawn whipping round
+      // and back at every shot, his legs a stride behind him all the way. He's drawn facing what he's at till he's done with it.)
+      const { aimed } = this;
+      if (p.casting > 0) [aimed.yaw, aimed.for] = [p.yaw, AIMS];
+      else if (p.dash || !p.onGround || p.wings?.open || p.down > 0 || lying) aimed.for = 0;
+      else aimed.for = Math.max(0, aimed.for - dt);
+      const to = faced ? dashes.yaw : aimed.for > 0 ? aimed.yaw : p.yaw;
       hs.yaw += Math.atan2(Math.sin(to - hs.yaw), Math.cos(to - hs.yaw)) * (1 - Math.exp(-(faced ? 60 : 20) * dt));
     }
     h.root.rotation.y = hs.yaw + fade * fade * 5 + (cut ? 0 : (h.ch?.round ?? 0));
@@ -3614,14 +3625,20 @@ export class WorldScene {
         hs.air = !p.onGround;
         // (Squared up to a foe you're locked on to, or striking one way and going another: feet the way you're going, face the
         // way you're looking.)
+        // (By the way he's drawn, and till he's drawn facing the way he's going; and once they're at it, not out of it for a hair.)
+        const { aimed } = this;
         let dir: 'back' | 'left' | 'right' | undefined;
         const v = Math.hypot(p.vx, p.vz);
-        if ((sim.lock !== null || p.casting > 0 || p.charge > 0) && v > 1) {
-          const fwd = (p.vx * Math.sin(p.yaw) + p.vz * Math.cos(p.yaw)) / v;
-          const left = (p.vx * Math.cos(p.yaw) - p.vz * Math.sin(p.yaw)) / v;
-          if (fwd < -0.75) dir = 'back';
-          else if (Math.abs(left) > 0.7) dir = left > 0 ? 'left' : 'right';
+        const at = sim.lock !== null || p.casting > 0 || p.charge > 0 || aimed.for > 0;
+        if ((at || aimed.off) && v > 1) {
+          const fwd = (p.vx * Math.sin(hs.yaw) + p.vz * Math.cos(hs.yaw)) / v;
+          const left = (p.vx * Math.cos(hs.yaw) - p.vz * Math.sin(hs.yaw)) / v;
+          const was = aimed.dir;
+          if (fwd < (was === 'back' ? -0.6 : was ? -0.83 : -0.75)) dir = 'back';
+          else if (Math.abs(left) > (was === 'left' || was === 'right' ? 0.55 : 0.7)) dir = left > 0 ? 'left' : 'right';
         }
+        aimed.dir = dir;
+        aimed.off = at || !!dir;
         // (Off at a run in the middle of a blow: the legs go, and the rest of him finishes it.)
         if (hs.rooted && !ch.busy()) hs.rooted = false;
         if (hs.rooted && p.speed > 1.2) {
