@@ -20,6 +20,8 @@ export interface Girth {
   /** Half as thick as a hand is, and a forearm. */
   hand: number;
   fore: number;
+  /** His head: the middle of it, and half of how big it is each way, as the bone it's on has them. */
+  head?: { mid: THREE.Vector3; half: THREE.Vector3 };
 }
 /** What's his own, and what's worn round it. (Not the arms themselves; nor his head, nor a cape, that gives.) */
 const TRUNK = /^(hips|spine|chest|upperleg|lowerleg|skirt|hem)/;
@@ -44,6 +46,7 @@ export function girthOf(scene: THREE.Object3D): Girth | null {
   let hands = 0;
   let fores = 0;
   const corner = [0, 1, 2].map(() => new THREE.Vector3());
+  const skull = new THREE.Box3();
   const m = new THREE.Matrix4();
   scene.traverse((o) => {
     const mesh = o as THREE.SkinnedMesh;
@@ -54,9 +57,11 @@ export function girthOf(scene: THREE.Object3D): Girth | null {
     const his = bones.map((b) => (TRUNK.test(b.name) ? 1 : /^hand/.test(b.name) ? 2 : /^lowerarm/.test(b.name) ? 3 : 0));
     const at = bones.map((b, j) => (his[j] ? m.clone().multiplyMatrices(b.matrixWorld, boneInverses[j]).multiply(mesh.bindMatrix) : null));
     const parts = (mesh.geometry.userData.parts as { name: string; count: number }[] | undefined) ?? [{ name: mesh.name, count: pos.count }];
+    const neck = bones.findIndex((b) => b.name === 'head');
     let from = 0;
     for (const p of parts) {
       const to = from + p.count;
+      if (neck >= 0 && /Head$/i.test(p.name)) for (let i = from; i < to; i++) skull.expandByPoint(corner[0].fromArray(corners, i * 3).applyMatrix4(mesh.bindMatrix).applyMatrix4(boneInverses[neck]));
       if (!LOOSE.test(p.name))
         for (let i = from; i + 2 < to; i += 3) {
           let whose = 0;
@@ -95,7 +100,8 @@ export function girthOf(scene: THREE.Object3D): Girth | null {
       const k = d * ROUND + r;
       if (!far[k]) far[k] = Math.min(far[k - (r ? 1 : 0)], far[k + (r < ROUND - 1 ? 1 : 0)]);
     }
-  return { far, out: S.x / arm, on: (S.z - mid) / arm, hand: hands ? Math.min(0.14, hand / hands) : 0.08, fore: fores ? Math.min(0.12, fore / fores) : 0.07 };
+  const head = skull.isEmpty() ? undefined : { mid: skull.getCenter(new THREE.Vector3()), half: skull.getSize(new THREE.Vector3()).multiplyScalar(0.5) };
+  return { head, far, out: S.x / arm, on: (S.z - mid) / arm, hand: hands ? Math.min(0.14, hand / hands) : 0.08, fore: fores ? Math.min(0.12, fore / fores) : 0.07 };
 }
 
 /** Where each level goes through a triangle, and how far out that is. */
@@ -142,7 +148,9 @@ export function outAt(g: Girth, down: number, way: number): number {
 /** A hand's place (from its shoulder, arm's lengths: out to his left, up, ahead) moved out till it's clear of him, and the forearm
     with it. `side`: whose hand (1: the left); `more`: how much more room it's to have. Written back where it was. */
 export function clearOf(g: Girth, side: number, w: { x: number; y: number; z: number }, more = 0) {
-  if (w.y > -0.15) return;
+  // (Over his shoulders there's nothing to be clear of; and it comes to that by degrees.)
+  const deep = Math.min(1, (0.1 - w.y) * 4);
+  if (deep <= 0) return;
   // (No further than an arm's let hang: a crinoline's to give a little.)
   const most = Math.max(w.x * side, WIDEST * -w.y);
   let x = g.out + w.x * side;
@@ -154,7 +162,7 @@ export function clearOf(g: Girth, side: number, w: { x: number; y: number; z: nu
   const way = Math.atan2(z, x);
   const least = outAt(g, -w.y, way) + g.hand + more;
   if (now < least) {
-    const by = now > 1e-3 ? least / now : 1;
+    const by = now > 1e-3 ? 1 + (least / now - 1) * deep : 1;
     x *= by;
     z *= by;
   }
@@ -168,7 +176,7 @@ export function clearOf(g: Girth, side: number, w: { x: number; y: number; z: nu
     const fz = g.on + w.z * 0.6 - 0.08;
     const lie = Math.atan2(fz, fx);
     const short = outAt(g, w.y * -0.72, lie) + g.fore - Math.hypot(fx, fz);
-    if (short > 0) w.x += side * hung * Math.min(0.2, short * Math.cos(lie));
+    if (short > 0) w.x += side * hung * deep * Math.min(0.2, short * Math.cos(lie));
   }
   if (w.x * side > most) w.x = most * side;
 }
@@ -176,8 +184,54 @@ export function clearOf(g: Girth, side: number, w: { x: number; y: number; z: nu
 /** How far short a place on something so thick (out to his own side, down, ahead: arm's lengths, from the shoulder) is of being clear
     of him. */
 export function shortOf(g: Girth, x: number, down: number, z: number, thick: number): number {
-  if (down < 0.1) return 0;
+  if (down <= 0) return 0;
   const ox = Math.abs(g.out + x);
   const oz = g.on + z;
-  return outAt(g, down, Math.atan2(oz, ox)) + thick - Math.hypot(ox, oz);
+  // (Up by the shoulder there's nothing to be clear of; and it comes to that by degrees.)
+  return (outAt(g, down, Math.atan2(oz, ox)) + thick - Math.hypot(ox, oz)) * Math.min(1, down * 4);
 }
+
+/** How far what's held has to go round, about the fist that has it, to be out of him: (`ends`) by so much at the one end of it or by so
+    much at the other, and which way (`way`: to his own side, down, ahead). All of it in arm's lengths, and from the line down the
+    middle of him, level with his shoulders: `x`, `down`, `z`, the fist; `wx`, `wd`, `wz`, the way the thing runs; `tail`, how much of
+    it's behind his fist, and `tip`, ahead of it.
+
+    Out's the one way for the whole length of it: away from the middle of him, by where it goes nearest that. (Each place on it sent
+    the shortest way out, a spear that went in at his front and out at his back was let go in both at once.) `leans`: which side of him
+    it's rather to be, if it's as near the one as the other: his own (1), or across him (-1). (Told nothing, a haft that was held
+    straight out from his belt flew from the one side of him to the other.) */
+export function throughHim(g: Girth, x: number, down: number, z: number, wx: number, wd: number, wz: number, tail: number, tip: number, leans: number, ends: [number, number], way: { x: number; y: number; z: number }) {
+  ends[0] = ends[1] = 0;
+  const level = wx * wx + wz * wz;
+  const near = level > 1e-4 ? Math.min(tip, Math.max(-tail, -(x * wx + z * wz) / level)) : 0;
+  let nx = x + near * wx + 0.22 * leans;
+  let nz = z + near * wz;
+  const off = Math.hypot(nx, nz);
+  if (off < 1e-3) return;
+  const sure = Math.min(1, off / 0.16);
+  nx /= off;
+  nz /= off;
+  way.x = nx;
+  way.y = 0;
+  way.z = nz;
+  for (let s = -tail; s <= tip; s += ALONG) {
+    if (Math.abs(s) < 0.16) continue;
+    const d = down + s * wd;
+    if (d < -NECK || d > DOWN * STEP) continue;
+    const px = x + s * wx;
+    const pz = z + s * wz;
+    // (Over the shoulder's over the shoulder: but there's still the thick of it to get over, and his neck.)
+    const r = outAt(g, d, Math.atan2(pz, Math.abs(px))) * (d < 0 ? 1 - (d / NECK) * (d / NECK) * 0.6 : 1) + THICK;
+    const has = px * px + pz * pz;
+    if (has >= r * r) continue;
+    const on = px * nx + pz * nz;
+    const by = (sure * (Math.sqrt(r * r - has + on * on) - on)) / Math.abs(s);
+    const k = s < 0 ? 0 : 1;
+    if (by > ends[k]) ends[k] = by;
+  }
+}
+const ALONG = 0.14;
+/** How far up from his shoulders his neck goes. */
+const NECK = 0.25;
+/** Half as thick as what's held is. */
+const THICK = 0.06;

@@ -2,7 +2,7 @@
    each arm and leg bent to bring its hand or foot to its place. Undone before the clips next run (a clip that holds
    still writes nothing, and would leave this on for good). */
 import * as THREE from 'three';
-import { clearOf, type Girth, shortOf } from './girth';
+import { clearOf, type Girth, shortOf, throughHim } from './girth';
 import type { Footing, Mood, Want } from './plant';
 import { flat } from './quick';
 import { SOLES } from './refit';
@@ -184,7 +184,10 @@ function roomy(girth: Girth, l: Limb & { side: number }, to: THREE.Vector3, hint
   if (out < 0.08 * l1) return false;
   hint.addScaledVector(way, -hint.dot(way)).normalize();
   const over = c.crossVectors(way, hint);
-  if (over.dot(TA) * l.side < 0) over.negate();
+  // (Whichever way round that's out to his side. And not at all, the little that it's neither: one way or the other, there, it was both.)
+  const aside = over.dot(TA) * l.side;
+  const sure = Math.min(1, Math.abs(aside) * 4);
+  if (aside < 0) over.negate();
   const arm = l1 + l2;
   e.copy(hint).multiplyScalar(out).addScaledVector(way, along);
   let short = 0;
@@ -194,7 +197,7 @@ function roomy(girth: Girth, l: Limb & { side: number }, to: THREE.Vector3, hint
   }
   if (short <= 0) return false;
   // (By as much as it's short, near enough: looked for any finer, there'd be ways it was found and ways it wasn't, side by side.)
-  const by = Math.min(1.2, (1.3 * short * arm) / out) * Math.min(1, (out / l1 - 0.08) * 2.5);
+  const by = Math.min(1.2, (1.3 * short * arm) / out) * Math.min(1, (out / l1 - 0.08) * 2.5) * sure;
   hint.multiplyScalar(Math.cos(by)).addScaledVector(over, Math.sin(by));
   return true;
 }
@@ -282,7 +285,7 @@ export const sits = (drop: number, near: number) => (drop <= 0 || drop >= EASED 
 const NONE = new THREE.Quaternion();
 const HIGHER = new THREE.Vector3();
 const OUT = new THREE.Matrix4();
-const [LAY1, LAY2] = [new THREE.Quaternion(), new THREE.Quaternion()];
+const [LAY1, LAY2, LAY3] = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()];
 /** How far up toward the shin a foot goes, and down away from it (radians, from how it is stood). */
 const BENDS = 0.56;
 const POINTS = 0.84;
@@ -461,7 +464,8 @@ export class Poser {
     const to = at(l.end, g);
     const arm = s0.distanceTo(m0) + m0.distanceTo(to);
     ownWay(l, to, h);
-    const moved = beside(girth, l.side, at(l.top, d), to, arm, this.room(l, arm), h);
+    let moved = beside(girth, l.side, at(l.top, d), to, arm, this.room(l, arm), h);
+    moved = this.offFace(girth, l, to, arm) || moved;
     if (!roomy(girth, l, to, h) && !moved) return;
     const bare = l.slot !== l.end && !l.slot.o.children.length;
     if (bare) this.stuck.copy(l.mid.lies).invert().multiply(l.end.lies);
@@ -469,40 +473,75 @@ export class Poser {
     if (bare) turn(l.end, q.copy(l.end.lies).invert().premultiply(qp.copy(l.mid.lies).multiply(this.stuck)));
   }
 
-  /** What's behind his fist, of a thing with a good length of it there: swung out to his own side of him, if it's in him; but not till
-      the other end of it is. */
-  private swingClear(girth: Girth, l: Limb & { slot: Joint; side: number }, arm: number) {
+  /** What's in his fist turned about it, till neither end of it's in him: whichever the blow, and however he's made. (What's behind the
+      one hand of a spear went in at his chest at the end of every sweep, and a knife brought up over his head went through it.) */
+  private swingClear(girth: Girth, l: Limb & { slot: Joint; side: number }, arm: number, leans: number, joint = l.end) {
     const ends = this.endsOf(l.slot.o);
-    const size = l.slot.on?.size.y ?? 1;
-    const tail = ends[0] * size;
-    const tip = ends[1] * size;
-    if (tail < 0.12 * arm) return;
+    const size = (l.slot.on?.size.y ?? 1) / arm;
+    const tail = Math.max(0, ends[0] * size);
+    const tip = Math.max(0, ends[1] * size);
+    if (tail < 0.16 && tip < 0.16) return;
     held(l.slot, l.slot.o.children[0], qw);
     const way = e.set(0, 1, 0).applyQuaternion(qw);
-    const from = h.subVectors(at(l.slot, a), at(l.top, b));
+    const from = h.subVectors(at(l.slot, a), at(l.top, b)).divideScalar(arm);
+    const [x, down, z] = [girth.out + from.dot(TA) * l.side, -from.dot(TU), girth.on + from.dot(TF)];
     const to = g.copy(way);
-    for (let n = 0; n < 2; n++) {
-      const by = this.within(girth, l.side, from, to, -tail, arm) - this.within(girth, l.side, from, to, Math.min(tip, arm), arm);
-      if (!by) break;
-      to.addScaledVector(TA, -l.side * Math.min(1, Math.max(-1, by))).normalize();
+    const [by, out] = [this.byEnds, this.outward];
+    for (let n = 0; n < 3; n++) {
+      throughHim(girth, x, down, z, to.dot(TA) * l.side, -to.dot(TU), to.dot(TF), tail, tip, leans, by, out);
+      let turns = by[1] - by[0];
+      if (turns) to.addScaledVector(TA, out.x * l.side * turns).addScaledVector(TF, out.z * turns).normalize();
+      turns += this.offHead(girth, l, to, tail, tip, arm);
+      if (Math.abs(turns) < 0.01) break;
     }
-    if (to.dot(way) < 0.99999) turn(l.end, q.setFromUnitVectors(way, to));
+    if (to.dot(way) < 0.99999) turn(joint, q.setFromUnitVectors(way, to));
+  }
+  /** A hand with something in it brought no nearer his head than there's room for the both of them. (An empty one may well be there on
+      purpose: it's a hat it's after, or his brow.) Says if it had to be moved. */
+  private offFace(girth: Girth, l: { slot: Joint; end: Joint }, to: THREE.Vector3, arm: number): boolean {
+    const { head } = girth;
+    if (!head || !this.head || l.slot === l.end || !l.slot.o.children.length) return false;
+    const { at: neck, lies, size } = this.head;
+    const off = b.copy(head.mid).multiply(size).applyQuaternion(lies).add(neck).sub(to).negate();
+    const has = off.length();
+    const r = (head.half.x * size.x + head.half.y * size.y + head.half.z * size.z) / 3 + Math.min(0.34 * arm, Math.max(0.1 * arm, this.endsOf(l.slot.o)[2] * (l.slot.on?.size.y ?? 1)));
+    if (has >= r || has < 1e-3) return false;
+    to.addScaledVector(off, r / has - 1);
+    return true;
+  }
+  private byEnds: [number, number] = [0, 0];
+  private outward = new THREE.Vector3();
+  /** The same, for his head: which is as good as an egg. */
+  private offHead(girth: Girth, l: Limb & { slot: Joint }, way: THREE.Vector3, tail: number, tip: number, arm: number) {
+    const { head } = girth;
+    if (!head || !this.head) return 0;
+    const { at: neck, lies, size } = this.head;
+    const mid = b.copy(head.mid).multiply(size).applyQuaternion(lies).add(neck).sub(at(l.slot, a)).negate().divideScalar(arm);
+    const r = ((head.half.x * size.x + head.half.y * size.y + head.half.z * size.z) / 3) / arm + 0.03;
+    const near = Math.min(tip, Math.max(-tail, -mid.dot(way)));
+    if (Math.abs(near) < 0.12) return 0;
+    const off = mid.addScaledVector(way, near);
+    const has = off.length();
+    if (has >= r || has < 1e-3) return 0;
+    const turns = Math.min(0.9, (r - has) / Math.abs(near)) * Math.sign(near);
+    way.addScaledVector(off, turns / has).normalize();
+    return turns;
   }
   /** What's in his hand kept up out of the ground, all round the outside of it: tipped up, or rolled over, whichever's the less, till
       it's lying on it. (A blow brought down on the ground stops there. They were made for shorter legs, and a hand that much nearer it:
       a hammer went in to the end of its shaft. And whoever fell with a thing in his hand fell on it, and it went through.) */
-  private overGround(l: Limb & { slot: Joint }, arm: number) {
+  private overGround(l: Limb & { slot: Joint }, arm: number): boolean {
     const size = l.slot.on?.size.y ?? 1;
     const out = this.outlineOf(l.slot.o);
     const from = at(l.slot, a);
     const least = O.y - this.lifted - from.y - BITE * arm;
-    if (out.far * size < -least) return;
+    if (out.far * size < -least) return false;
     // (The box that's round it, as it lies: clear of the ground, so's all of it, and that's nearly always.)
     const thing = l.slot.o.children[0];
     held(l.slot, thing, qw);
     const up = d.set(0, 1, 0).applyQuaternion(q.copy(qw).invert()).multiply(thing.scale);
     const at0 = b.copy(thing.position).applyQuaternion(l.slot.lies).y + up.dot(out.mid);
-    if ((at0 - Math.abs(up.x) * out.half.x - Math.abs(up.y) * out.half.y - Math.abs(up.z) * out.half.z) * size >= least) return;
+    if ((at0 - Math.abs(up.x) * out.half.x - Math.abs(up.y) * out.half.y - Math.abs(up.z) * out.half.z) * size >= least) return false;
     for (let n = 0; n < 5; n++) {
       const of = l.slot.o.children[0];
       held(l.slot, of, qw);
@@ -515,7 +554,7 @@ export class Poser {
         const up = p.x * high.x + p.y * high.y + p.z * high.z;
         if (up < down) down = up;
       }
-      if (down + hold.y >= least - 0.01 * arm) return;
+      if (down + hold.y >= least - 0.01 * arm) return n > 0;
       OUT.compose(hold, qw, HIGHER.copy(of.scale).multiplyScalar(size));
       for (let i = 0; i < out.at.length; i++) out.now[i].copy(out.at[i]).applyMatrix4(OUT);
       const i = lowest(out.now, NONE);
@@ -529,10 +568,11 @@ export class Poser {
       const tipped = Number.isFinite(tip) ? out.now[lowest(out.now, q.setFromAxisAngle(tips, tip))].dot(LOWEST) : -Infinity;
       const rolled = Number.isFinite(roll) ? out.now[lowest(out.now, qp.setFromAxisAngle(way, roll))].dot(LOWEST) : -Infinity;
       const best = Math.min(least, Math.max(tipped, rolled));
-      if (best < low + 0.005 * arm) return;
+      if (best < low + 0.005 * arm) return n > 0;
       const rolls = rolled >= best && (tipped < best || Math.abs(roll) < Math.abs(tip));
       turn(l.slot, rolls ? qp : q);
     }
+    return true;
   }
   /** The outside of what's in a hand: the furthest points of it every way, as it has them itself; and how far the furthest is from the
       hand. (Gone over once, when it's put there.) */
@@ -556,18 +596,6 @@ export class Poser {
     this.outlines.set(slot, it);
     return it;
   }
-  /** How far round a thing's to go, for as much of it as there is that way from his fist to be out of him. */
-  private within(girth: Girth, side: number, from: THREE.Vector3, way: THREE.Vector3, long: number, arm: number) {
-    let most = 0;
-    for (let k = 1; k > 0; k -= 0.4) {
-      const t = d.copy(from).addScaledVector(way, long * k);
-      const z = t.dot(TF) / arm;
-      // (Whatever it's short by is out from the middle of him: more, sideways, for what's ahead of him or behind.)
-      most = Math.max(most, (shortOf(girth, (t.dot(TA) * side) / arm, -t.dot(TU) / arm, z, 0.09) * Math.min(1.8, 1 + Math.abs(z)) * arm) / (k * Math.abs(long)));
-    }
-    return most;
-  }
-
   /** How far what's in a hand goes on behind it, down its own length, and ahead of it. (Gone over once, when it's put there: but where
       along it he has hold of it is another matter, and that's as it is now.) */
   private lengths = new Map<THREE.Object3D, { of: THREE.Object3D; least: number; most: number; guard: number }>();
@@ -753,6 +781,7 @@ export class Poser {
       TF.crossVectors(TA, TU);
     }
     this.haft.on = false;
+    if (s.both <= 0.01) this.lets = 1;
     for (const l of this.arms) {
       const w = l.side < 0 ? s.r : s.l;
       const open = l.side < 0 ? s.rp : s.lp;
@@ -783,6 +812,7 @@ export class Poser {
       if (own > 0) h.normalize().lerp(ownWay(l, at(l.end, c), OWN), kept);
       if (girth && tucked < 0.5) {
         beside(girth, l.side, at(l.top, d), g, arm, this.room(l, arm), h);
+        this.offFace(girth, l, g, arm);
         roomy(girth, l, g, h);
       }
       // (With nothing in it a hand goes along with its forearm; what's held is kept lying as it lay.)
@@ -790,7 +820,7 @@ export class Poser {
       if (bare) this.stuck.copy(l.mid.lies).invert().multiply(l.end.lies);
       this.bend(l, g, h, kept);
       if (bare) turn(l.end, q.copy(l.end.lies).invert().premultiply(qp.copy(l.mid.lies).multiply(this.stuck)));
-      if (l.side > 0 && s.both > 0.01 && this.haft.on) this.grasp(l, s.grip * arm, s.both * (1 - swing), arm, h);
+      if (l.side > 0 && s.both > 0.01 && this.haft.on) this.grasp(l, s.grip * arm, s.both * (1 - swing), arm, h, feet?.dt ?? 0, girth);
       if (open > 0) {
         // The palm: fingers up, the heel of the hand driven out along the arm.
         at(l.end, a);
@@ -821,7 +851,9 @@ export class Poser {
           if (e.lengthSq() > 1e-4) turn(l.end, q.setFromAxisAngle(g, Math.atan2(c.crossVectors(h, e.normalize()).dot(g), h.dot(e)) * flat));
         }
       }
-      if (girth && l.slot !== l.end && l.slot.o.children.length) this.swingClear(girth, l, arm);
+      // (With his other hand on the near end of it, that's the side of him the near end's on.)
+      const leans = l.side < 0 && s.grip < 0 ? 1 - 2 * s.both : 1;
+      if (girth && l.slot !== l.end && l.slot.o.children.length) this.swingClear(girth, l, arm, leans);
       if (l.slot !== l.end && l.slot.o.children.length) {
         const [r, thing, own] = [this.fist, this.stick, this.setIn];
         const fore = qp.copy(l.mid.lies).invert();
@@ -832,7 +864,8 @@ export class Poser {
           turn(l.end, q.copy(l.end.lies).invert().premultiply(r.premultiply(l.mid.lies)));
           turn(l.slot, q.copy(l.slot.lies).invert().premultiply(own));
         }
-        this.overGround(l, arm);
+        // (Tipped up off the ground at the one end, it's let down at the other: and that might be on himself.)
+        if (this.overGround(l, arm) && girth) this.swingClear(girth, l, arm, leans, l.slot);
       }
       if (l.side < 0 && s.both > 0.01) {
         held(l.slot, l.slot.o.children[0] ?? l.slot.o, qw);
@@ -852,12 +885,15 @@ export class Poser {
     }
   }
 
+  /** How far he's let go of it with that one (1: altogether). */
+  private lets = 1;
   /** The other hand on what the first is holding, `far` along it (or as near to that as it can reach: it slides, as a hand
       does), its thumb the way the head is; `k` of the way there. `hint`: where that elbow goes. */
-  private grasp(l: Limb & { slot: Joint; side: number }, far: number, k: number, arm: number, hint: THREE.Vector3) {
+  private grasp(l: Limb & { slot: Joint; side: number }, far: number, k: number, arm: number, hint: THREE.Vector3, dt: number, girth?: Girth | null) {
     const { at: hold, way } = this.haft;
-    const out = G1.copy(hint);
-    const from = at(l.top, G2);
+    const lay = LAY3.copy(l.end.lies);
+    const out = G1;
+    const from = at(l.top, G6);
     const near = G3.subVectors(from, hold).dot(way);
     const off = Math.sqrt(Math.max(0, G3.lengthSq() - near * near));
     const room = Math.sqrt(Math.max(0, (REACH * arm) ** 2 - off * off));
@@ -870,9 +906,28 @@ export class Poser {
       const fore = qp.copy(l.mid.lies).invert();
       const r = this.fist.copy(fore).multiply(l.end.lies);
       if (clasp(r, this.stick.copy(way).applyQuaternion(fore), a.subVectors(l.top.at, l.mid.at).applyQuaternion(fore), l.side > 0)) turn(l.end, q.copy(l.end.lies).invert().premultiply(r.premultiply(l.mid.lies)));
-      const to = G3.copy(spot).sub(at(l.slot, a)).add(at(l.end, b));
-      this.bend(l, to.lerp(was, i ? 0 : 1 - k), out);
-      if (k < 1 && i === 0) break;
+      const to = G3.copy(spot).sub(at(l.slot, a)).add(at(l.end, b)).lerp(was, 1 - k);
+      // (Its elbow goes as it would for a hand that's there, and not for where the hand would have been with nothing to hold: that had it
+      // up by his ear, and down again, half a dozen times a thrust.)
+      elbowTo(e.subVectors(to, from).normalize(), l.side, this.chest?.lies ?? this.hips!.lies, out).lerp(hint, 1 - k);
+      if (girth) roomy(girth, l, to, out);
+      this.bend(l, to, out);
+      if (i) continue;
+      if (!girth) {
+        this.lets = 0;
+        continue;
+      }
+      // (If the only way to it's through himself, he lets go of it: nobody has both hands on what's at his back.)
+      let short = 0;
+      for (let n = 0; n < 4; n++) {
+        p.copy(l.mid.at).lerp(l.end.at, n / 3).sub(l.top.at);
+        short = Math.max(short, shortOf(girth, (p.dot(TA) * l.side) / arm, -p.dot(TU) / arm, p.dot(TF) / arm, 0));
+      }
+      // (Neither let go of nor caught hold of between one frame and the next.)
+      const lets = Math.min(1, Math.max(0, short - 0.02) * 9);
+      this.lets += Math.max(-9 * dt, Math.min(24 * dt, lets - this.lets));
+      k *= 1 - this.lets;
+      turn(l.end, q.copy(l.end.lies).invert().premultiply(lay));
     }
   }
 
