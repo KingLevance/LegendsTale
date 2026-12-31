@@ -11,7 +11,7 @@ import { ELEMENT_COLOR, ELEMENT_CORE } from '../engine/content';
 import type { OutfitId, WeaponKind } from '../engine/types';
 import type { SfxId } from '../audio/sound';
 import type { Hold } from './hold';
-import { blank, type Stance, type Three } from './stance';
+import { blank, FORWARD, type Stance, type Three, UPHEAD } from './stance';
 
 // ---------------------------------------------------------------------------------------------------------------
 // Dashes.
@@ -753,8 +753,12 @@ export function bear(s: Stance, m: Manner, n: Now): Stance {
   let hang = s.hang;
   if (g && go > 0.001) {
     const by = go * n.trunk;
-    s.lean += (g.lean ?? 0) * by;
-    s.nod += (g.nod ?? 0) * by;
+    // (The run's bent forward some already. One who goes bent further than that is bent so far and no more; and one who goes with his
+    // chin up and his weight back does as he did.)
+    const own = g.lean ?? 0;
+    const less = own < 0 ? 1 : Math.min(1, own / FORWARD);
+    s.lean += (own - FORWARD * less) * by;
+    s.nod += ((g.nod ?? 0) + UPHEAD * FORWARD * less) * by;
     s.tip += ((g.tip ?? 0) - (g.sway ?? 0) * f) * by;
     s.twist += (g.twist ?? 0) * -f * by;
     s.look += (g.twist ?? 0) * f * by - (g.side ?? 0) * by;

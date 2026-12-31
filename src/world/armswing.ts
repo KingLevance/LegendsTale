@@ -4,7 +4,7 @@
    written back into the clip. Nothing's left to work out while the game runs, however many are running. */
 import * as THREE from 'three';
 import { Poser } from './poser';
-import { REST, type Stance, type Three } from './stance';
+import { FROM_HIPS, FROM_WAIST, REST, type Stance, type Three, UPHEAD } from './stance';
 
 /** Where a hand is from its shoulder (arm's lengths; x: out to its own side) at the back of the swing, by the hip, and
  *  at the front; and how far the shoulders turn with it. */
@@ -13,15 +13,17 @@ interface Swing {
   mid: Three;
   front: Three;
   twist: number;
+  /** How much of a run's lean there is in it (see `FORWARD` in stance.ts). */
+  leans?: number;
   /** Which way his chest's to be, and his head, round to the left of whatever he's watching (radians): the rest of him's a long way
       round from it, and it's as far as a back goes to bring them to it. */
   faces?: [number, number];
 }
 const SWINGS: Record<string, Swing> = {
   Walking_A: { back: [0.26, -0.86, -0.36], mid: [0.25, -0.95, 0.04], front: [0.15, -0.82, 0.44], twist: 0.09 },
-  Jogging: { back: [0.32, -0.62, -0.4], mid: [0.27, -0.78, 0.1], front: [0.2, -0.52, 0.54], twist: 0.13 },
+  Jogging: { back: [0.32, -0.62, -0.4], mid: [0.27, -0.78, 0.1], front: [0.2, -0.52, 0.54], twist: 0.15, leans: 0.6 },
   // (Elbows bent to a right angle, near enough: fists from the hip to the chest, and never up in front of the face.)
-  Running_A: { back: [0.34, -0.5, -0.44], mid: [0.28, -0.7, 0.14], front: [0.2, -0.38, 0.62], twist: 0.14 },
+  Running_A: { back: [0.34, -0.5, -0.44], mid: [0.28, -0.7, 0.14], front: [0.2, -0.38, 0.62], twist: 0.19, leans: 1 },
   // (Aside, or backing off: up off the hips and a little in front of him, and not swung so much as carried.)
   Running_Strafe_Left: { back: [0.34, -0.7, 0.02], mid: [0.33, -0.7, 0.2], front: [0.29, -0.62, 0.38], twist: 0.07, faces: [0.42, 0.14] },
   Running_Strafe_Right: { back: [0.34, -0.7, 0.02], mid: [0.33, -0.7, 0.2], front: [0.29, -0.62, 0.38], twist: 0.07, faces: [-0.42, -0.14] },
@@ -93,7 +95,7 @@ export function swingArms(scene: THREE.Object3D, name: string, up: THREE.Animati
     const f = still ? Math.sin(a) : (sin * Math.sin(a) + cos * Math.cos(a)) / size;
     times.push((i / FRAMES) * long);
     mixer.setTime(((i % FRAMES) / FRAMES) * long);
-    const stance: Stance = { ...REST, drop: 0, walk: 1, pump: 1, twist: swing.twist * f, look: -swing.twist * f, r: handAt(swing, f * RIGHT, -1), l: handAt(swing, still ? f : -f, 1) };
+    const stance: Stance = { ...REST, drop: 0, walk: 1, pump: 1, twist: swing.twist * f, look: -swing.twist * f, lean: FROM_WAIST * (swing.leans ?? 0), nod: -UPHEAD * (FROM_HIPS + FROM_WAIST) * (swing.leans ?? 0), r: handAt(swing, f * RIGHT, -1), l: handAt(swing, still ? f : -f, 1) };
     if (swing.faces) {
       scene.updateMatrixWorld(true);
       stance.twist += swing.faces[0] - faced(chest);

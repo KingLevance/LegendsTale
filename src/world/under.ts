@@ -34,13 +34,18 @@ export function roomUnder(scene: THREE.Object3D) {
     let fresh: THREE.BufferAttribute | null = null;
     // (Where everything is, stood at rest.)
     const at = flat(pos, 3);
+    // (The middle of him, which isn't always at nought: a model packed small has its corners told from the middle of whichever piece
+    // came first, and that's one of his legs as often as not. Told by nought, both legs were on the one side of it, and the left was
+    // drawn in toward the right one's bone: a thigh that went out sideways to its own knee, on the hero of all people.)
+    const hips = [place('upperlegl'), place('upperlegr')];
+    const mid = hips[0] && hips[1] ? (hips[0].x + hips[1].x) / 2 : 0;
     if (!STILL.equals(mesh.bindMatrix)) for (let i = 0; i < pos.count; i++) v.fromArray(at, i * 3).applyMatrix4(mesh.bindMatrix).toArray(at, i * 3);
     for (const s of ['l', 'r']) {
       const [hip, knee, foot] = [`upperleg${s}`, `lowerleg${s}`, `foot${s}`].map(place);
       if (!hip || !knee || !foot) continue;
       const long = hip.distanceTo(foot);
       const thigh = hip.distanceTo(knee) / long;
-      const side = hip.x > 0 ? 1 : -1;
+      const side = hip.x > mid ? 1 : -1;
       // Where along it a place is (down the thigh, and on down the shin), and how far off the bone there, ahead and aside.
       const kx = knee.x - hip.x;
       const kz = knee.z - hip.z;
@@ -68,7 +73,7 @@ export function roomUnder(scene: THREE.Object3D) {
       for (const p of parts) {
         if (LEG.test(p.name))
           for (let i = from; i < from + p.count; i++) {
-            if (at[i * 3] * side <= 0) continue;
+            if ((at[i * 3] - mid) * side <= 0) continue;
             read(i);
             if (u > 0.1 && u < 0.6) far.push(Math.hypot(ox, oz));
           }
@@ -122,7 +127,7 @@ export function roomUnder(scene: THREE.Object3D) {
       for (const p of parts) {
         if (LEG.test(p.name))
           for (let i = from; i < from + p.count; i++) {
-            if (at[i * 3] * side < 0) continue;
+            if ((at[i * 3] - mid) * side < 0) continue;
             read(i);
             if (u > 0.95) continue;
             const by = covered(Math.max(0, u), ring(oz, ox));

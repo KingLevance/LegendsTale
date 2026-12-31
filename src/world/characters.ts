@@ -11,7 +11,7 @@ import { Footing, type Land, type Mood } from './plant';
 import { evened, evenly, Handover } from './handover';
 import { outlined, Poser } from './poser';
 import { standIn } from './post';
-import { apart, between, blank, laidOver, REST, toward, type Stance, type Three } from './stance';
+import { apart, between, blank, FORWARD, laidOver, REST, toward, type Stance, type Three, UPHEAD } from './stance';
 import { reading, type Tome } from './tome';
 import { cocked, CUTS, cutAt, type CutName, LETTING_GO, roundAt } from './cuts';
 import { Footwork, type Going, LEAVES } from './footwork';
@@ -924,11 +924,11 @@ const FANNED: Stance = { ...JOG, pump: 1, r: [-0.58, -0.62, 0.06], l: [0.58, -0.
 /** How what's in the hands is carried on the move, where the arms' own swing won't do: walking, and running. */
 const onTheMove = (weapon: CharacterOpts['weapon'], staff: CharacterOpts['staff']): [Stance, Stance] | null =>
   weapon === 'staff' ? (staff === 'wand' ? [AMBLE, DASHING] : [LEVEL, LEVEL]) : weapon === 'gauntlets' ? [APART, APART] : weapon === 'daggers' ? [BLADES, BLADES] : weapon === 'fans' ? [FANNED, FANNED] : weapon === 'sword' ? [SABRE, SABRE] : null;
-const SPRINT: Stance = { ...REST, drop: 0, walk: 1, lean: 0.42, nod: -0.42, r: [-0.42, -0.24, -0.86], l: [0.42, -0.24, -0.86], rt: [-0.36, -0.1, -0.92] };
+const SPRINT: Stance = { ...REST, drop: 0, walk: 1, lean: 0.42 - FORWARD, nod: -0.42 + UPHEAD * FORWARD, r: [-0.42, -0.24, -0.86], l: [0.42, -0.24, -0.86], rt: [-0.36, -0.1, -0.92] };
 /** On the wing, hanging there; and flat out. (The whole of him is tipped over into it by the scene.) */
 const HANGING: Stance = { ...REST, drop: 0, hang: 1, lean: 0.06, nod: 0.12, r: [-0.52, -0.72, 0.2], l: [0.56, -0.66, 0.22], rt: [-0.5, -0.5, 0.7], rf: [-0.14, -0.96, -0.12], lf: [0.16, -0.72, -0.1] };
 const STREAMING: Stance = { ...REST, drop: 0, hang: 1, lean: -0.12, nod: -0.62, r: [-0.42, -0.84, -0.3], l: [0.42, -0.84, -0.3], rt: [-0.2, -0.95, -0.2], rf: [-0.1, -0.98, -0.16], lf: [0.12, -0.94, -0.3] };
-const DROP: Stance = { ...REST, drop: 0, walk: 1, lean: 0.24, nod: -0.24, r: [-0.36, -0.88, -0.1], l: [0.36, -0.88, -0.1] };
+const DROP: Stance = { ...REST, drop: 0, walk: 1, lean: 0.24 - FORWARD, nod: -0.24 + UPHEAD * FORWARD, r: [-0.36, -0.88, -0.1], l: [0.36, -0.88, -0.1] };
 const sprinting = (k: number) => (k < 0.45 ? between(JOG, DROP, k / 0.45) : between(DROP, SPRINT, (k - 0.45) / 0.55));
 
 /** The legs these paces were first set by: whoever has longer goes further at a stroll before he breaks into a jog. (Thigh and shin, in
@@ -1811,7 +1811,9 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
           const dip = pose.drop * 0.3;
           heldUp(pose, up).drop += dip;
         }
-        pose.lean *= 1 - 0.2 * stride;
+        // (Bent as far as the blow bends him, and not that and a run's as well: his back came out through his cape.)
+        pose.lean = pose.lean * (1 - 0.2 * stride) - FORWARD * hurry;
+        pose.nod += UPHEAD * FORWARD * hurry;
         // (Nothing of that length in a hand to be taken hold of.)
         if (kept === 'wand') pose.both = 0;
         // (Held back at the top of it, he shakes with the strain, more the longer it is.)
@@ -1858,7 +1860,12 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       // (A tenth of a second to get down into it: no quicker than that, or he's bent double between one frame and the next.)
       into = ch.dash && !ch.stance ? Math.min(1, into + dt * 10) : into * Math.exp(-9 * dt);
       if (ch.stance) into = 0;
-      if (shape && into > 0.004) under = toward(dashed, under ?? JOG, shape, soft(into));
+      if (shape && into > 0.004) {
+        under = toward(dashed, under ?? JOG, shape, soft(into));
+        // (The same for a dash: it's bent as it's bent.)
+        dashed.lean -= FORWARD * hurry * soft(into);
+        dashed.nod += UPHEAD * FORWARD * hurry * soft(into);
+      }
       // (Taken hold of by a script, he goes into it out of the way he was standing, and out of it again: neither's done between one
       // frame and the next.)
       if (!!ch.stance !== scripted && (wore || scripted)) [entering, cameFrom] = [1, toward(cameFrom ?? blank(), wore ?? JOG, JOG, 0)];

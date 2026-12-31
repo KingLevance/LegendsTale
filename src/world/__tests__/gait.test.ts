@@ -52,6 +52,38 @@ describe('a stride made in code', () => {
     }
   });
 
+  it('keeps one foot out of the other’s way at a walk, a jog and a run, and nobody wider than his hips', () => {
+    for (const half of [0.11, 0.24, 0.4]) {
+      const to = measure(legs(half))!;
+      for (const name of ['Walking_A', 'Jogging', 'Running_A'] as const) {
+        const tracks = Object.fromEntries(strideOf(GAITS[name], to).map((t) => [t.name, t]));
+        const body = legs(half);
+        const x = (n: string) => new THREE.Vector3().setFromMatrixPosition(body.getObjectByName(n)!.matrixWorld).x;
+        const frames = tracks['hips.position'].times.length;
+        for (let f = 0; f < frames; f++) {
+          for (const n of LEG_BONES) if (tracks[`${n}.quaternion`]) body.getObjectByName(n)!.quaternion.fromArray(tracks[`${n}.quaternion`].values, f * 4).normalize();
+          body.getObjectByName('hips')!.position.fromArray(tracks['hips.position'].values, f * 3);
+          body.updateMatrixWorld(true);
+          // (A boot's about a quarter of a leg wide.)
+          const between = x('footl') - x('footr');
+          expect([half, name, between > Math.min(2 * half, 0.23 * 0.8) - 0.01]).toEqual([half, name, true]);
+          expect([half, name, between < 2 * half + 0.03]).toEqual([half, name, true]);
+        }
+      }
+    }
+  });
+
+  it('tips from the hips into a run, some of that at a jog, and stands up straight to walk', () => {
+    const tipped = (name: keyof typeof GAITS) => {
+      const t = strideOf(GAITS[name], measure(legs(0.24))!).find((k) => k.name === 'hips.quaternion')!;
+      return 2 * Math.asin(t.values[0]);
+    };
+    expect(tipped('Running_A')).toBeGreaterThan(0.1);
+    expect(tipped('Jogging')).toBeGreaterThan(0.05);
+    expect(tipped('Jogging')).toBeLessThan(tipped('Running_A'));
+    expect(Math.abs(tipped('Walking_A'))).toBeLessThan(0.02);
+  });
+
   // (Slim as a grown man, broad as a champion, and broader than he's long in the leg.)
   it.each([0.11, 0.24, 0.4])('stands what’s down on the ground, with its knees over its feet, on hips %s either side', (half) => {
     const to = measure(legs(half))!;

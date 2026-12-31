@@ -16,11 +16,14 @@ const STOPS = ['walk.stop', 'run.stop'];
 const ALL = ['stand', ...GOING, ...STOPS, 'jump', 'falls.crumple'];
 const UP = ALL.slice(0, -1);
 /** What isn't right yet, and how far off it is: no further than that. (An iron stove, on two short legs with a foot half as long as the
-    leg: it squats, and tips its toes right up as it runs. The big chief's thighs, at a run, come a little way through his furs. The witch is off the
-    ground for a moment as she sets off, and turns a hand over as she stops.) */
+    leg: it squats, and tips its toes right up as it runs. The big chief's thighs, at a run, come a little way through his furs, and his ankle turns sharply on the first step of it. The witch is off the
+    ground for a moment as she sets off, and turns a hand over as she stops. The big chief's and the thornling's legs aren't a pair as they're
+    made; and the black knight's thighs are plate, right up against the plate that hangs over them.) */
 const KNOWN: Record<string, Record<string, number>> = {
   'boss.TheStove': { crouch: 28.5, late: 6.8, toes: 1.8, sinks: 0.18 },
-  'form.warchief': { pokes: 0.08, pops: 24 },
+  'form.warchief': { pokes: 0.08, pops: 26, askew: 0.075 },
+  'form.thornling': { askew: 0.11 },
+  'foe.knight.blackKnight': { pokes: 0.075 },
   'form.witch': { hovers: 0.085, pops: 23 },
 };
 
@@ -49,6 +52,12 @@ describe('bodies, as they go', () => {
     expect(over('slant', 7.5, ['stand', ...STOPS])).toEqual([]);
     expect(over('stagger', 0.2, ['stand', ...STOPS])).toEqual([]);
     expect(over('leans', 9, ['stand', ...STOPS])).toEqual([]);
+  });
+
+  // (Every bone was where it ought to be, and the hero ran about on a left thigh that had been drawn in toward the right one.)
+  it('have the one leg on its bones as the other is', () => {
+    expect(over('askew', 0.035, ['stand'])).toEqual([]);
+    for (const b of ['hero', 'form.knight', 'form.witch']) expect([b, !!seen[b].stand.askew]).toEqual([b, true]);
   });
 
   it('let an empty arm hang at their side, however broad they are', () => {

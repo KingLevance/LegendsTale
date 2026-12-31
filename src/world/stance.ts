@@ -67,6 +67,14 @@ export interface Stance {
 
 export const REST: Stance = { drop: 0.04, hip: 0, lean: 0, twist: 0, tip: 0, nod: 0, look: 0, r: [-0.3, -0.9, 0.12], l: [0.3, -0.9, 0.12], rp: 0, lp: 0, rt: [0, 0, 0], rk: [0, 0, 0], lt: [0, 0, 0], lk: [0, 0, 0], edge: 0, rf: [-0.32, 0, 0], lf: [0.32, 0, 0], turns: 0, hang: 0, walk: 0, rs: 0, ls: 0, pump: 0, back: 0, rests: 0, sink: 0, rh: 0, lh: 0, rb: 0, lb: 0, both: 0, grip: 0 };
 
+/** How far forward a run has anybody (radians), unless he's a way of his own of going about it (see `bear` in manners.ts): from the hips,
+    and the rest of it from the waist up. (All of it from the waist, he ran with his coat hanging straight down, like a man looking for
+    something he'd dropped.) And how much of it his head's kept up out of. */
+export const FROM_HIPS = 0.13;
+export const FROM_WAIST = 0.13;
+export const FORWARD = FROM_HIPS + FROM_WAIST;
+export const UPHEAD = 0.75;
+
 /** One place in a line of stances: when, and what (anything not said is as at rest). `cut`: there at once, with no
  *  going between it and the one before. */
 export type Beat = [at: number, pose: Partial<Stance>, cut?: 'cut'];
