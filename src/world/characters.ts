@@ -2228,10 +2228,12 @@ const lit = (color: string) => {
   return m;
 };
 
-/** The cuff a spirit chain hangs from, at the wrist (the chain itself is alive: see liveChains). */
-function cuff() {
+/** The cuff a spirit chain hangs from (the chain itself is alive: see liveChains): round the end of his sleeve, and no wider than it
+    need be to go there. (Round his fist, it was a hoop hung off his fingers, and in his coat whenever his arm hung.) `side`: which
+    wrist (1: the left). */
+function cuff(side: number) {
   const g = new THREE.Group();
-  g.add(piece(shape('chain-cuff', () => new THREE.TorusGeometry(0.15, 0.05, 8, 16).rotateX(Math.PI / 2)), gold(), 0, -0.05, 0));
+  g.add(piece(shape('chain-cuff', () => new THREE.TorusGeometry(0.138, 0.032, 8, 18).rotateX(Math.PI / 2)), gold(), 0.03 * -side, 0.13 * side, 0.04));
   return g;
 }
 
@@ -2278,6 +2280,8 @@ function liveChains(root: THREE.Group, hands: THREE.Object3D[], color: string) {
     root.add(m);
   }
   const pts = hands.map(() => Array.from({ length: n + 1 }, () => new THREE.Vector3()));
+  // (The cuff each hangs from.)
+  const from: THREE.Object3D[] = [];
   let clock = 0;
   let fresh = true;
   const was = new THREE.Vector3();
@@ -2309,7 +2313,8 @@ function liveChains(root: THREE.Group, hands: THREE.Object3D[], color: string) {
       for (let c = 0; c < hands.length; c++) {
         const hand = hands[c];
         hand.updateWorldMatrix(true, false);
-        cH.setFromMatrixPosition(hand.matrixWorld);
+        (from[c] ??= hand.children[0]?.children[0]?.children[0] ?? hand).updateWorldMatrix(true, false);
+        cH.setFromMatrixPosition(from[c].matrixWorld);
         const unit = hand.matrixWorld.getMaxScaleOnAxis();
         const seg = CHAIN_SEG * unit;
         // (Each to its own side: whichever side of you its hand is on.)
@@ -2986,7 +2991,7 @@ function armsFor(opts: CharacterOpts): Held | null {
       return { right: g, packed: true, ring };
     }
     case 'chains':
-      return { right: cuff(), left: cuff(), chains: opts.blade ?? tint };
+      return { right: cuff(-1), left: cuff(1), chains: opts.blade ?? tint };
     case 'fans':
       return { right: fan(opts.blade ?? '#e9fff6', opts.trim ?? tint), left: fan(opts.blade ?? '#e9fff6', opts.trim ?? tint), packed: true };
     case 'talismans':
