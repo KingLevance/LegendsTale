@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { clearOf, type Girth, shortOf } from './girth';
 import type { Footing, Mood, Want } from './plant';
+import { flat } from './quick';
 import { SOLES } from './refit';
 import type { Stance, Three } from './stance';
 import { clasp } from './wrists';
@@ -280,6 +281,7 @@ export const sits = (drop: number, near: number) => (drop <= 0 || drop >= EASED 
 
 const NONE = new THREE.Quaternion();
 const HIGHER = new THREE.Vector3();
+const OUT = new THREE.Matrix4();
 const [LAY1, LAY2] = [new THREE.Quaternion(), new THREE.Quaternion()];
 /** How far up toward the shin a foot goes, and down away from it (radians, from how it is stood). */
 const BENDS = 0.56;
@@ -302,25 +304,39 @@ const SEAT = 0.2;
 const BITE = 0.05;
 /** Every way there is, near enough: from the middle of a box to all over the faces of it. */
 const ROUND_ABOUT = [-2, -1, 0, 1, 2].flatMap((x) => [-2, -1, 0, 1, 2].flatMap((y) => [-2, -1, 0, 1, 2].map((z) => new THREE.Vector3(x, y, z)))).filter((v) => Math.max(Math.abs(v.x), Math.abs(v.y), Math.abs(v.z)) === 2).map((v) => v.normalize());
+const ABOUT = new Float64Array(ROUND_ABOUT.flatMap((v) => v.toArray()));
 /** The furthest points of a shape, every way. (Once for each there is, however many are carrying one.) */
 const OUTSIDES = new WeakMap<THREE.BufferGeometry, THREE.Vector3[]>();
 function outside(shape: THREE.BufferGeometry): THREE.Vector3[] {
   let it = OUTSIDES.get(shape);
   if (it) return it;
-  const p = shape.attributes.position;
-  const of = new Set<number>();
+  // (Each place once, though there may be six triangles meet there.)
+  const p = flat(shape.attributes.position, 3);
+  const [places, met] = [[] as number[], new Set<number>()];
+  for (let i = 0; i < p.length; i += 3) {
+    const key = p[i] + p[i + 1] * 1.6180339887 + p[i + 2] * 2.7182818284;
+    if (met.has(key)) continue;
+    met.add(key);
+    places.push(i);
+  }
+  OUTSIDES.set(shape, (it = furthest(places.length, (i, v) => v.fromArray(p, places[i])).map((i) => new THREE.Vector3().fromArray(p, places[i]))));
+  return it;
+}
+/** Which of so many places (`read` gives each) are the furthest out, some way or other. */
+function furthest(n: number, read: (i: number, v: THREE.Vector3) => THREE.Vector3): number[] {
   const v = new THREE.Vector3();
-  const [far, most] = [ROUND_ABOUT.map(() => -Infinity), ROUND_ABOUT.map(() => 0)];
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i);
-    for (let n = 0; n < far.length; n++) {
-      const is = v.dot(ROUND_ABOUT[n]);
-      if (is > far[n]) [far[n], most[n]] = [is, i];
+  const far = ROUND_ABOUT.map(() => -Infinity);
+  const most = ROUND_ABOUT.map(() => 0);
+  for (let i = 0; i < n; i++) {
+    const { x, y, z } = read(i, v);
+    for (let k = 0; k < far.length; k++) {
+      const is = x * ABOUT[k * 3] + y * ABOUT[k * 3 + 1] + z * ABOUT[k * 3 + 2];
+      if (is <= far[k]) continue;
+      far[k] = is;
+      most[k] = i;
     }
   }
-  if (p.count) for (const i of most) of.add(i);
-  OUTSIDES.set(shape, (it = [...of].map((i) => new THREE.Vector3().fromBufferAttribute(p, i))));
-  return it;
+  return n ? [...new Set(most)] : [];
 }
 /** All that of a thing made of any number of them, as the thing itself has it. (Light, and whatever else is seen through, lies on
     nothing.) What's going to be drawn in one with whoever's holding it is to have it noted beforehand, as its `userData.outline`. */
@@ -340,9 +356,16 @@ const LIFTS = new THREE.Vector3();
 const LOWEST = new THREE.Vector3();
 /** Which of these is the lowest, once they've all been turned by that. */
 function lowest(all: THREE.Vector3[], by: THREE.Quaternion): number {
-  LOWEST.set(0, 1, 0).applyQuaternion(BACK.copy(by).invert());
+  const { x, y, z } = LOWEST.set(0, 1, 0).applyQuaternion(BACK.copy(by).invert());
   let is = 0;
-  for (let i = 1; i < all.length; i++) if (all[i].dot(LOWEST) < all[is].dot(LOWEST)) is = i;
+  let low = Infinity;
+  for (let i = 0; i < all.length; i++) {
+    const p = all[i];
+    const high = p.x * x + p.y * y + p.z * z;
+    if (high >= low) continue;
+    low = high;
+    is = i;
+  }
   return is;
 }
 const BACK = new THREE.Quaternion();
@@ -487,9 +510,14 @@ export class Poser {
       // (How high each of them is, first: it's seldom there's more to be known.)
       const high = HIGHER.set(0, 1, 0).applyQuaternion(q.copy(qw).invert()).multiply(of.scale).multiplyScalar(size);
       let down = Infinity;
-      for (let i = 0; i < out.at.length; i++) down = Math.min(down, out.at[i].dot(high));
+      for (let i = 0; i < out.at.length; i++) {
+        const p = out.at[i];
+        const up = p.x * high.x + p.y * high.y + p.z * high.z;
+        if (up < down) down = up;
+      }
       if (down + hold.y >= least - 0.01 * arm) return;
-      for (let i = 0; i < out.at.length; i++) out.now[i].copy(out.at[i]).multiply(of.scale).multiplyScalar(size).applyQuaternion(qw).add(hold);
+      OUT.compose(hold, qw, HIGHER.copy(of.scale).multiplyScalar(size));
+      for (let i = 0; i < out.at.length; i++) out.now[i].copy(out.at[i]).applyMatrix4(OUT);
       const i = lowest(out.now, NONE);
       const low = out.now[i].y;
       const way = g.set(0, 1, 0).applyQuaternion(qw);
@@ -515,7 +543,9 @@ export class Poser {
     if (it?.of === of) return it;
     it = { of, at: [], now: [], mid: new THREE.Vector3(), half: new THREE.Vector3(), far: 0 };
     const v = new THREE.Vector3();
-    it.at.push(...((of.userData.outline as THREE.Vector3[] | undefined) ?? outlined(of)));
+    // (Those of all its parts together, and then only what's outside of the lot.)
+    const all = (of.userData.outline as THREE.Vector3[] | undefined) ?? outlined(of);
+    it.at.push(...furthest(all.length, (i, to) => to.copy(all[i])).map((i) => all[i]));
     for (const p of it.at) it.far = Math.max(it.far, v.copy(p).multiply(of.scale).applyQuaternion(of.quaternion).add(of.position).length());
     it.now = it.at.map((p) => p.clone());
     const box = new THREE.Box3().setFromPoints(it.at);
