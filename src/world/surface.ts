@@ -139,8 +139,8 @@ const M = new THREE.Matrix4();
 const WHERE = /* glsl */ `#include <project_vertex>
 #ifdef USE_SKINNING
 {
-	vRest = uStand.z > 0.0 ? ( ( bindMatrix * vec4( position, 1.0 ) ).xyz - vec3( uStand.xy, 0.0 ) ) * uStand.z : position;
-	float chin = smoothstep( 1.06, 1.36, vRest.y ) * ( 1.0 - smoothstep( 1.36, 1.44, vRest.y ) ) * ( 1.0 - smoothstep( 0.16, 0.34, length( vRest.xz ) ) );
+	vRest = uStand.z > 0.0 ? ( skinVertex.xyz - vec3( uStand.xy, 0.0 ) ) * uStand.z : position;
+	float chin = clamp( min( ( vRest.y - 1.06 ) * 3.3, ( 1.44 - vRest.y ) * 12.5 ), 0.0, 1.0 ) * clamp( ( 0.1 - dot( vRest.xz, vRest.xz ) ) * 13.0, 0.0, 1.0 );
 	vShut = uStand.z > 0.0 ? vec2( vRest.y, 1.0 - 0.45 * chin ) : vec2( 9.0, 1.0 );
 }
 #elif defined( USE_INSTANCING )
@@ -153,6 +153,8 @@ const WHERE = /* glsl */ `#include <project_vertex>
 
 /** What's round a polished thing, and how steel and gold show it: a figure's armour, and (see `shiny` in art.ts) arms. */
 export const ROOM = /* glsl */ `
+// (A quick smoothstep, for what's hardly ever part way.)
+#define sfRamp( a, b, x ) clamp( ( ( x ) - ( a ) ) * ( 1.0 / ( ( b ) - ( a ) ) ), 0.0, 1.0 )
 #if NUM_HEMI_LIGHTS > 0
 	#define sfSky hemisphereLights[ 0 ].skyColor
 	#define sfGround hemisphereLights[ 0 ].groundColor
@@ -173,9 +175,9 @@ export const ROOM = /* glsl */ `
 vec3 sfRoom( vec3 r ) {
 	float u = dot( r, sfUp );
 	vec3 ground = mix( sfGround, sfSky * 0.7, 0.6 );
-	vec3 c = mix( ground * 0.3, sfSky * 0.22, smoothstep( -0.12, 0.02, u ) );
-	c = mix( c, sfSky * 0.95, smoothstep( 0.1, 0.75, u ) );
-	c += ground * 0.5 * smoothstep( 0.0, -0.5, u ) * smoothstep( -1.0, -0.4, u );
+	vec3 c = mix( ground * 0.3, sfSky * 0.22, sfRamp( -0.12, 0.02, u ) );
+	c = mix( c, sfSky * 0.95, sfRamp( 0.1, 0.75, u ) );
+	c += ground * 0.5 * max( 1.0 - abs( u + 0.45 ) * 2.0, 0.0 );
 	return c + ( sfSky * 0.7 + sfSun * 0.22 ) * smoothstep( 0.62, 0.86, dot( r, vec3( -0.45, 0.62, 0.64 ) ) );
 }
 // What of that is seen in it: c is its own colour, and edge how far it's turned away.
@@ -183,9 +185,9 @@ vec3 sfMirror( vec3 c, vec3 r, float edge, float gold, float dark ) {
 	vec3 room = sfRoom( r );
 	float k = dot( room, vec3( 0.3, 0.45, 0.25 ) );
 	// (Dark armour keeps its own colour: only how bright the room is shows in it, not what colour.)
+	if ( gold > 0.5 ) return ( mix( vec3( 0.26, 0.075, 0.004 ), vec3( 1.0, 0.56, 0.1 ), clamp( k * 1.5, 0.0, 1.0 ) ) * ( 0.25 + k * 1.25 ) + vec3( 0.55, 0.45, 0.22 ) * sfRamp( 0.62, 1.05, k ) ) * ( 0.62 + 0.5 * edge * edge );
 	vec3 steel = mix( 0.95 * sqrt( c ) * room, 0.45 * c / sqrt( max( c.r, max( c.g, max( c.b, 0.001 ) ) ) ) * k, dark );
-	vec3 brass = mix( vec3( 0.26, 0.075, 0.004 ), vec3( 1.0, 0.56, 0.1 ), clamp( k * 1.5, 0.0, 1.0 ) ) * ( 0.25 + k * 1.25 ) + vec3( 0.55, 0.45, 0.22 ) * smoothstep( 0.62, 1.05, k );
-	return mix( steel, brass, gold ) * ( 0.62 + 0.5 * edge * edge );
+	return steel * ( 0.62 + 0.5 * edge * edge );
 }
 // A blade's cheek is dead flat, and would show one spot of the room from end to end: it's shown as if it were hammered, so the sky, the
 // skyline and the ground run along it. (p: where it is, to the eye.)
@@ -195,7 +197,7 @@ vec3 sfHammered( vec3 r, vec3 p ) {
 // (A yellow with next to no blue in it.)
 float sfYellow( vec3 c ) {
 	float rg = c.r / max( c.g, 0.001 );
-	return smoothstep( 0.24, 0.32, 1.0 / max( rg, 0.001 ) ) * ( 1.0 - smoothstep( 0.2, 0.34, c.b / max( c.g, 0.001 ) ) ) * smoothstep( 0.3, 0.45, c.r ) * step( 1.111, rg );
+	return sfRamp( 0.24, 0.32, 1.0 / max( rg, 0.001 ) ) * ( 1.0 - sfRamp( 0.2, 0.34, c.b / max( c.g, 0.001 ) ) ) * sfRamp( 0.3, 0.45, c.r ) * step( 1.111, rg );
 }
 `;
 
@@ -209,16 +211,9 @@ float sfIn( vec2 p, vec4 r ) {
 	vec2 a = step( r.xy, p ) * step( p, r.zw );
 	return a.x * a.y;
 }
-float sfHash( vec3 p ) {
-	p = 17.0 * fract( p * 0.3183099 + 0.1 );
-	return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) );
-}
-float sfNoise( vec3 x ) {
-	vec3 i = floor( x ), f = fract( x );
-	f = f * f * ( 3.0 - 2.0 * f );
-	return mix(
-		mix( mix( sfHash( i ), sfHash( i + vec3( 1, 0, 0 ) ), f.x ), mix( sfHash( i + vec3( 0, 1, 0 ) ), sfHash( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
-		mix( mix( sfHash( i + vec3( 0, 0, 1 ) ), sfHash( i + vec3( 1, 0, 1 ) ), f.x ), mix( sfHash( i + vec3( 0, 1, 1 ) ), sfHash( i + vec3( 1 ) ), f.x ), f.y ), f.z );
+// Soft blotches a hand or two across, 0 to 1, no two alike that are near enough to tell.
+float sfBlotch( vec3 p ) {
+	return 0.5 + 0.5 * sin( p.x * 13.0 + 1.7 * sin( p.y * 7.0 + p.z * 5.0 ) ) * sin( p.z * 12.0 + p.y * 8.0 - p.x * 4.0 );
 }
 void main() {`;
 
@@ -226,8 +221,10 @@ void main() {`;
     all at once rather than by degrees; at that edge its colour's at its richest. */
 const LIT = /* glsl */ `#include <lights_phong_pars_fragment>
 float sfSteel, sfGold, sfMetal, sfSkin, sfHide, sfHair, sfCloth, sfOpen;
-vec3 sfBrink, sfGrain;
+vec3 sfBrink, sfGrain, sfOwn;
 void sfDirect( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in BlinnPhongMaterial material, inout ReflectedLight reflectedLight ) {
+	// (A lamp too far off to matter, as most of them are.)
+	if ( max( directLight.color.r, max( directLight.color.g, directLight.color.b ) ) < 0.002 ) return;
 	float nl = dot( geometryNormal, directLight.direction );
 	float round = 0.18 + 0.2 * sfSkin - 0.1 * sfMetal;
 	float d = clamp( ( nl + round ) / ( 1.0 + round ), 0.0, 1.0 );
@@ -235,10 +232,13 @@ void sfDirect( const in IncidentLight directLight, const in vec3 geometryPositio
 	reflectedLight.directDiffuse += directLight.color * mix( d, soft, 0.6 ) * mix( 0.55, 1.0, sfOpen ) * RECIPROCAL_PI * material.diffuseColor * mix( vec3( 1.0 ), sfBrink, 4.0 * soft * ( 1.0 - soft ) );
 	vec3 h = normalize( directLight.direction + geometryViewDir );
 	float nh = clamp( dot( geometryNormal, h ), 0.0, 1.0 );
-	float shine = pow( nh, material.specularShininess ) * ( material.specularShininess * 0.5 + 1.0 );
-	// (Hair: across it, where its strands are square on to the light.)
-	float along = dot( sfGrain, h );
-	shine = mix( shine, pow( max( 1.0 - along * along, 0.0 ), 35.0 ) * 3.2 * smoothstep( 0.1, 0.6, nh ), sfHair );
+	float shine = 0.0;
+	if ( sfHair > 0.5 ) {
+		// (Hair: across it, where its strands are square on to the light.)
+		float along = dot( sfGrain, h ), a = 1.0 - along * along;
+		a *= a; a *= a; a *= a; a *= a; a *= a;
+		shine = a * 3.2 * smoothstep( 0.1, 0.6, nh );
+	} else if ( nh > 0.55 ) shine = pow( nh, material.specularShininess ) * ( material.specularShininess * 0.5 + 1.0 );
 	reflectedLight.directSpecular += directLight.color * clamp( nl * 2.0, 0.0, 1.0 ) * RECIPROCAL_PI * 0.25 * material.specularColor * shine * sfOpen;
 }
 #undef RE_Direct
@@ -259,10 +259,10 @@ vec3 sfRaw = vec3( 1.0 );
 {
 	vec3 c = sfRaw;
 	float rg = c.r / max( c.g, 0.001 ), bg = c.b / max( c.g, 0.001 ), rb = c.r / max( c.b, 0.001 );
-	sfSteel = smoothstep( 0.6 - uArms, 0.68 - uArms, rb ) * ( 1.0 - smoothstep( 0.86, 0.93, rb ) ) * step( c.r, c.g ) * smoothstep( 0.03, 0.06, c.g ) * smoothstep( 0.92, 0.99, bg );
+	sfSteel = sfRamp( 0.6, 0.68, rb + uArms ) * ( 1.0 - sfRamp( 0.86, 0.93, rb ) ) * step( c.r, c.g ) * sfRamp( 0.03, 0.06, c.g ) * sfRamp( 0.92, 0.99, bg );
 	sfGold = sfYellow( c );
-	sfSkin = smoothstep( 0.76, 0.82, c.r ) * smoothstep( 1.42, 1.55, rg ) * ( 1.0 - smoothstep( 2.5, 2.8, rg ) ) * smoothstep( 0.45, 0.52, bg ) * ( 1.0 - smoothstep( 0.9, 1.0, bg ) );
-	sfHide = ( 1.0 - smoothstep( 0.6, 0.7, c.r ) ) * smoothstep( 2.1, 2.4, rg ) * ( 1.0 - smoothstep( 4.8, 5.6, rg ) ) * smoothstep( 0.36, 0.44, bg ) * ( 1.0 - smoothstep( 0.9, 1.0, bg ) );
+	sfSkin = sfRamp( 0.76, 0.82, c.r ) * sfRamp( 1.42, 1.55, rg ) * ( 1.0 - sfRamp( 2.5, 2.8, rg ) ) * sfRamp( 0.45, 0.52, bg ) * ( 1.0 - sfRamp( 0.9, 1.0, bg ) );
+	sfHide = ( 1.0 - sfRamp( 0.6, 0.7, c.r ) ) * sfRamp( 2.1, 2.4, rg ) * ( 1.0 - sfRamp( 4.8, 5.6, rg ) ) * sfRamp( 0.36, 0.44, bg ) * ( 1.0 - sfRamp( 0.9, 1.0, bg ) );
 	sfHair = 0.0;
 }
 float sfArm = step( 0.01, uArms ), sfDark = 0.0, sfPale = 0.0, sfBlond = 0.0, sfFar = smoothstep( 3.5, 7.0, vViewPosition.z );
@@ -285,19 +285,23 @@ bool sfEye = false;
 	white *= 1.0 - sfArm;
 	sfPale = max( sfSteel, 1.0 - smoothstep( 0.2, 0.34, 1.0 - min( sfRaw.r, min( sfRaw.g, sfRaw.b ) ) / max( max( sfRaw.r, max( sfRaw.g, sfRaw.b ) ), 0.01 ) ) ) * white;
 	sfSteel *= 1.0 - white;
-	float hard = 1.0 - max( sfIn( vMapUv, uSoft[ 0 ] ), max( sfIn( vMapUv, uSoft[ 1 ] ), sfIn( vMapUv, uSoft[ 2 ] ) ) );
-	sfPale = max( sfPale, sfSteel * max( ( 1.0 - hard ) * smoothstep( 0.12, 0.3, sfRaw.g ), sfHair ) );
-	sfBlond = sfGold * max( 1.0 - hard, sfHair );
-	sfSteel *= hard;
-	sfGold *= hard;
-	// (What's been dyed was only ever cloth, whatever it was painted to look like; but skin's skin in any colour.)
-	float dyed = smoothstep( 0.12, 0.25, distance( normalize( diffuseColor.rgb + 0.002 ), normalize( sfRaw + 0.002 ) ) );
-	sfSteel = max( sfSteel * ( 1.0 - dyed ), sfDark );
-	sfGold *= 1.0 - dyed;
-	sfHide *= 1.0 - dyed;
-	sfPale *= 1.0 - dyed;
-	sfBlond *= 1.0 - dyed;
-	if ( at.x > 1.0 || at.y > 1.0 ) sfSkin *= 1.0 - dyed;
+	// (Most of anybody's cloth, and none of this is asked of that.)
+	if ( sfSteel + sfGold + sfHide + sfSkin + sfPale + sfDark > 0.0 ) {
+		float hard = 1.0 - max( sfIn( vMapUv, uSoft[ 0 ] ), max( sfIn( vMapUv, uSoft[ 1 ] ), sfIn( vMapUv, uSoft[ 2 ] ) ) );
+		sfPale = max( sfPale, sfSteel * max( ( 1.0 - hard ) * smoothstep( 0.12, 0.3, sfRaw.g ), sfHair ) );
+		sfBlond = sfGold * max( 1.0 - hard, sfHair );
+		sfSteel *= hard;
+		sfGold *= hard;
+		// (What's been dyed was only ever cloth, whatever it was painted to look like; but skin's skin in any colour.)
+		vec3 was = sfRaw + 0.002, now = diffuseColor.rgb + 0.002, off = cross( was, now );
+		float dyed = sfRamp( 0.018, 0.05, dot( off, off ) / ( dot( was, was ) * dot( now, now ) ) );
+		sfSteel = max( sfSteel * ( 1.0 - dyed ), sfDark );
+		sfGold *= 1.0 - dyed;
+		sfHide *= 1.0 - dyed;
+		sfPale *= 1.0 - dyed;
+		sfBlond *= 1.0 - dyed;
+		if ( at.x > 1.0 || at.y > 1.0 ) sfSkin *= 1.0 - dyed;
+	}
 	if ( head && at.x > 2.0 && at.x < 3.0 && sfRaw.g < 0.15 ) {
 		vec2 p = ( vec2( abs( vRest.x ), vRest.y ) - uEyes.xy ) / uEyes.zw;
 		if ( abs( p.x ) < 1.15 && abs( p.y ) < 1.15 ) {
@@ -320,16 +324,16 @@ sfCloth = sfEye ? 0.0 : clamp( 1.0 - sfMetal - sfSkin - sfHide - sfHair, 0.0, 1.
 vec3 sfN = normalize( normal ), sfV = normalize( vViewPosition );
 float sfEdge = 1.0 - clamp( dot( sfN, sfV ), 0.0, 1.0 );
 sfOpen = mix( 0.6, 1.0, smoothstep( -0.05, 0.95, vShut.x ) ) * vShut.y;
-sfGrain = normalize( sfUp - sfN * dot( sfUp, sfN ) + 0.0001 );
+if ( sfHair > 0.5 ) sfGrain = normalize( sfUp - sfN * dot( sfUp, sfN ) + 0.0001 );
 if ( ! sfEye ) {
 	vec3 c = diffuseColor.rgb;
-	if ( sfPale + sfBlond > 0.0 ) c = mix( c, pow( c, vec3( mix( 0.62, 0.5, sfPale ) ) ) * mix( vec3( 1.0, 1.12, 1.0 ), vec3( 0.97, 1.0, 1.04 ), sfPale ), max( sfPale, sfBlond ) );
+	if ( sfPale + sfBlond > 0.0 ) c = mix( c, mix( c, sqrt( c ), 0.7 + 0.3 * sfPale ) * mix( vec3( 1.0, 1.12, 1.0 ), vec3( 0.97, 1.0, 1.04 ), sfPale ), max( sfPale, sfBlond ) );
 	// (Its shape, for when the light's flat, or behind it, or it's too far off for anything finer: brighter towards the light over your left
 	// shoulder and up at the head, deeper round the other side and at the feet.)
 	float form = 0.5 + 0.5 * dot( sfN, vec3( -0.5, 0.62, 0.6 ) );
 	c *= mix( 1.0, mix( 0.62, 1.16, form ) * mix( 0.8, 1.08, smoothstep( 0.0, 1.5, vShut.x ) ), mix( 0.55, 1.0, sfFar ) * ( 1.0 - 0.6 * sfSkin ) );
-	float nigh = uFine * ( 1.0 - smoothstep( 9.0, 14.0, vViewPosition.z ) );
-	if ( nigh > 0.01 ) c *= mix( vec3( 1.0 ), mix( vec3( 0.72, 0.72, 0.93 ), vec3( 1.18, 1.13, 1.0 ), sfNoise( vRest * vec3( 6.0, 3.6, 6.0 ) ) ), nigh * ( 1.0 - 0.75 * sfSkin - 0.7 * sfMetal - 0.6 * sfHair ) * ( 1.0 - 0.7 * sfPale ) );
+	float nigh = uFine * ( 1.0 - sfRamp( 7.0, 11.0, vViewPosition.z ) );
+	if ( nigh > 0.01 ) c *= mix( vec3( 1.0 ), mix( vec3( 0.72, 0.72, 0.93 ), vec3( 1.18, 1.13, 1.0 ), sfBlotch( vRest ) ), nigh * ( 1.0 - 0.75 * sfSkin - 0.7 * sfMetal - 0.6 * sfHair ) * ( 1.0 - 0.7 * sfPale ) );
 	// (Nothing's so dark that its shape's lost in it.)
 	float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
 	c = mix( vec3( l ), c, 0.95 ) * mix( 1.0, clamp( 0.05 / max( l, 0.004 ), 1.0, 2.6 ), 0.75 );
@@ -341,8 +345,8 @@ totalEmissiveRadiance += emissive * ( mix( mix( 0.5, 2.6, sfEdge * sfEdge ) * ( 
 #include <lights_phong_fragment>
 {
 	vec3 c = material.diffuseColor;
-	vec3 own = c / max( max( c.r, max( c.g, c.b ) ), 0.02 );
-	sfBrink = mix( mix( vec3( 1.0 ), mix( vec3( 1.0 ), own, 0.35 ) * 1.18, 0.8 ), vec3( 1.1, 0.88, 0.8 ), sfSkin );
+	sfOwn = c / max( max( c.r, max( c.g, c.b ) ), 0.03 );
+	sfBrink = mix( mix( vec3( 1.0 ), mix( vec3( 1.0 ), sfOwn, 0.35 ) * 1.18, 0.8 ), vec3( 1.1, 0.88, 0.8 ), sfSkin );
 	material.specularColor = vec3( 0.012 ) * sfCloth + vec3( 0.07, 0.058, 0.05 ) * sfSkin + ( 0.05 + 0.22 * c ) * sfHide + ( 0.05 + 0.9 * c ) * sfHair + mix( vec3( 0.9 - 0.72 * sfDark ), vec3( 1.0, 0.78, 0.42 ), sfGold ) * sfMetal;
 	material.specularShininess = 9.0 + 5.0 * sfSkin + 14.0 * sfHide + 46.0 * sfMetal;
 	material.diffuseColor = c * ( 1.0 - mix( 0.58, 0.7, sfArm ) * sfMetal );
@@ -355,10 +359,11 @@ const FINISH = /* glsl */ `if ( ! sfEye ) {
 	if ( sfMetal > 0.01 ) {
 		outgoingLight += sfMirror( c * ( 1.0 - 0.1 * sfArm ), sfArm > 0.5 ? sfHammered( reflect( - sfV, sfN ), vViewPosition ) : reflect( - sfV, sfN ), sfEdge, sfGold, sfDark ) * sfMetal * sfOpen;
 	}
-	vec3 own = c / max( max( c.r, max( c.g, c.b ) ), 0.05 );
-	outgoingLight += sfCloth * sfEdge * sfEdge * sfEdge * ( 0.675 + 0.325 * up ) * ( 0.08 + 0.92 * own ) * dot( sfSky, vec3( 0.0333 ) );
+	if ( sfEdge > 0.4 ) {
+	outgoingLight += sfCloth * sfEdge * sfEdge * ( sfEdge - 0.4 ) * 1.4 * ( 0.675 + 0.325 * up ) * ( 0.08 + 0.92 * sfOwn ) * dot( sfSky, vec3( 0.0333 ) );
 	float rim = ( 1.0 + 0.8 * sfFar ) * smoothstep( mix( 0.66, 0.5, sfFar ), 0.95, sfEdge ) * clamp( 0.35 + 0.5 * up + 0.45 * dot( sfN, sfSunAt ), 0.0, 1.2 ) * smoothstep( 0.1, 0.9, vShut.x );
-	outgoingLight += rim * ( sfSky * 0.16 + sfSun * 0.045 + uRim ) * mix( vec3( 1.0 ), ( 0.12 + 0.88 * own ) * mix( 0.55, 0.9, sfFar ), min( sfCloth + sfHair, 1.0 ) );
+	outgoingLight += rim * ( sfSky * 0.16 + sfSun * 0.045 + uRim ) * mix( vec3( 1.0 ), ( 0.12 + 0.88 * sfOwn ) * mix( 0.55, 0.9, sfFar ), min( sfCloth + sfHair, 1.0 ) );
+	}
 }
 #include <opaque_fragment>`;
 
