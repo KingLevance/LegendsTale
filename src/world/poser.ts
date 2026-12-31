@@ -461,6 +461,12 @@ export class Poser {
     const from = at(l.slot, a);
     const least = O.y - this.lifted - from.y - BITE * arm;
     if (out.far * size < -least) return;
+    // (The box that's round it, as it lies: clear of the ground, so's all of it, and that's nearly always.)
+    const thing = l.slot.o.children[0];
+    held(l.slot, thing, qw);
+    const up = d.set(0, 1, 0).applyQuaternion(q.copy(qw).invert()).multiply(thing.scale);
+    const at0 = b.copy(thing.position).applyQuaternion(l.slot.lies).y + up.dot(out.mid);
+    if ((at0 - Math.abs(up.x) * out.half.x - Math.abs(up.y) * out.half.y - Math.abs(up.z) * out.half.z) * size >= least) return;
     for (let n = 0; n < 5; n++) {
       const of = l.slot.o.children[0];
       held(l.slot, of, qw);
@@ -485,16 +491,21 @@ export class Poser {
   }
   /** The outside of what's in a hand: the furthest points of it every way, as it has them itself; and how far the furthest is from the
       hand. (Gone over once, when it's put there.) */
-  private outlines = new Map<THREE.Object3D, { of: THREE.Object3D; at: THREE.Vector3[]; now: THREE.Vector3[]; far: number }>();
+  private outlines = new Map<THREE.Object3D, { of: THREE.Object3D; at: THREE.Vector3[]; now: THREE.Vector3[]; mid: THREE.Vector3; half: THREE.Vector3; far: number }>();
   private outlineOf(slot: THREE.Object3D) {
     const of = slot.children[0];
     let it = this.outlines.get(slot);
     if (it?.of === of) return it;
-    it = { of, at: [], now: [], far: 0 };
+    it = { of, at: [], now: [], mid: new THREE.Vector3(), half: new THREE.Vector3(), far: 0 };
     const v = new THREE.Vector3();
     it.at.push(...((of.userData.outline as THREE.Vector3[] | undefined) ?? outlined(of)));
     for (const p of it.at) it.far = Math.max(it.far, v.copy(p).multiply(of.scale).applyQuaternion(of.quaternion).add(of.position).length());
     it.now = it.at.map((p) => p.clone());
+    const box = new THREE.Box3().setFromPoints(it.at);
+    if (it.at.length) {
+      box.getCenter(it.mid);
+      box.getSize(it.half).multiplyScalar(0.5);
+    }
     this.outlines.set(slot, it);
     return it;
   }
