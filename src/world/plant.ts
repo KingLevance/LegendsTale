@@ -69,6 +69,8 @@ const FACES_GOING = 0.6;
 const SWEPT = 6;
 const FLUNG = 7;
 const SPUN = 3.5;
+/** Round by more than this in one frame (radians), he's been put there. (He's a third of the way round to anything in one, himself.) */
+const PUT = 1.6;
 
 const round = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -281,10 +283,12 @@ export class Footing {
   update(dt: number, x: number, z: number, long: number, wants: readonly Want[], m: Mood) {
     // (Put down somewhere else altogether: he didn't walk there.)
     const went = Math.hypot(x - this.x, z - this.z);
-    const jumped = went > Math.max(1.2, 45 * dt);
-    // (Or running on the spot, to have his picture taken: there the ground goes by under him.)
+    // (Or turned right about in the one frame, by a script: nor did he step round.)
     const faces = m.faces ?? 0;
-    this.spun = this.fresh && !this.lost ? 0 : this.spun * Math.exp(-6 * dt) + Math.abs(round(faces - this.faced));
+    const turned = Math.abs(round(faces - this.faced));
+    const jumped = went > Math.max(1.2, 45 * dt) || (!this.fresh && turned > PUT);
+    // (Or running on the spot, to have his picture taken: there the ground goes by under him.)
+    this.spun = this.fresh && !this.lost ? 0 : this.spun * Math.exp(-6 * dt) + turned;
     this.faced = faces;
     const swept = m.off || (!m.going && dt > 0 && (went > Math.max(SWEPT * long, FLUNG) * dt || this.spun > SPUN));
     const off = swept || jumped || (m.going && dt > 0 && went < 0.12 * dt);

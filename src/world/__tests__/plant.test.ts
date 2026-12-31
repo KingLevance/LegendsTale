@@ -113,6 +113,15 @@ describe('feet with weight on them', () => {
   });
 
   // (In a cinematic he's slid thirty yards in a second, or spun round four times: his feet used to go like a sewing machine's.)
+  it('are under him, both, if a script has him facing the other way from one frame to the next', () => {
+    const it0 = new Footing();
+    for (let i = 0; i < 30; i++) it0.update(DT, 0, 0, LEG, feet(), { ...STOOD, quick: true, faces: 0 });
+    for (let i = 0; i < 6; i++) {
+      it0.update(DT, 0, 0, LEG, feet(0, Math.PI), { ...STOOD, quick: true, faces: Math.PI });
+      for (const f of it0.feet) expect(Math.abs(f.yaw) + Math.hypot(f.x, f.z)).toBeLessThan(1e-6);
+    }
+  });
+
   it('don’t step after him when he’s thrown about: slid along, or spun on the spot', () => {
     for (const [by, turn] of [[25, 0], [0, 26]]) {
       const it0 = new Footing();
