@@ -8,6 +8,7 @@ import { shed } from './bones';
 import { hangCloak, type Cloak } from './cloak';
 import { Loose } from './loose';
 import { Footing, type Mood } from './plant';
+import { evened, evenly, Handover } from './handover';
 import { outlined, Poser } from './poser';
 import { standIn } from './post';
 import { apart, between, blank, laidOver, REST, toward, type Stance, type Three } from './stance';
@@ -540,6 +541,8 @@ const RAISED = 0.3;
 const LOWERED = 0.6;
 /** Coming to a stand, his legs are quick to know how they'll stand: his feet are on their way there (see plant.ts). */
 const SETTLES = 0.16;
+/** So many times quicker than it was made, a clip's blow is by between two frames. */
+const SQUEEZED = 1.6;
 /** On the floor, or on the way down to it, or up from it. */
 const LAID_OUT = /^(Lie|Sit|Death)/;
 
@@ -582,8 +585,14 @@ class Layer {
     return all.find((a) => !this.live.some((l) => l.a === a)) ?? all.find((a) => a !== this.cur)!;
   }
 
+  /** The one it's on got through by how far he moves in it, and not by the clock (see handover.ts): how far in, of how long, and how. */
+  private even: { t: number; of: number; way: Float32Array } | null = null;
   /** (Each frame, before the clips move on.) */
   pace(dt: number) {
+    if (this.even && this.cur) {
+      this.even.t += dt;
+      this.cur.time = evened(this.even.way, this.even.t / this.even.of) * this.cur.getClip().duration;
+    }
     if (this.shift && this.cur && this.cur.time >= this.shift.at) {
       this.cur.timeScale = this.shift.speed;
       this.shift = null;
@@ -608,10 +617,11 @@ class Layer {
     return this.clips.has(name);
   }
 
-  play(name: string, opts: { loop: boolean; duration?: number; fade?: number; at?: number; speed?: number; shift?: { at: number; speed: number } }) {
+  play(name: string, opts: { loop: boolean; duration?: number; fade?: number; at?: number; speed?: number; shift?: { at: number; speed: number }; even?: Float32Array }) {
     const clip = this.clips.get(name);
     if (!clip) return;
     this.shift = opts.shift ?? null;
+    this.even = null;
     const scale = opts.duration ? clip.duration / opts.duration : (opts.speed ?? 1);
     if (name === this.curName && opts.loop && this.cur?.loop === THREE.LoopRepeat) {
       this.cur.timeScale = scale;
@@ -633,6 +643,10 @@ class Layer {
       a.play();
     }
     a.timeScale = scale;
+    if (opts.even && opts.duration && scale > SQUEEZED) {
+      this.even = { t: 0, of: opts.duration, way: opts.even };
+      a.timeScale = 0;
+    }
     this.live.push(had ?? { a, from: 0 });
     this.fade = opts.fade ?? 0.18;
     this.over = this.live.length > 1 && this.fade > 0 ? 0 : 1;
@@ -700,8 +714,9 @@ export interface Character {
   readonly round: number;
   /** The blow itself is going through (not drawn back for it, nor done with it); null when there's no cut. */
   readonly landing: boolean | null;
-  /** The whole body: a dodge, a fall. `hold` keeps its last frame until release(). `from`: as for a gesture. */
-  whole(clip: string, duration: number, hold?: boolean, from?: number): void;
+  /** The whole body: a dodge, a fall. `hold` keeps its last frame until release(). `from`: as for a gesture. `even`: a cinematic's, with no
+      moment of its own to land at: if there's little time for it, that's spread evenly over it. */
+  whole(clip: string, duration: number, hold?: boolean, from?: number, even?: boolean): void;
   /** A blow, timed to land: the clip is hurried or held back so that the moment its weapon meets its mark (`hitAt`, as
       a share of the clip: each clip's own, they differ widely) comes `windup` seconds from now, and from there it
       goes on at its own pace (`follow` times it), so the swing carries on through and isn't snapped back from.
@@ -1291,6 +1306,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const mixer = new THREE.AnimationMixer(body);
   const upper = new Layer(mixer, prep.upper);
   const lower = new Layer(mixer, prep.lower);
+  let over: Handover | null = null;
   let base = '';
   /** Which way he's going, if it's not the way he's facing. */
   let sidelong: keyof typeof SIDELONG | undefined;
@@ -1317,7 +1333,9 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     if (stretch) stretch.hips.position.y -= lifted;
     upper.pace(dt);
     lower.pace(dt);
+    over?.before();
     mixer.update(dt);
+    over?.after(dt);
     if (fans[0] && fans[1]) {
       fan += dt * (base === 'Idle' ? 2.6 : 9);
       const w = 0.22 + 0.3 * Math.sin(fan);
@@ -1501,12 +1519,22 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       }
       struck(clip, upper.busy);
     },
-    whole(clip, duration, hold = false, from = 0) {
+    whole(clip, duration, hold = false, from = 0, even = false) {
       leisurely = false;
       breakOff();
       next = null;
+      if (!ch.far && upper.has(clip)) {
+        if (!over) {
+          const names = new Set([prep.upper, prep.lower].flatMap((m) => [...(m.get(clip)?.tracks ?? [])].map((t) => t.name.split('.')[0])));
+          const bones: THREE.Object3D[] = [];
+          body.traverse((o) => void (names.has(o.name) && bones.push(o)));
+          over = new Handover(bones, body.getObjectByName('hips'));
+        }
+        over.ask(duration);
+      }
+      const way = even && upper.has(clip) ? evenly(prep.upper.get(clip)!, prep.lower.get(clip)) : undefined;
       for (const l of [upper, lower]) {
-        l.play(clip, { loop: false, duration: duration / (1 - from), fade: 0.1, at: from ? from * l.length(clip) : undefined });
+        l.play(clip, { loop: false, duration: duration / (1 - from), fade: ch.far ? 0.1 : 0, at: from ? from * l.length(clip) : undefined, even: way });
         l.busy = duration;
         l.held = hold;
       }
@@ -1708,10 +1736,12 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         const stands = own && !moves && base !== 'Lie_Idle';
         const drifts = afloat || !!manner.run?.drift;
         now.t += dt;
+        // (Laid out, there's no more of how he stands at all: it'd have his feet down to the floor under him.)
+        const gone = LAID_OUT.test(lower.curName) && lower.held ? 60 : 18;
         // (Let go of slowly at first, and taken up so: it's the eased share that's worn.)
-        share.moving = nearer(share.moving, moves ? (base === 'Running_A' || drifts ? 1 : base === 'Jogging' ? 0.85 : 0.6) : 0, own ? 9 : 18, dt);
-        share.still = nearer(share.still, stands ? 1 : 0, stands ? 7 : own ? 10 : 18, dt);
-        share.feet = nearer(share.feet, stands ? 1 : 0, stands ? 16 : own ? 10 : 18, dt);
+        share.moving = nearer(share.moving, moves ? (base === 'Running_A' || drifts ? 1 : base === 'Jogging' ? 0.85 : 0.6) : 0, own ? 9 : gone, dt);
+        share.still = nearer(share.still, stands ? 1 : 0, stands ? 7 : own ? 10 : gone, dt);
+        share.feet = nearer(share.feet, stands ? 1 : 0, stands ? 16 : own ? 10 : gone, dt);
         share.arms = nearer(share.arms, own && upper.busy <= 0 && !cutting ? 1 : 0, upper.busy > 0 ? 20 : 7, dt);
         now.moving = soft(share.moving);
         now.still = soft(share.still);
@@ -1816,7 +1846,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       scripted = !!ch.stance;
       wore = under;
       // (Where the cloak's about to have every part of him worked out for itself, once is enough.)
-      const feet = plants && !ch.far && !ch.gait ? ((planted.dt = dt), (planted.mood = { going: going && !cutting, runs: quick, quick: !!cutting || broken > 0 || lower.busy > 0, off: !!ch.dash || fly || afloat || (!!ch.motion && !ch.motion.ground) || base === 'Jump_Idle' || (lower.held && LAID_OUT.test(lower.curName)) }), planted) : null;
+      const feet = plants && !ch.far && !ch.gait ? ((planted.dt = dt), (planted.mood = { faces: root.rotation.y, going: going && !cutting, runs: quick, quick: !!cutting || broken > 0 || lower.busy > 0, off: !!ch.dash || fly || afloat || (!!ch.motion && !ch.motion.ground) || base === 'Jump_Idle' || (lower.held && LAID_OUT.test(lower.curName)) }), planted) : null;
       if (!feet) planted.it.forget();
       if (under || feet) {
         poser ??= new Poser(root, body);

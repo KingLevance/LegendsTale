@@ -160,4 +160,20 @@ describe('a figure put into a stance', () => {
       poser.undo();
     }
   });
+
+  // (A script's lunge: one foot set down a little further out than his leg is long, and then a little further yet.)
+  it('gets down to a foot a long way off, but never sits down on the ground for it', () => {
+    const { root, all } = figure();
+    const poser = new Poser(root, root);
+    const up = (o: THREE.Object3D) => (new THREE.Vector3().setFromMatrixPosition(o.matrixWorld).y - root.position.y) / 4;
+    let was = 0;
+    for (let k = 0; k <= 40; k++) {
+      poser.apply({ ...REST, drop: 0.2, rf: [-0.2, 0, 0.5 + 0.02 * k], lf: [0.2, 0, -0.3] });
+      const now = up(all.hips);
+      expect(now).toBeGreaterThan(0.15);
+      if (k) expect(Math.abs(now - was)).toBeLessThan(0.08);
+      was = now;
+      poser.undo();
+    }
+  });
 });

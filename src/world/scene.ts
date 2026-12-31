@@ -4866,7 +4866,7 @@ export class WorldScene {
   /** An animation a special move's script asked for, on the caster or someone caught. */
   private cueAnim(who: 'hero' | number, clip: string, dur: number, hold: boolean) {
     const ch = who === 'hero' || who === YOU ? this.hero.ch : this.units.get(who)?.body.ch;
-    ch?.whole(clip, dur, hold);
+    ch?.whole(clip, dur, hold, 0, true);
   }
 
   /** A special move is over: everyone comes out of the poses it held them in. */

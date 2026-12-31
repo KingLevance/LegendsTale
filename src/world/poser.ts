@@ -286,6 +286,10 @@ const BALL = 0.2;
 const REACH = 0.96;
 /** How near its hip a foot's picked up in a stride (leg's lengths). */
 const FOLDED = 0.5;
+/** ...and at the very nearest, down on his haunches: his calf's against his thigh. */
+const SQUAT = 0.35;
+/** How far up off the ground his hips stay, whatever he's down there for (leg's lengths). */
+const SEAT = 0.2;
 /** How far into the ground a thing's let go (arm's lengths): the edge of it. */
 const BITE = 0.05;
 /** Every way there is, near enough: from the middle of a box to all over the faces of it. */
@@ -625,6 +629,7 @@ export class Poser {
       const floor = this.flat === undefined ? undefined : this.flat * (this.hips.on?.size.y ?? 1);
       let short = 0;
       let slack = 1;
+      let tall = Infinity;
       for (let i = 0; i < 2; i++) {
         const l = this.legs[i];
         const w = l.side < 0 ? s.rf : s.lf;
@@ -658,15 +663,24 @@ export class Poser {
         const spare = Math.sqrt(Math.max(0, (0.993 * long) ** 2 - aside)) - down;
         short = Math.max(short, -spare * (1 - s.hang));
         slack = Math.min(slack, spare);
+        tall = Math.min(tall, down);
       }
       // (Then he gets down to it: a foot a long way off isn't left hanging in the air over the place. And stood up, he's stood up: his
       // weight on a leg that's all but straight, and not on two that are nearly.)
       const up = Math.max(0, slack - 0.004 * long) * (1 - s.walk) * (1 - s.hang) * Math.max(0, 1 - Math.abs(s.drop) / UPRIGHT);
+      // (But not to sit on it: further out than his leg would go from there, it's the foot that comes in.)
+      const room = Math.max(1e-4, 0.5 * (tall - SEAT * long));
+      if (short > room) short = room * (2 - Math.exp(1 - short / room));
       if (short > 1e-4 || up > 1e-4) shift(this.hips, a.copy(U).multiplyScalar(up - short));
       for (let i = 0; i < 2; i++) {
         const l = this.legs[i];
         const sole = this.soles[i];
         if (sole.out) sole.q.premultiply(q.setFromAxisAngle(U, sole.out));
+        const off = b.subVectors(sole.to, at(l.top, a));
+        const down = off.dot(U);
+        const aside = off.addScaledVector(U, -down).length();
+        const most = Math.sqrt(Math.max(0, (0.993 * long) ** 2 - down * down));
+        if (aside > most && s.hang < 1) sole.to.addScaledVector(off, (most / aside - 1) * (1 - s.hang));
         // (The knee goes the way the toes do.)
         const own = 1 - s.hang;
         h.set(1, 0, 0).applyQuaternion(sole.q).cross(U).multiplyScalar(0.7 * own).addScaledVector(F, 1 - 0.7 * own).addScaledVector(L, 0.12 * l.side * s.hang).addScaledVector(U, 0.1 * s.hang);
@@ -870,17 +884,19 @@ export class Poser {
       // (Where the ball of it's to be; and the ankle from there.)
       const place = G2.copy(ball).applyQuaternion(l.end.lies).add(l.end.at);
       place.x += f.x;
-      place.y += f.lift * long;
       place.z += f.z;
+      // (Down on his haunches, there's no picking it up as he does when he's stood.)
+      const lift = f.lift > 0 ? Math.max(0, Math.min(f.lift, b.subVectors(at(l.top, c), place).length() / long - SQUAT)) : 0;
+      place.y += lift * long;
       if (f.sits > 0) {
         // (Come down off the air ahead of the pose; and level, if it was coming down on its heel.)
-        const up = b.subVectors(place, O).dot(U) - (this.low * size + f.lift * long);
+        const up = b.subVectors(place, O).dot(U) - (this.low * size + lift * long);
         if (up > 0) place.addScaledVector(U, -up * f.sits);
         const toes = b.copy(this.fores[i]).applyQuaternion(sole.q).dot(U);
         if (toes > 0) sole.q.premultiply(q.setFromAxisAngle(d.set(1, 0, 0).applyQuaternion(sole.q), Math.asin(Math.min(1, toes)) * f.level));
       }
       // (And never under it, whichever way the pose has it tipped.)
-      const deep = (this.low * size + f.lift * long) - b.subVectors(place, O).dot(U);
+      const deep = (this.low * size + lift * long) - b.subVectors(place, O).dot(U);
       if (deep > 0) place.addScaledVector(U, deep * Math.min(1, it.own * 2.5));
       const top = at(l.top, G3);
       const over = G4.copy(l.mid.at).sub(top);
@@ -919,7 +935,7 @@ export class Poser {
 
   /** A foot let bend on its shin no further than an ankle does (gives how much further it was; +: up toward it). `ground`: he's stood
       on it, and it's his heel that comes up off the ball of it. `k`: by how much of that. */
-  private ease(l: Limb, i: number, hint: THREE.Vector3, ground: boolean, k = 1): number {
+  private ease(l: Limb & { side: number }, i: number, hint: THREE.Vector3, ground: boolean, k = 1): number {
     let was = 0;
     for (let n = 0; n < 3; n++) {
       const by = a.copy(this.fores[i]).applyQuaternion(l.end.lies).angleTo(b.subVectors(l.end.at, l.mid.at)) - this.square[i];
@@ -940,16 +956,20 @@ export class Poser {
 
   /** A leg bent to bring its foot to `to`, its knee toward `hint`: and the thigh turned with it, so that the knee bends the way a
       knee does. (Swung there by the shortest way, as an arm is, it'd be bent across itself and the cloth wrung round it.) */
-  private kneel(l: Limb, to: THREE.Vector3, hint: THREE.Vector3) {
+  private kneel(l: Limb & { side: number }, to: THREE.Vector3, hint: THREE.Vector3) {
     const from = at(l.top, S0);
     const l1 = from.distanceTo(l.mid.at);
     const l2 = l.mid.at.distanceTo(l.end.at);
     const way = d.subVectors(to, from);
     const far = way.length();
     if (far < 1e-5 || l1 < 1e-5 || l2 < 1e-5) return;
-    way.divideScalar(far);
+    // (Down on his haunches, a foot that's got to go by under him goes round by its own side: the way from the hip to it comes to
+    // nothing there, and the leg went whichever way was left.)
+    const least = SQUAT * (l1 + l2);
+    if (far < least) way.addScaledVector(c.set(l.side, 0, 0).applyQuaternion(this.hips!.lies), least - far);
+    way.normalize();
     // (A knee folds till the calf's against the thigh, and no more.)
-    const dist = Math.min((l1 + l2) * 0.9995, Math.max(Math.abs(l1 - l2) + 1e-3, 0.35 * (l1 + l2), far));
+    const dist = Math.min((l1 + l2) * 0.9995, Math.max(Math.abs(l1 - l2) + 1e-3, least, far));
     const along = (l1 * l1 - l2 * l2 + dist * dist) / (2 * dist);
     const front = p.copy(hint).addScaledVector(way, -hint.dot(way)).normalize();
     const hinge = c.crossVectors(front, way).normalize();

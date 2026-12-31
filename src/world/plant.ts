@@ -24,6 +24,8 @@ export interface Mood {
   quick: boolean;
   /** Off his feet altogether, or carried: they're wherever the pose has them. */
   off: boolean;
+  /** Which way he's facing. */
+  faces?: number;
 }
 
 const FREE = 0;
@@ -38,6 +40,12 @@ const FACES_FIRST = 0.14;
 const FIRST = 0.42;
 const FAR_GOING = 0.34;
 const FACES_GOING = 0.6;
+
+/** Slid along faster than this without running (leg's lengths a second; and yards, for the short in the leg), or spun round further than this at a go (radians), he's being
+    thrown about: there's no stepping after that, and a foot that tried went to and fro like a sewing machine's. */
+const SWEPT = 6;
+const FLUNG = 7;
+const SPUN = 3.5;
 
 const round = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -226,6 +234,9 @@ export class Footing {
   /** How fast he was going, the last time he was looked at; and whether he's been seen to be stopping. */
   private fast = 0;
   private braced = false;
+  /** Which way he was facing, and how far round he's been lately. */
+  private faced = 0;
+  private spun = 0;
   /** Where each foot was from him, last he was off them: along, across, and the way it pointed. */
   private hung = [0, 0, 0, 0, 0, 0];
   /** Not to be gone by any more: he's somewhere else, or it's a while since he was looked at. */
@@ -239,7 +250,11 @@ export class Footing {
     const went = Math.hypot(x - this.x, z - this.z);
     const jumped = went > Math.max(1.2, 45 * dt);
     // (Or running on the spot, to have his picture taken: there the ground goes by under him.)
-    const off = m.off || jumped || (m.going && dt > 0 && went < 0.12 * dt);
+    const faces = m.faces ?? 0;
+    this.spun = this.fresh && !this.lost ? 0 : this.spun * Math.exp(-6 * dt) + Math.abs(round(faces - this.faced));
+    this.faced = faces;
+    const swept = m.off || (!m.going && dt > 0 && (went > Math.max(SWEPT * long, FLUNG) * dt || this.spun > SPUN));
+    const off = swept || jumped || (m.going && dt > 0 && went < 0.12 * dt);
     // (Pulled up: nobody who's been told to stop hangs in the air till he has. He gets a foot down to do it with: whichever's on the
     // ground, or else the one that's furthest on.)
     const fast = dt > 0 ? went / dt : this.fast;
@@ -248,7 +263,7 @@ export class Footing {
     if (fast > this.fast * (1 + dt)) this.braced = false;
     this.fast = fast;
     [this.x, this.z] = [x, z];
-    this.own = this.fresh && !this.lost ? (m.off ? 0 : 1) : Math.max(0, Math.min(1, this.own + (m.off ? -7 : 9) * dt));
+    this.own = this.fresh && !this.lost ? (swept ? 0 : 1) : Math.max(0, Math.min(1, this.own + (swept ? -7 : 9) * dt));
     const lands = this.lost && !off;
     this.lost = off;
     this.stood = off ? 0 : this.stood + dt;
@@ -258,7 +273,7 @@ export class Footing {
       for (let i = 0; i < 2; i++) {
         const w = wants[i];
         const f = this.feet[i];
-        if (m.off && !jumped && this.own > 0) f.loosen(dt, w);
+        if (swept && !jumped && this.own > 0) f.loosen(dt, w);
         else f.clear(w);
         [this.hung[i * 3], this.hung[i * 3 + 1], this.hung[i * 3 + 2]] = [w.x + f.x - x, w.z + f.z - z, w.yaw + f.yaw];
       }

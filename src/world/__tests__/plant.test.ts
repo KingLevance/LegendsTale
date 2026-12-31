@@ -111,4 +111,22 @@ describe('feet with weight on them', () => {
     expect(slid / LEG).toBeLessThan(0.06);
     expect(it0.feet.every((f, k) => Math.abs(at(it0, feet(x), k)[0] - feet(x)[k].x) < 0.05 * LEG && f.lift === 0)).toBe(true);
   });
+
+  // (In a cinematic he's slid thirty yards in a second, or spun round four times: his feet used to go like a sewing machine's.)
+  it('don’t step after him when he’s thrown about: slid along, or spun on the spot', () => {
+    for (const [by, turn] of [[25, 0], [0, 26]]) {
+      const it0 = new Footing();
+      it0.update(DT, 0, 0, LEG, feet(), { ...STOOD, faces: 0 });
+      let steps = 0;
+      let high = 0;
+      for (let i = 1; i <= 40; i++) {
+        const [x, faces] = [by * DT * i, turn * DT * i];
+        it0.update(DT, x, 0, LEG, feet(x, Math.atan2(Math.sin(faces), Math.cos(faces))), { ...STOOD, quick: true, faces });
+        const now = Math.max(...it0.feet.map((f) => f.lift));
+        if (i > 14 && now > 0.02 && high <= 0.02) steps++;
+        high = now;
+      }
+      expect(steps).toBe(0);
+    }
+  });
 });

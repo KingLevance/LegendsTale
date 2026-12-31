@@ -352,6 +352,9 @@ export function refit(clip: THREE.AnimationClip, from: Lower, to: Lower): THREE.
         w.to.addScaledVector(c.sub(b.copy(l.ball).applyQuaternion(w.sole)), 1 - between(0.02, 0.14, (w.to.y + b.y - l.ballAt.y) / to.long));
       }
       for (let j = 0; j < 3; j++) if (free > 0) w.turn[j].slerp(o.turn[j], free);
+      // (Lying down, or off the ground, there's nothing holds it but his ankle: and that's as far as it goes.)
+      const past = strained(l, w.turn[2]) * f.need * (1 - o.down * (1 - free));
+      if (past) w.turn[2].premultiply(q[3].copy(l.lies[1]).invert().multiply(q[4].setFromAxisAngle(X, past)).multiply(q[0].copy(l.lies[1])));
       for (let j = 0; j < 3; j++) put(1 + i * 3 + j, w.turn[j]);
       // Where that's put the ankle.
       a.copy(l.hip).applyQuaternion(Hq).add(at);
