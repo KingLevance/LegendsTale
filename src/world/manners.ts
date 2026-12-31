@@ -405,8 +405,8 @@ export const MANNERS: Record<OutfitId, Manner> = {
     carry: 'shoulder',
     // (Low, and on whatever's nearest the ground.)
     run: { lean: 0.42, nod: -0.4, sink: 0.12, bob: 0.13, sway: 0.1, twist: 0.16, arm: { back: [0.46, -0.6, -0.5], mid: [0.44, -0.8, 0.1], front: [0.34, -0.5, 0.66] } },
-    // Scratching his head.
-    idle: { on: 'face', pose: { drop: 0.12, lean: 0.22, nod: -0.12, tip: -0.08, l: [0.2, 0.62, 0.16], ...WIDE }, breath: 0.03, rate: 0.5, look: 'bird' },
+    // Stooped over his feet, and looking up from under his brows at whatever moves.
+    idle: { pose: { drop: 0.12, lean: 0.22, nod: -0.12, tip: -0.08, ...WIDE }, breath: 0.03, rate: 0.5, look: 'bird' },
   },
   thicket: {
     dash: 'bush',
