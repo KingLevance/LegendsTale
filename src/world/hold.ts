@@ -82,23 +82,14 @@ const qw = new THREE.Quaternion();
 const qp = new THREE.Quaternion();
 const M = new THREE.Matrix4();
 
-/** How a bone lies in the world, by where it was last worked out to be. */
-const lying = (o: THREE.Object3D, out: THREE.Quaternion) => {
-  o.matrixWorld.decompose(a, out, b);
-  return out;
-};
-/** Where `line` are, each hung from the one before. */
-const follow = (line: THREE.Object3D[], from: number) => {
-  for (let i = from; i < line.length; i++) line[i].updateWorldMatrix(false, false);
-};
-
 function aim(bone: THREE.Object3D, from: THREE.Vector3, was: THREE.Vector3, want: THREE.Vector3) {
   a.subVectors(was, from).normalize();
   b.subVectors(want, from).normalize();
   q.setFromUnitVectors(a, b);
-  lying(bone, qw).premultiply(q);
-  lying(bone.parent!, qp);
+  bone.getWorldQuaternion(qw).premultiply(q);
+  bone.parent!.getWorldQuaternion(qp);
   bone.quaternion.copy(qp.invert().multiply(qw));
+  bone.updateWorldMatrix(false, true);
 }
 const way = (w: Three, out: THREE.Vector3) => out.set(0, 0, 0).addScaledVector(L, w[0]).addScaledVector(U, w[1]).addScaledVector(F, w[2]);
 
@@ -107,10 +98,7 @@ export function holder(root: THREE.Object3D, body: THREE.Object3D, hold: Hold, h
     const want = hold[s];
     const [top, mid, end, slot] = [`upperarm${s}`, `lowerarm${s}`, `hand${s}`, `handslot${s}`].map((n) => body.getObjectByName(n));
     if (!want || !top || !mid || !end || !slot) return [];
-    // (An arm, from the shoulder to the hand: the rest of him, and what's in it, is worked out when he's drawn.)
-    const line: THREE.Object3D[] = [end];
-    while (line[0] !== top) line.unshift(line[0].parent!);
-    return [{ want, top, mid, end, slot, line, elbow: line.indexOf(mid), side: s === 'r' ? -1 : 1, bones: [top, mid, end], was: [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()] }];
+    return [{ want, top, mid, end, slot, side: s === 'r' ? -1 : 1, bones: [top, mid, end], was: [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()] }];
   });
   let on = 1;
   let calm = 1;
@@ -130,7 +118,7 @@ export function holder(root: THREE.Object3D, body: THREE.Object3D, hold: Hold, h
       const k = on * on * (3 - 2 * on);
       if (held && hold.slip) held.position.y = hold.slip * k;
       if (on < 0.004) return;
-      root.updateWorldMatrix(true, false);
+      root.updateWorldMatrix(true, true);
       const m = root.matrixWorld;
       L.setFromMatrixColumn(m, 0).normalize();
       U.setFromMatrixColumn(m, 1).normalize();
@@ -138,8 +126,6 @@ export function holder(root: THREE.Object3D, body: THREE.Object3D, hold: Hold, h
       laid = true;
       for (const l of arms) {
         l.bones.forEach((o, i) => l.was[i].copy(o.quaternion));
-        l.top.updateWorldMatrix(true, false);
-        follow(l.line, 1);
         s0.setFromMatrixPosition(l.top.matrixWorld);
         m0.setFromMatrixPosition(l.mid.matrixWorld);
         e0.setFromMatrixPosition(l.end.matrixWorld);
@@ -157,11 +143,9 @@ export function holder(root: THREE.Object3D, body: THREE.Object3D, hold: Hold, h
         p.copy(U).multiplyScalar(-1).addScaledVector(L, 0.55 * l.side).addScaledVector(F, -0.35);
         p.addScaledVector(d, -p.dot(d)).normalize().multiplyScalar(out).addScaledVector(d, along).add(s0);
         aim(l.top, s0, m0, p);
-        follow(l.line, 0);
         m0.setFromMatrixPosition(l.mid.matrixWorld);
         e0.setFromMatrixPosition(l.end.matrixWorld);
         aim(l.mid, m0, e0, g);
-        follow(l.line, l.elbow);
         // The hand: turned so that its slot (x along the fist, y out of the thumb) lies as asked.
         way(l.want.thumb, Y).normalize();
         way(l.want.fist, X);
@@ -171,13 +155,14 @@ export function holder(root: THREE.Object3D, body: THREE.Object3D, hold: Hold, h
         q.copy(l.slot.quaternion);
         for (let o = l.slot.parent; o && o !== l.end; o = o.parent) q.premultiply(o.quaternion);
         qw.multiply(q.invert());
-        lying(l.end.parent!, qp);
+        l.end.parent!.getWorldQuaternion(qp);
         l.end.quaternion.copy(qp.invert().multiply(qw));
         if (k < 0.999)
           l.bones.forEach((o, i) => {
             q.copy(o.quaternion);
             o.quaternion.copy(l.was[i]).slerp(q, k);
           });
+        l.top.updateWorldMatrix(false, true);
       }
     },
   };
