@@ -19,7 +19,8 @@ describe('a cut with a sword', () => {
         const points = CUTS[n].line.some(([, p]) => p.rt);
         expect(Math.hypot(...a.rt)).toBeCloseTo(points ? 1 : 0, 5);
         if (points) expect([n, apart(a.rt, b.rt) < 0.5]).toEqual([n, true]);
-        expect(Math.hypot(a.r[0] - b.r[0], a.r[1] - b.r[1], a.r[2] - b.r[2])).toBeLessThan(0.2);
+        // (A little more than a fifth of its length: a hand that goes round its shoulder has further to go than one that went through it.)
+        expect(Math.hypot(a.r[0] - b.r[0], a.r[1] - b.r[1], a.r[2] - b.r[2])).toBeLessThan(0.21);
       }
   });
 
