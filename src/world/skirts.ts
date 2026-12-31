@@ -7,6 +7,7 @@
    never pulled by one, and it's all the one piece. Nothing in a skeleton does that, so it's given bones that do: one at each corner,
    set by the legs each time they've moved; and four more at the knees, for whoever's wearing something that long. */
 import * as THREE from 'three';
+import { flat } from './quick';
 
 /** Front and back of the left leg, front and back of the right. */
 const CORNERS = ['fl', 'bl', 'fr', 'br'];
@@ -31,9 +32,10 @@ export function pieces(pos: ArrayLike<number>, from: number, to: number): Int32A
     while (of[i] !== i) i = of[i] = of[of[i]];
     return i;
   };
-  const at = new Map<string, number>();
+  // (Each place as the one number: seventeen bits to each way, which is sixteen yards from the middle.)
+  const at = new Map<number, number>();
   for (let i = from; i < to; i++) {
-    const key = `${Math.round(pos[i * 3] * 4096)},${Math.round(pos[i * 3 + 1] * 4096)},${Math.round(pos[i * 3 + 2] * 4096)}`;
+    const key = Math.round(pos[i * 3] * 4096) + 0x10000 + (Math.round(pos[i * 3 + 1] * 4096) + 0x10000) * 0x20000 + (Math.round(pos[i * 3 + 2] * 4096) + 0x10000) * 0x400000000;
     const same = at.get(key);
     if (same === undefined) at.set(key, i - from);
     else of[root(i - from)] = root(same);
@@ -215,16 +217,20 @@ export function hangSkirts(scene: THREE.Object3D) {
     const high = HIGH.map((n) => no(made[n]));
     const low = LOW.map((n) => (made[n] ? no(made[n]) : -1));
     const [was, share] = [g.attributes.skinIndex, g.attributes.skinWeight];
-    const n = was.count;
-    const si = new Uint16Array(n * 4);
-    const sw = new Float32Array(n * 4);
-    for (let i = 0; i < n; i++)
-      for (let k = 0; k < 4; k++) {
-        si[i * 4 + k] = was.getComponent(i, k);
-        sw[i * 4 + k] = share.getComponent(i, k);
+    const [si, sw] = [new Uint16Array(flat(was, 4)), flat(share, 4)];
+    // (What has hold of the one being gone over, and how much of it each has.)
+    const [whose, much] = [new Uint16Array(16), new Float64Array(16)];
+    let ties = 0;
+    const give = (b: number, w: number) => {
+      if (!(w > 0)) return;
+      let t = 0;
+      while (t < ties && whose[t] !== b) t++;
+      if (t === ties) {
+        whose[ties] = b;
+        much[ties++] = 0;
       }
-    const tie = new Map<number, number>();
-    const give = (b: number, w: number) => w > 0 && tie.set(b, (tie.get(b) ?? 0) + w);
+      much[t] += w;
+    };
     for (const [from, to] of runs) {
       const of = pieces(at, from, to);
       // How big each piece is, and where the middle of it is: a small one goes all together.
@@ -248,7 +254,7 @@ export function hangSkirts(scene: THREE.Object3D) {
         if (down < -0.1 * thick) continue;
         // How far it's let go of the hips; and there, it isn't the spine's at all.
         const belt = smooth(-0.1 * thick, 0, down);
-        tie.clear();
+        ties = 0;
         for (let k = 0; k < 4; k++) {
           const w = sw[i * 4 + k];
           if (w) give(si[i * 4 + k], w * (1 - belt));
@@ -259,12 +265,18 @@ export function hangSkirts(scene: THREE.Object3D) {
           give(high[k], c[1 + k]);
           give(low[k], c[5 + k]);
         }
-        const four = [...tie].sort((a, b) => b[1] - a[1]).slice(0, 4);
-        const all = four.reduce((s, t) => s + t[1], 0) || 1;
+        // (The four with the most.)
+        let all = 0;
         for (let k = 0; k < 4; k++) {
-          si[i * 4 + k] = four[k]?.[0] ?? 0;
-          sw[i * 4 + k] = (four[k]?.[1] ?? 0) / all;
+          let most = -1;
+          for (let t = 0; t < ties; t++) if (much[t] > 0 && (most < 0 || much[t] > much[most])) most = t;
+          si[i * 4 + k] = most < 0 ? 0 : whose[most];
+          sw[i * 4 + k] = most < 0 ? 0 : much[most];
+          if (most < 0) continue;
+          all += much[most];
+          much[most] = 0;
         }
+        for (let k = 0; k < 4; k++) sw[i * 4 + k] /= all || 1;
       }
     }
     g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
@@ -280,8 +292,13 @@ export function carried(down: number, across: number, z: number, knee?: number, 
   // (Evenly, the most of the way: it's at the sides of him that it's drawn out, between the leg before and the one behind.)
   const ahead = 0.4 * smooth(-1, 1, z) + 0.6 * Math.min(1, Math.max(0, z * 0.6 + 0.5));
   const below = knee === undefined ? 0 : smooth(knee - 0.12, knee + 0.12, down);
-  const each = [0, 1, 2, 3].map((k) => loose * (k < 2 ? left : 1 - left) * (k % 2 ? 1 - ahead : ahead));
-  return [1 - loose, ...each.map((w) => w * (1 - below)), ...each.map((w) => w * below)];
+  const out = [1 - loose, 0, 0, 0, 0, 0, 0, 0, 0];
+  for (let k = 0; k < 4; k++) {
+    const w = loose * (k < 2 ? left : 1 - left) * (k % 2 ? 1 - ahead : ahead);
+    out[1 + k] = w * (1 - below);
+    out[5 + k] = w * below;
+  }
+  return out;
 }
 /** The bones that carry a skirt down to the floor on whoever's short one has only the four at the hips: a skeleton for that, of his own
     bones and four more at the knees. (Null: there's nothing at his hips to hang them from.) */

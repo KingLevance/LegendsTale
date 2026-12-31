@@ -3,6 +3,7 @@
    either side of the joint is shared out anew between its two bones, by how far along it is and nothing else: evenly over a good two
    thirds of the thickness of the limb each way, and half and half at the joint itself. */
 import * as THREE from 'three';
+import { flat } from './quick';
 import { pieces } from './skirts';
 
 const JOINTS = ['l', 'r'].flatMap((s) => [
@@ -26,11 +27,7 @@ export function easeJoints(scene: THREE.Object3D) {
     const { position: pos, skinIndex, skinWeight } = g.attributes;
     const { bones, boneInverses } = mesh.skeleton;
     const n = pos.count;
-    const [si, sw] = [new Uint16Array(n * 4), new Float32Array(n * 4)];
-    for (let i = 0; i < n * 4; i++) {
-      si[i] = skinIndex.getComponent(i >> 2, i & 3);
-      sw[i] = skinWeight.getComponent(i >> 2, i & 3);
-    }
+    const [si, sw] = [new Uint16Array(flat(skinIndex, 4)), flat(skinWeight, 4)];
     // (Where everything is in its own rest: every bone has it in the same place there.)
     const at = new Float32Array(n * 3);
     const v = new THREE.Vector3();
@@ -51,12 +48,9 @@ export function easeJoints(scene: THREE.Object3D) {
       const along: number[] = [];
       const thick: number[] = [];
       for (let i = 0; i < n; i++) {
-        let [wa, wb] = [0, 0];
-        for (let k = 0; k < 4; k++) {
-          if (si[i * 4 + k] === a) wa += sw[i * 4 + k];
-          else if (si[i * 4 + k] === b) wb += sw[i * 4 + k];
-        }
-        if (wa + wb < 0.98) continue;
+        let theirs = 0;
+        for (let k = i * 4; k < i * 4 + 4; k++) if (si[k] === a || si[k] === b) theirs += sw[k];
+        if (theirs < 0.98) continue;
         v.fromArray(at, i * 3).sub(B);
         const u = v.dot(way);
         if (Math.abs(u) > MOST * short) continue;
@@ -79,15 +73,22 @@ export function easeJoints(scene: THREE.Object3D) {
         for (let k = 0; k < 4; k++) if (si[i * 4 + k] === b) w += sw[i * 4 + k];
         const off = Math.abs(w - shared(along[j]));
         const s = share.get(whose![i]);
-        if (s) [s[0], s[1], s[2]] = [Math.min(s[0], w), Math.max(s[1], w), Math.max(s[2], off)];
-        else share.set(whose![i], [w, w, off]);
+        if (s) {
+          s[0] = Math.min(s[0], w);
+          s[1] = Math.max(s[1], w);
+          s[2] = Math.max(s[2], off);
+        } else share.set(whose![i], [w, w, off]);
       });
       own.forEach((i, j) => {
         const [least, most, off] = share.get(whose![i])!;
         if (most - least < 0.3 || off > OTHER) return;
         const w = shared(along[j]);
-        si.set([a, b, 0, 0], i * 4);
-        sw.set([1 - w, w, 0, 0], i * 4);
+        const c = i * 4;
+        si[c] = a;
+        si[c + 1] = b;
+        sw[c] = 1 - w;
+        sw[c + 1] = w;
+        si[c + 2] = si[c + 3] = sw[c + 2] = sw[c + 3] = 0;
       });
     }
     g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
