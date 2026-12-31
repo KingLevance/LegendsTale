@@ -256,7 +256,9 @@ function ironremembers() {
       const [hx, hy, hz] = [end[0], Math.max(end[1], g0 + 0.3), end[2]];
       const l = propTo(4, 'ironchain', hx, hy, hz, mx, by - (t < IR.land ? HOUSE * 0.9 : 0), mz, t < IR.land ? 0.34 : 0.3, 1);
       l.h = t < IR.land ? 3.4 * (1 - taut) : 5 * sm(seg(IR.land, IR.land + 0.5));
-      [l.nx, l.ny, l.nz] = [0, -1, 0];
+      // (Slack, it falls away to whichever side of him the haft is: straight down from the end of it, it went through the leg he has out behind.)
+      const out = t < IR.land ? 0 : Math.max(-1, Math.min(1, ((end[0] - p.x) * cz - (end[2] - p.z) * sx) / 0.35)) * 0.55;
+      [l.nx, l.ny, l.nz] = [cz * out, -Math.sqrt(1 - out * out), -sx * out];
       const w = t < IR.yank ? seg(IR.first, IR.first + 0.5) : seg(IR.yank, IR.yank + 0.4);
       [l.m, l.k] = [w > 0 && w < 1 ? -1.6 - 2 * w : 0, w];
     }
