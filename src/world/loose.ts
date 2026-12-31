@@ -202,7 +202,10 @@ export class Loose {
       const sin = Math.sin(yaw);
       const cos = Math.cos(yaw);
       const before = this.vx * sin + this.vz * cos;
-      const [wasX, wasZ, wasTurn, wasY] = [this.vx, this.vz, this.turn, this.vy];
+      const wasX = this.vx;
+      const wasZ = this.vz;
+      const wasTurn = this.turn;
+      const wasY = this.vy;
       this.vx += (nvx - this.vx) * k;
       this.vz += (nvz - this.vz) * k;
       const fwd = this.vx * sin + this.vz * cos;
@@ -210,7 +213,8 @@ export class Loose {
       this.turn += (dyaw / dt - this.turn) * k;
       this.vy += (clamp(dy / dt, -14, 14) - this.vy) * (1 - Math.exp(-22 * dt));
       // Whatever its speed's changed by, the arms haven't heard of it yet.
-      const [gx, gz] = [this.vx - wasX, this.vz - wasZ];
+      const gx = this.vx - wasX;
+      const gz = this.vz - wasZ;
       this.ahead.v -= (gx * sin + gz * cos) * 0.62;
       this.across.v -= (gx * cos - gz * sin) * 0.5;
       this.round.v += (this.turn - wasTurn) * 0.62;
@@ -282,16 +286,22 @@ export class Loose {
       this.keeps = 2.6 + 1.8 * frac(this.seed * 5.3);
     } else if (this.keeps > 0) this.keeps -= dt;
     else this.sways += dt * (0.78 + 0.22 * frac(this.seed * 0.71));
-    const [w0, w1, w2] = [this.weight(0), this.weight(0.17), this.weight(0.36)];
+    const w0 = this.weight(0);
+    const w1 = this.weight(0.17);
+    const w2 = this.weight(0.36);
     if (this.hips && st > 0.01) this.settleOn(w0 * st);
-    const { spine, chest, head, body } = this;
-    if (spine) turnIn(body, spine, this.bend.x * 0.55, this.twist.x * 0.55 - 0.07 * w1 * st, this.sway.x * 0.5 - (0.032 * w0 + 0.016 * w1) * st);
-    if (chest) turnIn(body, chest, this.bend.x * 0.45 + 0.035 * breath * idle, this.twist.x * 0.45 - 0.045 * w2 * st, this.sway.x * 0.4 - 0.01 * w2 * st);
+    const { hips, spine, chest, head, body } = this;
+    // (How whatever each of them hangs from lies, worked out as it's come to, and not from the ground up for every one.)
+    const low = hips ? inParent(body, hips, LOW).multiply(hips.quaternion) : LOW.identity();
+    if (spine) turned(spine, over(body, spine, hips, low, WAIST), this.bend.x * 0.55, this.twist.x * 0.55 - 0.07 * w1 * st, this.sway.x * 0.5 - (0.032 * w0 + 0.016 * w1) * st);
+    const waist = spine ? WAIST.multiply(spine.quaternion) : low;
+    if (chest) turned(chest, over(body, chest, spine, waist, TRUNK), this.bend.x * 0.45 + 0.035 * breath * idle, this.twist.x * 0.45 - 0.045 * w2 * st, this.sway.x * 0.4 - 0.01 * w2 * st);
+    const trunk = chest ? TRUNK.multiply(chest.quaternion) : waist;
     // (The head keeps level against the lean and the knock, as heads do; and goes round a turn ahead of the rest.)
     // (Quickly, but not between one frame and the next.)
     this.leads += ((still ? 0 : clamp(this.turn * 0.055, -0.34, 0.34)) - this.leads) * (1 - Math.exp(-16 * dt));
     const leads = this.leads * (1 - 0.6 * this.acting);
-    if (head) turnIn(body, head, -this.bend.x * 0.4 - this.pitch * 0.6 - 0.015 * breath * idle - this.ahead.x * 0.12, 0.09 * Math.sin(this.t * 0.37 + this.seed * 3) * idle + leads + 0.1 * w2 * st, -this.roll * 0.5 + 0.075 * w2 * st);
+    if (head) turned(head, over(body, head, chest, trunk, ARM), -this.bend.x * 0.4 - this.pitch * 0.6 - 0.015 * breath * idle - this.ahead.x * 0.12, 0.09 * Math.sin(this.t * 0.37 + this.seed * 3) * idle + leads + 0.1 * w2 * st, -this.roll * 0.5 + 0.075 * w2 * st);
 
     // The arms, by their own weight.
     const free = still ? 0 : (1 - 0.75 * this.acting) * (both ? 0.3 : 1);
@@ -301,10 +311,10 @@ export class Loose {
       const on = (this.ahead.x + (both ? 0 : side * this.round.x) - side * 0.05 * w1 * st) * free;
       const aside = this.across.x * free + side * (wide + breathes);
       // (It hangs, so what turns the trunk forward turns it back.)
-      turnIn(body, up, -on, 0, aside);
+      turned(up, over(body, up, chest, trunk, ARM), -on, 0, aside);
       // (An elbow only goes the one way.)
       const bent = Math.max(-0.12, (this.after.x + (both ? 0 : side * this.afterRound.x)) * free * 1.1 + 0.45 * wide);
-      turnIn(body, fore, -bent, 0, 0);
+      turned(fore, over(body, fore, up, ARM.multiply(up.quaternion), ARM), -bent, 0, 0);
       const f = this.flung[side < 0 ? 0 : 1];
       f[0] = aside * 0.6;
       f[1] = clamp(this.rise.x, -0.3, 0.4) * 0.45 * free + breathes * 0.5;
@@ -335,15 +345,16 @@ export class Loose {
     }
     // (Not far: a fifth of the way to being over that foot, or so. Any more, and both legs slant the one way with the rest leaning
     // off the top.)
-    inParent(body, hips);
-    hips.position.add(v1.set(Math.min(0.046 * long, 0.215 * Math.abs(this.legs[0].up.position.x)) * w, 0, 0).applyQuaternion(q1.invert()));
-    const rises = v5.set(0, 1, 0).applyQuaternion(q1);
-    turnIn(body, hips, 0, 0.05 * w, 0.022 * w);
+    const under = inParent(body, hips, q1);
+    hips.position.add(v1.set(Math.min(0.046 * long, 0.215 * Math.abs(this.legs[0].up.position.x)) * w, 0, 0).applyQuaternion(q3.copy(under).invert()));
+    const rises = v5.set(0, 1, 0).applyQuaternion(q3);
+    turned(hips, under, 0, 0.05 * w, 0.022 * w);
     // How high he's stood is for the leg with his weight on it, which is all but straight; so long as the other still reaches.
     let stood = Infinity;
     for (const l of this.legs) {
       const to = v1.copy(l.up.position).applyQuaternion(hips.quaternion).add(hips.position).sub(l.at);
-      const [a, b] = [l.low.position.length(), l.foot.position.length()];
+      const a = l.low.position.length();
+      const b = l.foot.position.length();
       const was = Math.acos(clamp(l.low.position.dot(v2.copy(l.foot.position).applyQuaternion(l.low.quaternion)) / (a * b), -1, 1));
       const on = l.up.position.x * w > 0;
       const bent = on ? was + (Math.min(was, 0.12) - was) * Math.min(1, Math.abs(w) * 1.5) : Math.min(was, 0.07);
@@ -355,8 +366,10 @@ export class Loose {
     for (const { up, low, foot, at, lay } of this.legs) {
       // To the foot, from where the hip is now; and how far that is the way the leg lies.
       const to = v1.copy(up.position).applyQuaternion(hips.quaternion).add(hips.position).sub(at).negate();
-      const [thigh, shin] = [low.position, v2.copy(foot.position).applyQuaternion(low.quaternion)];
-      const [a, b] = [thigh.length(), shin.length()];
+      const thigh = low.position;
+      const shin = v2.copy(foot.position).applyQuaternion(low.quaternion);
+      const a = thigh.length();
+      const b = shin.length();
       const far = clamp(to.length(), Math.abs(a - b) * 1.02, (a + b) * 0.999);
       const was = Math.acos(clamp(thigh.dot(shin) / (a * b), -1, 1));
       const want = Math.acos(clamp((far * far - a * a - b * b) / (2 * a * b), -1, 1));
@@ -374,20 +387,24 @@ export class Loose {
   }
 }
 
-/** How the thing a bone hangs from lies, as the body sees it (into q1). */
-function inParent(body: THREE.Object3D, bone: THREE.Object3D) {
-  q1.identity();
-  for (let o = bone.parent; o && o !== body; o = o.parent) q1.premultiply(o.quaternion);
+const [LOW, WAIST, TRUNK, ARM] = [0, 1, 2, 3].map(() => new THREE.Quaternion());
+/** How the thing a bone hangs from lies, as the body sees it. */
+function inParent(body: THREE.Object3D, bone: THREE.Object3D, out: THREE.Quaternion) {
+  out.identity();
+  for (let o = bone.parent; o && o !== body; o = o.parent) out.premultiply(o.quaternion);
+  return out;
 }
+/** ...where it's (most likely) that one, which lies as `lies`. */
+const over = (body: THREE.Object3D, bone: THREE.Object3D, from: THREE.Object3D | undefined, lies: THREE.Quaternion, out: THREE.Quaternion) =>
+  bone.parent === from ? out.copy(lies) : inParent(body, bone, out);
 
 /** Turn a bone by these angles (pitch forward about the body's x, yaw about its y, roll about its z), as the body sees
-    them, whatever way the bone itself happens to lie. */
-function turnIn(body: THREE.Object3D, bone: THREE.Object3D, pitch: number, yaw: number, roll: number) {
+    them, whatever way the bone itself happens to lie. `under`: how what it hangs from does. */
+function turned(bone: THREE.Object3D, under: THREE.Quaternion, pitch: number, yaw: number, roll: number) {
   if (Math.abs(pitch) + Math.abs(yaw) + Math.abs(roll) < 1e-4) return;
-  inParent(body, bone);
   q2.setFromEuler(e1.set(pitch, yaw, roll, 'YXZ'));
   // parent⁻¹ · turn · parent · local
-  bone.quaternion.premultiply(q3.copy(q1).invert().multiply(q2).multiply(q1));
+  bone.quaternion.premultiply(q3.copy(under).invert().multiply(q2).multiply(under));
 }
 
 function clamp(v: number, lo: number, hi: number) {

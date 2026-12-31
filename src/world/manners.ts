@@ -830,12 +830,23 @@ export function bear(s: Stance, m: Manner, n: Now): Stance {
       const k = claim(on, walk);
       s.turns += (p.hip ?? 0) * on * Math.max(0, 1 - Math.max(0, (p.drop ?? 0) - 0.05) / 0.25);
       if (p.rf && p.lf) {
-        const [r, l] = level;
-        for (let n = 0; n < 3; n++) [r[n], l[n]] = [p.rf[n], p.lf[n]];
+        const r = level[0];
+        const l = level[1];
+        for (let n = 0; n < 3; n++) {
+          r[n] = p.rf[n];
+          l[n] = p.lf[n];
+        }
         const over = (Math.abs(l[2] - r[2]) - EASE.apart) / 2;
-        if (over > 0) [r[2], l[2]] = [r[2] + over * Math.sign(l[2] - r[2]), l[2] - over * Math.sign(l[2] - r[2])];
+        if (over > 0) {
+          const by = over * Math.sign(l[2] - r[2]);
+          r[2] += by;
+          l[2] -= by;
+        }
         const near = (EASE.under - (l[0] - r[0])) / 2;
-        if (near > 0) [r[0], l[0]] = [r[0] - near, l[0] + near];
+        if (near > 0) {
+          r[0] -= near;
+          l[0] += near;
+        }
         // (And the two of them under him: set off ahead of his hips, or to a side, he's leaning on something that isn't there.)
         for (const n of [0, 2]) {
           const off = (l[n] + r[n]) / 2;
@@ -914,8 +925,18 @@ function levitate(s: Stance, fl: Float, t: number, by: number): number {
 }
 /** One stance's way of being held up (its feet, and how high it is), given to another. */
 export function heldUp(out: Stance, as: Stance): Stance {
-  [out.walk, out.hang, out.sink, out.drop, out.rb, out.lb, out.rh, out.lh] = [as.walk, as.hang, as.sink, as.drop, as.rb, as.lb, as.rh, as.lh];
-  for (let i = 0; i < 3; i++) [out.rf[i], out.lf[i]] = [as.rf[i], as.lf[i]];
+  out.walk = as.walk;
+  out.hang = as.hang;
+  out.sink = as.sink;
+  out.drop = as.drop;
+  out.rb = as.rb;
+  out.lb = as.lb;
+  out.rh = as.rh;
+  out.lh = as.lh;
+  for (let i = 0; i < 3; i++) {
+    out.rf[i] = as.rf[i];
+    out.lf[i] = as.lf[i];
+  }
   return out;
 }
 /** Which way the head's turned, of its own accord. */

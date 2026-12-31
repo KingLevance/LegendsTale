@@ -145,9 +145,12 @@ function tipped(sole: { q: THREE.Quaternion; to: THREE.Vector3 }, place: THREE.V
     ways are TA, TU and TF. `more`: further, by so much. `hint`: the way its elbow's to go. Says if it had to be. */
 function beside(girth: Girth, side: number, from: THREE.Vector3, to: THREE.Vector3, arm: number, more: number, hint: THREE.Vector3): boolean {
   const v = c.subVectors(to, from).divideScalar(arm);
-  const [x, y, z] = [v.dot(TA), v.dot(TU), v.dot(TF)];
+  const x = v.dot(TA);
+  const y = v.dot(TU);
+  const z = v.dot(TF);
   clearOf(girth, side, v.set(x, y, z), more);
-  const [ox, oz] = [v.x - x, v.z - z];
+  const ox = v.x - x;
+  const oz = v.z - z;
   if (Math.abs(ox) + Math.abs(oz) < 1e-3) return false;
   to.addScaledVector(TA, ox * arm).addScaledVector(TF, oz * arm);
   // (The elbow behind it, and not stuck out as well.)
@@ -210,8 +213,10 @@ function aim(bone: Joint, from: THREE.Vector3, was: THREE.Vector3, want: THREE.V
 /** `k` of the way from where a hand's to be (`to`, written over) to where it is, about its shoulder `at`: round on the end of the arm, as
     a hand goes, and not straight across (from low on one side to high on the other, that's through the shoulder itself). */
 function arcing(to: THREE.Vector3, from: THREE.Vector3, at: THREE.Vector3, k: number) {
-  const [x, y] = [S1.subVectors(to, at), S2.subVectors(from, at)];
-  const [l, m] = [x.length(), y.length()];
+  const x = S1.subVectors(to, at);
+  const y = S2.subVectors(from, at);
+  const l = x.length();
+  const m = y.length();
   const dot = l * m > 1e-8 ? x.dot(y) / (l * m) : 1;
   const all = Math.acos(Math.max(-1, Math.min(1, dot)));
   // (All but opposite: there's no saying round which side.)
@@ -274,6 +279,7 @@ const EASED = 0.12;
 export const sits = (drop: number, near: number) => (drop <= 0 || drop >= EASED || near >= STOCKY ? drop : drop * (drop / EASED) ** (1.5 * Math.min(1, (1 - near / STOCKY) * 2.4)));
 
 const NONE = new THREE.Quaternion();
+const HIGHER = new THREE.Vector3();
 const [LAY1, LAY2] = [new THREE.Quaternion(), new THREE.Quaternion()];
 /** How far up toward the shin a foot goes, and down away from it (radians, from how it is stood). */
 const BENDS = 0.56;
@@ -445,7 +451,8 @@ export class Poser {
   private swingClear(girth: Girth, l: Limb & { slot: Joint; side: number }, arm: number) {
     const ends = this.endsOf(l.slot.o);
     const size = l.slot.on?.size.y ?? 1;
-    const [tail, tip] = [ends[0] * size, ends[1] * size];
+    const tail = ends[0] * size;
+    const tip = ends[1] * size;
     if (tail < 0.12 * arm) return;
     held(l.slot, l.slot.o.children[0], qw);
     const way = e.set(0, 1, 0).applyQuaternion(qw);
@@ -477,10 +484,14 @@ export class Poser {
       const of = l.slot.o.children[0];
       held(l.slot, of, qw);
       const hold = b.copy(of.position).multiplyScalar(size).applyQuaternion(l.slot.lies);
+      // (How high each of them is, first: it's seldom there's more to be known.)
+      const high = HIGHER.set(0, 1, 0).applyQuaternion(q.copy(qw).invert()).multiply(of.scale).multiplyScalar(size);
+      let down = Infinity;
+      for (let i = 0; i < out.at.length; i++) down = Math.min(down, out.at[i].dot(high));
+      if (down + hold.y >= least - 0.01 * arm) return;
       for (let i = 0; i < out.at.length; i++) out.now[i].copy(out.at[i]).multiply(of.scale).multiplyScalar(size).applyQuaternion(qw).add(hold);
       const i = lowest(out.now, NONE);
       const low = out.now[i].y;
-      if (low >= least - 0.01 * arm) return;
       const way = g.set(0, 1, 0).applyQuaternion(qw);
       // (Straight up or down, there's no saying which way it tips: ahead of him.)
       const tips = d.crossVectors(way, UP);
@@ -592,8 +603,12 @@ export class Poser {
   apply(s: Stance, flung?: [Three, Three], feet?: { it: Footing; dt: number; mood: Mood } | null) {
     if (!this.hips || !this.spine || this.legs.length < 2 || this.arms.length < 2) return;
     for (let i = 0; i < this.bones.length; i++) {
-      this.kept[i].q.copy(this.bones[i].o.quaternion);
-      this.kept[i].p.copy(this.bones[i].o.position);
+      const { q: turned, p: placed } = this.kept[i];
+      const { quaternion, position } = this.bones[i].o;
+      set(turned as unknown as Raw, quaternion as unknown as Raw);
+      placed.x = position.x;
+      placed.y = position.y;
+      placed.z = position.z;
     }
     this.on = true;
     const root = this.root;
@@ -860,13 +875,16 @@ export class Poser {
     const { ground } = this;
     ground.x += (O.x - ground.ox) / big;
     ground.z += (O.z - ground.oz) / big;
-    [ground.ox, ground.oz] = [O.x, O.z];
+    ground.ox = O.x;
+    ground.oz = O.z;
     for (let i = 0; i < 2; i++) {
       const { end } = this.legs[i];
       const w = this.wants[i];
       const ball = b.copy(this.balls[i]).multiplyScalar(size).applyQuaternion(end.lies).add(end.at);
       e.set(1, 0, 0).applyQuaternion(end.lies);
-      [w.x, w.z, w.yaw] = [ball.x - O.x + ground.x, ball.z - O.z + ground.z, Math.atan2(-e.z, e.x)];
+      w.x = ball.x - O.x + ground.x;
+      w.z = ball.z - O.z + ground.z;
+      w.yaw = Math.atan2(-e.z, e.x);
       // (Down if the ball of it is; the heel may be up.)
       w.high = Math.max(0, b.sub(O).dot(U) - this.low * size) / long;
       w.down = w.high < 0.03 && a.subVectors(end.at, O).dot(U) - flat < 0.45 * long;

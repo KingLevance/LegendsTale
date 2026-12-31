@@ -88,7 +88,9 @@ class Foot {
   }
   /** Come down off the air: it's where it was hanging, and not where he'd like to be stood. */
   drop(w: Want, x: number, z: number, yaw: number) {
-    [this.x, this.z, this.yaw] = [x, z, round(yaw)];
+    this.x = x;
+    this.z = z;
+    this.yaw = round(yaw);
     this.put(w);
   }
   /** Swept off the ground: it's the pose's again, but not between one frame and the next. */
@@ -107,7 +109,9 @@ class Foot {
   /** Down, where it is. */
   private put(w: Want) {
     this.state = w.down || this.kept ? DOWN : FREE;
-    [this.px, this.pz, this.pa] = [w.x + this.x, w.z + this.z, w.yaw + this.yaw];
+    this.px = w.x + this.x;
+    this.pz = w.z + this.z;
+    this.pa = w.yaw + this.yaw;
   }
   /** Up off it: he's gone on further than he can leave it behind. */
   go() {
@@ -119,8 +123,12 @@ class Foot {
     this.over = false;
     this.of = of;
     this.falls = 0;
-    [this.sx, this.sz, this.sa] = [this.x, this.z, this.yaw];
-    [this.tx, this.tz, this.ta] = [this.px, this.pz, this.pa];
+    this.sx = this.x;
+    this.sz = this.z;
+    this.sa = this.yaw;
+    this.tx = this.px;
+    this.tz = this.pz;
+    this.ta = this.pa;
   }
   /** Caught in the air as he stops: it's brought down to where he'll want it from where it is, over the ground and not along it. */
   land(w: Want, of: number) {
@@ -197,7 +205,9 @@ class Foot {
       this.x = this.sx * left;
       this.z = this.sz * left;
       this.yaw = this.sa * left;
-      [this.tx, this.tz, this.ta] = [w.x + this.x, w.z + this.z, w.yaw + this.yaw];
+      this.tx = w.x + this.x;
+      this.tz = w.z + this.z;
+      this.ta = w.yaw + this.yaw;
     } else {
       // (Straight down from there, whatever he's thinking of doing next.)
       this.x = this.tx - w.x;
@@ -259,10 +269,12 @@ export class Footing {
     // ground, or else the one that's furthest on.)
     const fast = dt > 0 ? went / dt : this.fast;
     const brakes = m.going && !jumped && fast < this.fast * (1 - 8 * dt);
-    const [dx, dz] = [x - this.x, z - this.z];
+    const dx = x - this.x;
+    const dz = z - this.z;
     if (fast > this.fast * (1 + dt)) this.braced = false;
     this.fast = fast;
-    [this.x, this.z] = [x, z];
+    this.x = x;
+    this.z = z;
     this.own = this.fresh && !this.lost ? (swept ? 0 : 1) : Math.max(0, Math.min(1, this.own + (swept ? -7 : 9) * dt));
     const lands = this.lost && !off;
     this.lost = off;
@@ -275,7 +287,9 @@ export class Footing {
         const f = this.feet[i];
         if (swept && !jumped && this.own > 0) f.loosen(dt, w);
         else f.clear(w);
-        [this.hung[i * 3], this.hung[i * 3 + 1], this.hung[i * 3 + 2]] = [w.x + f.x - x, w.z + f.z - z, w.yaw + f.yaw];
+        this.hung[i * 3] = w.x + f.x - x;
+        this.hung[i * 3 + 1] = w.z + f.z - z;
+        this.hung[i * 3 + 2] = w.yaw + f.yaw;
       }
       return;
     }

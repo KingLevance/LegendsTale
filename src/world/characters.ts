@@ -1855,8 +1855,16 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       }
       scripted = !!ch.stance;
       wore = under;
-      const feet = plants && !ch.far && !ch.gait ? ((planted.dt = dt), (planted.mood = { faces: root.rotation.y, going: going && !cutting, runs: quick, quick: !!cutting || broken > 0 || lower.busy > 0, off: !!ch.dash || fly || afloat || (!!ch.motion && !ch.motion.ground) || base === 'Jump_Idle' || (lower.held && LAID_OUT.test(lower.curName)) }), planted) : null;
-      if (!feet) planted.it.forget();
+      const feet = plants && !ch.far && !ch.gait ? planted : null;
+      if (feet) {
+        const { mood } = feet;
+        feet.dt = dt;
+        mood.faces = root.rotation.y;
+        mood.going = going && !cutting;
+        mood.runs = quick;
+        mood.quick = !!cutting || broken > 0 || lower.busy > 0;
+        mood.off = !!ch.dash || fly || afloat || (!!ch.motion && !ch.motion.ground) || base === 'Jump_Idle' || (lower.held && LAID_OUT.test(lower.curName));
+      } else planted.it.forget();
       if (under || feet) {
         poser ??= new Poser(root, body);
         poser.raised = ch.raised;

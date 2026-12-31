@@ -120,8 +120,10 @@ export class Footwork {
     this.since += dt;
     const speed = Math.hypot(g.ahead, g.left);
     // The way he's going, whichever way he's facing.
-    const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
-    const [vx, vz] = [g.ahead * sin + g.left * cos, g.ahead * cos - g.left * sin];
+    const sin = Math.sin(yaw);
+    const cos = Math.cos(yaw);
+    const vx = g.ahead * sin + g.left * cos;
+    const vz = g.ahead * cos - g.left * sin;
     if (!g.ground) {
       if (!this.airborne) {
         this.running = speed > FAST ? 1 : 0;
@@ -148,8 +150,11 @@ export class Footwork {
     this.airborne = !g.ground;
     // (Remembered for a moment: he stops in less than a tenth of a second, and it's what he was doing before it that counts.)
     const keep = Math.exp(-9 * dt);
-    if (speed >= this.was * keep) [this.was, this.ax, this.az] = [speed, vx, vz];
-    else this.was *= keep;
+    if (speed >= this.was * keep) {
+      this.was = speed;
+      this.ax = vx;
+      this.az = vz;
+    } else this.was *= keep;
     // Going again, he's let go of what he was stopping for; and landed at a run, he goes on running.
     const moving = speed > 1.5;
     const over = !this.line || this.t > this.line[this.line.length - 1][0];

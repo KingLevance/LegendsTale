@@ -119,8 +119,10 @@ function across(t: THREE.Vector3[], far: Float32Array, top: number, mid: number,
 export function outAt(g: Girth, down: number, way: number): number {
   const d = Math.min(DOWN - 1.001, Math.max(0, down / STEP));
   const r = Math.min(ROUND - 1.001, Math.max(0, (way / Math.PI + 0.5) * (ROUND - 1)));
-  const [i, j] = [Math.floor(d), Math.floor(r)];
-  const [u, v] = [d - i, r - j];
+  const i = Math.floor(d);
+  const j = Math.floor(r);
+  const u = d - i;
+  const v = r - j;
   const { far } = g;
   const k = i * ROUND + j;
   return (far[k] * (1 - v) + far[k + 1] * v) * (1 - u) + (far[k + ROUND] * (1 - v) + far[k + ROUND + 1] * v) * u;
@@ -164,6 +166,7 @@ export function clearOf(g: Girth, side: number, w: { x: number; y: number; z: nu
     of him. */
 export function shortOf(g: Girth, x: number, down: number, z: number, thick: number): number {
   if (down < 0.1) return 0;
-  const [ox, oz] = [Math.abs(g.out + x), g.on + z];
+  const ox = Math.abs(g.out + x);
+  const oz = g.on + z;
   return outAt(g, down, Math.atan2(oz, ox)) + thick - Math.hypot(ox, oz);
 }
