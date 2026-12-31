@@ -118,6 +118,18 @@ describe('a cape', () => {
     expect(f.at(7, 2).distanceTo(f.root.position)).toBeLessThan(2);
   });
 
+  it('leaves every bone of him where he is, and none of them where he was', () => {
+    const f = figure();
+    const eye = new THREE.Group();
+    f.chest.add(eye);
+    run(f, 0.1, 0);
+    f.root.position.set(30, 0, -20);
+    f.cloak.update(1 / 60);
+    f.root.traverse((o) => {
+      if (o !== f.cloak.mesh) expect(new THREE.Vector3().setFromMatrixPosition(o.matrixWorld).distanceTo(f.root.position)).toBeLessThan(3);
+    });
+  });
+
   it('stays behind his legs, and off the ground when he kneels', () => {
     const f = figure();
     run(f, 0.5, 0);

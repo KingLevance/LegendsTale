@@ -538,6 +538,8 @@ export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.
     },
     update(dt) {
       if (dt <= 0 && begun) return;
+      // (All of him, and not only the bones it goes by. Whoever's off to the side isn't gone through again as he's drawn, see lookAway in
+      // scene.ts: with a part of him brought along and the rest not, he was strung out across the town, for any but the one camera.)
       root.updateMatrixWorld(true);
       rootAt.setFromMatrixPosition(root.matrixWorld);
       chestAt.setFromMatrixPosition(chest.matrixWorld);

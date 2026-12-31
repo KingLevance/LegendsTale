@@ -118,7 +118,7 @@ export function holder(root: THREE.Object3D, body: THREE.Object3D, hold: Hold, h
       const k = on * on * (3 - 2 * on);
       if (held && hold.slip) held.position.y = hold.slip * k;
       if (on < 0.004) return;
-      root.updateWorldMatrix(true, true);
+      root.updateWorldMatrix(true, true); // (all of him: see cloak.ts)
       const m = root.matrixWorld;
       L.setFromMatrixColumn(m, 0).normalize();
       U.setFromMatrixColumn(m, 1).normalize();
