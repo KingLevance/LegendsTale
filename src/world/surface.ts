@@ -23,16 +23,37 @@ export interface Seat {
   cell: { value: THREE.Vector4 };
   /** A swatch that's armour for all that it isn't grey. */
   plate: { value: THREE.Vector4 };
+  /** And up to three that are cloth or fur, for all that they're grey or yellow. */
+  soft: { value: THREE.Vector4[] };
 }
 export const seatOf = (name: string): Seat => ({
   stand: { value: new THREE.Vector3() },
   eyes: { value: new THREE.Vector4() },
   cell: { value: new THREE.Vector4(0, 0, 0.125, 0.25) },
-  plate: { value: new THREE.Vector4(...(PLATE[name] ?? [-1, -1, -1, -1])) },
+  plate: { value: new THREE.Vector4(...(PLATE[name] ?? NONE)) },
+  soft: { value: [0, 1, 2].map((i) => new THREE.Vector4(...(SOFT[name]?.[i] ?? NONE))) },
 });
 
 /** Armour painted some other colour than steel, by the name of the model's own paint. */
+const NONE: Rect = [-1, -1, -1, -1];
 const PLATE: Record<string, Rect> = { BlackKnight: [0, 0, 0.125, 0.25] };
+/** And what's in a steel's grey or a gold's yellow that's neither: hems, cuffs and mantles, pelts, a ninja's blacks, work gloves, a beak. */
+const SOFT: Record<string, readonly Rect[]> = {
+  mage_texture: [[0.5, 0, 0.61, 0.25]],
+  lorekeeper: [[0.448, 0.04, 0.454, 0.125]],
+  cleric: [[0.402, 0.03, 0.417, 0.21], [0.525, 0.1, 0.585, 0.195], [0.39, 0.25, 0.47, 0.5]],
+  barbarian: [[0.2, 0.31, 0.23, 0.49], [0.815, 0.02, 0.87, 0.12]],
+  ninja: [[0.51, 0, 0.6, 0.22], [0.71, 0.57, 0.73, 0.66]],
+  engineer: [[0.9, 0.54, 0.98, 0.71], [0.14, 0.56, 0.2, 0.65]],
+  avian_swordsman: [[0.38, 0.02, 0.49, 0.23]],
+  caveman: [[0.65, 0.05, 0.73, 0.12], [0.53, 0, 0.58, 0.14]],
+  marksman: [[0.5, 0.29, 0.545, 0.44], [0.825, 0.11, 0.86, 0.14]],
+  hoarder: [[0.165, 0.03, 0.225, 0.155]],
+  druid: [[0, 0.12, 0.055, 0.25]],
+  tiefling: [[0.82, 0.1, 0.925, 0.21]],
+  witch: [[0.64, 0.05, 0.86, 0.74]],
+  skeleton: [[0.19, 0.66, 0.235, 0.73]],
+};
 
 /** How high a neck is. */
 const NECK = 1.35;
@@ -114,7 +135,7 @@ const WHERE = /* glsl */ `#include <project_vertex>
 const TOOLS = /* glsl */ `
 varying vec3 vRest;
 varying vec2 vShut;
-uniform vec4 uEyes, uCell, uPlate;
+uniform vec4 uEyes, uCell, uPlate, uSoft[ 3 ];
 uniform float uFine;
 #if NUM_HEMI_LIGHTS > 0
 	#define sfSky hemisphereLights[ 0 ].skyColor
@@ -132,6 +153,11 @@ uniform float uFine;
 	#define sfSun vec3( 0.0 )
 	#define sfSunAt vec3( 0.0, 1.0, 0.0 )
 #endif
+// (Whether it's in that corner of the picture.)
+float sfIn( vec2 p, vec4 r ) {
+	vec2 a = step( r.xy, p ) * step( p, r.zw );
+	return a.x * a.y;
+}
 float sfHash( vec3 p ) {
 	p = 17.0 * fract( p * 0.3183099 + 0.1 );
 	return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) );
@@ -191,20 +217,25 @@ vec3 sfRaw = vec3( 1.0 );
 {
 	vec3 c = sfRaw;
 	float rg = c.r / max( c.g, 0.001 ), bg = c.b / max( c.g, 0.001 ), rb = c.r / max( c.b, 0.001 );
-	sfSteel = smoothstep( 0.6, 0.68, rb ) * ( 1.0 - smoothstep( 0.86, 0.93, rb ) ) * step( c.r, c.g ) * smoothstep( 0.03, 0.06, c.g );
+	sfSteel = smoothstep( 0.6, 0.68, rb ) * ( 1.0 - smoothstep( 0.86, 0.93, rb ) ) * step( c.r, c.g ) * smoothstep( 0.03, 0.06, c.g ) * smoothstep( 0.92, 0.99, bg );
 	sfGold = smoothstep( 0.24, 0.32, 1.0 / max( rg, 0.001 ) ) * ( 1.0 - smoothstep( 0.2, 0.34, bg ) ) * smoothstep( 0.3, 0.45, c.r ) * step( 1.111, rg );
 	sfSkin = smoothstep( 0.76, 0.82, c.r ) * smoothstep( 1.42, 1.55, rg ) * ( 1.0 - smoothstep( 2.5, 2.8, rg ) ) * smoothstep( 0.45, 0.52, bg ) * ( 1.0 - smoothstep( 0.9, 1.0, bg ) );
 	sfHide = ( 1.0 - smoothstep( 0.6, 0.7, c.r ) ) * smoothstep( 2.1, 2.4, rg ) * ( 1.0 - smoothstep( 4.8, 5.6, rg ) ) * smoothstep( 0.36, 0.44, bg ) * ( 1.0 - smoothstep( 0.9, 1.0, bg ) );
 	sfHair = 0.0;
 }
-float sfDark = 0.0;
+float sfDark = 0.0, sfFar = smoothstep( 3.5, 7.0, vViewPosition.z );
 bool sfEye = false;
 #ifdef USE_MAP
 {
 	vec2 at = ( vMapUv - uCell.xy ) / uCell.zw;
 	bool head = uEyes.z > 0.0 && at.y >= 0.0 && at.y <= 1.0;
 	sfHair = head && at.x >= 1.0 && at.x <= 2.0 ? 1.0 : 0.0;
-	sfDark = step( uPlate.x, vMapUv.x ) * step( vMapUv.x, uPlate.z ) * step( uPlate.y, vMapUv.y ) * step( vMapUv.y, uPlate.w );
+	sfDark = sfIn( vMapUv, uPlate );
+	// (Paler than steel's ever painted, it's white cloth, or fur, or feathers, or bone.)
+	sfSteel *= 1.0 - smoothstep( 0.475, 0.53, sfRaw.g );
+	float hard = 1.0 - max( sfIn( vMapUv, uSoft[ 0 ] ), max( sfIn( vMapUv, uSoft[ 1 ] ), sfIn( vMapUv, uSoft[ 2 ] ) ) );
+	sfSteel *= hard;
+	sfGold *= hard;
 	// (What's been dyed was only ever cloth, whatever it was painted to look like; but skin's skin in any colour.)
 	float dyed = smoothstep( 0.12, 0.25, distance( normalize( diffuseColor.rgb + 0.002 ), normalize( sfRaw + 0.002 ) ) );
 	sfSteel = max( sfSteel * ( 1.0 - dyed ), sfDark );
@@ -235,6 +266,10 @@ sfOpen = mix( 0.6, 1.0, smoothstep( -0.05, 0.95, vShut.x ) ) * vShut.y;
 sfGrain = normalize( sfUp - sfN * dot( sfUp, sfN ) + 0.0001 );
 if ( ! sfEye ) {
 	vec3 c = diffuseColor.rgb;
+	// (Its shape, for when the light's flat, or behind it, or it's too far off for anything finer: brighter towards the light over your left
+	// shoulder and up at the head, deeper round the other side and at the feet.)
+	float form = 0.5 + 0.5 * dot( sfN, vec3( -0.5, 0.62, 0.6 ) );
+	c *= mix( 1.0, mix( 0.62, 1.16, form ) * mix( 0.8, 1.08, smoothstep( 0.0, 1.5, vShut.x ) ), mix( 0.55, 1.0, sfFar ) * ( 1.0 - 0.6 * sfSkin ) );
 	float nigh = uFine * ( 1.0 - smoothstep( 9.0, 14.0, vViewPosition.z ) );
 	if ( nigh > 0.01 ) c *= mix( vec3( 1.0 ), mix( vec3( 0.72, 0.72, 0.93 ), vec3( 1.18, 1.13, 1.0 ), sfNoise( vRest * vec3( 6.0, 3.6, 6.0 ) ) ), nigh * ( 1.0 - 0.75 * sfSkin - 0.7 * sfMetal - 0.4 * sfHair ) );
 	// (Nothing's so dark that its shape's lost in it.)
@@ -268,8 +303,8 @@ const FINISH = /* glsl */ `if ( ! sfEye ) {
 	}
 	vec3 own = c / max( max( c.r, max( c.g, c.b ) ), 0.05 );
 	outgoingLight += sfCloth * sfEdge * sfEdge * sfEdge * ( 0.675 + 0.325 * up ) * ( 0.08 + 0.92 * own ) * dot( sfSky, vec3( 0.0333 ) );
-	float rim = smoothstep( 0.66, 0.95, sfEdge ) * clamp( 0.35 + 0.5 * up + 0.45 * dot( sfN, sfSunAt ), 0.0, 1.2 ) * smoothstep( 0.1, 0.9, vShut.x );
-	outgoingLight += rim * ( sfSky * 0.16 + sfSun * 0.045 + uRim ) * mix( vec3( 1.0 ), ( 0.12 + 0.88 * own ) * 0.55, sfCloth );
+	float rim = ( 1.0 + 0.8 * sfFar ) * smoothstep( mix( 0.66, 0.5, sfFar ), 0.95, sfEdge ) * clamp( 0.35 + 0.5 * up + 0.45 * dot( sfN, sfSunAt ), 0.0, 1.2 ) * smoothstep( 0.1, 0.9, vShut.x );
+	outgoingLight += rim * ( sfSky * 0.16 + sfSun * 0.045 + uRim ) * mix( vec3( 1.0 ), ( 0.12 + 0.88 * own ) * mix( 0.55, 0.9, sfFar ), sfCloth );
 }
 #include <opaque_fragment>`;
 
@@ -279,6 +314,7 @@ export function surface(shader: Shader, seat: Seat) {
   shader.uniforms.uEyes = seat.eyes;
   shader.uniforms.uCell = seat.cell;
   shader.uniforms.uPlate = seat.plate;
+  shader.uniforms.uSoft = seat.soft;
   shader.uniforms.uFine = FINE;
   shader.vertexShader = 'uniform vec3 uStand;\nvarying vec3 vRest;\nvarying vec2 vShut;\n' + shader.vertexShader.replace('#include <project_vertex>', WHERE);
   shader.fragmentShader = shader.fragmentShader
