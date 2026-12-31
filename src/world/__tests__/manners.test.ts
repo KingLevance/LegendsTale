@@ -82,7 +82,7 @@ describe('how each form moves', () => {
       const hangs = s.ls === 1 || (long(s.l) > 0.95 && s.l[1] < -0.95);
       expect([f, hangs]).toEqual([f, !i.on]);
       // (On him, it's to be brought in till it is.)
-      expect([f, s.rests]).toEqual([f, i.on === 'hip' || i.on === 'waist' || i.on === 'chest' ? 1 : 0]);
+      expect([f, s.rests]).toEqual([f, i.on && i.on !== 'face' ? 1 : 0]);
     }
   });
 

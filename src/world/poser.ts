@@ -875,8 +875,8 @@ export class Poser {
       const own = Math.min(1, Math.max(0, swing * 2 - 1));
       const kept = own * own * (3 - 2 * own);
       if (own > 0) h.normalize().lerp(ownWay(l, at(l.end, c), OWN), kept);
+      if (girth && l.side > 0 && s.rests > 0.01) settled(girth, l.side, at(l.top, d), g, arm, s.rests * (1 - swing));
       if (girth && tucked < 0.5) {
-        if (l.side > 0 && s.rests > 0.01) settled(girth, l.side, at(l.top, d), g, arm, s.rests * (1 - swing));
         beside(girth, l.side, at(l.top, d), g, arm, this.room(l, arm), h);
         this.offFace(girth, l, g, arm);
         roomy(girth, l, g, h);

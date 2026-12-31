@@ -259,7 +259,7 @@ export const MANNERS: Record<OutfitId, Manner> = {
   wayfarer: {
     dash: 'tumble',
     run: { bob: 0.05, sway: 0.05, lean: 0.05, step: 0.05, arm: { back: [0.36, -0.66, -0.5], mid: [0.4, -0.85, 0], front: [0.2, -0.5, 0.62] } },
-    idle: { on: 'chest', pose: { hip: -0.18, tip: 0.05, drop: 0.03, l: [-0.2, -0.2, 0.42], lf: [0.32, 0, 0.16], rf: [-0.2, 0, -0.04], walk: 0 }, breath: 0.015 },
+    idle: { pose: { hip: -0.18, tip: 0.05, drop: 0.03, lf: [0.32, 0, 0.16], rf: [-0.2, 0, -0.04], walk: 0 }, breath: 0.015 },
   },
   witch: {
     dash: 'broom',
@@ -281,13 +281,13 @@ export const MANNERS: Record<OutfitId, Manner> = {
     dash: 'halos',
     // (Her skirts held out of the way, and no nonsense.)
     run: { lean: 0.1, nod: 0.04, sink: 0.05, twist: 0.05, arm: { back: [0.34, -0.8, -0.02], mid: [0.33, -0.84, 0.08], front: [0.31, -0.82, 0.18] } },
-    idle: { on: 'waist', pose: { nod: 0.1, l: [-0.16, -0.44, 0.44], rf: [-0.16, 0, 0], lf: [0.16, 0, 0.04], walk: 0 }, breath: 0.012, rate: 0.25 },
+    idle: { pose: { nod: 0.1, rf: [-0.16, 0, 0], lf: [0.16, 0, 0.04], walk: 0 }, breath: 0.012, rate: 0.25 },
   },
   paladin: {
     dash: 'wings',
     carry: 'sceptre',
     run: { lean: -0.2, nod: 0.08, bob: 0.06, sway: 0.09, sink: 0.03, twist: 0.1, arm: HEAVY_ARMS },
-    idle: { on: 'hip', pose: { lean: -0.08, nod: 0.05, ...WIDE, l: HIP }, breath: 0.015, rate: 0.25 },
+    idle: { pose: { lean: -0.08, nod: 0.05, ...WIDE }, breath: 0.015, rate: 0.25 },
   },
   regalia: {
     dash: 'coins',
@@ -299,7 +299,7 @@ export const MANNERS: Record<OutfitId, Manner> = {
     dash: 'shade',
     carry: 'low',
     run: { lean: 0.26, nod: -0.24, sink: 0.13, twist: 0.05, arm: { back: [0.3, -0.62, -0.5], mid: [0.26, -0.8, -0.05], front: [0.16, -0.62, 0.42] } },
-    idle: { on: 'waist', pose: { drop: 0.1, lean: 0.17, nod: -0.08, hip: 0.22, look: -0.2, l: [-0.14, -0.42, 0.42], rf: [-0.2, 0, 0.24], lf: [0.26, 0, -0.18], walk: 0 }, breath: 0.012, rate: 0.3, look: 'search' },
+    idle: { pose: { drop: 0.1, lean: 0.17, nod: -0.08, hip: 0.22, look: -0.2, rf: [-0.2, 0, 0.24], lf: [0.26, 0, -0.18], walk: 0 }, breath: 0.012, rate: 0.3, look: 'search' },
   },
   toysoldier: {
     dash: 'windup',
@@ -324,7 +324,7 @@ export const MANNERS: Record<OutfitId, Manner> = {
     dash: 'bats',
     // (A prowl: smooth and level, shoulders rolling, long steps, and the free arm low and swept back like the edge of a cloak.)
     run: { lean: -0.12, nod: 0.02, sink: 0.04, twist: 0.17, sway: 0.035, step: 0.05, arm: { back: [0.42, -0.72, -0.46], mid: [0.46, -0.84, -0.12], front: [0.3, -0.72, 0.4] } },
-    idle: { on: 'waist', pose: { lean: -0.05, nod: 0.09, hip: 0.24, look: -0.18, l: [-0.02, -0.4, 0.44], rf: [-0.1, 0, 0.12], lf: [0.14, 0, -0.08], walk: 0 }, breath: 0, sway: 0.012, rate: 0.12 },
+    idle: { pose: { lean: -0.05, nod: 0.09, hip: 0.24, look: -0.18, rf: [-0.1, 0, 0.12], lf: [0.14, 0, -0.08], walk: 0 }, breath: 0, sway: 0.012, rate: 0.12 },
   },
   thornling: {
     dash: 'burrow',
@@ -436,7 +436,7 @@ export const MANNERS: Record<OutfitId, Manner> = {
     // (Chest out, and the fist driven.)
     run: { lean: 0.02, nod: -0.02, bob: 0.05, sway: 0.05, twist: 0.2, step: 0.08, arm: { back: [0.4, -0.5, -0.66], mid: [0.42, -0.74, 0.02], front: [0.2, -0.16, 0.86] } },
     // On a hill, whether there's a hill or not.
-    idle: { on: 'hip', pose: { lean: -0.14, nod: 0.02, look: 0.2, hip: 0.16, l: [0.36, -0.46, -0.04], rf: [-0.24, 0, -0.1], lf: [0.26, 0, 0.26], walk: 0 }, breath: 0.022, rate: 0.24 },
+    idle: { pose: { lean: -0.14, nod: 0.02, look: 0.2, hip: 0.16, rf: [-0.24, 0, -0.1], lf: [0.26, 0, 0.26], walk: 0 }, breath: 0.022, rate: 0.24 },
   },
   galerunner: {
     dash: 'gale',
@@ -519,8 +519,8 @@ export const MANNERS: Record<OutfitId, Manner> = {
     carry: 'sceptre',
     // (He doesn't walk. It's more of a procession, with nobody else in it.)
     run: { drift: 0.34, lean: 0.08, nod: 0.1, arm: { back: [0.16, -0.36, 0.52], mid: [0.12, -0.34, 0.56], front: [0.08, -0.32, 0.6] } },
-    // A hand on his chest. There's nothing under it.
-    idle: { on: 'chest', pose: { lean: 0.04, nod: 0.2, l: [-0.08, -0.24, 0.52], rf: [-0.11, 0, 0], lf: [0.11, 0, 0.02], walk: 0 }, breath: 0, sway: 0.025, rate: 0.1 },
+    // Quite still. There's nobody in it.
+    idle: { pose: { lean: 0.04, nod: 0.2, rf: [-0.11, 0, 0], lf: [0.11, 0, 0.02], walk: 0 }, breath: 0, sway: 0.025, rate: 0.1 },
   },
   corsair: {
     dash: 'cannon',
@@ -560,7 +560,7 @@ export const MANNERS: Record<OutfitId, Manner> = {
     // (One hand keeping the coat back, out of the way of whatever's under it.)
     run: { lean: 0.24, nod: -0.16, side: 0.24, step: 0.04, twist: 0.1, arm: { back: [0.4, -0.5, -0.6], mid: [0.5, -0.66, -0.3], front: [0.42, -0.72, 0.1] } },
     // Leaning on something. There isn't anything there.
-    idle: { on: 'hip', pose: { lean: -0.12, tip: 0.1, hip: -0.32, nod: 0.12, look: 0.24, l: [0.3, -0.52, 0.1], rf: [-0.1, 0, 0.02], lf: [0.02, 0, 0.3], walk: 0 }, breath: 0.018, rate: 0.26 },
+    idle: { pose: { lean: -0.12, tip: 0.1, hip: -0.32, nod: 0.12, look: 0.24, rf: [-0.1, 0, 0.02], lf: [0.02, 0, 0.3], walk: 0 }, breath: 0.018, rate: 0.26 },
   },
   starhorn: {
     dash: 'constellation',
@@ -575,8 +575,8 @@ export const MANNERS: Record<OutfitId, Manner> = {
     carry: 'shoulder',
     // (In time to something.)
     run: { lean: 0.05, nod: -0.04, bob: 0.12, sway: 0.09, twist: 0.2, step: 0.1, arm: { back: [0.46, -0.56, -0.56], mid: [0.5, -0.72, 0.06], front: [0.3, -0.14, 0.78] } },
-    // A hand to his chest, and his chest up: it's about to be the good verse.
-    idle: { on: 'chest', pose: { lean: -0.12, nod: -0.08, tip: 0.05, hip: 0.12, l: [-0.14, -0.26, 0.46], ...WIDE, rf: [-0.36, 0, 0.12], lf: [0.32, 0, -0.06] }, breath: 0.045, rate: 0.42, sway: 0.04 },
+    // His chest up: it's about to be the good verse.
+    idle: { pose: { lean: -0.12, nod: -0.08, tip: 0.05, hip: 0.12, ...WIDE, rf: [-0.36, 0, 0.12], lf: [0.32, 0, -0.06] }, breath: 0.045, rate: 0.42, sway: 0.04 },
   },
   snowchief: {
     dash: 'snowball',
@@ -816,7 +816,7 @@ export function bear(s: Stance, m: Manner, n: Now): Stance {
       const was = lay(s, 'l', near, st * n.arms);
       lp += ((p.lp ?? 0) - lp) * was;
       s.back += ((p.back ?? 0) - s.back) * was;
-      s.rests += ((i.on === 'hip' || i.on === 'waist' || i.on === 'chest' ? 1 : 0) - s.rests) * was;
+      s.rests += ((i.on && i.on !== 'face' ? 1 : 0) - s.rests) * was;
     }
     // (The other does the same if there's room for the two of them there.)
     if (p.l && n.right && i.on !== 'waist' && i.on !== 'chest' && i.on !== 'face') {
