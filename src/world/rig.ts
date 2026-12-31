@@ -199,9 +199,9 @@ export function rebuild(scene: THREE.Object3D, build: Build): Map<string, THREE.
     const ending = sk.bones.map((b) => ends.get(b));
     const binds = rest.map((m) => m.clone().multiply(mesh.bindMatrix));
     /** Whether a point's out past the end of the bone one of its shares is tied to. */
-    const past = (t: number, i: number) => {
-      const end = sw[t] ? ending[si[t]] : undefined;
-      return end && v1.fromArray(p, i * 3).applyMatrix4(binds[si[t]]).sub(end.from).dot(end.way) > 0 ? 1 : 0;
+    const past = (bone: number, i: number) => {
+      const end = ending[bone]!;
+      return v1.fromArray(p, i * 3).applyMatrix4(binds[bone]).sub(end.from).dot(end.way) > 0;
     };
     const n = nor?.array as Float32Array | undefined;
     for (let i = 0; i < pos.count; i++) {
@@ -210,7 +210,8 @@ export function rebuild(scene: THREE.Object3D, build: Build): Map<string, THREE.
       const b = sw[at + 1];
       const c = sw[at + 2];
       const d = sw[at + 3];
-      const over = past(at, i) + 2 * past(at + 1, i) + 4 * past(at + 2, i) + 8 * past(at + 3, i);
+      let over = 0;
+      for (let k = 0; k < 4; k++) if (sw[at + k] && ending[si[at + k]] && past(si[at + k], i)) over += 1 << k;
       const to = ((((((si[at] << 7) | (b && si[at + 1])) << 7) | (c && si[at + 2])) << 7) | (d && si[at + 3])) + over * 2 ** 28;
       if (!way || way.to !== to || way.a !== a || way.b !== b || way.c !== c || way.d !== d) {
         let like = ways.get(to);

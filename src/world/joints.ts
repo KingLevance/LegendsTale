@@ -35,7 +35,17 @@ export function easeJoints(scene: THREE.Object3D) {
     let whose: Int32Array | null = null;
     const joint = new THREE.Matrix4();
     const place = (b: number) => new THREE.Vector3().setFromMatrixPosition(joint.copy(boneInverses[b]).invert());
-    for (const names of JOINTS) {
+    // (Whichever joint's bones have the most of each.)
+    const jointOf = new Map(JOINTS.flatMap((names, j) => names.slice(0, 2).map((name) => [bones.findIndex((x) => x.name === name), j])));
+    const of = bones.map((_, i) => jointOf.get(i) ?? -1);
+    const about: number[][] = JOINTS.map(() => []);
+    for (let i = 0; i < n; i++) {
+      let most = i * 4;
+      for (let k = most + 1; k < i * 4 + 4; k++) if (sw[k] > sw[most]) most = k;
+      const j = of[si[most]];
+      if (j >= 0) about[j].push(i);
+    }
+    for (const [j, names] of JOINTS.entries()) {
       const [a, b, c] = names.map((name) => bones.findIndex((x) => x.name === name));
       if (a < 0 || b < 0 || c < 0) continue;
       const [A, B, C] = [place(a), place(b), place(c)];
@@ -47,7 +57,7 @@ export function easeJoints(scene: THREE.Object3D) {
       const own: number[] = [];
       const along: number[] = [];
       const thick: number[] = [];
-      for (let i = 0; i < n; i++) {
+      for (const i of about[j]) {
         let theirs = 0;
         for (let k = i * 4; k < i * 4 + 4; k++) if (si[k] === a || si[k] === b) theirs += sw[k];
         if (theirs < 0.98) continue;

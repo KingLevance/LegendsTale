@@ -5,6 +5,7 @@
 
    All of it in arm's lengths, from the shoulder down, and from the line down the middle of him out: the one side's as the other. */
 import * as THREE from 'three';
+import { flat } from './quick';
 
 /** Every tenth of an arm down from the shoulder; and so many ways out, from straight behind him round to straight ahead. */
 const DOWN = 14;
@@ -38,14 +39,17 @@ export function girthOf(scene: THREE.Object3D): Girth | null {
   const arm = S.distanceTo(E) + E.distanceTo(W);
   const far = new Float32Array(DOWN * ROUND);
   const mid = H.z;
-  let [hand, fore] = [0, 0];
-  let [hands, fores] = [0, 0];
+  let hand = 0;
+  let fore = 0;
+  let hands = 0;
+  let fores = 0;
   const corner = [0, 1, 2].map(() => new THREE.Vector3());
   const m = new THREE.Matrix4();
   scene.traverse((o) => {
     const mesh = o as THREE.SkinnedMesh;
     if (!mesh.isSkinnedMesh || mesh.geometry.index) return;
-    const { position: pos, skinIndex: si, skinWeight: sw } = mesh.geometry.attributes;
+    const { position: pos, skinIndex, skinWeight } = mesh.geometry.attributes;
+    const [corners, si, sw] = [flat(pos, 3), flat(skinIndex, 4), flat(skinWeight, 4)];
     const { bones, boneInverses } = mesh.skeleton;
     const his = bones.map((b) => (TRUNK.test(b.name) ? 1 : /^hand/.test(b.name) ? 2 : /^lowerarm/.test(b.name) ? 3 : 0));
     const at = bones.map((b, j) => (his[j] ? m.clone().multiplyMatrices(b.matrixWorld, boneInverses[j]).multiply(mesh.bindMatrix) : null));
@@ -57,23 +61,29 @@ export function girthOf(scene: THREE.Object3D): Girth | null {
         for (let i = from; i + 2 < to; i += 3) {
           let whose = 0;
           for (let k = 0; k < 3; k++) {
-            let j = si.getX(i + k);
-            for (let c = 1, most = sw.getX(i + k); c < 4; c++) if (sw.getComponent(i + k, c) > most) [most, j] = [sw.getComponent(i + k, c), si.getComponent(i + k, c)];
+            let most = (i + k) * 4;
+            for (let c = most + 1; c < (i + k) * 4 + 4; c++) if (sw[c] > sw[most]) most = c;
+            const j = si[most];
             const by = at[j];
             if (!by || (k && whose !== his[j])) {
               whose = 0;
               break;
             }
             whose = his[j];
-            corner[k].fromBufferAttribute(pos, i + k).applyMatrix4(by);
+            corner[k].fromArray(corners, (i + k) * 3).applyMatrix4(by);
           }
           if (whose === 1) across(corner, far, S.y, mid, arm);
           else if (whose)
             for (const v of corner) {
               // (Let hang, it's the thin way of a hand that's toward him.)
               const off = (1.7 * Math.abs(v.y - W.y)) / arm;
-              if (whose === 2) [hand, hands] = [hand + off, hands + 1];
-              else [fore, fores] = [fore + off, fores + 1];
+              if (whose === 2) {
+                hand += off;
+                hands++;
+              } else {
+                fore += off;
+                fores++;
+              }
             }
         }
       from = to;
@@ -90,7 +100,8 @@ export function girthOf(scene: THREE.Object3D): Girth | null {
 
 /** Where each level goes through a triangle, and how far out that is. */
 function across(t: THREE.Vector3[], far: Float32Array, top: number, mid: number, arm: number) {
-  const [lo, hi] = [Math.min(t[0].y, t[1].y, t[2].y), Math.max(t[0].y, t[1].y, t[2].y)];
+  const lo = Math.min(t[0].y, t[1].y, t[2].y);
+  const hi = Math.max(t[0].y, t[1].y, t[2].y);
   const first = Math.max(0, Math.ceil((top - hi) / arm / STEP));
   const last = Math.min(DOWN - 1, Math.floor((top - lo) / arm / STEP));
   for (let d = first; d <= last; d++) {
