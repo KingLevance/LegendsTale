@@ -1579,7 +1579,8 @@ export class WorldScene {
   }
 
   /** Changing shape: they're gone into a turning column of light, and out of it steps somebody else. */
-  private stepMorph(dt: number, root: THREE.Object3D) {
+  private stepMorph(dt: number, root: THREE.Object3D, spun = { by: 0, size: 1 }) {
+    [spun.by, spun.size] = [0, 1];
     if (this.morph < 0) return;
     const was = this.morph;
     const t = (this.morph += dt);
@@ -1608,8 +1609,8 @@ export class WorldScene {
     const k = Math.max(0, (t - open) / (end - open));
     const up = Math.min(1, k * 1.7);
     const grown = t < open ? 0.02 : 1 + 2.7 * (up - 1) ** 3 + 1.7 * (up - 1) ** 2;
-    root.scale.multiplyScalar(Math.max(0.02, grown));
-    root.rotation.y += (1 - up) ** 2 * 9;
+    root.scale.multiplyScalar((spun.size = Math.max(0.02, grown)));
+    root.rotation.y += spun.by = (1 - up) ** 2 * 9;
     shell.visible = ring.visible = true;
     const shut = Math.min(1, t / (open * 0.7));
     shell.position.set(x, y + 0.03, z);
@@ -3468,7 +3469,7 @@ export class WorldScene {
     hs.squash *= Math.exp(-7 * dt);
     const thin = 1 - 0.9 * fade;
     h.root.scale.set(shrink * thin * (1 + 0.18 * hs.squash), shrink * (1 + 0.6 * fade) * (1 - 0.32 * hs.squash), shrink * thin * (1 + 0.18 * hs.squash));
-    this.stepMorph(dt, h.root);
+    this.stepMorph(dt, h.root, h.ch?.spun);
     this.drawBeam(sim, dt, fade);
     const height = p.y - sim.arena.heightAt(p.x, p.z);
     // (Hanging in the slow turn you float upright, arms out; then tip over into the dive.)

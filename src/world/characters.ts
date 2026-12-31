@@ -749,6 +749,8 @@ export interface Character {
   gale: number;
   /** Something done with one hand (talking, holding a page up) over however they're standing, `k` of the way into it. */
   aside: { pose: Stance; k: number } | null;
+  /** How far round something else has him, and how much of his size (see loose.ts). */
+  spun?: Loose['spun'];
   /** With a grimoire, and a use for it: held open over the left hand (see tome.ts), and what's being cast from it. */
   tome: { cast: Tome | null } | null;
   /** How far the left hand is up under it (0..1). */
@@ -1449,6 +1451,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     wing: null,
     gale: 0,
     aside: null,
+    spun: loose.spun,
     tips: tips.length ? (tips as [THREE.Object3D, THREE.Object3D]) : undefined,
     get reading() {
       return open;

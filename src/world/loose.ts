@@ -96,6 +96,9 @@ export class Loose {
   private afterRound = new Spring(85, 7);
   /** The same for a hand that's been put somewhere (see poser.ts), in arm's lengths: left, up, ahead; the right, the left. */
   readonly flung: [Three, Three] = [[0, 0, 0], [0, 0, 0]];
+  /** How far round something else has him (radians), and how much of his size: he's whirled up out of the light when he changes
+      shape, and that isn't him turning on his heel. (Taken for it, it threw his arms out as he landed.) */
+  readonly spun = { by: 0, size: 1 };
   private vy = 0;
   private stood = 0;
   /** Where it's got to in going from one leg to the other (a turn of it is there and back); and how long before it next does. */
@@ -177,9 +180,9 @@ export class Loose {
     this.on = true;
     for (const kp of this.kept) kp.clip.copy(kp.bone.quaternion);
     if (this.hips) this.hipsAt.copy(this.hips.position);
-    const scale = root.scale.y || 1;
+    const scale = root.scale.y / this.spun.size || 1;
     // How it's moving.
-    const yaw = root.rotation.y;
+    const yaw = root.rotation.y - this.spun.by;
     if (!this.known) {
       this.last.copy(root.position);
       this.lastYaw = yaw;
