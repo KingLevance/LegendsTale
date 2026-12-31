@@ -23,6 +23,7 @@ import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeom
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { glow, paint, plastic } from './art';
+import { settle } from './surface';
 import { makeHilt } from './gear';
 import { holder, HOLDS } from './hold';
 import { type FormWings, formWings, WING_WAY, type WingKind } from './formwings';
@@ -434,6 +435,7 @@ function plasticFrom(src: THREE.Material, dye?: string, areas?: [number, number,
     emissive: glowing ? (s.map ? new THREE.Color('#7df9ff') : s.color.clone()) : new THREE.Color('#000000'),
     emissiveIntensity: glowing ? 1.2 : 0,
   });
+  mat.name = s.name; // (some armour's told by it: see surface.ts)
   plastic(mat, true);
   const cloth = !!(dye && areas?.length && s.map);
   const tone = !!((skin || hair) && bare?.length && s.map);
@@ -961,6 +963,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     // (A soldier's hat is about to be folded into his body, and stays in the body's own paint.)
     m.material = kind === 'mage' && !own && !(m as THREE.SkinnedMesh).isSkinnedMesh ? standIn(mat) : mat;
     if ((hat && opts.hat === false) || (cape && opts.cape === false)) m.visible = false;
+    settle(m, SKIN_AREAS[name]);
     m.castShadow = true;
     m.receiveShadow = false;
     m.frustumCulled = false; // a skinned mesh's bounds are its rest pose: an arm swung out would wink out at the edge

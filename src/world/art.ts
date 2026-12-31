@@ -8,8 +8,9 @@ import { ELEMENTS } from '../engine/schools';
 import type { Biome, UnitKind } from '../engine/types';
 import { rng } from '../engine/rng';
 import { buildNoticeBoard } from './noticeboard';
-import { glint, METAL, SHINE } from './shine';
+import { glint, SHINE } from './shine';
 import { snowy } from './snow';
+import { seatOf, surface } from './surface';
 import { Arena, CELLS_DOOR, Obstacle, PORTAL_AT } from './arena';
 import { buildCastleDoor } from './castledoor';
 import { buildCellsDoor } from './cellsdoor';
@@ -31,11 +32,15 @@ export const RIM_LIGHT = { value: new THREE.Color(0.18, 0.18, 0.18) };
 
 /** A faint rim of light where a surface turns away from you, tinted by the sky: it rounds things off. */
 /** (`people`: snow only dusts them; see snow.ts. And the colour can be taken out of them: `userData.fade`, 0 to 1; or, at -1,
-    what's a bold blue made red and what's a bold red made blue: a shield, on somebody who's changed sides. `metal`: all of
-    it's polished; on people, only what their picture has as steel or gold: see shine.ts.) */
+    what's a bold blue made red and what's a bold red made blue: a shield, on somebody who's changed sides. What people are
+    made of, and how it takes the light, is in surface.ts. `metal`: all of it's polished: see shine.ts.) */
 export function plastic(m: THREE.MeshPhongMaterial, people = false, metal = false) {
   const uFade = { value: 0 };
-  if (people) m.userData.fade = uFade;
+  const seat = seatOf(m.name);
+  if (people) {
+    m.userData.fade = uFade;
+    m.userData.seat = seat;
+  }
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uRim = RIM_LIGHT;
     if (people) {
@@ -51,39 +56,30 @@ export function plastic(m: THREE.MeshPhongMaterial, people = false, metal = fals
   }`,
       );
     }
-    shader.fragmentShader = 'uniform vec3 uRim;\n' + shader.fragmentShader.replace(
-      '#include <opaque_fragment>',
-      `{
+    shader.fragmentShader = 'uniform vec3 uRim;\n' + shader.fragmentShader;
+    if (people) surface(shader, seat);
+    else {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `{
   float rim = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 3.5);
   outgoingLight += uRim * rim;
 }
 #include <opaque_fragment>`,
-    );
-    if (people || metal) shiny(shader, people);
+      );
+      if (metal) shiny(shader);
+    }
     snowy(shader, people);
   };
   m.customProgramCacheKey = () => (people ? 'legendstale-plastic-people' : metal ? 'legendstale-plastic-metal' : 'legendstale-plastic');
 }
 
-/** Polish it (see shine.ts): all of it, or on `people` the steel and the gold. */
-function shiny(shader: { fragmentShader: string }, people: boolean) {
-  // (A figure's armour is told by its picture as it was before it was dyed; what's been folded into the figure, a sword or a shield, by
-  // the colour of its corners.)
-  const how = people
-    ? `
-  vec3 lsRaw = vec3(1.0);
-  #ifdef USE_MAP
-  lsRaw = sampledDiffuseColor.rgb;
-  #endif
-  #if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )
-  lsRaw *= vColor.rgb;
-  #endif
-  float lsPolish = lsMetal(lsRaw);`
-    : 'float lsPolish = 1.0;';
+/** Polish it (see shine.ts). */
+function shiny(shader: { fragmentShader: string }) {
   shader.fragmentShader = shader.fragmentShader
-    .replace('void main() {', `${SHINE}\n${people ? METAL : ''}\nvoid main() {`)
-    .replace('#include <lights_phong_fragment>', `#include <lights_phong_fragment>${how}${glint('lsPolish', '0.06 + 0.34 * sqrt( material.diffuseColor )', 42)}`)
-    .replace('#include <opaque_fragment>', `if (lsPolish > 0.01) outgoingLight = mix(outgoingLight, outgoingLight * 0.62 + sqrt(material.diffuseColor) * lsRound(normalize(normal), normalize(vViewPosition)) * 0.62, lsPolish * 0.75);
+    .replace('void main() {', `${SHINE}\nvoid main() {`)
+    .replace('#include <lights_phong_fragment>', `#include <lights_phong_fragment>${glint('1.0', '0.06 + 0.34 * sqrt( material.diffuseColor )', 42)}`)
+    .replace('#include <opaque_fragment>', `outgoingLight = mix(outgoingLight, outgoingLight * 0.62 + sqrt(material.diffuseColor) * lsRound(normalize(normal), normalize(vViewPosition)) * 0.62, 0.75);
 #include <opaque_fragment>`);
 }
 

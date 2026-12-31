@@ -50,6 +50,7 @@ import { Life } from './life';
 import { Scenery } from './scenery';
 import { Contact, plainShade } from './contact';
 import { BUMPS, Grass, GROUNDS, GroundMap, groundPaint, cloudPaint, waterPaint } from './terrain';
+import { FINE } from './surface';
 import { CloudDeck, DECK_REACH, Mist } from './mist';
 import { type DashFrame, Dashes } from './dashes';
 import { forgetModel, modelNow, preloadModels } from './models';
@@ -692,7 +693,8 @@ const FULL_RANGE = 18;
 const STAMP_RANGE = 40;
 /** How much is drawn, from everything (0) down: stepped down by itself on a phone that can't keep up (see pace()).
     `full` whole figures and `stamps` frozen copies at most; the `near` nearest figures move every frame and the rest
-    every other one; the shadows are redrawn every `shadows` frames; and how hard the ground's `bumps` catch the light. */
+    every other one; the shadows are redrawn every `shadows` frames; and how hard the ground's `bumps` catch the light
+    (and how much of the unevenness in the figures' paint is worked out). */
 /** How strongly bright things glow, and how much darker the corners are (see post.ts). */
 const GLOW = 0.05;
 const VIGNETTE = 0.16;
@@ -1912,7 +1914,7 @@ export class WorldScene {
     if (look) {
       this.map = new GroundMap(arena);
       this.contact = new Contact(arena.halfX, arena.halfZ);
-      BUMPS.value = QUALITY[this.quality].bumps; // (the last place may have been let down)
+      BUMPS.value = FINE.value = QUALITY[this.quality].bumps; // (the last place may have been let down)
     }
     const ground = new THREE.Mesh(geo, look ? groundPaint(arena, this.map!, look, this.contact!, pal.sunAt[1]) : paint('#ffffff', { vertexColors: true }));
     ground.receiveShadow = true;
@@ -5152,7 +5154,7 @@ export class WorldScene {
     this.quality = Math.max(0, Math.min(QUALITY.length - 1, Math.round(level)));
     this.fullAge = 0;
     this.mist?.setDensity(this.misty * (1 - this.quality * 0.2));
-    BUMPS.value = QUALITY[this.quality].bumps;
+    BUMPS.value = FINE.value = QUALITY[this.quality].bumps;
   }
 
   /** Told how long each frame really took: when the phone can't keep up for a second or two, less is drawn (fewer
