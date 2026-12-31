@@ -2101,7 +2101,8 @@ function bakeRigid(body: THREE.Object3D, keep: Set<THREE.Object3D>, white?: [num
     const geo = colorParts.length > 1 ? mergeGeometries(colorParts, false) : colorParts[0];
     colorParts.forEach((g) => g !== geo && g.dispose());
     if (geo) {
-      const mat = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 70, specular: new THREE.Color('#2a2a2a') });
+      const mat = new THREE.MeshPhongMaterial({ vertexColors: true });
+      plastic(mat, true);
       out = new THREE.SkinnedMesh(geo, mat);
       out.position.copy(S.position);
       out.quaternion.copy(S.quaternion);

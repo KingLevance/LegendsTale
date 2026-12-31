@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { UNITS } from '../engine/content';
 import type { UnitKind } from '../engine/types';
+import { plastic } from './art';
 import type { Character } from './characters';
 import { fadeOf, sideOf } from './coats';
 import { flat } from './quick';
@@ -362,6 +363,7 @@ export class Crowd {
     try {
       // (The plain-coloured parts glow their side's colour, as the whole figures do.)
       const plain = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 8, emissive: this.hues[team], emissiveIntensity: this.hueLevel });
+      plastic(plain, true);
       this.plains.push(plain);
       const { paints, of } = madeOf(ch, plain);
       const who = key + of;

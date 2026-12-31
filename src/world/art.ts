@@ -10,7 +10,7 @@ import { rng } from '../engine/rng';
 import { buildNoticeBoard } from './noticeboard';
 import { glint, SHINE } from './shine';
 import { snowy } from './snow';
-import { seatOf, surface } from './surface';
+import { ROOM, seatOf, surface } from './surface';
 import { Arena, CELLS_DOOR, Obstacle, PORTAL_AT } from './arena';
 import { buildCastleDoor } from './castledoor';
 import { buildCellsDoor } from './cellsdoor';
@@ -24,6 +24,11 @@ export function paint(color: THREE.ColorRepresentation, extra: THREE.MeshPhongMa
   const m = new THREE.MeshPhongMaterial({ color, shininess: 18, specular: '#141414', ...extra });
   // (Whatever's asked for as glossy as this is metal, or ice, or a jewel; unless it's all but made of light.)
   plastic(m, false, m.shininess >= 90 && !(extra.emissive && m.emissiveIntensity > 0.5));
+  // (And whatever of that's neither lit from inside, nor lacquered red, nor black glass, is metal, with a room in it.)
+  if (m.userData.metal && !extra.emissive) {
+    const { h, s, l } = m.color.getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
+    m.userData.metal.value = (s > 0.4 && (h < 0.03 || h > 0.94)) || l < 0.1 || (l < 0.2 && s > 0.35) ? 0 : 1;
+  }
   return m;
 }
 
@@ -37,6 +42,8 @@ export const RIM_LIGHT = { value: new THREE.Color(0.18, 0.18, 0.18) };
 export function plastic(m: THREE.MeshPhongMaterial, people = false, metal = false) {
   const uFade = { value: 0 };
   const seat = seatOf(m.name);
+  const uMetal = { value: 0 };
+  if (metal) m.userData.metal = uMetal;
   if (people) {
     m.userData.fade = uFade;
     m.userData.seat = seat;
@@ -67,19 +74,31 @@ export function plastic(m: THREE.MeshPhongMaterial, people = false, metal = fals
 }
 #include <opaque_fragment>`,
       );
-      if (metal) shiny(shader);
+      if (metal) {
+        shader.uniforms.uMetal = uMetal;
+        shiny(shader);
+      }
     }
     snowy(shader, people);
   };
   m.customProgramCacheKey = () => (people ? 'legendstale-plastic-people' : metal ? 'legendstale-plastic-metal' : 'legendstale-plastic');
 }
 
-/** Polish it (see shine.ts). */
+/** Polish it (see shine.ts); and what's steel or gold (`uMetal`) mirrors the same room as anybody's armour (see surface.ts). */
 function shiny(shader: { fragmentShader: string }) {
   shader.fragmentShader = shader.fragmentShader
-    .replace('void main() {', `${SHINE}\nvoid main() {`)
-    .replace('#include <lights_phong_fragment>', `#include <lights_phong_fragment>${glint('1.0', '0.06 + 0.34 * sqrt( material.diffuseColor )', 42)}`)
-    .replace('#include <opaque_fragment>', `outgoingLight = mix(outgoingLight, outgoingLight * 0.62 + sqrt(material.diffuseColor) * lsRound(normalize(normal), normalize(vViewPosition)) * 0.62, 0.75);
+    .replace('void main() {', `uniform float uMetal;\n${SHINE}\n${ROOM}\nvoid main() {`)
+    .replace('#include <lights_phong_fragment>', `#include <lights_phong_fragment>${glint('1.0', '0.06 + 0.34 * sqrt( material.diffuseColor )', 42)}
+float arms = sfYellow(material.diffuseColor);
+vec3 armed = material.diffuseColor;
+material.specularColor = mix(material.specularColor, mix(vec3(0.9), vec3(1.0, 0.78, 0.42), arms), uMetal);
+material.specularShininess += 13.0 * uMetal;
+material.diffuseColor *= 1.0 - 0.58 * uMetal;`)
+    .replace('#include <opaque_fragment>', `{
+  vec3 n = normalize(normal), v = normalize(vViewPosition);
+  if (uMetal > 0.5) outgoingLight += sfMirror(armed, reflect(-v, n), 1.0 - clamp(dot(n, v), 0.0, 1.0), arms, 0.0);
+  else outgoingLight = mix(outgoingLight, outgoingLight * 0.62 + sqrt(armed) * lsRound(n, v) * 0.62, 0.75);
+}
 #include <opaque_fragment>`);
 }
 
