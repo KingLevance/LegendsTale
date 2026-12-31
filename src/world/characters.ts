@@ -3,7 +3,7 @@
    its hand. Its animation runs in two halves: the legs keep walking or running while the arms cast or swing, so the
    mage can fire on the move. */
 import * as THREE from 'three';
-import { STRIDE, swingArms } from './armswing';
+import { STRIDE, swingArms, swings } from './armswing';
 import { shed } from './bones';
 import { hangCloak, type Cloak } from './cloak';
 import { Loose } from './loose';
@@ -254,9 +254,6 @@ class Clips {
     if (!c && this.names.has(name)) this.made.set(name, (c = this.make(name)));
     return c;
   }
-  set(name: string, clip: THREE.AnimationClip) {
-    this.made.set(name, clip);
-  }
 }
 /** By build (how far apart every joint is, and which there are): what's been made ready for it. */
 const fitted = new Map<string, Pick<Prepared, 'upper' | 'lower'>>();
@@ -303,7 +300,8 @@ function clipsFor(scene: THREE.Group, made: Lower | undefined, moved: Map<string
   const upper: Clips = new Clips(new Set([...byName.keys(), ...Object.keys(GAITS)]), (name) => {
     const clip = byName.get(isGait(name) ? topOf(name) : name)!;
     const top = closeIn(new THREE.AnimationClip(`${name}#up`, clip.duration, clip.tracks.filter((t) => above.has(boneOf(t))).map(shifted)), scene, Math.max(0.8, slim));
-    return isGait(name) ? paced(top, GAITS[name].time) : top;
+    const made = isGait(name) ? paced(top, GAITS[name].time) : top;
+    return (swings(name) && swingArms(scene, name, made, lower.get(name)!)) || made;
   });
   for (const clip of byName.values()) for (const t of clip.tracks) if (names.has(boneOf(t))) upper.moves.add(boneOf(t));
   const lower: Clips = new Clips(new Set([...byName.keys(), ...Object.keys(GAITS)]), (name) => {
@@ -318,7 +316,6 @@ function clipsFor(scene: THREE.Group, made: Lower | undefined, moved: Map<string
     return new THREE.AnimationClip(`${name}#low`, time, [...(legs ?? []), ...rest]);
   });
   const out = { upper, lower };
-  swingArms(scene, upper, lower);
   fitted.set(key, out);
   return out;
 }
@@ -1392,6 +1389,8 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
 
   /** Where in one stride's clip the legs are when they're at `t` in another's. */
   const inStep = (was: string, t: number, clip: string) => {
+    // (That's found out as they're made ready: see armswing.ts.)
+    for (const n of [was, clip]) if (!(n in STRIDE)) prep.upper.get(n);
     const u = t / Math.max(0.01, lower.length(was)) + ((STRIDE[clip] ?? 0) - (STRIDE[was] ?? 0)) / (Math.PI * 2);
     return (u - Math.floor(u)) * lower.length(clip);
   };

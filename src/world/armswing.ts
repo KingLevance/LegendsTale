@@ -1,5 +1,5 @@
 /* The arms of a walk and a run. The clips they come with move the legs well, but run with both hands held out at the
-   sides, hardly moving. So the arms are made here, once for each model as it's got ready: the figure is stood through
+   sides, hardly moving. So the arms are made here, once for each model, the first time any of them's wanted: the figure is stood through
    the clip, its arms swung against its legs (left foot forward, right hand forward), and where that puts the bones is
    written back into the clip. Nothing's left to work out while the game runs, however many are running. */
 import * as THREE from 'three';
@@ -53,75 +53,71 @@ export function handAt(s: Swing, f: number, side: number): Three {
   return [v[0] * side, v[1], v[2]];
 }
 
-/** Clips by name. */
-interface Library {
-  get(name: string): THREE.AnimationClip | undefined;
-  set(name: string, clip: THREE.AnimationClip): unknown;
-}
-/** Put arms to these clips (in their two halves), on this figure. It's left standing as it was. */
-export function swingArms(scene: THREE.Object3D, upper: Library, lower: Library) {
+/** Whether this clip's one that has arms put to it. */
+export const swings = (name: string) => name in SWINGS || name in STILL;
+/** ...and it, in its two halves, with arms put to it as this figure has them. (It's left standing as it was. Null: it hasn't got arms, or
+    feet.) */
+export function swingArms(scene: THREE.Object3D, name: string, up: THREE.AnimationClip, low: THREE.AnimationClip): THREE.AnimationClip | null {
   const feet = ['footl', 'footr'].map((n) => scene.getObjectByName(n));
   const bones = BONES.map((n) => scene.getObjectByName(n));
-  if (feet.some((o) => !o) || bones.some((o) => !o)) return;
+  if (feet.some((o) => !o) || bones.some((o) => !o)) return null;
   const was: { o: THREE.Object3D; p: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3 }[] = [];
   scene.traverse((o) => was.push({ o, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() }));
   const v = new THREE.Vector3();
   const [chest, head] = ['chest', 'head'].map((n) => scene.getObjectByName(n));
   /** Which way one of them's facing. */
   const faced = (o?: THREE.Object3D) => (o ? Math.atan2(v.setFromMatrixColumn(o.matrixWorld, 2).x, v.z) : 0);
-  for (const [name, swing] of Object.entries({ ...SWINGS, ...STILL })) {
-    const still = name in STILL;
-    const [up, low] = [upper.get(name), lower.get(name)];
-    if (!up || !low) continue;
-    const mixer = new THREE.AnimationMixer(scene);
-    mixer.clipAction(up).play();
-    mixer.clipAction(low).play();
-    const long = up.duration;
-    // Which foot's in front, through the stride: evened out to one smooth swing.
-    let [sin, cos] = [0, 0];
-    for (let i = 0; i < FRAMES; i++) {
-      mixer.setTime((i / FRAMES) * long);
-      scene.updateMatrixWorld(true);
-      const [l, r] = feet.map((o) => v.setFromMatrixPosition(o!.matrixWorld).z);
-      const a = (i / FRAMES) * Math.PI * 2;
-      sin += (l - r) * Math.sin(a);
-      cos += (l - r) * Math.cos(a);
-    }
-    const size = Math.hypot(sin, cos) || 1;
-    if (AHEAD.has(name)) STRIDE[name] ??= Math.atan2(sin, cos);
-    const poser = new Poser(scene, scene);
-    const values = BONES.map(() => [] as number[]);
-    const times: number[] = [];
-    for (let i = 0; i <= FRAMES; i++) {
-      const a = ((i % FRAMES) / FRAMES) * Math.PI * 2;
-      const f = still ? Math.sin(a) : (sin * Math.sin(a) + cos * Math.cos(a)) / size;
-      times.push((i / FRAMES) * long);
-      mixer.setTime(((i % FRAMES) / FRAMES) * long);
-      const stance: Stance = { ...REST, drop: 0, walk: 1, pump: 1, twist: swing.twist * f, look: -swing.twist * f, r: handAt(swing, f * RIGHT, -1), l: handAt(swing, still ? f : -f, 1) };
-      if (swing.faces) {
-        scene.updateMatrixWorld(true);
-        stance.twist += swing.faces[0] - faced(chest);
-        stance.look = swing.faces[1] - faced(head) - stance.twist;
-      }
-      poser.apply(stance);
-      bones.forEach((o, j) => {
-        // (The short way round from the last: else it'd spin between them.)
-        const q = o!.quaternion;
-        const n = values[j].length;
-        const turned = n && values[j][n - 4] * q.x + values[j][n - 3] * q.y + values[j][n - 2] * q.z + values[j][n - 1] * q.w < 0 ? -1 : 1;
-        values[j].push(q.x * turned, q.y * turned, q.z * turned, q.w * turned);
-      });
-      poser.undo();
-    }
-    mixer.stopAllAction();
-    mixer.uncacheRoot(scene);
-    const names = new Set(BONES.map((b) => `${b}.quaternion`));
-    upper.set(name, new THREE.AnimationClip(up.name, long, [...up.tracks.filter((t) => !names.has(t.name)), ...BONES.map((b, j) => new THREE.QuaternionKeyframeTrack(`${b}.quaternion`, times, values[j]))]));
+  const still = name in STILL;
+  const swing = SWINGS[name] ?? STILL[name];
+  const mixer = new THREE.AnimationMixer(scene);
+  mixer.clipAction(up).play();
+  mixer.clipAction(low).play();
+  const long = up.duration;
+  // Which foot's in front, through the stride: evened out to one smooth swing.
+  let [sin, cos] = [0, 0];
+  for (let i = 0; i < FRAMES; i++) {
+    mixer.setTime((i / FRAMES) * long);
+    scene.updateMatrixWorld(true);
+    const [l, r] = feet.map((o) => v.setFromMatrixPosition(o!.matrixWorld).z);
+    const a = (i / FRAMES) * Math.PI * 2;
+    sin += (l - r) * Math.sin(a);
+    cos += (l - r) * Math.cos(a);
   }
+  const size = Math.hypot(sin, cos) || 1;
+  if (AHEAD.has(name)) STRIDE[name] ??= Math.atan2(sin, cos);
+  const poser = new Poser(scene, scene);
+  const values = BONES.map(() => [] as number[]);
+  const times: number[] = [];
+  for (let i = 0; i <= FRAMES; i++) {
+    const a = ((i % FRAMES) / FRAMES) * Math.PI * 2;
+    const f = still ? Math.sin(a) : (sin * Math.sin(a) + cos * Math.cos(a)) / size;
+    times.push((i / FRAMES) * long);
+    mixer.setTime(((i % FRAMES) / FRAMES) * long);
+    const stance: Stance = { ...REST, drop: 0, walk: 1, pump: 1, twist: swing.twist * f, look: -swing.twist * f, r: handAt(swing, f * RIGHT, -1), l: handAt(swing, still ? f : -f, 1) };
+    if (swing.faces) {
+      scene.updateMatrixWorld(true);
+      stance.twist += swing.faces[0] - faced(chest);
+      stance.look = swing.faces[1] - faced(head) - stance.twist;
+    }
+    poser.apply(stance);
+    bones.forEach((o, j) => {
+      // (The short way round from the last: else it'd spin between them.)
+      const q = o!.quaternion;
+      const n = values[j].length;
+      const turned = n && values[j][n - 4] * q.x + values[j][n - 3] * q.y + values[j][n - 2] * q.z + values[j][n - 1] * q.w < 0 ? -1 : 1;
+      values[j].push(q.x * turned, q.y * turned, q.z * turned, q.w * turned);
+    });
+    poser.undo();
+  }
+  mixer.stopAllAction();
+  mixer.uncacheRoot(scene);
+  const names = new Set(BONES.map((b) => `${b}.quaternion`));
+  const out = new THREE.AnimationClip(up.name, long, [...up.tracks.filter((t) => !names.has(t.name)), ...BONES.map((b, j) => new THREE.QuaternionKeyframeTrack(`${b}.quaternion`, times, values[j]))]);
   for (const { o, p, q, s } of was) {
     o.position.copy(p);
     o.quaternion.copy(q);
     o.scale.copy(s);
   }
   scene.updateMatrixWorld(true);
+  return out;
 }
