@@ -25,6 +25,8 @@ export interface Seat {
   plate: { value: THREE.Vector4 };
   /** And up to three that are cloth or fur, for all that they're grey or yellow. */
   soft: { value: THREE.Vector4[] };
+  /** How much bluer than a figure's its steel is painted (the weapons pack's is). */
+  arms: { value: number };
 }
 export const seatOf = (name: string): Seat => ({
   stand: { value: new THREE.Vector3() },
@@ -32,11 +34,14 @@ export const seatOf = (name: string): Seat => ({
   cell: { value: new THREE.Vector4(0, 0, 0.125, 0.25) },
   plate: { value: new THREE.Vector4(...(PLATE[name] ?? NONE)) },
   soft: { value: [0, 1, 2].map((i) => new THREE.Vector4(...(SOFT[name]?.[i] ?? NONE))) },
+  arms: { value: name === 'weapons' ? 0.27 : 0 },
 });
 
 /** Armour painted some other colour than steel, by the name of the model's own paint. */
 const NONE: Rect = [-1, -1, -1, -1];
-const PLATE: Record<string, Rect> = { BlackKnight: [0, 0, 0.125, 0.25] };
+const PLATE: Record<string, Rect> = { BlackKnight: [0, 0, 0.125, 0.25], witch: [0.295, 0.215, 0.305, 0.225] };
+/** Glass that came with no paint of its own, only a stripe of everybody else's: where in the picture it's put instead (and it's `PLATE`). */
+const GLASS: Record<string, readonly [number, number]> = { witch: [0.3, 0.22] };
 /** And what's in a steel's grey or a gold's yellow that's neither: hems, cuffs and mantles, pelts, a ninja's blacks, work gloves, a beak. */
 const SOFT: Record<string, readonly Rect[]> = {
   mage_texture: [[0.5, 0, 0.61, 0.25]],
@@ -57,14 +62,17 @@ const SOFT: Record<string, readonly Rect[]> = {
 
 /** How high a neck is. */
 const NECK = 1.35;
-const SWATCH: Rect[] = [[0, 0, 0.125, 0.25]];
+/** Where a face's skin is, as a rule: first in the picture; and half as wide, in a picture that's got twice as much in it. */
+const SWATCH: Rect[] = [[0, 0, 0.125, 0.25], [0, 0, 0.0625, 0.25]];
+/** Eyes are looked for below this; or anywhere; or below this. (He may be wearing the head of a beast, and that has eyes too.) */
+const BELOW = [1.62, Infinity, 1.5];
 const measured = new WeakMap<THREE.BufferGeometry, { stand: THREE.Vector3; eyes: THREE.Vector4; cell: THREE.Vector4 }>();
 
 /** Measure a body for its paint: once for each shape there is. `skin`: where its face is in its picture, if that's known. */
 export function settle(o: THREE.Object3D, skin?: readonly Rect[]) {
   const m = o as THREE.SkinnedMesh;
   const seat = (m.material as THREE.Material | undefined)?.userData?.seat as Seat | undefined;
-  if (!m.isSkinnedMesh || !seat || seat.eyes.value.z > 0 || /_(Hat|Helmet|Hood|Crown|Cape|Cloak)$/.test(m.name)) return;
+  if (!m.isSkinnedMesh || !seat || seat.eyes.value.z > 0 || /_(Hat|Helmet|Hood|Crown|Cape|Cloak|Quiver)$/.test(m.name)) return;
   let got = measured.get(m.geometry);
   if (!got) {
     const { uv, position } = m.geometry.attributes;
@@ -79,16 +87,20 @@ export function settle(o: THREE.Object3D, skin?: readonly Rect[]) {
     for (let i = 0; i < position.count; i += 3) feet = Math.min(feet, up(i));
     const metres = NECK / Math.max(neck.y - feet, 1e-6);
     got = { stand: new THREE.Vector3(neck.x, feet, metres), eyes: new THREE.Vector4(), cell: seat.cell.value.clone() };
-    for (const [u0, v0, u1, v1] of skin ?? SWATCH) {
+    const places = [...(skin ?? []), ...SWATCH];
+    for (let k = 0; k < places.length * BELOW.length && !got.eyes.z; k++) {
+      const [u0, v0, u1, v1] = places[Math.floor(k / BELOW.length)];
+      const below = BELOW[k % BELOW.length];
       const w = u1 - u0;
       const box = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity];
       for (let i = 0; i < uv.count; i++) {
         const u = uv.getX(i);
         const v = uv.getY(i);
-        if (u < u0 + 2 * w || u > u0 + 3 * w || v < v0 || v > v1) continue;
+        if (u < u0 + 2 * w || u > u0 + 3 * w || v < v0 || v > v0 + 0.77 * (v1 - v0)) continue; // (the black at the end's for the rims of glasses)
         const y = (up(i) - feet) * metres;
         if (y < NECK) continue;
         const x = across(i) * metres;
+        if (Math.abs(x) < 0.053 || y > below) continue; // (a nose)
         if (x > 0) {
           box[0] = Math.min(box[0], x);
           box[1] = Math.max(box[1], x);
@@ -104,8 +116,15 @@ export function settle(o: THREE.Object3D, skin?: readonly Rect[]) {
       if (!(wide > 0.02 && wide < 0.09 && Math.abs(box[0] - box[2]) < 0.03 && Math.abs(box[1] - box[3]) < 0.03)) continue;
       got.eyes.set((box[0] + box[1]) / 2, (box[4] + box[5]) / 2, wide / 2, (box[5] - box[4]) / 2);
       got.cell.set(u0, v0, w, v1 - v0);
-      break;
     }
+    const glass = GLASS[(m.material as THREE.Material).name];
+    if (glass && !m.geometry.index)
+      for (let i = 0; i < uv.count; i += 3) {
+        const [a, b, c] = [uv.getX(i), uv.getX(i + 1), uv.getX(i + 2)];
+        if (Math.max(a, b, c) - Math.min(a, b, c) < 0.15 || (up(i) - feet) * metres < NECK) continue;
+        for (let k = i; k < i + 3; k++) uv.setXY(k, ...glass);
+        uv.needsUpdate = true;
+      }
     measured.set(m.geometry, got);
   }
   if (seat.stand.value.z > 0 && !got.eyes.z) return; // (another part of somebody who's been measured)
@@ -132,11 +151,8 @@ const WHERE = /* glsl */ `#include <project_vertex>
 	vShut = vec2( 9.0, 1.0 );
 #endif`;
 
-const TOOLS = /* glsl */ `
-varying vec3 vRest;
-varying vec2 vShut;
-uniform vec4 uEyes, uCell, uPlate, uSoft[ 3 ];
-uniform float uFine;
+/** What's round a polished thing, and how steel and gold show it: a figure's armour, and (see `shiny` in art.ts) arms. */
+export const ROOM = /* glsl */ `
 #if NUM_HEMI_LIGHTS > 0
 	#define sfSky hemisphereLights[ 0 ].skyColor
 	#define sfGround hemisphereLights[ 0 ].groundColor
@@ -153,6 +169,36 @@ uniform float uFine;
 	#define sfSun vec3( 0.0 )
 	#define sfSunAt vec3( 0.0, 1.0, 0.0 )
 #endif
+// The room a polished thing's in: the ground, a dark skyline, the sky, and one big soft window over the left shoulder of whoever's looking.
+vec3 sfRoom( vec3 r ) {
+	float u = dot( r, sfUp );
+	vec3 ground = mix( sfGround, sfSky * 0.7, 0.6 );
+	vec3 c = mix( ground * 0.3, sfSky * 0.22, smoothstep( -0.12, 0.02, u ) );
+	c = mix( c, sfSky * 0.95, smoothstep( 0.1, 0.75, u ) );
+	c += ground * 0.5 * smoothstep( 0.0, -0.5, u ) * smoothstep( -1.0, -0.4, u );
+	return c + ( sfSky * 0.7 + sfSun * 0.22 ) * smoothstep( 0.62, 0.86, dot( r, vec3( -0.45, 0.62, 0.64 ) ) );
+}
+// What of that is seen in it: c is its own colour, and edge how far it's turned away.
+vec3 sfMirror( vec3 c, vec3 r, float edge, float gold, float dark ) {
+	vec3 room = sfRoom( r );
+	float k = dot( room, vec3( 0.3, 0.45, 0.25 ) );
+	// (Dark armour keeps its own colour: only how bright the room is shows in it, not what colour.)
+	vec3 steel = mix( 0.95 * sqrt( c ) * room, 0.45 * c / sqrt( max( c.r, max( c.g, max( c.b, 0.001 ) ) ) ) * k, dark );
+	vec3 brass = mix( vec3( 0.26, 0.075, 0.004 ), vec3( 1.0, 0.56, 0.1 ), clamp( k * 1.5, 0.0, 1.0 ) ) * ( 0.25 + k * 1.25 ) + vec3( 0.55, 0.45, 0.22 ) * smoothstep( 0.62, 1.05, k );
+	return mix( steel, brass, gold ) * ( 0.62 + 0.5 * edge * edge );
+}
+// (A yellow with next to no blue in it.)
+float sfYellow( vec3 c ) {
+	float rg = c.r / max( c.g, 0.001 );
+	return smoothstep( 0.24, 0.32, 1.0 / max( rg, 0.001 ) ) * ( 1.0 - smoothstep( 0.2, 0.34, c.b / max( c.g, 0.001 ) ) ) * smoothstep( 0.3, 0.45, c.r ) * step( 1.111, rg );
+}
+`;
+
+const TOOLS = /* glsl */ `${ROOM}
+varying vec3 vRest;
+varying vec2 vShut;
+uniform vec4 uEyes, uCell, uPlate, uSoft[ 3 ];
+uniform float uFine, uArms;
 // (Whether it's in that corner of the picture.)
 float sfIn( vec2 p, vec4 r ) {
 	vec2 a = step( r.xy, p ) * step( p, r.zw );
@@ -168,15 +214,6 @@ float sfNoise( vec3 x ) {
 	return mix(
 		mix( mix( sfHash( i ), sfHash( i + vec3( 1, 0, 0 ) ), f.x ), mix( sfHash( i + vec3( 0, 1, 0 ) ), sfHash( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
 		mix( mix( sfHash( i + vec3( 0, 0, 1 ) ), sfHash( i + vec3( 1, 0, 1 ) ), f.x ), mix( sfHash( i + vec3( 0, 1, 1 ) ), sfHash( i + vec3( 1 ) ), f.x ), f.y ), f.z );
-}
-// The room a polished thing's in: the ground, a dark skyline, the sky, and one big soft window over the left shoulder of whoever's looking.
-vec3 sfRoom( vec3 r ) {
-	float u = dot( r, sfUp );
-	vec3 ground = mix( sfGround, sfSky * 0.7, 0.6 );
-	vec3 c = mix( ground * 0.3, sfSky * 0.22, smoothstep( -0.12, 0.02, u ) );
-	c = mix( c, sfSky * 0.95, smoothstep( 0.1, 0.75, u ) );
-	c += ground * 0.5 * smoothstep( 0.0, -0.5, u ) * smoothstep( -1.0, -0.4, u );
-	return c + ( sfSky * 0.7 + sfSun * 0.22 ) * smoothstep( 0.62, 0.86, dot( r, vec3( -0.45, 0.62, 0.64 ) ) );
 }
 void main() {`;
 
@@ -217,13 +254,13 @@ vec3 sfRaw = vec3( 1.0 );
 {
 	vec3 c = sfRaw;
 	float rg = c.r / max( c.g, 0.001 ), bg = c.b / max( c.g, 0.001 ), rb = c.r / max( c.b, 0.001 );
-	sfSteel = smoothstep( 0.6, 0.68, rb ) * ( 1.0 - smoothstep( 0.86, 0.93, rb ) ) * step( c.r, c.g ) * smoothstep( 0.03, 0.06, c.g ) * smoothstep( 0.92, 0.99, bg );
-	sfGold = smoothstep( 0.24, 0.32, 1.0 / max( rg, 0.001 ) ) * ( 1.0 - smoothstep( 0.2, 0.34, bg ) ) * smoothstep( 0.3, 0.45, c.r ) * step( 1.111, rg );
+	sfSteel = smoothstep( 0.6 - uArms, 0.68 - uArms, rb ) * ( 1.0 - smoothstep( 0.86, 0.93, rb ) ) * step( c.r, c.g ) * smoothstep( 0.03, 0.06, c.g ) * smoothstep( 0.92, 0.99, bg );
+	sfGold = sfYellow( c );
 	sfSkin = smoothstep( 0.76, 0.82, c.r ) * smoothstep( 1.42, 1.55, rg ) * ( 1.0 - smoothstep( 2.5, 2.8, rg ) ) * smoothstep( 0.45, 0.52, bg ) * ( 1.0 - smoothstep( 0.9, 1.0, bg ) );
 	sfHide = ( 1.0 - smoothstep( 0.6, 0.7, c.r ) ) * smoothstep( 2.1, 2.4, rg ) * ( 1.0 - smoothstep( 4.8, 5.6, rg ) ) * smoothstep( 0.36, 0.44, bg ) * ( 1.0 - smoothstep( 0.9, 1.0, bg ) );
 	sfHair = 0.0;
 }
-float sfDark = 0.0, sfFar = smoothstep( 3.5, 7.0, vViewPosition.z );
+float sfDark = 0.0, sfPale = 0.0, sfBlond = 0.0, sfFar = smoothstep( 3.5, 7.0, vViewPosition.z );
 bool sfEye = false;
 #ifdef USE_MAP
 {
@@ -232,8 +269,17 @@ bool sfEye = false;
 	sfHair = head && at.x >= 1.0 && at.x <= 2.0 ? 1.0 : 0.0;
 	sfDark = sfIn( vMapUv, uPlate );
 	// (Paler than steel's ever painted, it's white cloth, or fur, or feathers, or bone.)
-	sfSteel *= 1.0 - smoothstep( 0.475, 0.53, sfRaw.g );
+	// (And that, or a soft yellow thing, is lifted: a clean white or a clear yellow, as it's meant to be, and not a grey or a brown. But
+	// a piece that's coloured by its corners, not by the picture, is a sword or a shield, and steel however pale.)
+	float white = smoothstep( 0.475, 0.53, sfRaw.g );
+	#if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )
+		white *= step( 0.999, min( vColor.r, min( vColor.g, vColor.b ) ) );
+	#endif
+	sfPale = max( sfSteel, 1.0 - smoothstep( 0.2, 0.34, 1.0 - min( sfRaw.r, min( sfRaw.g, sfRaw.b ) ) / max( max( sfRaw.r, max( sfRaw.g, sfRaw.b ) ), 0.01 ) ) ) * white;
+	sfSteel *= 1.0 - white;
 	float hard = 1.0 - max( sfIn( vMapUv, uSoft[ 0 ] ), max( sfIn( vMapUv, uSoft[ 1 ] ), sfIn( vMapUv, uSoft[ 2 ] ) ) );
+	sfPale = max( sfPale, sfSteel * max( ( 1.0 - hard ) * smoothstep( 0.12, 0.3, sfRaw.g ), sfHair ) );
+	sfBlond = sfGold * max( 1.0 - hard, sfHair );
 	sfSteel *= hard;
 	sfGold *= hard;
 	// (What's been dyed was only ever cloth, whatever it was painted to look like; but skin's skin in any colour.)
@@ -241,8 +287,10 @@ bool sfEye = false;
 	sfSteel = max( sfSteel * ( 1.0 - dyed ), sfDark );
 	sfGold *= 1.0 - dyed;
 	sfHide *= 1.0 - dyed;
+	sfPale *= 1.0 - dyed;
+	sfBlond *= 1.0 - dyed;
 	if ( at.x > 1.0 || at.y > 1.0 ) sfSkin *= 1.0 - dyed;
-	if ( head && at.x > 2.0 && at.x < 3.0 ) {
+	if ( head && at.x > 2.0 && at.x < 3.0 && sfRaw.g < 0.15 ) {
 		vec2 p = ( vec2( abs( vRest.x ), vRest.y ) - uEyes.xy ) / uEyes.zw;
 		if ( abs( p.x ) < 1.15 && abs( p.y ) < 1.15 ) {
 			// Brown, deep down, and the window in them: on the same side of both.
@@ -266,12 +314,13 @@ sfOpen = mix( 0.6, 1.0, smoothstep( -0.05, 0.95, vShut.x ) ) * vShut.y;
 sfGrain = normalize( sfUp - sfN * dot( sfUp, sfN ) + 0.0001 );
 if ( ! sfEye ) {
 	vec3 c = diffuseColor.rgb;
+	if ( sfPale + sfBlond > 0.0 ) c = mix( c, pow( c, vec3( mix( 0.62, 0.5, sfPale ) ) ) * mix( vec3( 1.0, 1.12, 1.0 ), vec3( 0.97, 1.0, 1.04 ), sfPale ), max( sfPale, sfBlond ) );
 	// (Its shape, for when the light's flat, or behind it, or it's too far off for anything finer: brighter towards the light over your left
 	// shoulder and up at the head, deeper round the other side and at the feet.)
 	float form = 0.5 + 0.5 * dot( sfN, vec3( -0.5, 0.62, 0.6 ) );
 	c *= mix( 1.0, mix( 0.62, 1.16, form ) * mix( 0.8, 1.08, smoothstep( 0.0, 1.5, vShut.x ) ), mix( 0.55, 1.0, sfFar ) * ( 1.0 - 0.6 * sfSkin ) );
 	float nigh = uFine * ( 1.0 - smoothstep( 9.0, 14.0, vViewPosition.z ) );
-	if ( nigh > 0.01 ) c *= mix( vec3( 1.0 ), mix( vec3( 0.72, 0.72, 0.93 ), vec3( 1.18, 1.13, 1.0 ), sfNoise( vRest * vec3( 6.0, 3.6, 6.0 ) ) ), nigh * ( 1.0 - 0.75 * sfSkin - 0.7 * sfMetal - 0.4 * sfHair ) );
+	if ( nigh > 0.01 ) c *= mix( vec3( 1.0 ), mix( vec3( 0.72, 0.72, 0.93 ), vec3( 1.18, 1.13, 1.0 ), sfNoise( vRest * vec3( 6.0, 3.6, 6.0 ) ) ), nigh * ( 1.0 - 0.75 * sfSkin - 0.7 * sfMetal - 0.6 * sfHair ) * ( 1.0 - 0.7 * sfPale ) );
 	// (Nothing's so dark that its shape's lost in it.)
 	float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
 	c = mix( vec3( l ), c, 0.95 ) * mix( 1.0, clamp( 0.05 / max( l, 0.004 ), 1.0, 2.6 ), 0.75 );
@@ -295,21 +344,18 @@ const FINISH = /* glsl */ `if ( ! sfEye ) {
 	vec3 c = diffuseColor.rgb;
 	float up = dot( sfN, sfUp );
 	if ( sfMetal > 0.01 ) {
-		vec3 room = sfRoom( reflect( - sfV, sfN ) );
-		float k = dot( room, vec3( 0.3, 0.45, 0.25 ) );
-		vec3 steel = mix( sqrt( c ) * 0.95, 0.4 * sqrt( c ), sfDark ) * room;
-		vec3 gold = mix( vec3( 0.26, 0.075, 0.004 ), vec3( 1.0, 0.56, 0.1 ), clamp( k * 1.5, 0.0, 1.0 ) ) * ( 0.25 + k * 1.25 ) + vec3( 0.55, 0.45, 0.22 ) * smoothstep( 0.62, 1.05, k );
-		outgoingLight += mix( steel, gold, sfGold ) * ( 0.62 + 0.5 * sfEdge * sfEdge ) * sfMetal * sfOpen;
+		outgoingLight += sfMirror( c, reflect( - sfV, sfN ), sfEdge, sfGold, sfDark ) * sfMetal * sfOpen;
 	}
 	vec3 own = c / max( max( c.r, max( c.g, c.b ) ), 0.05 );
 	outgoingLight += sfCloth * sfEdge * sfEdge * sfEdge * ( 0.675 + 0.325 * up ) * ( 0.08 + 0.92 * own ) * dot( sfSky, vec3( 0.0333 ) );
 	float rim = ( 1.0 + 0.8 * sfFar ) * smoothstep( mix( 0.66, 0.5, sfFar ), 0.95, sfEdge ) * clamp( 0.35 + 0.5 * up + 0.45 * dot( sfN, sfSunAt ), 0.0, 1.2 ) * smoothstep( 0.1, 0.9, vShut.x );
-	outgoingLight += rim * ( sfSky * 0.16 + sfSun * 0.045 + uRim ) * mix( vec3( 1.0 ), ( 0.12 + 0.88 * own ) * mix( 0.55, 0.9, sfFar ), sfCloth );
+	outgoingLight += rim * ( sfSky * 0.16 + sfSun * 0.045 + uRim ) * mix( vec3( 1.0 ), ( 0.12 + 0.88 * own ) * mix( 0.55, 0.9, sfFar ), min( sfCloth + sfHair, 1.0 ) );
 }
 #include <opaque_fragment>`;
 
 /** Give a figure's paint all that. (`uRim` is the sky's tint for edges: see art.ts.) */
 export function surface(shader: Shader, seat: Seat) {
+  shader.uniforms.uArms = seat.arms;
   shader.uniforms.uStand = seat.stand;
   shader.uniforms.uEyes = seat.eyes;
   shader.uniforms.uCell = seat.cell;

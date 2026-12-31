@@ -3,6 +3,7 @@
    stars your own echo leaves behind, and the nine broken crowns that go round behind What Scared the King. One mesh each at the most, drawn in one go, and the rest out of the sparks there
    already are (see vfx.ts). Whoever wears one says where they are; this never moves them. */
 import * as THREE from 'three';
+import type { Seat } from './surface';
 import type { OutfitId } from '../engine/types';
 import { paint } from './art';
 import { crownGeometry } from './characters';
@@ -505,6 +506,7 @@ export function enchantBurst({ color, n }: Enchantment, x: number, y: number, z:
 export function dreaded(mat: THREE.Material) {
   if (mat.userData.dreaded) return;
   mat.userData.dreaded = true;
+  (mat.userData.seat as Seat | undefined)?.eyes.value.set(0, 0, 0, 0); // (nothing looks back out of it)
   const was = mat.onBeforeCompile;
   const key = mat.customProgramCacheKey();
   mat.onBeforeCompile = (shader, renderer) => {
