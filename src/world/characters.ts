@@ -945,9 +945,10 @@ const nearer = (k: number, to: number, rate: number, dt: number) => k + (to - k)
 const soft = (k: number) => k * k * (3 - 2 * k);
 /** Whatever's held in the right hand alone, and leaves the left with nothing to do. */
 const ONE_HANDED = new Set<Kept>(['staff', 'wand', 'sword', 'hammer', 'axe', 'flail', 'ring', 'talismans', 'scythe']);
-/** How the hero stands with a weapon that isn't simply let hang: the clip, and whether it's carried so on the move. */
-const STANCE: Partial<Record<NonNullable<CharacterOpts['weapon']>, { idle: string; carry?: boolean; air?: boolean }>> = {
-  spear: { idle: '2H_Melee_Idle', carry: true },
+/** How the hero stands with a weapon that isn't simply let hang: the clip, and the one it's carried in on the move. */
+const STANCE: Partial<Record<NonNullable<CharacterOpts['weapon']>, { idle: string; carry?: string; air?: boolean }>> = {
+  // (Stood, it's planted beside him, in the one hand: the other had gone on holding the end of a spear that wasn't there.)
+  spear: { idle: 'Idle', carry: '2H_Melee_Idle' },
   // (`air`: kept up off the ground too. A jump or a fall throws the arms wide with the hands trailing behind, and fists
   // the size of these then show their cuffs to the front and their knuckles to the back.)
   gauntlets: { idle: 'Unarmed_Idle', air: true },
@@ -1508,7 +1509,8 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       if (lower.busy <= 0 && !lower.held) lower.play(clip, { loop: true, speed: rate, fade: STRIDES.has(lower.curName) && !STRIDES.has(clip) ? SETTLES : 0.26, at: (STRIDES.has(clip) && STRIDES.has(lower.curName)) || (sidelong && SIDELONG[sidelong].includes(lower.curName)) ? inStep(lower.curName, lower.time(), clip) : undefined });
       if (upper.busy <= 0 && !upper.held) {
         // A long weapon is carried in both hands while the legs run under it; anything else swings with the stride.
-        if (!ch.empty && (airborne ? stance?.air : stance?.carry) && upper.has(stance!.idle)) upper.play(stance!.idle, { loop: true, fade: 0.25 });
+        const both = ch.empty ? undefined : airborne ? stance?.air && stance.idle : travels ? stance?.carry : undefined;
+        if (both && upper.has(both)) upper.play(both, { loop: true, fade: 0.25 });
         else {
           // Back in step with the legs.
           const resync = upper.curName !== clip;
@@ -1648,6 +1650,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       now.right = !kept || ch.empty;
       now.left = !kept || ch.empty || ONE_HANDED.has(kept);
       now.both = !now.left;
+      now.spare = now.left || kept === 'spear';
       // (One of theirs has its own weapon to hold, and its own way of holding it.)
       if (opts.floats) [now.right, now.left, now.both] = [false, false, true];
       if (cutting) {

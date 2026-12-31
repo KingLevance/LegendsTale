@@ -713,6 +713,8 @@ export interface Now {
   /** Which hands have nothing in them. */
   right: boolean;
   left: boolean;
+  /** ...and the left, stood still: what's carried in both may be stood up in the one. (Nothing said: it's the same as on the move.) */
+  spare?: boolean;
   /** Both on the one thing (or each with its own): the arms are left as they are. */
   both: boolean;
   /** How much slighter it is than the figures these were set down for (0: as broad as any; 1: as slight as they come). */
@@ -807,7 +809,7 @@ export function bear(s: Stance, m: Manner, n: Now): Stance {
     s.hip += (p.hip ?? 0) * by;
     s.look += ((p.look ?? 0) + about(i.look, t)) * by;
     sink += down(p.drop ?? 0, slim) * st;
-    if (p.l && n.left) {
+    if (p.l && (n.spare ?? n.left)) {
       near[0] = beside(p.l[0], p.l[1], 1);
       near[1] = p.l[1];
       near[2] = p.l[2];

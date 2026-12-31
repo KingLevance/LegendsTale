@@ -3928,8 +3928,9 @@ export class WorldScene {
     else if (!free || sim.battle || c || Math.hypot(p.vx, p.vz) > 0.4 || !p.onGround || ch.busy()) {
       this.still = 0;
       d.start(null);
-    } else if ((this.still += dt) > 7 && !d.id) {
-      this.still = 2 - Math.random() * 3;
+    } else if ((this.still += dt) > 12 && !d.id) {
+      // (Now and then: a quarter of a minute apart, or more. Every five seconds he was hardly ever just standing there, arms down.)
+      this.still = -4 - Math.random() * 10;
       d.start(FIDGETS[Math.floor(Math.random() * FIDGETS.length)]);
     }
     const does = d.update(dt);
