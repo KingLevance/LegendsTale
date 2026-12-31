@@ -137,6 +137,19 @@ function turn(bone: Joint, by: THREE.Quaternion) {
     p.z = oz + zx * px + zy * py + zz * pz;
   }
 }
+const BY = new THREE.Quaternion();
+/** Turn a bone to lie as `to` has it. (The turn from how it lies to that, in the one sum: a figure's a score of these a frame, and it was a
+    copy, a turning back and a turn on top of that for each.) */
+function face(bone: Joint, to: THREE.Quaternion) {
+  const { _x: ax, _y: ay, _z: az, _w: aw } = to as unknown as Raw;
+  const { _x: bx, _y: by, _z: bz, _w: bw } = bone.lies as unknown as Raw;
+  const out = BY as unknown as Raw;
+  out._x = ax * bw - aw * bx - ay * bz + az * by;
+  out._y = ay * bw - aw * by - az * bx + ax * bz;
+  out._z = az * bw - aw * bz - ax * by + ay * bx;
+  out._w = aw * bw + ax * bx + ay * by + az * bz;
+  turn(bone, BY);
+}
 /** A foot with its heel up by `by` more: over the ball of it, which stays where it's to be. */
 function tipped(sole: { q: THREE.Quaternion; to: THREE.Vector3 }, place: THREE.Vector3, ball: THREE.Vector3, across: THREE.Vector3, by: number) {
   sole.q.premultiply(q.setFromAxisAngle(across, by));
@@ -490,7 +503,7 @@ export class Poser {
     const bare = l.slot !== l.end && !l.slot.o.children.length;
     if (bare) this.stuck.copy(l.mid.lies).invert().multiply(l.end.lies);
     this.bend(l, to, h, 1);
-    if (bare) turn(l.end, q.copy(l.end.lies).invert().premultiply(qp.copy(l.mid.lies).multiply(this.stuck)));
+    if (bare) face(l.end, qp.copy(l.mid.lies).multiply(this.stuck));
   }
 
   /** What's in his fist turned about it, till neither end of it's in him: whichever the blow, and however he's made. (What's behind the
@@ -836,7 +849,7 @@ export class Poser {
         this.kneel(l, sole.to, h);
         if (s.hang < 1) {
           qw.copy(l.end.lies).slerp(sole.q, 1 - s.hang);
-          turn(l.end, qp.copy(l.end.lies).invert().premultiply(qw));
+          face(l.end, qw);
         }
         if (sole.up) turn(l.end, q.setFromAxisAngle(e.copy(L).applyAxisAngle(U, s.hip * s.hang + sole.out), sole.up));
         this.ease(l, i, h, s.walk < 0.5 && s.hang < 0.5 && (l.side < 0 ? s.rf : s.lf)[1] < 0.04 ? 1 : 0);
@@ -894,7 +907,7 @@ export class Poser {
       const bare = l.slot !== l.end && !l.slot.o.children.length;
       if (bare) this.stuck.copy(l.mid.lies).invert().multiply(l.end.lies);
       this.bend(l, g, h, kept);
-      if (bare) turn(l.end, q.copy(l.end.lies).invert().premultiply(qp.copy(l.mid.lies).multiply(this.stuck)));
+      if (bare) face(l.end, qp.copy(l.mid.lies).multiply(this.stuck));
       if (l.side > 0 && s.both > 0.01 && this.haft.on) this.grasp(l, s.grip * arm, s.both * (1 - swing), arm, h, feet?.dt ?? 0, girth);
       if (open > 0) {
         // The palm: fingers up, the heel of the hand driven out along the arm.
@@ -937,8 +950,8 @@ export class Poser {
         own.copy(l.slot.lies);
         thing.set(0, 1, 0).applyQuaternion(own).applyQuaternion(fore);
         if (clasp(r, thing, a.subVectors(at(l.top, b), at(l.mid, c)).applyQuaternion(fore), l.side > 0)) {
-          turn(l.end, q.copy(l.end.lies).invert().premultiply(r.premultiply(l.mid.lies)));
-          turn(l.slot, q.copy(l.slot.lies).invert().premultiply(own));
+          face(l.end, r.premultiply(l.mid.lies));
+          face(l.slot, own);
         }
         // (Tipped up off the ground at the one end, it's let down at the other: and that might be on himself.)
         if (this.overGround(l, arm) && girth) this.swingClear(girth, l, arm, leans, l.slot);
@@ -1020,7 +1033,7 @@ export class Poser {
       h.set(1, 0, 0).applyQuaternion(sole.q).cross(U).multiplyScalar(0.1 * long).add(over);
       const high = Math.max(0, l.end.at.y - O.y - this.flat * size) / long;
       this.kneel(l, sole.to, h);
-      turn(l.end, qp.copy(l.end.lies).invert().premultiply(sole.q));
+      face(l.end, sole.q);
       const ground = Math.max(0, 1 - high / 0.12);
       // (Uphill an ankle's bent as far as it goes, and it's his heel that comes up: his toes stay lying where they were.)
       const toes = bends && this.toes[i];
@@ -1053,7 +1066,7 @@ export class Poser {
       if (far > goes) {
         w.lay.slerp(lay, goes / far);
         w.rate = goes / dt;
-        turn(bone, q.copy(bone.lies).invert().premultiply(lay.copy(on.lies).multiply(w.lay)));
+        face(bone, lay.copy(on.lies).multiply(w.lay));
       } else {
         w.lay.copy(lay);
         w.rate = far / dt;
@@ -1082,7 +1095,7 @@ export class Poser {
       turn(l.end, q.setFromUnitVectors(e, way).slerp(NONE, 1 - k));
       const fore = qp.copy(l.mid.lies).invert();
       const r = this.fist.copy(fore).multiply(l.end.lies);
-      if (clasp(r, this.stick.copy(way).applyQuaternion(fore), a.subVectors(l.top.at, l.mid.at).applyQuaternion(fore), l.side > 0)) turn(l.end, q.copy(l.end.lies).invert().premultiply(r.premultiply(l.mid.lies)));
+      if (clasp(r, this.stick.copy(way).applyQuaternion(fore), a.subVectors(l.top.at, l.mid.at).applyQuaternion(fore), l.side > 0)) face(l.end, r.premultiply(l.mid.lies));
       const to = G3.copy(spot).sub(at(l.slot, a)).add(at(l.end, b)).lerp(was, 1 - k);
       // (Its elbow goes as it would for a hand that's there, and not for where the hand would have been with nothing to hold: that had it
       // up by his ear, and down again, half a dozen times a thrust.)
@@ -1108,7 +1121,7 @@ export class Poser {
       const lets = Math.min(1, Math.max(0, short - 0.02) * 9);
       this.lets += Math.max(-9 * dt, Math.min(12 * dt, lets - this.lets));
       k *= 1 - this.lets;
-      turn(l.end, q.copy(l.end.lies).invert().premultiply(lay));
+      face(l.end, lay);
     }
   }
 
@@ -1213,7 +1226,7 @@ export class Poser {
       h.copy(across).cross(U).multiplyScalar(0.1 * long).addScaledVector(F, 0.04 * long).multiplyScalar(it.own).add(over.applyAxisAngle(U, f.yaw * 0.5));
       if (it.own < 1) h.addScaledVector(over.set(1, 0, 0).applyQuaternion(qp.copy(l.runs[0]).invert()).applyQuaternion(l.top.lies).cross(way).negate(), 0.3 * long * (1 - it.own));
       this.kneel(l, sole.to, h);
-      turn(l.end, qp.copy(l.end.lies).invert().premultiply(sole.q));
+      face(l.end, sole.q);
       // (Up on the very tips of his toes, it's time that one was picked up.)
       // (And as it's picked up it's his ankle that gives and not his heel; by degrees, or the leg's in one place and then another.)
       const on = !w.down ? 0 : lift > 0 ? Math.max(0, 1 - lift / 0.06) * Math.min(1, (0.03 - w.high) / 0.012) : 1;
@@ -1237,7 +1250,7 @@ export class Poser {
         to.sub(a.copy(this.balls[i]).multiplyScalar(size).applyQuaternion(lay));
         this.kneel(l, ground < 1 ? to.lerp(l.end.at, 1 - ground) : to, hint);
       }
-      turn(l.end, q.copy(l.end.lies).invert().premultiply(lay));
+      face(l.end, lay);
       if (ground <= 0) break;
     }
     return was;
@@ -1270,9 +1283,9 @@ export class Poser {
     const ankle = way.multiplyScalar(dist).sub(knee).normalize();
     // (A leg's bones run down along their own y, or near it, and turn at the knee about their own x.)
     lies3.makeBasis(hinge, knee.normalize(), e.crossVectors(hinge, knee));
-    turn(l.top, q.copy(l.top.lies).invert().premultiply(qp.setFromRotationMatrix(lies3).multiply(l.runs[0])));
+    face(l.top, qp.setFromRotationMatrix(lies3).multiply(l.runs[0]));
     lies3.makeBasis(hinge, ankle, e.crossVectors(hinge, ankle));
-    turn(l.mid, q.copy(l.mid.lies).invert().premultiply(qp.setFromRotationMatrix(lies3).multiply(l.runs[1])));
+    face(l.mid, qp.setFromRotationMatrix(lies3).multiply(l.runs[1]));
   }
 
   /** Bend a limb to bring its end to `to`, its joint toward `hint`. */
@@ -1310,14 +1323,14 @@ export class Poser {
     const lay = qp.copy(l.end.lies);
     const fore = a.subVectors(l.end.at, l.mid.at).normalize();
     lies3.makeBasis(fold, upper, hinge);
-    turn(l.top, q.copy(l.top.lies).invert().premultiply(qw.setFromRotationMatrix(lies3).multiply(l.runs[0])));
+    face(l.top, qw.setFromRotationMatrix(lies3).multiply(l.runs[0]));
     lies3.makeBasis(e.crossVectors(fore, hinge), fore, hinge);
-    turn(l.mid, q.copy(l.mid.lies).invert().premultiply(qw.setFromRotationMatrix(lies3).multiply(l.runs[1])));
+    face(l.mid, qw.setFromRotationMatrix(lies3).multiply(l.runs[1]));
     if (own > 0) {
       LAY2.slerp(l.mid.lies, 1 - own);
-      turn(l.top, q.copy(l.top.lies).invert().premultiply(LAY1.slerp(l.top.lies, 1 - own)));
-      turn(l.mid, q.copy(l.mid.lies).invert().premultiply(LAY2));
+      face(l.top, LAY1.slerp(l.top.lies, 1 - own));
+      face(l.mid, LAY2);
     }
-    turn(l.end, q.copy(l.end.lies).invert().premultiply(lay));
+    face(l.end, lay);
   }
 }

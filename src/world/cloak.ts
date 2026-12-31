@@ -521,6 +521,23 @@ export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.
     at.needsUpdate = nr.needsUpdate = true;
   };
 
+  /** The bones it goes by, each after what it hangs from: the rest of him, his hair and his boots, is worked out when he's drawn. (Gone
+      through again if there's more for it to lie over.) */
+  let bones: THREE.Object3D[] = [];
+  let known = -1;
+  const line = () => {
+    if (known === over.length) return bones;
+    known = over.length;
+    const all = new Set<THREE.Object3D>();
+    const add = (o: THREE.Object3D | null) => {
+      if (!o || o === root || all.has(o)) return;
+      add(o.parent);
+      all.add(o);
+    };
+    for (const o of [chest, ...feet, ...over.flatMap(({ p, q }) => [p, q])]) add(o);
+    return (bones = [...all]);
+  };
+
   const trunk = over.find((o) => o.p === chest);
   const deep = trunk ? [trunk.ra, trunk.rb] : [0, 0];
   const arms = over.filter((o) => o.p.name.startsWith('lowerarm'));
@@ -538,7 +555,15 @@ export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.
     },
     update(dt) {
       if (dt <= 0 && begun) return;
-      root.updateMatrixWorld(true);
+      if (this.tuck > 0 && !fists) {
+        fists = arms.flatMap((o) => {
+          const q = bone('handslot' + o.p.name.slice(-1));
+          return q ? [{ p: o.q, q, ra: 0.17, rb: 0.17, w: 0.2, k: 1, a: new THREE.Vector3(), b: new THREE.Vector3() }] : [];
+        });
+        over.push(...fists);
+      }
+      root.updateWorldMatrix(true, false);
+      for (const o of line()) o.updateWorldMatrix(false, false);
       rootAt.setFromMatrixPosition(root.matrixWorld);
       chestAt.setFromMatrixPosition(chest.matrixWorld);
       const e = chest.matrixWorld.elements;
@@ -554,13 +579,6 @@ export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.
       let floor = rootAt.y;
       for (const f of feet) floor = Math.min(floor, f.matrixWorld.elements[13]);
       floor += 0.03 * him;
-      if (this.tuck > 0 && !fists) {
-        fists = arms.flatMap((o) => {
-          const q = bone('handslot' + o.p.name.slice(-1));
-          return q ? [{ p: o.q, q, ra: 0.17, rb: 0.17, w: 0.2, k: 1, a: new THREE.Vector3(), b: new THREE.Vector3() }] : [];
-        });
-        over.push(...fists);
-      }
       for (const o of over) {
         o.a.setFromMatrixPosition(o.p.matrixWorld);
         o.b.setFromMatrixPosition(o.q.matrixWorld);
