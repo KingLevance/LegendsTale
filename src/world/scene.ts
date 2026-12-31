@@ -55,7 +55,7 @@ import { CloudDeck, DECK_REACH, Mist } from './mist';
 import { type DashFrame, Dashes } from './dashes';
 import { forgetModel, modelNow, preloadModels } from './models';
 import type { ModelName } from './models';
-import { buildDressing, buildHubProps, buildObstacles, figureGeometry, glow, HubPortal, monsterRig, paletteOf, part, Rig, soldierRig, paint, wizardRig } from './art';
+import { buildDressing, buildHubProps, buildObstacles, figureGeometry, glow, HubPortal, monsterRig, paletteOf, part, plastic, Rig, soldierRig, paint, wizardRig } from './art';
 import { Book, BLADE_LENGTH, makeBook, PAGE_GEOMETRY, pageMaterial, SwingTrail } from './gear';
 import { Downhill } from './plant';
 import { Portal, type Vista } from './portals';
@@ -1236,6 +1236,7 @@ export class WorldScene {
       (kind) => ({ clip: ATTACK[kind as UnitKind].clip, at: ATTACK[kind as UnitKind].hit }),
       this.teamHue,
       TEAM_HUE,
+      (plain) => plastic(plain, true),
     );
     this.camera = new THREE.PerspectiveCamera(62, width / height, 0.1, 400);
     this.size = [width, height];

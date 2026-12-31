@@ -8,7 +8,6 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { UNITS } from '../engine/content';
 import type { UnitKind } from '../engine/types';
-import { plastic } from './art';
 import type { Character } from './characters';
 import { fadeOf, sideOf } from './coats';
 import { flat } from './quick';
@@ -305,6 +304,8 @@ export class Crowd {
     private blow: (kind: string) => CrowdPose,
     private hues: THREE.Color[],
     private hueLevel: number,
+    /** How the plain-coloured parts take the light: as the whole figures do (handed in, so this needn't reach for the art). */
+    private finish?: (plain: THREE.MeshPhongMaterial) => void,
   ) {
     const body = new THREE.CapsuleGeometry(0.36, 0.42, 3, 8).translate(0, 0.72, 0);
     const head = new THREE.SphereGeometry(0.4, 10, 8).translate(0, 1.52, 0);
@@ -363,7 +364,7 @@ export class Crowd {
     try {
       // (The plain-coloured parts glow their side's colour, as the whole figures do.)
       const plain = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 8, emissive: this.hues[team], emissiveIntensity: this.hueLevel });
-      plastic(plain, true);
+      this.finish?.(plain);
       this.plains.push(plain);
       const { paints, of } = madeOf(ch, plain);
       const who = key + of;
