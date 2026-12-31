@@ -149,7 +149,7 @@ export function apart(a: Stance, b: Stance): number {
 /** A hand `k` of the way from `a` to `b` (both from its shoulder, which is on the `side` side of him). One that's a long way round from
     where it was goes round, on the end of its arm, and by the outside: straight across, it'd be in at the shoulder half-way, and
     the arm would whip over. */
-export function rounded(out: Three, a: Three, b: Three, k: number, side: number) {
+function rounded(out: Three, a: Three, b: Three, k: number, side: number) {
   const [m, n] = [Math.hypot(a[0], a[1], a[2]), Math.hypot(b[0], b[1], b[2])];
   for (let i = 0; i < 3; i++) out[i] = a[i] + (b[i] - a[i]) * k;
   const cos = m > 1e-4 && n > 1e-4 ? (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (m * n) : 1;

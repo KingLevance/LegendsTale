@@ -5,7 +5,7 @@
    (Laid over whatever the legs are doing, by the poser: see characters.ts.) */
 import { type Cast, CASTS } from './casts';
 import { FOE_CUTS, type FoeCut } from './foeblows';
-import { blank, NUMS, rounded, type Stance, WAYS } from './stance';
+import { blank, NUMS, type Stance, WAYS } from './stance';
 import { type Swing, SWINGS } from './swings';
 
 type Own = `${'sword' | 'ring'}${0 | 1 | 2}` | `${'charge' | 'heavy' | 'air' | 'dash'}.${'sword' | 'ring'}`;
@@ -156,13 +156,6 @@ export function cutAt(c: Cut, t: number, o: Stance = blank()): Stance {
   };
   for (const n of NUMS) o[n] = go(p[n], a[n], b[n], q[n]);
   for (const w of WAYS) for (let j = 0; j < 3; j++) o[w][j] = go(p[w][j], a[w][j], b[w][j], q[w][j]);
-  // (A hand goes round on the end of its arm: straight from out in front to out behind, it'd be in at his own shoulder on the way, and the
-  // elbow would whip over to let it by.)
-  for (const w of ['r', 'l'] as const) {
-    const [la, lb] = [Math.hypot(...a[w]), Math.hypot(...b[w])];
-    if (la < 1e-3 || lb < 1e-3) continue;
-    if (a[w][0] * b[w][0] + a[w][1] * b[w][1] + a[w][2] * b[w][2] < 0.2 * la * lb) rounded(o[w], a[w], b[w], kb * (1 - brisk) + k * brisk, w === 'r' ? -1 : 1);
-  }
   // (However he's bent, he keeps his eyes on them.)
   o.nod -= o.lean * 0.75;
   for (const w of ['rt', 'lt'] as const) {
