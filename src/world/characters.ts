@@ -1822,7 +1822,9 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         const left = c.off === undefined ? 1 : 1 - Math.min(1, Math.max(0, (t - c.off) / (c.ease ?? LETTING_GO)));
         const k = came < 1 ? came : left;
         const about = (came < 1 && cutting.from) || under || JOG;
-        lastCut = toward(lastCut === REST ? blank() : lastCut, about, pose, k * k * (3 - 2 * k));
+        // (Taken up in four or five frames, at an even rate: see `brisk` in cuts.ts.)
+        const soft = k * k * (3 - 2 * k);
+        lastCut = toward(lastCut === REST ? blank() : lastCut, about, pose, came < 1 && lead <= 0.08 ? (soft + k) / 2 : soft);
         // (His hands are there when it lands. His feet are after them as fast as feet go, and no faster.)
         if (lastCut.walk < 0.5 && lastCut.hang < 0.5) {
           stepped(strode[0], lastCut.rf, lunged ? LUNGES * dt : Infinity);

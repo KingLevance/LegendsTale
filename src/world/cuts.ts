@@ -146,10 +146,13 @@ export function cutAt(c: Cut, t: number, o: Stance = blank()): Stance {
   const [k2, k3] = [k * k, k * k * k];
   // (How fast it's going at either end: by the places before and after, and not at all where it rests.)
   const [ka, kb] = [2 * k3 - 3 * k2 + 1, 3 * k2 - 2 * k3];
+  // (All of a stroke that's over in four or five frames is seen in one or two of them, if it's eased: it gets under way at once, and
+  // goes at an even rate.)
+  const brisk = Math.max(0, Math.min(0.6, 1.2 - run * 10));
   const go = (w: number, x: number, y: number, z: number) => {
     const m0 = i === 0 || w === x ? 0 : ((y - w) / (t1 - tp)) * run;
     const m1 = tq === t1 || z === y ? 0 : ((z - x) / (tq - t0)) * run;
-    return ka * x + (k3 - 2 * k2 + k) * m0 + kb * y + (k3 - k2) * m1;
+    return (ka * x + (k3 - 2 * k2 + k) * m0 + kb * y + (k3 - k2) * m1) * (1 - brisk) + (x + (y - x) * k) * brisk;
   };
   for (const n of NUMS) o[n] = go(p[n], a[n], b[n], q[n]);
   for (const w of WAYS) for (let j = 0; j < 3; j++) o[w][j] = go(p[w][j], a[w][j], b[w][j], q[w][j]);
@@ -170,11 +173,12 @@ export function cutAt(c: Cut, t: number, o: Stance = blank()): Stance {
   }
   // (Nor does one go through the floor on the way to it.)
   for (const f of ['rf', 'lf'] as const) o[f][1] = Math.max(o[f][1], Math.min(a[f][1], b[f][1]));
-  // (A foot that's to be somewhere else is picked up and put there, not slid.)
+  // (A foot that's to be somewhere else is picked up and put there, not slid. One that's off the ground already needs no picking up: a
+  // kick's was lifted as high as his hip on the way out, and his knee had nowhere to go but out to the side.)
   if (o.hang < 0.5)
     for (const f of ['rf', 'lf'] as const) {
       const far = Math.hypot(b[f][0] - a[f][0], b[f][2] - a[f][2]);
-      if (far > 0.08) o[f][1] += Math.sin(Math.PI * k) * Math.min(0.24, far * 0.32);
+      if (far > 0.08) o[f][1] += Math.sin(Math.PI * k) * Math.min(0.24, far * 0.32) * Math.max(0, 1 - Math.max(a[f][1], b[f][1]) / 0.3);
     }
   return o;
 }
