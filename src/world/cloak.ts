@@ -385,6 +385,7 @@ export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.
     });
   };
 
+  let upright = 1;
   const step = (big: number, him: number, floor: number) => {
     clock += STEP;
     // The air going by him, and never quite still.
@@ -443,7 +444,7 @@ export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.
         const y = p[i + 1];
         const z = p[i + 2];
         const deep = x * bx + y * by + z * bz;
-        let need = i < (flat + 1) * ACROSS * 3 ? (hung[i] - x) * bx + (hung[i + 1] - y) * by + (hung[i + 2] - z) * bz : 0;
+        let need = i < (flat + 1) * ACROSS * 3 ? ((hung[i] - x) * bx + (hung[i + 1] - y) * by + (hung[i + 2] - z) * bz) * upright : 0;
         if (need < 0) need = 0;
         const px = x * sx + z * sz;
         const py = x * ux + y * uy + z * uz;
@@ -573,6 +574,8 @@ export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.
         trunk.rb = deep[1] + Math.max(0, BROAD - deep[1]) * Math.min(1, sin);
       }
       flatten(him);
+      // (Face down, there's nothing keeps it out along his back but his back: it lies on him.)
+      upright = clamp((0.8 - back.y) / 0.4, 0, 1);
       // (Not if he's bent double, or lying down: then there's no telling round from over.)
       const level = Math.hypot(e[8], e[10]) / big;
       const round = Math.atan2(e[8], e[10]) - yaw;

@@ -8,7 +8,7 @@ import { shed } from './bones';
 import { hangCloak, type Cloak } from './cloak';
 import { Loose } from './loose';
 import { Footing, type Mood } from './plant';
-import { Poser } from './poser';
+import { outlined, Poser } from './poser';
 import { standIn } from './post';
 import { apart, between, blank, laidOver, REST, toward, type Stance, type Three } from './stance';
 import { reading, type Tome } from './tome';
@@ -35,7 +35,7 @@ import { flailHaft, liveFlail, type LiveFlail } from './holdfast';
 import { frostAxe } from './frostaxe';
 import { girthOf } from './girth';
 import { easeJoints } from './joints';
-import { hangSkirts, skirtsOf } from './skirts';
+import { capeOf, hangCapes, hangSkirts, skirtsOf } from './skirts';
 import { roomUnder } from './under';
 import { tipOf, toesOf } from './toes';
 import { DUSK_AT, longShadow, tenthStep } from './stairarms';
@@ -353,6 +353,7 @@ function prepare(name: ModelName, hero = false, worn: Worn | null = null): Prepa
     const made = measure(scene) ?? undefined;
     const moved = rebuild(scene, (hero && HERO_BUILD[name]) || OWN_BUILD[name] || proportions());
     hangSkirts(scene);
+    hangCapes(scene);
     easeJoints(scene);
     roomUnder(scene);
     const tip = tipOf(scene);
@@ -1025,6 +1026,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const soles = body.getObjectByName(SOLES);
   const stretch = hipsBone && soles && legs.length === 2 ? { hips: hipsBone, legs, soles } : null;
   const skirts = skirtsOf(body);
+  const cape = capeOf(body);
   const toes = soles ? toesOf(body, soles.userData.low ?? 0, soles.userData.tip ?? 0.05) : null;
   root.add(body);
   root.scale.setScalar(opts.scale ?? 1);
@@ -1261,6 +1263,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   if (kind !== 'mage') {
     try {
       const keep = new Set<THREE.Object3D>([held.tip, held.tipHalo, held.blade].filter((o): o is THREE.Mesh | THREE.Group => !!o));
+      for (const slot of [right, left]) for (const o of slot?.children ?? []) o.userData.outline = outlined(o);
       const baked = bakeRigid(body, keep, WHITE[name]);
       if (baked) {
         baked.frustumCulled = false; // (as the body's: its bounds are its rest pose)
@@ -1822,6 +1825,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       }
       ch.raised = 0;
       skirts?.();
+      cape?.();
       // (Off the ground they trail; and they're up again to meet it as he comes down.)
       const flies = !!ch.motion && !ch.motion.ground;
       const level = flies ? Math.min(1, Math.max(0, -ch.motion!.up / 4)) : planted.mood.off ? 0 : 1;
@@ -2003,6 +2007,10 @@ function bakeRigid(body: THREE.Object3D, keep: Set<THREE.Object3D>, white?: [num
     const merged = mergeGeometries([base, ...parts], false);
     if (base !== S.geometry) base.dispose();
     if (merged) {
+      // (What was whose, still; and all that's been joined on, after.)
+      const all = merged.attributes.position.count;
+      const his = base.attributes.position.count;
+      merged.userData.parts = [...((S.geometry.userData.parts as object[] | undefined) ?? [{ name: S.name, count: his }]), { name: 'Held', count: all - his }];
       S.geometry = merged; // (the old one is the model's, shared with every other figure: left alone)
       if (unify && !skinMat.vertexColors) {
         skinMat.vertexColors = true;

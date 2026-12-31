@@ -43,6 +43,71 @@ export function pieces(pos: ArrayLike<number>, from: number, to: number): Int32A
   return of.map((_, i) => root(i));
 }
 
+/** A cape drawn in one with whoever's wearing it (the hero's is cloth: see cloak.ts) is made standing out behind him, and that's as stiff as
+    the rest of him: whoever fell on his face had it up over his legs like a shelf. So it's hinged where it leaves his hips. */
+const CAPE = 'capelow';
+/** ...and laid so much further than flat, for it to come down on his legs and not at the height of his belt (radians). */
+const LAID = 0.42;
+export function hangCapes(scene: THREE.Object3D) {
+  scene.updateMatrixWorld(true);
+  const [hips, knee] = ['hips', 'lowerlegl'].map((n) => scene.getObjectByName(n));
+  if (!hips || !knee) return;
+  const v = new THREE.Vector3();
+  const high = v.setFromMatrixPosition(hips.matrixWorld).y;
+  const thigh = Math.max(1e-3, high - v.setFromMatrixPosition(knee.matrixWorld).y);
+  scene.traverse((o) => {
+    const mesh = o as THREE.SkinnedMesh;
+    const parts = mesh.isSkinnedMesh && (mesh.geometry.userData.parts as { name: string; count: number }[] | undefined);
+    if (!parts || !parts.some((p) => /_(Cape|Cloak)$/.test(p.name)) || scene.getObjectByName(CAPE)) return;
+    const { skeleton: sk, geometry: g } = mesh;
+    const { position: pos, skinIndex: si, skinWeight: sw } = g.attributes;
+    const rest = new THREE.Matrix4().multiplyMatrices(hips.matrixWorld, sk.boneInverses[sk.bones.indexOf(hips as THREE.Bone)]);
+    const all: [k: number, y: number, z: number][] = [];
+    let i = 0;
+    for (const p of parts) {
+      if (/_(Cape|Cloak)$/.test(p.name))
+        for (let k = i; k < i + p.count; k++) {
+          v.fromBufferAttribute(pos, k).applyMatrix4(mesh.bindMatrix).applyMatrix4(rest);
+          all.push([k, v.y, v.z]);
+        }
+      i += p.count;
+    }
+    const low = Math.min(...all.map((p) => p[1]));
+    // (A short one's all above it.)
+    if (high - low < 0.5 * thigh) return;
+    const mean = (of: typeof all) => of.reduce((t, p) => t + p[2], 0) / Math.max(1, of.length);
+    const from = mean(all.filter((p) => Math.abs(p[1] - high) < 0.15 * thigh));
+    const out = from - mean(all.filter((p) => p[1] < low + 0.15 * thigh));
+    const b = new THREE.Bone();
+    b.name = CAPE;
+    b.position.set(0, high, from).applyMatrix4(new THREE.Matrix4().copy(hips.matrixWorld).invert());
+    b.userData.flares = Math.atan2(out, high - low) + LAID;
+    hips.add(b);
+    b.updateMatrixWorld(true);
+    const no = sk.bones.push(b) - 1;
+    sk.boneInverses.push(new THREE.Matrix4().copy(b.matrixWorld).invert().multiply(rest));
+    sk.init();
+    for (const [k, y] of all) {
+      const by = smooth(-0.15, 0.45, (high - y) / thigh);
+      if (by <= 0) continue;
+      const was = [0, 1, 2, 3].map((c) => [si.getComponent(k, c), sw.getComponent(k, c)]).sort((p, q) => q[1] - p[1]);
+      const kept = was[0][1] + was[1][1] + was[2][1] || 1;
+      si.setXYZW(k, was[0][0], was[1][0], was[2][0], no);
+      sw.setXYZW(k, (was[0][1] / kept) * (1 - by), (was[1][1] / kept) * (1 - by), (was[2][1] / kept) * (1 - by), by);
+    }
+  });
+}
+/** Laid down on him, as far as he's lying on his face (null: he's none, or it's cloth). Told once everything else about him's been worked out. */
+export function capeOf(body: THREE.Object3D): (() => void) | null {
+  const [cape, hips] = [CAPE, 'hips'].map((n) => body.getObjectByName(n));
+  if (!cape || !hips) return null;
+  const flares = cape.userData.flares as number;
+  return () => {
+    // (How far his back's the side of him that's up.)
+    const up = -hips.matrixWorld.elements[9] / (Math.hypot(hips.matrixWorld.elements[8], hips.matrixWorld.elements[9], hips.matrixWorld.elements[10]) || 1);
+    cape.rotation.x = up > 0.3 ? -flares * smooth(0.3, 0.85, up) : 0;
+  };
+}
 /** Everything that hangs below the belt of a figure (as `rebuild` has left it) tied to the bones that should carry it. */
 export function hangSkirts(scene: THREE.Object3D) {
   scene.updateMatrixWorld(true);

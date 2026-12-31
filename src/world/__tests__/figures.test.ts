@@ -1,0 +1,87 @@
+import { beforeAll, describe, expect, it, jest } from '@jest/globals';
+
+/* The game's own bodies, put together and moved by the game's own code, and measured as they go: see scripts/measure-figures.mjs,
+   which does it for every body there is and everything it does. This is a few of each sort, through what goes wrong first. */
+
+declare const process: { cwd(): string; execPath: string };
+const { execFileSync } = jest.requireActual<{ execFileSync(file: string, args: string[], how: { cwd: string; encoding: string; maxBuffer: number }): string }>('node:child_process');
+
+type Seen = Record<string, Record<string, Record<string, [number, number, string?]>>>;
+
+/** One of each build there is: the hero's coat; a tabard; a skirt on a big one; a dress; a child; a soldier, whose arms are
+    drawn in one with him; and one whose bones don't run along their own length. */
+const BODIES = ['hero', 'form.paladin', 'form.warchief', 'form.witch', 'folk.kids.0', 'foe.knight.blackKnight', 'boss.TheStove'];
+const GOING = ['walk', 'jog', 'run'];
+const STOPS = ['walk.stop', 'run.stop'];
+const ALL = ['stand', ...GOING, ...STOPS, 'jump', 'falls.crumple'];
+const UP = ALL.slice(0, -1);
+/** What isn't right yet, and how far off it is: no further than that. (An iron stove, on two short legs with a foot half as long as the
+    leg: it squats, and tips its toes right up as it runs. The big chief's thighs, at a run, come a little way through his furs. The witch is off the
+    ground for a moment as she sets off, and turns a hand over as she stops.) */
+const KNOWN: Record<string, Record<string, number>> = {
+  'boss.TheStove': { crouch: 28.5, late: 6.8, toes: 1.8, sinks: 0.18 },
+  'form.warchief': { pokes: 0.08, pops: 24 },
+  'form.witch': { hovers: 0.085, pops: 23 },
+};
+
+describe('bodies, as they go', () => {
+  let seen: Seen;
+  beforeAll(() => {
+    seen = JSON.parse(execFileSync(process.execPath, ['scripts/measure-figures.mjs', '--quiet', '1', '--json', '-', '--skin', '6', '--body', BODIES.join(','), '--do', ALL.join(',')], { cwd: process.cwd(), encoding: 'utf8', maxBuffer: 1 << 26 })) as Seen;
+  }, 240000);
+  /** Whoever's over it, in any of those: so a failure says who, and doing what. */
+  const over = (fault: string, most: number, deeds: string[]) =>
+    Object.entries(seen).flatMap(([body, did]) => deeds.filter((d) => did[d]?.[fault] && did[d][fault][0] > (KNOWN[body]?.[fault] ?? most)).map((d) => `${body} ${d} ${did[d][fault].join(' ')}`));
+
+  it('are all there, each of them doing all of it', () => {
+    expect(Object.keys(seen).sort()).toEqual([...BODIES].sort());
+    for (const did of Object.values(seen)) expect(Object.keys(did).sort()).toEqual([...ALL].sort());
+  });
+
+  it('stand up straight on both feet, under their own hips', () => {
+    expect(over('wide', 1.6, ['stand', ...STOPS])).toEqual([]);
+    expect(over('crouch', 25, ['stand', ...STOPS])).toEqual([]);
+    expect(over('slant', 7.5, ['stand', ...STOPS])).toEqual([]);
+    expect(over('stagger', 0.2, ['stand', ...STOPS])).toEqual([]);
+    expect(over('leans', 9, ['stand', ...STOPS])).toEqual([]);
+  });
+
+  it('come to a stand once: no foot dragged in under them, and nothing still settling half a second after', () => {
+    expect(over('slide', 0.09, STOPS)).toEqual([]);
+    expect(over('late', 5, STOPS)).toEqual([]);
+    expect(over('pops', 20, UP)).toEqual([]);
+  });
+
+  // (Half of them were never looked at: whoever has what he's holding drawn in one with him had nothing to tell his clothes by.)
+  it('are all looked at: arms, clothes and what they’re holding', () => {
+    for (const [body, did] of Object.entries(seen)) expect([body, !!did.stand.sunk]).toEqual([body, true]);
+    expect(seen['foe.knight.blackKnight'].stand.dug).toBeDefined();
+  });
+
+  it('lie on the ground with what they were holding, and not through it', () => {
+    expect(over('dug', 0.45, ['falls.crumple'])).toEqual([]);
+  });
+
+  it('keep their knees over their feet, and every joint within what a joint does', () => {
+    expect(over('bow', 11, UP)).toEqual([]);
+    expect(over('splay', 12, UP)).toEqual([]);
+    expect(over('spun', 28, UP)).toEqual([]);
+    expect(over('back', 8, UP)).toEqual([]);
+    expect(over('folded', 152, UP)).toEqual([]);
+    expect(over('hip', 1.05, UP)).toEqual([]);
+    expect(over('toes', 1.05, UP)).toEqual([]);
+    expect(over('elbow', 25, UP)).toEqual([]);
+    expect(over('wrist', 90, UP)).toEqual([]);
+  });
+
+  it('keep their feet on the ground they go over, and out of it', () => {
+    expect(over('sinks', 0.035, UP)).toEqual([]);
+    expect(over('slide', 0.09, GOING)).toEqual([]);
+    expect(over('hovers', 0.05, ['stand', 'walk'])).toEqual([]);
+  });
+
+  it('keep their legs inside their clothes', () => {
+    expect(over('pokes', 0.03, UP)).toEqual([]);
+    expect(over('buried', 0.05, UP)).toEqual([]);
+  });
+});

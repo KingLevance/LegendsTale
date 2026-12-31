@@ -471,15 +471,19 @@ class Gauge {
           if (within) inside++;
         }
       });
+      // (Drawn in one with him, there's nothing in his hand to be seen: but where the outside of it is, is known.)
+      const out = slot.children[0]?.userData.outline;
+      if (out && low === Infinity) for (const p of out) low = Math.min(low, v[13].copy(p).applyMatrix4(slot.children[0].matrixWorld).y);
       if (n > 6) this.note('through', (100 * inside) / n, t, s);
       if (low < Infinity) this.note('dug', (this.ground - low) / this.long, t, s);
     }
   }
   /** The skin of it. `parts`: what's leg and what's clothes, so many corners at a time. */
   skin(t) {
-    const m = this.skins.find((s) => s.geometry.userData.parts);
-    if (!m) return;
+    // (All of a piece, there's no telling its clothes from what's in them: but it's got arms and legs, and it can be torn.)
+    const m = this.skins.find((s) => s.geometry.userData.parts) ?? this.skins.reduce((a, b) => (b.geometry.attributes.position.count > a.geometry.attributes.position.count ? b : a));
     const g = m.geometry;
+    g.userData.parts ??= [{ name: m.name, count: g.attributes.position.count }];
     const { position: pos, skinIndex: si, skinWeight: sw } = g.attributes;
     const S = (this.shape ??= shapeOf(this, m));
     const bones = m.skeleton.bones;
@@ -540,6 +544,7 @@ class Gauge {
     if (cape && cape.visible) {
       const g2 = cape.geometry;
       const [cp, ci] = [g2.attributes.position, g2.index];
+      const corner = (k) => (ci ? ci.getX(k) : k);
       const C = (this.capeAt ??= new Float32Array(cp.count * 3));
       for (let i = 0; i < cp.count; i++) v[0].fromBufferAttribute(cp, i).applyMatrix4(cape.matrixWorld).toArray(C, i * 3);
       const cat = (i, out) => out.set(C[i * 3], C[i * 3 + 1], C[i * 3 + 2]);
@@ -556,8 +561,8 @@ class Gauge {
           const far = way.length();
           way.divideScalar(far || 1);
           if (way.dot(outward) < 0.5) continue;
-          for (let k = 0; k < ci.count; k += 3) {
-            const hit = through(from, way, cat(ci.getX(k), v[9]), cat(ci.getX(k + 1), v[10]), cat(ci.getX(k + 2), v[11]));
+          for (let k = 0; k < (ci ?? cp).count; k += 3) {
+            const hit = through(from, way, cat(corner(k), v[9]), cat(corner(k + 1), v[10]), cat(corner(k + 2), v[11]));
             if (hit !== null && hit < far && hit > far * 0.1) this.note('caped', (far - hit) / this.long, t, S.partOf(i));
           }
         }

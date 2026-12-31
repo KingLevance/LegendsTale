@@ -284,6 +284,8 @@ const lies3 = new THREE.Matrix4();
 const BALL = 0.2;
 /** How near its shoulder's full reach a second hand will go along what it's holding before it slides down it instead. */
 const REACH = 0.96;
+/** How near its hip a foot's picked up in a stride (leg's lengths). */
+const FOLDED = 0.5;
 /** How far into the ground a thing's let go (arm's lengths): the edge of it. */
 const BITE = 0.05;
 /** Every way there is, near enough: from the middle of a box to all over the faces of it. */
@@ -307,6 +309,19 @@ function outside(shape: THREE.BufferGeometry): THREE.Vector3[] {
   if (p.count) for (const i of most) of.add(i);
   OUTSIDES.set(shape, (it = [...of].map((i) => new THREE.Vector3().fromBufferAttribute(p, i))));
   return it;
+}
+/** All that of a thing made of any number of them, as the thing itself has it. (Light, and whatever else is seen through, lies on
+    nothing.) What's going to be drawn in one with whoever's holding it is to have it noted beforehand, as its `userData.outline`. */
+export function outlined(of: THREE.Object3D): THREE.Vector3[] {
+  const all: THREE.Vector3[] = [];
+  // (Each part by where it is on the one before it: nothing above the thing itself has to be asked where it is.)
+  const over = (o: THREE.Object3D, m: THREE.Matrix4) => {
+    const mesh = o as THREE.Mesh;
+    if (mesh.isMesh && !(mesh.material as THREE.Material).transparent && mesh.geometry.attributes.position) for (const p of outside(mesh.geometry)) all.push(p.clone().applyMatrix4(m));
+    for (const c of o.children) over(c, new THREE.Matrix4().compose(c.position, c.quaternion, c.scale).premultiply(m));
+  };
+  over(of, new THREE.Matrix4());
+  return all;
 }
 const LIFTS = new THREE.Vector3();
 /** The way that's up, as it was before what `lowest` last turned them by was: how high each is after it is how far along this it was. */
@@ -444,7 +459,7 @@ export class Poser {
     const size = l.slot.on?.size.y ?? 1;
     const out = this.outlineOf(l.slot.o);
     const from = at(l.slot, a);
-    const least = O.y - this.raised - from.y - BITE * arm;
+    const least = O.y - this.lifted - from.y - BITE * arm;
     if (out.far * size < -least) return;
     for (let n = 0; n < 5; n++) {
       const of = l.slot.o.children[0];
@@ -469,7 +484,7 @@ export class Poser {
     }
   }
   /** The outside of what's in a hand: the furthest points of it every way, as it has them itself; and how far the furthest is from the
-      hand. (Gone over once, when it's put there. Light, and whatever else is seen through, lies on nothing.) */
+      hand. (Gone over once, when it's put there.) */
   private outlines = new Map<THREE.Object3D, { of: THREE.Object3D; at: THREE.Vector3[]; now: THREE.Vector3[]; far: number }>();
   private outlineOf(slot: THREE.Object3D) {
     const of = slot.children[0];
@@ -477,13 +492,7 @@ export class Poser {
     if (it?.of === of) return it;
     it = { of, at: [], now: [], far: 0 };
     const v = new THREE.Vector3();
-    // (Each part by where it is on the one before it: nothing above the thing itself has to be asked where it is.)
-    const over = (o: THREE.Object3D, m: THREE.Matrix4) => {
-      const mesh = o as THREE.Mesh;
-      if (mesh.isMesh && !(mesh.material as THREE.Material).transparent && mesh.geometry.attributes.position) for (const p of outside(mesh.geometry)) it!.at.push(p.clone().applyMatrix4(m));
-      for (const c of o.children) over(c, new THREE.Matrix4().compose(c.position, c.quaternion, c.scale).premultiply(m));
-    };
-    over(of, new THREE.Matrix4());
+    it.at.push(...((of.userData.outline as THREE.Vector3[] | undefined) ?? outlined(of)));
     for (const p of it.at) it.far = Math.max(it.far, v.copy(p).multiply(of.scale).applyQuaternion(of.quaternion).add(of.position).length());
     it.now = it.at.map((p) => p.clone());
     this.outlines.set(slot, it);
@@ -557,6 +566,8 @@ export class Poser {
 
   /** How far up off the ground whoever's laid him down has had to lift him (metres): it's that much lower than his own feet are. */
   raised = 0;
+  /** ...and by his own measure, as all of this is worked out: a giant's metre isn't one of those. */
+  private lifted = 0;
   /** `follows`: whoever's next will be working out where everything on the figure is, so it needn't be done here.
       `flung`: how far each hand's been carried from where it's put by its own weight (the right, the left; arm's lengths).
       `feet`: where his feet are, if they're to be kept there (see plant.ts). */
@@ -574,6 +585,7 @@ export class Poser {
     L.setFromMatrixColumn(m, 0).normalize();
     U.setFromMatrixColumn(m, 1).normalize();
     F.setFromMatrixColumn(m, 2).normalize();
+    this.lifted = this.raised ? this.raised / Math.max(1e-3, a.setFromMatrixColumn(m, 1).length()) : 0;
     O.setFromMatrixPosition(m);
     const leg = this.legs[0];
     const long = at(leg.top, a).distanceTo(at(leg.mid, b)) + b.distanceTo(at(leg.end, c));
@@ -608,7 +620,12 @@ export class Poser {
         const sole = this.soles[i];
         const lift = floor ?? b.subVectors(sole.at, O).dot(U);
         const high = l.side < 0 ? s.rh : s.lh;
-        if (high) sole.at.addScaledVector(U, high * s.walk * long);
+        if (high) {
+          // (By no more than there's room for under his hip, with the knee folded: put up to it, the thigh has nowhere to be.)
+          const room = at(l.top, b).distanceTo(at(l.end, c)) / long - FOLDED;
+          const by = Math.max(0, high * s.walk);
+          sole.at.addScaledVector(U, (room > 1e-3 ? room * (1 - Math.exp(-by / room)) : 0) * long);
+        }
         const g = sole.to;
         // On the floor, or hanging from the hip.
         // (Its heel up: over the ball of the foot, which stays where it was.)

@@ -167,10 +167,12 @@ export class Driven {
       const up = this.way === 'back' ? this.fell - 1.6 : 0;
       const f = up > 0 ? W.rising(Math.min(1, up / 0.62)) : W.falling(this.way, this.fell);
       this.root.rotation.set(f.tilt, this.shown + f.turn, 0, 'YXZ');
-      this.root.position.x += Math.sin(this.shown) * f.along;
-      this.root.position.z += Math.cos(this.shown) * f.along;
-      this.root.position.y += f.up;
-      ch.raised = f.up;
+      // (As big as he is: see `layDown` in scene.ts.)
+      const big = ch.root.scale.y;
+      this.root.position.x += Math.sin(this.shown) * f.along * big;
+      this.root.position.z += Math.cos(this.shown) * f.along * big;
+      this.root.position.y += f.up * big;
+      ch.raised = f.up * big;
       this.stance = f.stance;
       if (up > 0.62) {
         this.fell = 0;

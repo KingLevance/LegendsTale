@@ -120,4 +120,44 @@ describe('a figure put into a stance', () => {
     poser.apply({ ...REST, ...STANCES[0] });
     expect(asked.mock.calls.length).toBeLessThanOrEqual(2);
   });
+
+  // (Made for shorter legs, a hammer brought down went in to the end of its shaft; and whoever fell on an axe had it through the floor.)
+  it('keeps what’s in the hand out of the ground, whichever way it’s pointed and wherever he’s been lifted to', () => {
+    for (const [wide, long] of [[0.02, 3.4], [1.1, 3]])
+      for (const raised of [0, 0.9]) {
+        const { root, all } = figure();
+        const thing = new THREE.Mesh(new THREE.BoxGeometry(wide, long, 0.05));
+        thing.geometry.translate(0, long / 2 - 0.2, 0);
+        all.handslotr.children[0].add(thing);
+        const poser = new Poser(root, root);
+        for (const rt of [[0, -1, 0], [0.2, -0.8, 0.6], [0, -0.3, 1]] as [number, number, number][]) {
+          poser.raised = raised;
+          poser.apply({ ...REST, drop: 0.1, r: [-0.2, -0.3, 0.9], rt });
+          thing.updateWorldMatrix(true, false);
+          const p = thing.geometry.attributes.position;
+          let low = Infinity;
+          for (let n = 0; n < p.count; n++) low = Math.min(low, new THREE.Vector3().fromBufferAttribute(p, n).applyMatrix4(thing.matrixWorld).y);
+          expect(low).toBeGreaterThan(1 - raised - 4 * 0.06);
+          poser.undo();
+        }
+      }
+  });
+
+  // (A foot picked up higher in its stride by so much of the leg: with a leg twice as long, that was up to the hip.)
+  it('picks a foot up no nearer its hip than a knee folds', () => {
+    const { root, all } = figure();
+    const long = 4 * (all.lowerlegr.position.length() + all.footr.position.length());
+    all.upperlegr.rotation.x = 0.9;
+    all.lowerlegr.rotation.x = -1.7;
+    const poser = new Poser(root, root);
+    const apart = () => new THREE.Vector3().setFromMatrixPosition(all.upperlegr.matrixWorld).distanceTo(new THREE.Vector3().setFromMatrixPosition(all.footr.matrixWorld)) / long;
+    let was = Infinity;
+    for (const rh of [0.05, 0.2, 0.5, 1]) {
+      poser.apply({ ...REST, drop: 0, walk: 1, rs: 1, ls: 1, rh });
+      expect(apart()).toBeGreaterThan(0.48);
+      expect(apart()).toBeLessThan(was);
+      was = apart();
+      poser.undo();
+    }
+  });
 });
