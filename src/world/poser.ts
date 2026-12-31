@@ -1095,10 +1095,14 @@ export class Poser {
         continue;
       }
       // (If the only way to it's through himself, he lets go of it: nobody has both hands on what's at his back.)
+      // (What's further off than his arm goes, it's held out straight for: and level with his shoulder that's still through his chest,
+      // if he's as broad as some are. He'd an arm in himself to the elbow, and it never got there.)
       let short = 0;
+      const past = Math.min(1, Math.max(0, (spot.distanceTo(from) / arm - 1.1) * 5));
       for (let n = 0; n < 4; n++) {
         p.copy(l.mid.at).lerp(l.end.at, n / 3).sub(l.top.at);
-        short = Math.max(short, shortOf(girth, (p.dot(TA) * l.side) / arm, -p.dot(TU) / arm, p.dot(TF) / arm, 0));
+        const [x, down, z] = [(p.dot(TA) * l.side) / arm, -p.dot(TU) / arm, p.dot(TF) / arm];
+        short = Math.max(short, shortOf(girth, x, down, z, 0), past > 0 && down > -0.2 ? past * shortOf(girth, x, Math.max(0.25, down), z, 0) : 0);
       }
       // (Neither let go of nor caught hold of between one frame and the next.)
       const lets = Math.min(1, Math.max(0, short - 0.02) * 9);

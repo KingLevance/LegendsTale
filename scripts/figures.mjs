@@ -55,6 +55,8 @@ export function bodiesOf(W, scene) {
   out.hero = ['mage', { ...robe, ...armed('wand') }];
   for (const [form, outfit] of Object.entries(constant(scene, 'OUTFIT_MODEL'))) out[`form.${form}`] = ['mage', { dye: '#5b6fd8', capeDye: '#8c1f3c', form, outfit, ...armed('wand'), wings: W.WINGS_OF[form] }];
   for (const weapon of Object.keys(WEAPONS)) out[`arms.${weapon}`] = ['mage', { ...robe, cape: true, ...armed(weapon) }];
+  // (And as broad as they come, with what takes two hands: his arms don't go round the front of him.)
+  out['broad.spear'] = ['mage', { ...out['form.karrow'][1], ...armed('spear') }];
   // (Everybody there is a part for: each look in scene.ts, in the order they lean on one another.)
   const scope = { STAFFS, SKIN_TONES };
   for (const n of ['ROOK_LOOK', 'ARBITER_LOOK', 'KING_LOOK', 'LORNE_LOOK', 'RIME_LOOK', 'FRIEND_LOOK', 'FADED_LOOK', 'HUSK_LOOK', 'BLANK_LOOK', 'COUNCIL', 'PEOPLE', 'TUCK_LOOK', 'REED_LOOK', 'FRIENDS', 'KID_LOOK', 'KIDS', 'VENN_LOOK']) {

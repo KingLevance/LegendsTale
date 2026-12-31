@@ -97,7 +97,7 @@ describe('bodies, as they go', () => {
 
 /** What he can fight with that's long, or that he has one of in each hand: whatever of it was in him, or jumped, was in one of these. (`through`:
     how much of it's in him at the worst moment, in hundredths. The gauntlets are bigger round than his arm's long, near enough, and the hammer's caught hold of on the run.) */
-const HELD = ['arms.spear', 'arms.chains', 'arms.bow', 'arms.daggers', 'arms.scythe', 'arms.hammer', 'arms.axe', 'arms.gauntlets'];
+const HELD = ['broad.spear', 'arms.spear', 'arms.chains', 'arms.bow', 'arms.daggers', 'arms.scythe', 'arms.hammer', 'arms.axe', 'arms.gauntlets'];
 const BLOWS = ['again', 'again.run', 'cut.heavy.*'];
 
 describe('bodies, with what they fight with', () => {
@@ -111,6 +111,10 @@ describe('bodies, with what they fight with', () => {
   it('keep it out of themselves, blow after blow', () => {
     for (const body of HELD) expect([body, !!seen[body].again.through]).toEqual([body, true]);
     expect(over('through', (b) => (b === 'arms.gauntlets' ? 25 : 16))).toEqual([]);
+  });
+
+  it('let go of what they can’t reach, and don’t hold an arm out for it through the middle of themselves', () => {
+    expect(Object.entries(seen['broad.spear']).filter(([, f]) => !f.sunk || f.sunk[0] > 45).map(([d, f]) => `${d} ${f.sunk?.join(' ')}`)).toEqual([]);
   });
 
   it('go from one blow to the next without an arm jumping there', () => {
