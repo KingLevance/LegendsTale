@@ -8,9 +8,9 @@ const { execFileSync } = jest.requireActual<{ execFileSync(file: string, args: s
 
 type Seen = Record<string, Record<string, Record<string, [number, number, string?]>>>;
 
-/** One of each build there is: the hero's coat; a tabard; a skirt on a big one; a dress; a child; a soldier, whose arms are
+/** One of each build there is: the hero's coat; plate; a tabard; a skirt on a big one; a dress; a child; a soldier, whose arms are
     drawn in one with him; one whose bones don't run along their own length; and one whose legs come down to a point. */
-const BODIES = ['hero', 'form.paladin', 'form.warchief', 'form.witch', 'form.thornling', 'folk.kids.0', 'foe.knight.blackKnight', 'boss.TheStove'];
+const BODIES = ['hero', 'form.knight', 'form.paladin', 'form.warchief', 'form.witch', 'form.thornling', 'folk.kids.0', 'foe.knight.blackKnight', 'boss.TheStove'];
 const GOING = ['walk', 'jog', 'run'];
 const STOPS = ['walk.stop', 'run.stop'];
 const ALL = ['stand', ...GOING, ...STOPS, 'jump', 'falls.crumple'];
@@ -49,6 +49,10 @@ describe('bodies, as they go', () => {
     expect(over('slant', 7.5, ['stand', ...STOPS])).toEqual([]);
     expect(over('stagger', 0.2, ['stand', ...STOPS])).toEqual([]);
     expect(over('leans', 9, ['stand', ...STOPS])).toEqual([]);
+  });
+
+  it('let an empty arm hang at their side, however broad they are', () => {
+    for (const b of ['hero', 'form.knight', 'form.warchief', 'form.thornling']) expect([b, seen[b].stand.armOut[0] < 28]).toEqual([b, true]);
   });
 
   it('come to a stand once: no foot dragged in under them, and nothing still settling half a second after', () => {

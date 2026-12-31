@@ -206,8 +206,11 @@ export interface Going {
   float?: Float;
 }
 export interface Standing {
-  /** Legs, trunk, head; `l`: the left hand, if it's empty. (`r` is left to how the thing in it is held: hold.ts.) */
+  /** Legs, trunk, head; `l`: the left hand, if it's empty, and it's on something. (`r` is left to how the thing in it is held: hold.ts.) */
   pose: Partial<Stance>;
+  /** What of him that hand's on: his hip, his belt or his stomach, his chest, his chin or his brow, the small of his back. (None: it hangs, and
+      there's nothing to say about it. A hand that's held up in the air to no purpose, on an arm that's bent for it, is a man who's got stuck.) */
+  on?: 'hip' | 'waist' | 'chest' | 'face' | 'back';
   /** Breathing, or whatever it does instead: how much, and how often (a second). */
   breath?: number;
   rate?: number;
@@ -238,6 +241,8 @@ export function lower(m: Manner, k: number): Manner {
 
 const HEAVY_ARMS: ArmSwing = { back: [0.42, -0.72, -0.34], mid: [0.44, -0.86, 0.06], front: [0.34, -0.72, 0.46] };
 const WIDE = { rf: [-0.4, 0, 0.02] as Three, lf: [0.4, 0, 0.06] as Three, walk: 0 };
+/** A fist on the hip, the elbow out. */
+const HIP: Three = [0.32, -0.5, 0.05];
 /** A hand in the small of the back, the knuckles no further over than the spine (from the way the trunk's turned, not the
     feet: see `back`). */
 const BEHIND: Three = [0.03, -0.6, -0.56];
@@ -249,52 +254,52 @@ export const MANNERS: Record<OutfitId, Manner> = {
     dash: 'lunge',
     carry: 'enGarde',
     run: { lean: -0.02, sink: 0.05, side: 0.42, back: 1, arm: { back: [0.02, -0.58, -0.58], mid: BEHIND, front: [0.04, -0.62, -0.55] } },
-    idle: { pose: { hip: 0.5, twist: 0.3, look: -0.72, drop: 0.07, l: BEHIND, back: 1, rf: [-0.06, 0, 0.34], lf: [0.16, 0, -0.3], walk: 0 }, breath: 0.02, rate: 0.45 },
+    idle: { on: 'back', pose: { hip: 0.5, twist: 0.3, look: -0.72, drop: 0.07, l: BEHIND, back: 1, rf: [-0.06, 0, 0.34], lf: [0.16, 0, -0.3], walk: 0 }, breath: 0.02, rate: 0.45 },
   },
   wayfarer: {
     dash: 'tumble',
     run: { bob: 0.05, sway: 0.05, lean: 0.05, step: 0.05, arm: { back: [0.36, -0.66, -0.5], mid: [0.4, -0.85, 0], front: [0.2, -0.5, 0.62] } },
-    idle: { pose: { hip: -0.18, tip: 0.05, drop: 0.03, l: [-0.2, -0.2, 0.42], lf: [0.32, 0, 0.16], rf: [-0.2, 0, -0.04], walk: 0 }, breath: 0.015 },
+    idle: { on: 'chest', pose: { hip: -0.18, tip: 0.05, drop: 0.03, l: [-0.2, -0.2, 0.42], lf: [0.32, 0, 0.16], rf: [-0.2, 0, -0.04], walk: 0 }, breath: 0.015 },
   },
   witch: {
     dash: 'broom',
     run: { step: 0.2, bob: 0.06, twist: 0.14, sway: 0.06, lean: -0.16, nod: 0.06, arm: { back: [0.5, -0.62, -0.26], mid: [0.56, -0.7, 0.02], front: [0.42, -0.58, 0.44] } },
-    idle: { pose: { hip: 0.2, twist: -0.12, tip: -0.07, drop: 0.03, l: [0.42, -0.5, 0.1], rf: [-0.24, 0, 0.12], lf: [0.26, 0, -0.03], walk: 0 }, sway: 0.025, rate: 0.35 },
+    idle: { on: 'hip', pose: { hip: 0.2, twist: -0.12, tip: -0.07, drop: 0.03, l: HIP, rf: [-0.24, 0, 0.12], lf: [0.26, 0, -0.03], walk: 0 }, sway: 0.025, rate: 0.35 },
   },
   knight: {
     dash: 'charge',
     run: { lean: 0.12, nod: -0.1, bob: 0.07, sway: 0.09, twist: 0.1, sink: 0.04, arm: HEAVY_ARMS },
-    idle: { pose: { lean: -0.05, nod: 0.03, drop: 0.03, l: [0.34, -0.76, 0.12], ...WIDE, rf: [-0.34, 0, 0.1], lf: [0.34, 0, -0.04] }, breath: 0.02 },
+    idle: { pose: { lean: -0.05, nod: 0.03, drop: 0.03, ...WIDE, rf: [-0.34, 0, 0.1], lf: [0.34, 0, -0.04] }, breath: 0.02 },
   },
   // (Its own run it had already: bent low, arms streaming. See `shinobi` in characters.ts.)
   ninja: {
     dash: 'afterimage',
     carry: 'low',
-    idle: { pose: { drop: 0.16, sink: 0.16, lean: 0.24, nod: -0.24, hip: -0.3, twist: -0.1, look: 0.36, l: [0.24, -0.42, 0.62], lf: [0.3, 0, 0.36], rf: [-0.3, 0, -0.32], walk: 0 }, breath: 0.015, rate: 0.5 },
+    idle: { pose: { drop: 0.16, sink: 0.16, lean: 0.24, nod: -0.24, hip: -0.3, twist: -0.1, look: 0.36, lf: [0.3, 0, 0.36], rf: [-0.3, 0, -0.32], walk: 0 }, breath: 0.015, rate: 0.5 },
   },
   cleric: {
     dash: 'halos',
     // (Her skirts held out of the way, and no nonsense.)
     run: { lean: 0.1, nod: 0.04, sink: 0.05, twist: 0.05, arm: { back: [0.34, -0.8, -0.02], mid: [0.33, -0.84, 0.08], front: [0.31, -0.82, 0.18] } },
-    idle: { pose: { nod: 0.1, l: [-0.16, -0.44, 0.44], rf: [-0.16, 0, 0], lf: [0.16, 0, 0.04], walk: 0 }, breath: 0.012, rate: 0.25 },
+    idle: { on: 'waist', pose: { nod: 0.1, l: [-0.16, -0.44, 0.44], rf: [-0.16, 0, 0], lf: [0.16, 0, 0.04], walk: 0 }, breath: 0.012, rate: 0.25 },
   },
   paladin: {
     dash: 'wings',
     carry: 'sceptre',
     run: { lean: -0.2, nod: 0.08, bob: 0.06, sway: 0.09, sink: 0.03, twist: 0.1, arm: HEAVY_ARMS },
-    idle: { pose: { lean: -0.08, nod: 0.05, ...WIDE, l: [0.42, -0.52, 0.08] }, breath: 0.015, rate: 0.25 },
+    idle: { on: 'hip', pose: { lean: -0.08, nod: 0.05, ...WIDE, l: HIP }, breath: 0.015, rate: 0.25 },
   },
   regalia: {
     dash: 'coins',
     carry: 'sceptre',
     run: { lean: -0.3, nod: 0.1, twist: -0.1, step: 0.08, arm: { back: [0.3, -0.72, -0.22], mid: [0.34, -0.8, 0.02], front: [0.36, -0.7, 0.3] } },
-    idle: { pose: { lean: -0.08, nod: -0.02, tip: -0.03, hip: 0.18, l: BEHIND, back: 1, rf: [-0.18, 0, 0.18], lf: [0.2, 0, -0.06], walk: 0 }, breath: 0.012, rate: 0.25 },
+    idle: { on: 'back', pose: { lean: -0.08, nod: -0.02, tip: -0.03, hip: 0.18, l: BEHIND, back: 1, rf: [-0.18, 0, 0.18], lf: [0.2, 0, -0.06], walk: 0 }, breath: 0.012, rate: 0.25 },
   },
   ranger: {
     dash: 'shade',
     carry: 'low',
     run: { lean: 0.26, nod: -0.24, sink: 0.13, twist: 0.05, arm: { back: [0.3, -0.62, -0.5], mid: [0.26, -0.8, -0.05], front: [0.16, -0.62, 0.42] } },
-    idle: { pose: { drop: 0.1, lean: 0.17, nod: -0.08, hip: 0.22, look: -0.2, l: [-0.14, -0.42, 0.42], rf: [-0.2, 0, 0.24], lf: [0.26, 0, -0.18], walk: 0 }, breath: 0.012, rate: 0.3, look: 'search' },
+    idle: { on: 'waist', pose: { drop: 0.1, lean: 0.17, nod: -0.08, hip: 0.22, look: -0.2, l: [-0.14, -0.42, 0.42], rf: [-0.2, 0, 0.24], lf: [0.26, 0, -0.18], walk: 0 }, breath: 0.012, rate: 0.3, look: 'search' },
   },
   toysoldier: {
     dash: 'windup',
@@ -306,70 +311,70 @@ export const MANNERS: Record<OutfitId, Manner> = {
     dash: 'bearcrawl',
     carry: 'shoulder',
     run: { lean: 0.2, nod: -0.18, sink: 0.07, bob: 0.06, sway: 0.09, twist: 0.14, arm: { back: [0.5, -0.6, -0.36], mid: [0.54, -0.8, 0.1], front: [0.3, -0.45, 0.7] } },
-    idle: { pose: { drop: 0.08, lean: 0.16, nod: -0.14, l: [0.46, -0.8, 0.2], ...WIDE }, breath: 0.045, rate: 0.4 },
+    idle: { pose: { drop: 0.08, lean: 0.16, nod: -0.14, ...WIDE }, breath: 0.045, rate: 0.4 },
   },
   druid: {
     dash: 'leaves',
     carry: 'sceptre',
     // (Picks its feet up, as deer do.)
     run: { step: 0.24, bob: 0.03, lean: -0.08, nod: 0.04, arm: { back: [0.46, -0.66, -0.22], mid: [0.5, -0.74, 0.08], front: [0.42, -0.6, 0.4] } },
-    idle: { pose: { l: [0.42, -0.52, 0.46], lp: 0.5, rf: [-0.24, 0, 0], lf: [0.24, 0, 0.08], walk: 0 }, sway: 0.045, rate: 0.16, breath: 0.02 },
+    idle: { pose: { rf: [-0.24, 0, 0], lf: [0.24, 0, 0.08], walk: 0 }, sway: 0.045, rate: 0.16, breath: 0.02 },
   },
   vampire: {
     dash: 'bats',
     // (A prowl: smooth and level, shoulders rolling, long steps, and the free arm low and swept back like the edge of a cloak.)
     run: { lean: -0.12, nod: 0.02, sink: 0.04, twist: 0.17, sway: 0.035, step: 0.05, arm: { back: [0.42, -0.72, -0.46], mid: [0.46, -0.84, -0.12], front: [0.3, -0.72, 0.4] } },
-    idle: { pose: { lean: -0.05, nod: 0.09, hip: 0.24, look: -0.18, l: [-0.02, -0.4, 0.44], rf: [-0.1, 0, 0.12], lf: [0.14, 0, -0.08], walk: 0 }, breath: 0, sway: 0.012, rate: 0.12 },
+    idle: { on: 'waist', pose: { lean: -0.05, nod: 0.09, hip: 0.24, look: -0.18, l: [-0.02, -0.4, 0.44], rf: [-0.1, 0, 0.12], lf: [0.14, 0, -0.08], walk: 0 }, breath: 0, sway: 0.012, rate: 0.12 },
   },
   thornling: {
     dash: 'burrow',
     // (Rocks along from root to root.)
     run: { sway: 0.15, sink: 0.06, bob: 0.05, twist: 0.1, nod: 0.08, arm: { back: [0.6, -0.6, -0.1], mid: [0.66, -0.66, 0.1], front: [0.56, -0.56, 0.34] } },
     // Asleep.
-    idle: { pose: { nod: 0.38, lean: 0.12, drop: 0.08, l: [0.42, -0.86, 0.14], ...WIDE }, breath: 0.06, rate: 0.16, sway: 0.03 },
+    idle: { pose: { nod: 0.38, lean: 0.12, drop: 0.08, ...WIDE }, breath: 0.06, rate: 0.16, sway: 0.03 },
   },
   skywarden: {
     dash: 'swoop',
     run: { lean: 0.22, nod: -0.26, step: 0.1, arm: { back: [0.5, 0.06, -0.84], mid: [0.62, -0.02, -0.76], front: [0.58, -0.14, -0.74] } },
-    idle: { pose: { lean: -0.09, nod: 0.04, drop: 0.04, l: [0.42, -0.78, -0.22], rf: [-0.2, 0, 0.1], lf: [0.22, 0, 0], walk: 0 }, breath: 0.015, look: 'bird' },
+    idle: { pose: { lean: -0.09, nod: 0.04, drop: 0.04, rf: [-0.2, 0, 0.1], lf: [0.22, 0, 0], walk: 0 }, breath: 0.015, look: 'bird' },
   },
   blackiron: {
     dash: 'stampede',
     carry: 'drag',
     run: { lean: 0.08, nod: -0.02, sink: 0.05, bob: 0.08, sway: 0.09, twist: 0.12, arm: HEAVY_ARMS },
-    idle: { pose: { lean: 0.07, nod: 0.12, drop: 0.05, l: [0.46, -0.8, 0.14], ...WIDE }, breath: 0.03, rate: 0.22 },
+    idle: { pose: { lean: 0.07, nod: 0.12, drop: 0.05, ...WIDE }, breath: 0.03, rate: 0.22 },
   },
   lich: {
     dash: 'bones',
     // One leg's never been quite right since.
     run: { lean: 0.16, nod: 0.05, tip: 0.1, sway: 0.09, bob: 0.05, limp: 0.12, twist: 0.1, arm: { back: [0.06, -0.44, 0.52], mid: [0.08, -0.36, 0.6], front: [0.06, -0.26, 0.7] } },
-    idle: { pose: { lean: 0.14, nod: 0.12, tip: 0.1, look: 0.2, hip: 0.1, l: [0.3, -0.88, 0.24], rf: [-0.2, 0, 0], lf: [0.22, 0, 0.16], walk: 0 }, breath: 0, sway: 0.05, rate: 0.3 },
+    idle: { pose: { lean: 0.14, nod: 0.12, tip: 0.1, look: 0.2, hip: 0.1, rf: [-0.2, 0, 0], lf: [0.22, 0, 0.16], walk: 0 }, breath: 0, sway: 0.05, rate: 0.3 },
   },
   dread: {
     dash: 'husk',
     carry: 'drag',
     run: { lean: 0.14, nod: 0.02, sway: 0.05, twist: 0.08, bob: 0.03, arm: { back: [0.36, -0.86, -0.22], mid: [0.36, -0.92, 0.02], front: [0.34, -0.88, 0.24] } },
     // (It doesn't breathe. It hasn't the need.)
-    idle: { pose: { lean: 0.1, nod: 0.2, l: [0.36, -0.92, 0.1], rf: [-0.26, 0, 0.16], lf: [0.3, 0, -0.1], walk: 0 }, breath: 0 },
+    idle: { pose: { lean: 0.1, nod: 0.2, rf: [-0.26, 0, 0.16], lf: [0.3, 0, -0.1], walk: 0 }, breath: 0 },
   },
   gravecrown: {
     dash: 'throne',
     carry: 'sceptre',
     // (A king in a procession, whatever he's late for: head up, shoulders back, and every step put down as if it were his ground.)
     run: { lean: -0.3, nod: 0.12, sway: 0.05, bob: 0.05, twist: 0.1, step: 0.08, arm: { back: [0.36, -0.82, -0.3], mid: [0.4, -0.9, 0.04], front: [0.3, -0.74, 0.44] } },
-    idle: { pose: { lean: -0.06, nod: 0.08, l: [0.34, -0.56, 0.42], lp: 0.25, rf: [-0.2, 0, 0.04], lf: [0.2, 0, 0.1], walk: 0 }, breath: 0, sway: 0.02, rate: 0.14 },
+    idle: { pose: { lean: -0.06, nod: 0.08, rf: [-0.2, 0, 0.04], lf: [0.2, 0, 0.1], walk: 0 }, breath: 0, sway: 0.02, rate: 0.14 },
   },
   warchief: {
     dash: 'leap',
     carry: 'shoulder',
     run: { lean: 0.1, nod: -0.08, sink: 0.04, bob: 0.08, sway: 0.13, twist: 0.13, arm: HEAVY_ARMS },
-    idle: { pose: { drop: 0.05, lean: 0.03, tip: 0.04, l: [0.44, -0.55, 0.2], ...WIDE }, breath: 0.035, rate: 0.28, sway: 0.03 },
+    idle: { pose: { drop: 0.05, lean: 0.03, tip: 0.04, ...WIDE }, breath: 0.035, rate: 0.28, sway: 0.03 },
   },
   hellkin: {
     dash: 'rift',
     carry: 'low',
     run: { lean: 0.32, nod: -0.32, sink: 0.08, twist: 0.08, arm: { back: [0.52, -0.16, -0.8], mid: [0.58, -0.26, -0.7], front: [0.52, -0.38, -0.58] } },
-    idle: { pose: { hip: -0.26, tip: 0.06, lean: 0.08, nod: -0.03, look: 0.24, drop: 0.06, l: [0.5, -0.6, 0.34], lf: [0.32, 0, 0.2], rf: [-0.24, 0, -0.14], walk: 0 }, breath: 0.025, rate: 0.3, sway: 0.02 },
+    idle: { pose: { hip: -0.26, tip: 0.06, lean: 0.08, nod: -0.03, look: 0.24, drop: 0.06, lf: [0.32, 0, 0.2], rf: [-0.24, 0, -0.14], walk: 0 }, breath: 0.025, rate: 0.3, sway: 0.02 },
   },
   forgehand: {
     dash: 'rocket',
@@ -377,7 +382,7 @@ export const MANNERS: Record<OutfitId, Manner> = {
     // (Short steps, elbows out, and the pack bouncing after him.)
     run: { lean: 0.06, bob: 0.09, sway: 0.11, twist: 0.12, step: 0.06, arm: { back: [0.5, -0.5, -0.42], mid: [0.54, -0.66, 0.06], front: [0.36, -0.36, 0.56] } },
     // Fist on the hip, looking over the job.
-    idle: { pose: { lean: -0.06, tip: -0.05, hip: 0.14, nod: 0.06, look: -0.12, l: [0.32, -0.5, 0.06], rf: [-0.3, 0, 0.12], lf: [0.32, 0, -0.04], walk: 0 }, breath: 0.03, rate: 0.35 },
+    idle: { on: 'hip', pose: { lean: -0.06, tip: -0.05, hip: 0.14, nod: 0.06, look: -0.12, l: [0.32, -0.5, 0.06], rf: [-0.3, 0, 0.12], lf: [0.32, 0, -0.04], walk: 0 }, breath: 0.03, rate: 0.35 },
   },
   lorekeeper: {
     dash: 'pages',
@@ -385,7 +390,7 @@ export const MANNERS: Record<OutfitId, Manner> = {
     // (He hasn't run since he was sixty. It's more of a hurry, holding his robe up.)
     run: { lean: 0.2, nod: -0.14, step: 0.12, bob: 0.05, sway: 0.06, twist: 0.06, arm: { back: [0.3, -0.7, 0.1], mid: [0.28, -0.68, 0.2], front: [0.24, -0.64, 0.3] } },
     // A hand in his beard, thinking.
-    idle: { pose: { lean: 0.16, nod: 0.16, tip: 0.05, look: 0.12, l: [-0.16, 0.02, 0.46], rf: [-0.14, 0, 0.06], lf: [0.16, 0, 0], walk: 0 }, breath: 0.015, rate: 0.2, sway: 0.015 },
+    idle: { on: 'face', pose: { lean: 0.16, nod: 0.16, tip: 0.05, look: 0.12, l: [-0.16, 0.02, 0.46], rf: [-0.14, 0, 0.06], lf: [0.16, 0, 0], walk: 0 }, breath: 0.015, rate: 0.2, sway: 0.015 },
   },
   stitched: {
     dash: 'needle',
@@ -393,7 +398,7 @@ export const MANNERS: Record<OutfitId, Manner> = {
     // (One leg's longer than the other, and the arms don't come into it: they just hang out in front.)
     run: { lean: 0.02, nod: 0.12, sink: 0.05, bob: 0.07, sway: 0.2, twist: 0.04, arm: { back: [0.3, -0.24, 0.84], mid: [0.32, -0.12, 0.92], front: [0.3, 0, 0.96] } },
     // Head on one side, trying to remember what he came in for.
-    idle: { pose: { drop: 0.06, lean: 0.14, nod: 0.1, tip: 0.17, look: 0.16, l: [0.4, -0.84, 0.24], ...WIDE }, breath: 0.03, rate: 0.16, sway: 0.045 },
+    idle: { pose: { drop: 0.06, lean: 0.14, nod: 0.1, tip: 0.17, look: 0.16, ...WIDE }, breath: 0.03, rate: 0.16, sway: 0.045 },
   },
   firstfire: {
     dash: 'wheel',
@@ -401,7 +406,7 @@ export const MANNERS: Record<OutfitId, Manner> = {
     // (Low, and on whatever's nearest the ground.)
     run: { lean: 0.42, nod: -0.4, sink: 0.12, bob: 0.13, sway: 0.1, twist: 0.16, arm: { back: [0.46, -0.6, -0.5], mid: [0.44, -0.8, 0.1], front: [0.34, -0.5, 0.66] } },
     // Scratching his head.
-    idle: { pose: { drop: 0.12, lean: 0.22, nod: -0.12, tip: -0.08, l: [0.2, 0.62, 0.16], ...WIDE }, breath: 0.03, rate: 0.5, look: 'bird' },
+    idle: { on: 'face', pose: { drop: 0.12, lean: 0.22, nod: -0.12, tip: -0.08, l: [0.2, 0.62, 0.16], ...WIDE }, breath: 0.03, rate: 0.5, look: 'bird' },
   },
   thicket: {
     dash: 'bush',
@@ -409,21 +414,21 @@ export const MANNERS: Record<OutfitId, Manner> = {
     // (Knees bent, head down, and no arms to speak of: they're under the leaves.)
     run: { lean: 0.46, nod: -0.42, sink: 0.14, bob: 0.02, sway: 0.03, twist: 0.05, arm: { back: [0.24, -0.72, -0.3], mid: [0.24, -0.74, -0.06], front: [0.22, -0.7, 0.24] } },
     // Down on its heels, looking out from under the hood.
-    idle: { pose: { drop: 0.2, lean: 0.3, nod: -0.26, l: [0.2, -0.56, 0.5], rf: [-0.2, 0, 0.16], lf: [0.22, 0, -0.18], walk: 0 }, breath: 0.015, rate: 0.22, look: 'bird' },
+    idle: { pose: { drop: 0.2, lean: 0.3, nod: -0.26, rf: [-0.2, 0, 0.16], lf: [0.22, 0, -0.18], walk: 0 }, breath: 0.015, rate: 0.22, look: 'bird' },
   },
   magpie: {
     dash: 'kite',
     carry: 'shoulder',
     // (Up on her toes, with a hand on her pockets.)
     run: { lean: 0.22, nod: -0.2, bob: 0.12, step: 0.14, twist: 0.12, arm: { back: [0.3, -0.72, -0.16], mid: [0.3, -0.72, 0.04], front: [0.26, -0.66, 0.26] } },
-    // Something in her hand that wasn't there before. Turning it over.
-    idle: { pose: { hip: -0.16, tip: 0.08, lean: 0.04, nod: 0.2, look: 0.22, l: [0.16, -0.12, 0.6], lp: 0.5, rf: [-0.2, 0, 0.1], lf: [0.2, 0, -0.06], walk: 0 }, breath: 0.02, rate: 0.5, sway: 0.02 },
+    // A hand on her pockets: there's something in there that wasn't before.
+    idle: { on: 'waist', pose: { hip: -0.16, tip: 0.08, lean: 0.04, nod: 0.2, look: 0.22, l: [0.02, -0.5, 0.4], rf: [-0.2, 0, 0.1], lf: [0.2, 0, -0.06], walk: 0 }, breath: 0.02, rate: 0.5, sway: 0.02 },
   },
   morningstar: {
     dash: 'twirl',
     // (Up on her toes, one arm out behind like the tail of a kite.)
     run: { lean: -0.12, nod: 0.02, step: 0.26, bob: 0.02, twist: 0.1, sway: 0.04, arm: { back: [0.66, -0.2, -0.62], mid: [0.74, -0.3, -0.36], front: [0.7, -0.36, 0] } },
-    idle: { pose: { hip: -0.2, tip: -0.08, lean: -0.06, nod: -0.04, look: 0.16, l: [0.62, -0.4, 0.3], lf: [0.14, 0, 0.26], rf: [-0.1, 0, -0.04], walk: 0 }, breath: 0.02, rate: 0.5, sway: 0.03 },
+    idle: { pose: { hip: -0.2, tip: -0.08, lean: -0.06, nod: -0.04, look: 0.16, lf: [0.14, 0, 0.26], rf: [-0.1, 0, -0.04], walk: 0 }, breath: 0.02, rate: 0.5, sway: 0.03 },
   },
   thunderguard: {
     dash: 'bolt',
@@ -431,7 +436,7 @@ export const MANNERS: Record<OutfitId, Manner> = {
     // (Chest out, and the fist driven.)
     run: { lean: 0.02, nod: -0.02, bob: 0.05, sway: 0.05, twist: 0.2, step: 0.08, arm: { back: [0.4, -0.5, -0.66], mid: [0.42, -0.74, 0.02], front: [0.2, -0.16, 0.86] } },
     // On a hill, whether there's a hill or not.
-    idle: { pose: { lean: -0.14, nod: 0.02, look: 0.2, hip: 0.16, l: [0.36, -0.46, -0.04], rf: [-0.24, 0, -0.1], lf: [0.26, 0, 0.26], walk: 0 }, breath: 0.022, rate: 0.24 },
+    idle: { on: 'hip', pose: { lean: -0.14, nod: 0.02, look: 0.2, hip: 0.16, l: [0.36, -0.46, -0.04], rf: [-0.24, 0, -0.1], lf: [0.26, 0, 0.26], walk: 0 }, breath: 0.022, rate: 0.24 },
   },
   galerunner: {
     dash: 'gale',
@@ -439,36 +444,36 @@ export const MANNERS: Record<OutfitId, Manner> = {
     // (Long and low, and hardly touching.)
     run: { lean: 0.34, nod: -0.32, step: 0.16, bob: -0.05, twist: 0.16, arm: { back: [0.26, -0.36, -0.86], mid: [0.26, -0.72, -0.1], front: [0.1, -0.3, 0.8] } },
     // Never quite stopped: up on the balls of the feet, ready to be told where.
-    idle: { pose: { drop: 0.05, lean: 0.14, nod: -0.1, hip: 0.3, twist: -0.12, look: -0.1, l: [0.3, -0.62, -0.24], rf: [-0.14, 0, 0.36], lf: [0.18, 0.03, -0.32], walk: 0 }, breath: 0.03, rate: 0.9, sway: 0.02 },
+    idle: { pose: { drop: 0.05, lean: 0.14, nod: -0.1, hip: 0.3, twist: -0.12, look: -0.1, rf: [-0.14, 0, 0.36], lf: [0.18, 0.03, -0.32], walk: 0 }, breath: 0.03, rate: 0.9, sway: 0.02 },
   },
   bearlord: {
     dash: 'bearform',
     carry: 'shoulder',
     run: { lean: 0.24, nod: -0.16, sink: 0.08, bob: 0.1, sway: 0.18, twist: 0.16, arm: { back: [0.56, -0.66, -0.4], mid: [0.62, -0.78, 0.1], front: [0.46, -0.6, 0.62] } },
     // Up on its back legs, more or less, and scenting the air.
-    idle: { pose: { drop: 0.04, lean: 0.02, nod: -0.12, l: [0.56, -0.66, 0.34], ...WIDE }, breath: 0.05, rate: 0.2, sway: 0.05, look: 'search' },
+    idle: { pose: { drop: 0.04, lean: 0.02, nod: -0.12, ...WIDE }, breath: 0.05, rate: 0.2, sway: 0.05, look: 'search' },
   },
   frostwolf: {
     dash: 'pack',
     carry: 'low',
     run: { lean: 0.5, nod: -0.48, sink: 0.14, step: 0.12, bob: -0.04, twist: 0.12, arm: { back: [0.34, -0.5, -0.66], mid: [0.36, -0.86, 0.1], front: [0.22, -0.34, 0.9] } },
     // Weight on the front foot, ears up.
-    idle: { pose: { drop: 0.14, sink: 0.1, lean: 0.34, nod: -0.32, hip: 0.18, l: [0.4, -0.66, 0.42], rf: [-0.26, 0, 0.3], lf: [0.3, 0, -0.22], walk: 0 }, breath: 0.045, rate: 0.55, look: 'search' },
+    idle: { pose: { drop: 0.14, sink: 0.1, lean: 0.34, nod: -0.32, hip: 0.18, rf: [-0.26, 0, 0.3], lf: [0.3, 0, -0.22], walk: 0 }, breath: 0.045, rate: 0.55, look: 'search' },
   },
   seraph: {
     dash: 'descent',
     carry: 'sceptre',
     // (Unhurried, and as if the ground were optional.)
     run: { lean: -0.16, nod: 0.08, step: 0.16, bob: -0.04, twist: 0.06, arm: { back: [0.5, -0.66, -0.42], mid: [0.54, -0.78, -0.1], front: [0.42, -0.72, 0.28] } },
-    // The open hand out, as in every window he's ever been put in.
-    idle: { pose: { lean: -0.06, nod: 0.12, l: [0.48, -0.62, 0.3], lp: 0.6, rf: [-0.1, 0, 0.1], lf: [0.12, 0, -0.1], walk: 0 }, breath: 0.02, rate: 0.18, sway: 0.018 },
+    // At peace, and looking down on it, as in every window he's ever been put in.
+    idle: { pose: { lean: -0.06, nod: 0.12, rf: [-0.1, 0, 0.1], lf: [0.12, 0, -0.1], walk: 0 }, breath: 0.02, rate: 0.18, sway: 0.018 },
   },
   pixie: {
     dash: 'mote',
     // (On the wing, or as good as: leaning into it, hands out, and feet trailing.)
     run: { float: { up: 1.15, rf: [-0.07, -0.86, -0.42], lf: [0.09, -0.6, -0.52], quick: 2.6 }, lean: 0.26, nod: -0.24, arm: { back: [0.72, -0.44, -0.24], mid: [0.78, -0.42, -0.12], front: [0.72, -0.4, 0.02] } },
     // One foot tucked up behind the other, and neither of them on anything.
-    idle: { pose: { hip: 0.16, tip: 0.08, lean: 0.03, nod: -0.06, look: -0.14, l: [0.56, -0.46, 0.04] }, float: { up: 1, rf: [-0.05, -0.93, -0.06], lf: [0.08, -0.66, -0.36], quick: 2.2 }, breath: 0.03, rate: 0.7, sway: 0.03, look: 'bird' },
+    idle: { on: 'hip', pose: { hip: 0.16, tip: 0.08, lean: 0.03, nod: -0.06, look: -0.14, l: HIP }, float: { up: 1, rf: [-0.05, -0.93, -0.06], lf: [0.08, -0.66, -0.36], quick: 2.2 }, breath: 0.03, rate: 0.7, sway: 0.03, look: 'bird' },
   },
   hartknight: {
     dash: 'antlers',
@@ -476,7 +481,7 @@ export const MANNERS: Record<OutfitId, Manner> = {
     // (Picks his feet up, plate and all: he's a deer from the neck up.)
     run: { lean: 0.18, nod: 0.02, step: 0.2, bob: 0.05, sway: 0.05, twist: 0.1, arm: { back: [0.4, -0.72, -0.4], mid: [0.44, -0.86, 0], front: [0.32, -0.7, 0.44] } },
     // Head high, and listening.
-    idle: { pose: { lean: 0.02, nod: -0.1, look: 0.26, hip: -0.14, l: [0.4, -0.76, 0.06], rf: [-0.26, 0, -0.08], lf: [0.26, 0, 0.16], walk: 0 }, breath: 0.018, rate: 0.22, look: 'search' },
+    idle: { pose: { lean: 0.02, nod: -0.1, look: 0.26, hip: -0.14, rf: [-0.26, 0, -0.08], lf: [0.26, 0, 0.16], walk: 0 }, breath: 0.018, rate: 0.22, look: 'search' },
   },
   cinderhelm: {
     dash: 'eruption',
@@ -484,7 +489,7 @@ export const MANNERS: Record<OutfitId, Manner> = {
     // (All shoulders.)
     run: { lean: 0.3, nod: -0.24, sink: 0.07, bob: 0.1, sway: 0.12, twist: 0.18, arm: { back: [0.54, -0.6, -0.5], mid: [0.58, -0.76, 0.06], front: [0.42, -0.5, 0.64] } },
     // Breathing like a bellows.
-    idle: { pose: { drop: 0.07, lean: 0.13, nod: 0.02, l: [0.54, -0.72, 0.3], ...WIDE, rf: [-0.4, 0, 0.14], lf: [0.38, 0, -0.12] }, breath: 0.06, rate: 0.36, sway: 0.02 },
+    idle: { pose: { drop: 0.07, lean: 0.13, nod: 0.02, ...WIDE, rf: [-0.4, 0, 0.14], lf: [0.38, 0, -0.12] }, breath: 0.06, rate: 0.36, sway: 0.02 },
   },
   tidecaller: {
     dash: 'wave',
@@ -492,22 +497,22 @@ export const MANNERS: Record<OutfitId, Manner> = {
     // (From side to side, like something coming in.)
     run: { lean: -0.04, sway: 0.13, bob: 0.03, twist: 0.13, step: 0.06, arm: { back: [0.6, -0.5, -0.32], mid: [0.66, -0.56, 0.02], front: [0.56, -0.42, 0.36] } },
     // Goes in and out a little, all the time.
-    idle: { pose: { hip: 0.12, l: [0.6, -0.4, 0.36], lp: 0.4, nod: 0.02, rf: [-0.14, 0, 0.08], lf: [0.16, 0, -0.04], walk: 0 }, breath: 0.03, rate: 0.14, sway: 0.075 },
+    idle: { pose: { hip: 0.12, nod: 0.02, rf: [-0.14, 0, 0.08], lf: [0.16, 0, -0.04], walk: 0 }, breath: 0.03, rate: 0.14, sway: 0.075 },
   },
   stormwitch: {
     dash: 'cloud',
     // (Late for something, and cross about it.)
     run: { lean: 0.28, nod: -0.22, step: 0.1, bob: 0.07, twist: 0.16, sway: 0.08, arm: { back: [0.4, -0.56, -0.5], mid: [0.4, -0.66, 0.08], front: [0.2, -0.3, 0.66] } },
     // Fist on her hip, looking over her spectacles at you.
-    idle: { pose: { lean: 0.12, nod: -0.06, tip: 0.07, hip: -0.16, look: 0.14, l: [0.3, -0.48, 0.04], rf: [-0.2, 0, -0.04], lf: [0.22, 0, 0.14], walk: 0 }, breath: 0.02, rate: 0.7, look: 'bird' },
+    idle: { on: 'hip', pose: { lean: 0.12, nod: -0.06, tip: 0.07, hip: -0.16, look: 0.14, l: [0.3, -0.48, 0.04], rf: [-0.2, 0, -0.04], lf: [0.22, 0, 0.14], walk: 0 }, breath: 0.02, rate: 0.7, look: 'bird' },
   },
   sandblade: {
     dash: 'sandveil',
     carry: 'low',
     // (Low, and with an arm out for the corners: there's nothing to hold on to in a desert.)
     run: { lean: 0.36, nod: -0.34, sink: 0.12, twist: 0.12, sway: 0.03, arm: { back: [0.56, -0.44, -0.62], mid: [0.54, -0.68, -0.16], front: [0.34, -0.62, 0.5] } },
-    // Side on, with a hand up against the glare.
-    idle: { pose: { drop: 0.1, lean: 0.12, nod: -0.06, hip: 0.4, twist: 0.12, look: -0.46, l: [0.1, -0.3, 0.6], rf: [-0.2, 0, 0.34], lf: [0.26, 0, -0.26], walk: 0 }, breath: 0.014, rate: 0.4 },
+    // Side on, with his chin down out of the glare.
+    idle: { pose: { drop: 0.1, lean: 0.12, nod: -0.06, hip: 0.4, twist: 0.12, look: -0.46, rf: [-0.2, 0, 0.34], lf: [0.26, 0, -0.26], walk: 0 }, breath: 0.014, rate: 0.4 },
   },
   whitebishop: {
     dash: 'chapel',
@@ -515,7 +520,7 @@ export const MANNERS: Record<OutfitId, Manner> = {
     // (He doesn't walk. It's more of a procession, with nobody else in it.)
     run: { drift: 0.34, lean: 0.08, nod: 0.1, arm: { back: [0.16, -0.36, 0.52], mid: [0.12, -0.34, 0.56], front: [0.08, -0.32, 0.6] } },
     // A hand on his chest. There's nothing under it.
-    idle: { pose: { lean: 0.04, nod: 0.2, l: [-0.08, -0.24, 0.52], rf: [-0.11, 0, 0], lf: [0.11, 0, 0.02], walk: 0 }, breath: 0, sway: 0.025, rate: 0.1 },
+    idle: { on: 'chest', pose: { lean: 0.04, nod: 0.2, l: [-0.08, -0.24, 0.52], rf: [-0.11, 0, 0], lf: [0.11, 0, 0.02], walk: 0 }, breath: 0, sway: 0.025, rate: 0.1 },
   },
   corsair: {
     dash: 'cannon',
@@ -523,15 +528,15 @@ export const MANNERS: Record<OutfitId, Manner> = {
     // (The ground hasn't stopped moving. It's him.)
     run: { lean: -0.08, nod: 0.04, sway: 0.16, bob: 0.07, step: 0.12, twist: 0.12, arm: { back: [0.56, -0.62, -0.3], mid: [0.6, -0.7, 0.04], front: [0.46, -0.52, 0.46] } },
     // One hand on his belt, going gently up and down with a sea that isn't there.
-    idle: { pose: { lean: -0.05, hip: 0.22, tip: -0.09, nod: 0, look: -0.12, l: [0.34, -0.5, 0.05], rf: [-0.34, 0, 0.2], lf: [0.2, 0, -0.06], walk: 0 }, breath: 0.022, rate: 0.3, sway: 0.055 },
+    idle: { on: 'hip', pose: { lean: -0.05, hip: 0.22, tip: -0.09, nod: 0, look: -0.12, l: [0.34, -0.5, 0.05], rf: [-0.34, 0, 0.2], lf: [0.2, 0, -0.06], walk: 0 }, breath: 0.022, rate: 0.3, sway: 0.055 },
   },
   moondancer: {
     dash: 'crescent',
     carry: 'low',
     // (The arms do half of it.)
     run: { lean: -0.05, step: 0.22, bob: -0.03, twist: 0.2, sway: 0.07, arm: { back: [0.6, 0, -0.66], mid: [0.76, -0.16, -0.24], front: [0.64, 0.1, 0.36] } },
-    // Waiting for the music, one hand up already.
-    idle: { pose: { hip: 0.34, twist: -0.2, tip: 0.1, lean: -0.05, nod: 0.03, look: 0.08, l: [0.36, 0.5, 0.36], lp: 0.4, rf: [-0.08, 0, 0.3], lf: [0.14, 0, -0.16], walk: 0 }, breath: 0.02, rate: 0.34, sway: 0.045 },
+    // Waiting for the music, a hand on her hip.
+    idle: { on: 'hip', pose: { hip: 0.34, twist: -0.2, tip: 0.1, lean: -0.05, nod: 0.03, look: 0.08, l: HIP, rf: [-0.08, 0, 0.3], lf: [0.14, 0, -0.16], walk: 0 }, breath: 0.02, rate: 0.34, sway: 0.045 },
   },
   roseknight: {
     dash: 'roses',
@@ -539,7 +544,7 @@ export const MANNERS: Record<OutfitId, Manner> = {
     // (A hand to his heart all the way there.)
     run: { lean: 0.04, nod: 0.02, twist: 0.05, step: 0.05, bob: 0.03, arm: { back: [-0.04, -0.4, 0.5], mid: [-0.06, -0.38, 0.52], front: [-0.08, -0.35, 0.54] } },
     // ...and still there now. He leans to the sun a little.
-    idle: { pose: { lean: 0.03, nod: 0.05, tip: 0.05, hip: 0.1, l: [-0.14, -0.34, 0.5], rf: [-0.12, 0, 0.14], lf: [0.15, 0, -0.08], walk: 0 }, breath: 0.02, rate: 0.2, sway: 0.035 },
+    idle: { on: 'chest', pose: { lean: 0.03, nod: 0.05, tip: 0.05, hip: 0.1, l: [-0.14, -0.34, 0.5], rf: [-0.12, 0, 0.14], lf: [0.15, 0, -0.08], walk: 0 }, breath: 0.02, rate: 0.2, sway: 0.035 },
   },
   paleking: {
     dash: 'hands',
@@ -547,7 +552,7 @@ export const MANNERS: Record<OutfitId, Manner> = {
     // (It's a long way down from a throne, and he makes sure you know it.)
     run: { lean: -0.12, nod: 0.16, sway: 0.08, bob: 0.07, twist: 0.07, sink: 0.02, arm: { back: [0.44, -0.8, -0.2], mid: [0.46, -0.84, 0], front: [0.44, -0.8, 0.2] } },
     // Looks down his nose at whatever it is.
-    idle: { pose: { lean: 0.02, nod: 0.18, look: -0.16, tip: -0.03, l: [0.46, -0.6, 0.34], lp: -0.4, rf: [-0.24, 0, 0.06], lf: [0.24, 0, 0], walk: 0 }, breath: 0, sway: 0.012, rate: 0.09 },
+    idle: { pose: { lean: 0.02, nod: 0.18, look: -0.16, tip: -0.03, rf: [-0.24, 0, 0.06], lf: [0.24, 0, 0], walk: 0 }, breath: 0, sway: 0.012, rate: 0.09 },
   },
   highwayman: {
     dash: 'horse',
@@ -555,7 +560,7 @@ export const MANNERS: Record<OutfitId, Manner> = {
     // (One hand keeping the coat back, out of the way of whatever's under it.)
     run: { lean: 0.24, nod: -0.16, side: 0.24, step: 0.04, twist: 0.1, arm: { back: [0.4, -0.5, -0.6], mid: [0.5, -0.66, -0.3], front: [0.42, -0.72, 0.1] } },
     // Leaning on something. There isn't anything there.
-    idle: { pose: { lean: -0.12, tip: 0.1, hip: -0.32, nod: 0.12, look: 0.24, l: [0.3, -0.52, 0.1], rf: [-0.1, 0, 0.02], lf: [0.02, 0, 0.3], walk: 0 }, breath: 0.018, rate: 0.26 },
+    idle: { on: 'hip', pose: { lean: -0.12, tip: 0.1, hip: -0.32, nod: 0.12, look: 0.24, l: [0.3, -0.52, 0.1], rf: [-0.1, 0, 0.02], lf: [0.02, 0, 0.3], walk: 0 }, breath: 0.018, rate: 0.26 },
   },
   starhorn: {
     dash: 'constellation',
@@ -563,54 +568,54 @@ export const MANNERS: Record<OutfitId, Manner> = {
     // (A hand's breadth off the floor, reading as he goes.)
     run: { drift: 0.46, lean: 0.14, nod: -0.06, sway: 0.02, arm: { back: [0.5, -0.42, 0.36], mid: [0.52, -0.38, 0.4], front: [0.54, -0.34, 0.44] } },
     // Looking up. He can see them in the day as well.
-    idle: { pose: { lean: -0.1, nod: -0.22, look: 0.1, l: [0.5, 0.18, 0.46], lp: 0.5, rf: [-0.14, 0, 0.04], lf: [0.15, 0, -0.02], walk: 0 }, breath: 0.015, rate: 0.16, sway: 0.02, look: 'search', drift: 0.1 },
+    idle: { pose: { lean: -0.1, nod: -0.22, look: 0.1, rf: [-0.14, 0, 0.04], lf: [0.15, 0, -0.02], walk: 0 }, breath: 0.015, rate: 0.16, sway: 0.02, look: 'search', drift: 0.1 },
   },
   stormskald: {
     dash: 'longship',
     carry: 'shoulder',
     // (In time to something.)
     run: { lean: 0.05, nod: -0.04, bob: 0.12, sway: 0.09, twist: 0.2, step: 0.1, arm: { back: [0.46, -0.56, -0.56], mid: [0.5, -0.72, 0.06], front: [0.3, -0.14, 0.78] } },
-    // An arm out, and his chest up: it's about to be the good verse.
-    idle: { pose: { lean: -0.12, nod: -0.08, tip: 0.05, hip: 0.12, l: [0.56, -0.16, 0.5], lp: 0.4, ...WIDE, rf: [-0.36, 0, 0.12], lf: [0.32, 0, -0.06] }, breath: 0.045, rate: 0.42, sway: 0.04 },
+    // A hand to his chest, and his chest up: it's about to be the good verse.
+    idle: { on: 'chest', pose: { lean: -0.12, nod: -0.08, tip: 0.05, hip: 0.12, l: [-0.14, -0.26, 0.46], ...WIDE, rf: [-0.36, 0, 0.12], lf: [0.32, 0, -0.06] }, breath: 0.045, rate: 0.42, sway: 0.04 },
   },
   snowchief: {
     dash: 'snowball',
     carry: 'drag',
     // (Through it, not over it: he's used to it being up to his knees.)
     run: { lean: 0.18, nod: -0.12, sink: 0.1, bob: 0.11, sway: 0.2, twist: 0.09, limp: 0.03, arm: { back: [0.6, -0.58, -0.3], mid: [0.66, -0.66, 0.1], front: [0.52, -0.52, 0.5] } },
-    // A hand on his stomach. It's been a good winter.
-    idle: { pose: { drop: 0.1, lean: 0.07, nod: 0.04, l: [0.3, -0.42, 0.44], ...WIDE, rf: [-0.4, 0, 0.06], lf: [0.4, 0, 0.02] }, breath: 0.055, rate: 0.2, sway: 0.02 },
+    // Easy, and in no hurry. It's been a good winter.
+    idle: { pose: { drop: 0.1, lean: 0.07, nod: 0.04, ...WIDE, rf: [-0.4, 0, 0.06], lf: [0.4, 0, 0.02] }, breath: 0.055, rate: 0.2, sway: 0.02 },
   },
   coldwarden: {
     dash: 'shatter',
     // (It hasn't walked anywhere in a thousand years: one knee up, the other leg hanging, and the hands out over the cold.)
     run: { float: { up: 0.95, rf: [-0.1, -0.93, -0.2], lf: [0.12, -0.36, 0.3] }, lean: -0.16, nod: 0.06, arm: { back: [0.66, -0.5, -0.04], mid: [0.68, -0.48, 0.02], front: [0.66, -0.46, 0.08] } },
     // (Nothing to do, and no weight to do it with: everything hangs.)
-    idle: { pose: { lean: -0.07, nod: 0.12, tip: 0.02, l: [0.4, -0.86, 0.06] }, float: { up: 0.8, rf: [-0.1, -0.9, -0.2], lf: [0.11, -0.82, -0.06] }, breath: 0.03, rate: 0.17, sway: 0.045 },
+    idle: { pose: { lean: -0.07, nod: 0.12, tip: 0.02 }, float: { up: 0.8, rf: [-0.1, -0.9, -0.2], lf: [0.11, -0.82, -0.06] }, breath: 0.03, rate: 0.17, sway: 0.045 },
   },
   karrow: {
     dash: 'jaws',
     run: { lean: 0.32, nod: -0.3, sink: 0.08, bob: 0.06, sway: 0.08, twist: 0.14, arm: { back: [0.46, -0.6, 0.1], mid: [0.4, -0.45, 0.5], front: [0.22, -0.2, 0.85] } },
-    idle: { pose: { drop: 0.09, lean: 0.28, nod: -0.2, l: [0.4, -0.62, 0.42], ...WIDE }, breath: 0.05, rate: 0.45, look: 'search' },
+    idle: { pose: { drop: 0.09, lean: 0.28, nod: -0.2, ...WIDE }, breath: 0.05, rate: 0.45, look: 'search' },
   },
   oldking: {
     dash: 'carpet',
     carry: 'sceptre',
     // (Bolt upright, one hand behind him. It isn't running. It's arriving soon.)
     run: { lean: -0.34, nod: 0.14, twist: -0.1, back: 1, arm: { back: [0.02, -0.58, -0.6], mid: BEHIND, front: [0.05, -0.62, -0.56] } },
-    idle: { pose: { lean: -0.08, nod: -0.02, l: BEHIND, back: 1, rf: [-0.18, 0, 0.1], lf: [0.18, 0, -0.02], walk: 0 }, breath: 0.012, rate: 0.2 },
+    idle: { on: 'back', pose: { lean: -0.08, nod: -0.02, l: BEHIND, back: 1, rf: [-0.18, 0, 0.1], lf: [0.18, 0, -0.02], walk: 0 }, breath: 0.012, rate: 0.2 },
   },
   starself: {
     dash: 'comet',
     // There isn't quite enough of it to keep it down.
     run: { step: 0.2, bob: -0.08, lean: -0.12, nod: 0.02, arm: { back: [0.5, -0.6, -0.36], mid: [0.56, -0.66, -0.02], front: [0.46, -0.5, 0.36] } },
-    idle: { pose: { nod: -0.06, l: [0.46, -0.74, 0.1], lp: 0.2 }, drift: 0.1, breath: 0.01, sway: 0.03, rate: 0.16 },
+    idle: { pose: { nod: -0.06 }, drift: 0.1, breath: 0.01, sway: 0.03, rate: 0.16 },
   },
   kingsfear: {
     dash: 'nearer',
     // Chin down, looking up at you; and its hands don't do anything at all, only hang there, open.
     run: { lean: -0.22, nod: 0.3, twist: -0.06, arm: { back: [0.42, -0.86, -0.16], mid: [0.44, -0.88, 0.02], front: [0.42, -0.86, 0.2] } },
-    idle: { pose: { nod: 0.24, lean: -0.02, l: [0.42, -0.86, 0.12], lp: 0.15, rf: [-0.2, 0, 0], lf: [0.2, 0, 0.05], walk: 0 }, breath: 0.008, rate: 0.12, sway: 0.01 },
+    idle: { pose: { nod: 0.24, lean: -0.02, rf: [-0.2, 0, 0], lf: [0.2, 0, 0.05], walk: 0 }, breath: 0.008, rate: 0.12, sway: 0.01 },
   },
 };
 
@@ -809,8 +814,10 @@ export function bear(s: Stance, m: Manner, n: Now): Stance {
       const was = lay(s, 'l', near, st * n.arms);
       lp += ((p.lp ?? 0) - lp) * was;
       s.back += ((p.back ?? 0) - s.back) * was;
+      s.rests += ((i.on === 'hip' || i.on === 'waist' || i.on === 'chest' ? 1 : 0) - s.rests) * was;
     }
-    if (p.l && n.right) {
+    // (The other does the same if there's room for the two of them there.)
+    if (p.l && n.right && i.on !== 'waist' && i.on !== 'chest' && i.on !== 'face') {
       arm[0] = -beside(p.l[0], p.l[1], 1);
       arm[1] = p.l[1];
       arm[2] = p.l[2];

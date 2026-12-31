@@ -2,7 +2,7 @@
    each arm and leg bent to bring its hand or foot to its place. Undone before the clips next run (a clip that holds
    still writes nothing, and would leave this on for good). */
 import * as THREE from 'three';
-import { clearOf, type Girth, shortOf, throughHim } from './girth';
+import { clearOf, type Girth, outAt, shortOf, throughHim } from './girth';
 import type { Footing, Mood, Want } from './plant';
 import { flat } from './quick';
 import { SOLES } from './refit';
@@ -157,6 +157,16 @@ function beside(girth: Girth, side: number, from: THREE.Vector3, to: THREE.Vecto
   // (The elbow behind it, and not stuck out as well.)
   hint.addScaledVector(TF, -Math.min(1.5, 12 * Math.hypot(ox, oz)));
   return true;
+}
+/** A hand's place that's on him brought in till it is: nearer the middle of him, at the height it's at, by `k` of the way there. */
+function settled(girth: Girth, side: number, from: THREE.Vector3, to: THREE.Vector3, arm: number, k: number) {
+  const v = c.subVectors(to, from).divideScalar(arm);
+  const x = girth.out + v.dot(TA) * side;
+  const z = girth.on + v.dot(TF);
+  const far = Math.hypot(x, z);
+  const by = far - outAt(girth, -v.dot(TU), Math.atan2(z, Math.abs(x))) - girth.hand;
+  if (by <= 0) return;
+  to.addScaledVector(TA, ((-x * by * k) / far) * side * arm).addScaledVector(TF, ((-z * by * k) / far) * arm);
 }
 /** Which way an arm's elbow is, off the line from its shoulder to its hand at `end`. */
 function ownWay(l: Limb & { side: number }, end: THREE.Vector3, out: THREE.Vector3) {
@@ -866,6 +876,7 @@ export class Poser {
       const kept = own * own * (3 - 2 * own);
       if (own > 0) h.normalize().lerp(ownWay(l, at(l.end, c), OWN), kept);
       if (girth && tucked < 0.5) {
+        if (l.side > 0 && s.rests > 0.01) settled(girth, l.side, at(l.top, d), g, arm, s.rests * (1 - swing));
         beside(girth, l.side, at(l.top, d), g, arm, this.room(l, arm), h);
         this.offFace(girth, l, g, arm);
         roomy(girth, l, g, h);

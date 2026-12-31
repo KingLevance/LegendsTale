@@ -121,14 +121,15 @@ export const DEEDS = {
   missed: { line: [[0, AS_THEY_WERE], [0.3, angler([-0.2, 0.1, 0.5], { lean: -0.16 })], [0.6, angler([-0.24, -0.5, 0.5], { nod: 0.34, lean: 0.12, l: [0.36, -0.8, 0.2] })], [1.1, ANGLING], [1.6, ANGLING], [2, AS_THEY_WERE]], from: 0.3 },
   // Bowed under a box that's on his back, a hand up to the rope of it.
   haul: { line: [[0, AS_THEY_WERE], [0.35, left([-0.06, -0.1, 0.3], { sink: 0.08, lean: 0.36, nod: -0.22 })]], round: [0.35, 0.35] },
-  // Something new on: down at one side of it, then the other, arms out; a tug at the front; and that'll do.
-  // (What's in the right hand stays where it is: swung about to look at a sleeve, a staff goes through the floor.)
+  // Something new on: down at one side of it, then the other; a tug at the front; and that'll do.
+  // (His arms stay down: it's the first anybody sees of him in it, and with one of them held out to be looked at he was stuck like that. And what's
+  // in the right hand stays where it is: swung about to look at a sleeve, a staff goes through the floor.)
   tryOn: {
     line: [
-      [0, AS_THEY_WERE], [0.35, left([0.7, -0.6, 0.2], { nod: 0.24, look: 0.5, twist: 0.34, tip: 0.05 })], [0.85, left([0.8, -0.5, 0.06], { nod: 0.26, look: 0.62, twist: 0.46, tip: 0.07 })],
-      [1.4, left([0.56, -0.7, 0.24], { nod: 0.24, look: -0.62, twist: -0.46, tip: -0.07 })], [1.75, left([0.56, -0.7, 0.24], { nod: 0.24, look: -0.56, twist: -0.42, tip: -0.06 })],
-      [2.15, left([-0.12, -0.36, 0.34], { nod: 0.34, lean: 0.04 })], [2.35, left([-0.12, -0.5, 0.34], { nod: 0.36, lean: 0.05 })], [2.55, left([-0.12, -0.4, 0.34], { nod: 0.1 })],
-      [2.8, left([0.2, -0.9, 0.16], { nod: -0.14, lean: -0.08 })], [3.2, left([0.2, -0.92, 0.14], { nod: -0.12, lean: -0.08 })], [3.7, AS_THEY_WERE],
+      [0, AS_THEY_WERE], [0.35, from({ nod: 0.24, look: 0.4, twist: 0.2, tip: 0.04 })], [0.85, from({ nod: 0.26, look: 0.5, twist: 0.26, tip: 0.05 })],
+      [1.4, from({ nod: 0.24, look: -0.5, twist: -0.26, tip: -0.05 })], [1.75, from({ nod: 0.24, look: -0.46, twist: -0.24, tip: -0.05 })],
+      [2.15, left([-0.12, -0.36, 0.34], { nod: 0.34, lean: 0.04, rests: 1 })], [2.35, left([-0.12, -0.5, 0.34], { nod: 0.36, lean: 0.05, rests: 1 })], [2.6, from({ nod: 0.08 })],
+      [2.8, from({ nod: -0.14, lean: -0.06 })], [3.2, from({ nod: -0.12, lean: -0.06 })], [3.7, AS_THEY_WERE],
     ],
   },
   // What's in the right hand put away, through a way of its own (`drawArms` in scene.ts): held out to it, let go, and the hand shaken loose.

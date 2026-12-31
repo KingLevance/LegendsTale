@@ -49,6 +49,8 @@ export interface Stance {
   /** The left hand's behind the back (the right too, if it's been put there): that elbow out to the side, and not down;
       and where it's put turns with the trunk, so that it's behind it however side-on he stands. */
   back: number;
+  /** The left hand's on him (1): in against his hip, or his stomach, or his chest, however far out that is on somebody of his build. */
+  rests: number;
   /** Over legs left to the clip: the hips this much lower (a share of the leg's length), the knees bent for it and the
       feet still where the clip has them; and each foot picked up this much higher. */
   sink: number;
@@ -63,13 +65,13 @@ export interface Stance {
   grip: number;
 }
 
-export const REST: Stance = { drop: 0.04, hip: 0, lean: 0, twist: 0, tip: 0, nod: 0, look: 0, r: [-0.3, -0.9, 0.12], l: [0.3, -0.9, 0.12], rp: 0, lp: 0, rt: [0, 0, 0], rk: [0, 0, 0], lt: [0, 0, 0], lk: [0, 0, 0], edge: 0, rf: [-0.32, 0, 0], lf: [0.32, 0, 0], turns: 0, hang: 0, walk: 0, rs: 0, ls: 0, pump: 0, back: 0, sink: 0, rh: 0, lh: 0, rb: 0, lb: 0, both: 0, grip: 0 };
+export const REST: Stance = { drop: 0.04, hip: 0, lean: 0, twist: 0, tip: 0, nod: 0, look: 0, r: [-0.3, -0.9, 0.12], l: [0.3, -0.9, 0.12], rp: 0, lp: 0, rt: [0, 0, 0], rk: [0, 0, 0], lt: [0, 0, 0], lk: [0, 0, 0], edge: 0, rf: [-0.32, 0, 0], lf: [0.32, 0, 0], turns: 0, hang: 0, walk: 0, rs: 0, ls: 0, pump: 0, back: 0, rests: 0, sink: 0, rh: 0, lh: 0, rb: 0, lb: 0, both: 0, grip: 0 };
 
 /** One place in a line of stances: when, and what (anything not said is as at rest). `cut`: there at once, with no
  *  going between it and the one before. */
 export type Beat = [at: number, pose: Partial<Stance>, cut?: 'cut'];
 
-export const NUMS = ['drop', 'hip', 'lean', 'twist', 'tip', 'nod', 'look', 'rp', 'lp', 'edge', 'turns', 'hang', 'walk', 'rs', 'ls', 'pump', 'back', 'sink', 'rh', 'lh', 'rb', 'lb', 'both', 'grip'] as const;
+export const NUMS = ['drop', 'hip', 'lean', 'twist', 'tip', 'nod', 'look', 'rp', 'lp', 'edge', 'turns', 'hang', 'walk', 'rs', 'ls', 'pump', 'back', 'rests', 'sink', 'rh', 'lh', 'rb', 'lb', 'both', 'grip'] as const;
 export const WAYS = ['r', 'l', 'rf', 'lf', 'rt', 'rk', 'lt', 'lk'] as const;
 
 /** The stance `k` of the way from one to another. */
@@ -181,7 +183,7 @@ const LEGS = ['drop', 'turns', 'hang', 'rb', 'lb'] as const;
 const FEET = ['rf', 'lf'] as const;
 const ARMS = [
   ['rs', ['rp'], ['r', 'rt', 'rk']],
-  ['ls', ['lp', 'back', 'grip'], ['l', 'lt', 'lk']],
+  ['ls', ['lp', 'back', 'rests', 'grip'], ['l', 'lt', 'lk']],
 ] as const;
 /** Some of a stance, `a` of it from one and `b` from the other. */
 function part(out: Stance, s: Stance, does: Stance, nums: readonly (typeof NUMS)[number][], ways: readonly (typeof WAYS)[number][], a: number, b: number) {
