@@ -524,6 +524,8 @@ export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.
   const trunk = over.find((o) => o.p === chest);
   const deep = trunk ? [trunk.ra, trunk.rb] : [0, 0];
   const arms = over.filter((o) => o.p.name.startsWith('lowerarm'));
+  /** His hands, from the wrist to the fist: put in with the rest the first time he has one behind him. */
+  let fists: typeof over | null = null;
 
   return {
     mesh,
@@ -552,6 +554,13 @@ export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.
       let floor = rootAt.y;
       for (const f of feet) floor = Math.min(floor, f.matrixWorld.elements[13]);
       floor += 0.03 * him;
+      if (this.tuck > 0 && !fists) {
+        fists = arms.flatMap((o) => {
+          const q = bone('handslot' + o.p.name.slice(-1));
+          return q ? [{ p: o.q, q, ra: 0.17, rb: 0.17, w: 0.2, k: 1, a: new THREE.Vector3(), b: new THREE.Vector3() }] : [];
+        });
+        over.push(...fists);
+      }
       for (const o of over) {
         o.a.setFromMatrixPosition(o.p.matrixWorld);
         o.b.setFromMatrixPosition(o.q.matrixWorld);
@@ -561,8 +570,12 @@ export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.
         o.ra = 0.17;
         o.rb = 0.14 + 0.03 * this.tuck;
         o.w = 0.15 + 0.05 * this.tuck;
-        if (this.tuck > 0) o.b.lerp(o.a, -0.5 * this.tuck);
+        // (Straight on from the forearm, for a hand that hasn't any more to it. One that has is laid over as it lies: it's bent back from
+        // the arm, and it came out through the cape.)
+        if (this.tuck > 0 && !fists?.length) o.b.lerp(o.a, -0.5 * this.tuck);
       }
+      // (In front of him it's nothing to do with the cape.)
+      if (fists) for (const o of fists) o.k = this.tuck;
       for (const h of held) {
         h.o.a.copy(h.from).applyMatrix4(h.by.matrixWorld);
         h.o.b.copy(h.to).applyMatrix4(h.by.matrixWorld);
@@ -574,8 +587,9 @@ export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.
         trunk.rb = deep[1] + Math.max(0, BROAD - deep[1]) * Math.min(1, sin);
       }
       flatten(him);
-      // (Face down, there's nothing keeps it out along his back but his back: it lies on him.)
-      upright = clamp((0.8 - back.y) / 0.4, 0, 1);
+      // (Face down on the ground, there's nothing keeps it out along his back but his back: it lies on him. Bent over at the end of a
+      // blow he's on his feet, and it's kept out along it as ever: let go of there, his belt came through the middle of it.)
+      upright = Math.max(clamp((0.8 - back.y) / 0.4, 0, 1), clamp(((chestAt.y - floor) / him - 0.35) * 5, 0, 1));
       // (Not if he's bent double, or lying down: then there's no telling round from over.)
       const level = Math.hypot(e[8], e[10]) / big;
       const round = Math.atan2(e[8], e[10]) - yaw;

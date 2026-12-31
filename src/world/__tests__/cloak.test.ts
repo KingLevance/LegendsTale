@@ -77,6 +77,33 @@ describe('a cape', () => {
     expect(Math.abs(f.at(0, 2).z - f.at(7, 2).z - still)).toBeLessThan(0.08);
   });
 
+  it('hangs outside of a hand he has behind his back, however it’s bent from the arm', () => {
+    const f = figure();
+    // (His left: the elbow out, the forearm in across his back, and the fist turned straight out behind him.)
+    let at: THREE.Object3D = f.chest;
+    for (const [name, x, y, z] of [['upperarml', 0.2, 0, 0], ['lowerarml', 0.18, -0.16, -0.16], ['wristl', -0.23, -0.24, -0.15], ['handslotl', -0.1, 0, -0.14]] as const) {
+      const o = new THREE.Group();
+      o.name = name;
+      o.position.set(x, y, z);
+      at.add(o);
+      at = o;
+    }
+    const cloth = f.cloak.mesh.clone() as THREE.Mesh;
+    f.cloak.mesh.removeFromParent();
+    f.chest.add(cloth);
+    const cloak = hangCloak(cloth, f.chest, f.root, f.root, 0.3)!;
+    cloak.tuck = 1;
+    for (let i = 0; i < 90; i++) cloak.update(1 / 60);
+    const fist = new THREE.Vector3().setFromMatrixPosition(at.matrixWorld);
+    let near = 0;
+    for (let i = 0; i < cloak.points.length; i += 3)
+      if (Math.hypot(cloak.points[i] - fist.x, cloak.points[i + 1] - fist.y) < 0.11) {
+        near++;
+        expect(fist.z - cloak.points[i + 2]).toBeGreaterThan(0.12);
+      }
+    expect(near).toBeGreaterThan(0);
+  });
+
   it('never stretches out of shape, whatever he does', () => {
     const f = figure();
     run(f, 0.5, 7);

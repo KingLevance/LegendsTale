@@ -115,6 +115,7 @@ export const FAULTS = {
   snaps: { most: 34, says: 'a joint turned in one frame of sixty, outside a blow (deg)' },
   pokes: { most: 0.02, says: 'a leg through the clothes over it (legs)' },
   caped: { most: 0.02, says: 'the body through the cape at its back (legs)' },
+  bared: { most: 0.02, says: 'his back, his belt or the skirts of his coat through it: that much of it (legs)' },
   buried: { most: 0.045, says: 'a hand or a forearm inside the body (legs)' },
   sunk: { most: 12, says: 'a hand and forearm inside the body or what it wears (% of it)' },
   through: { most: 6, says: "what's in his hands, inside him (% of it)" },
@@ -546,6 +547,8 @@ class Gauge {
       return c ?? 0;
     })());
     if (cape && cape.visible) {
+      // (Looked at, whether or not there's anything the matter.)
+      this.note('bared', 0, t);
       const g2 = cape.geometry;
       const [cp, ci] = [g2.attributes.position, g2.index];
       const corner = (k) => (ci ? ci.getX(k) : k);
@@ -567,7 +570,9 @@ class Gauge {
           if (way.dot(outward) < 0.5) continue;
           for (let k = 0; k < (ci ?? cp).count; k += 3) {
             const hit = through(from, way, cat(corner(k), v[9]), cat(corner(k + 1), v[10]), cat(corner(k + 2), v[11]));
-            if (hit !== null && hit < far && hit > far * 0.1) this.note('caped', (far - hit) / this.long, t, S.partOf(i));
+            if (hit === null || hit >= far || hit <= far * 0.1) continue;
+            this.note('caped', (far - hit) / this.long, t, S.partOf(i));
+            if (s.top === 'chest' || s.top === 'hips') this.note('bared', (far - hit) / this.long, t, S.partOf(i));
           }
         }
       }

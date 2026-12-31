@@ -117,6 +117,12 @@ describe('bodies, with what they fight with', () => {
     expect(Object.entries(seen['broad.spear']).filter(([, f]) => !f.sunk || f.sunk[0] > 45).map(([d, f]) => `${d} ${f.sunk?.join(' ')}`)).toEqual([]);
   });
 
+  // (He was let hang out of his cape by the belt at the bottom of every overhead blow: 0.05 and more. A knee has its own way through one.)
+  it('keep their backs inside their capes, bent over at the end of a blow', () => {
+    expect(over('bared', () => 0.03)).toEqual([]);
+    for (const body of ['arms.hammer', 'arms.axe', 'arms.scythe', 'arms.daggers']) expect([body, !!seen[body].again.bared]).toEqual([body, true]);
+  });
+
   it('go from one blow to the next without an arm jumping there', () => {
     expect(over('pops', (b) => (b === 'arms.hammer' ? 48 : 35))).toEqual([]);
   });
