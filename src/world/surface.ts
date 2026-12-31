@@ -187,6 +187,11 @@ vec3 sfMirror( vec3 c, vec3 r, float edge, float gold, float dark ) {
 	vec3 brass = mix( vec3( 0.26, 0.075, 0.004 ), vec3( 1.0, 0.56, 0.1 ), clamp( k * 1.5, 0.0, 1.0 ) ) * ( 0.25 + k * 1.25 ) + vec3( 0.55, 0.45, 0.22 ) * smoothstep( 0.62, 1.05, k );
 	return mix( steel, brass, gold ) * ( 0.62 + 0.5 * edge * edge );
 }
+// A blade's cheek is dead flat, and would show one spot of the room from end to end: it's shown as if it were hammered, so the sky, the
+// skyline and the ground run along it. (p: where it is, to the eye.)
+vec3 sfHammered( vec3 r, vec3 p ) {
+	return normalize( r + vec3( 0.35, 0.6, 0.35 ) * sin( vec3( 3.1, 4.4, 3.7 ) * p.yxy + vec3( 0.0, 1.0 + 2.6 * p.y, 2.0 ) ) );
+}
 // (A yellow with next to no blue in it.)
 float sfYellow( vec3 c ) {
 	float rg = c.r / max( c.g, 0.001 );
@@ -260,8 +265,13 @@ vec3 sfRaw = vec3( 1.0 );
 	sfHide = ( 1.0 - smoothstep( 0.6, 0.7, c.r ) ) * smoothstep( 2.1, 2.4, rg ) * ( 1.0 - smoothstep( 4.8, 5.6, rg ) ) * smoothstep( 0.36, 0.44, bg ) * ( 1.0 - smoothstep( 0.9, 1.0, bg ) );
 	sfHair = 0.0;
 }
-float sfDark = 0.0, sfPale = 0.0, sfBlond = 0.0, sfFar = smoothstep( 3.5, 7.0, vViewPosition.z );
+float sfArm = step( 0.01, uArms ), sfDark = 0.0, sfPale = 0.0, sfBlond = 0.0, sfFar = smoothstep( 3.5, 7.0, vViewPosition.z );
 bool sfEye = false;
+#if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )
+	// (A piece that's coloured by its corners, not by the picture, is a sword or a shield; and what of it isn't metal is polished wood, or paint on it.)
+	sfArm = max( sfArm, 1.0 - step( 0.999, min( vColor.r, min( vColor.g, vColor.b ) ) ) );
+	sfHide = max( sfHide, 0.8 * sfArm );
+#endif
 #ifdef USE_MAP
 {
 	vec2 at = ( vMapUv - uCell.xy ) / uCell.zw;
@@ -270,11 +280,9 @@ bool sfEye = false;
 	sfDark = sfIn( vMapUv, uPlate );
 	// (Paler than steel's ever painted, it's white cloth, or fur, or feathers, or bone.)
 	// (And that, or a soft yellow thing, is lifted: a clean white or a clear yellow, as it's meant to be, and not a grey or a brown. But
-	// a piece that's coloured by its corners, not by the picture, is a sword or a shield, and steel however pale.)
+	// a sword's steel however pale.)
 	float white = smoothstep( 0.475, 0.53, sfRaw.g );
-	#if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )
-		white *= step( 0.999, min( vColor.r, min( vColor.g, vColor.b ) ) );
-	#endif
+	white *= 1.0 - sfArm;
 	sfPale = max( sfSteel, 1.0 - smoothstep( 0.2, 0.34, 1.0 - min( sfRaw.r, min( sfRaw.g, sfRaw.b ) ) / max( max( sfRaw.r, max( sfRaw.g, sfRaw.b ) ), 0.01 ) ) ) * white;
 	sfSteel *= 1.0 - white;
 	float hard = 1.0 - max( sfIn( vMapUv, uSoft[ 0 ] ), max( sfIn( vMapUv, uSoft[ 1 ] ), sfIn( vMapUv, uSoft[ 2 ] ) ) );
@@ -307,6 +315,7 @@ sfGold *= 1.0 - sfHair;
 sfSkin *= 1.0 - sfHair;
 sfHide *= 1.0 - sfHair;
 sfMetal = max( sfSteel, sfGold );
+sfHide *= 1.0 - sfMetal;
 sfCloth = sfEye ? 0.0 : clamp( 1.0 - sfMetal - sfSkin - sfHide - sfHair, 0.0, 1.0 );
 vec3 sfN = normalize( normal ), sfV = normalize( vViewPosition );
 float sfEdge = 1.0 - clamp( dot( sfN, sfV ), 0.0, 1.0 );
@@ -336,7 +345,7 @@ totalEmissiveRadiance += emissive * ( mix( mix( 0.5, 2.6, sfEdge * sfEdge ) * ( 
 	sfBrink = mix( mix( vec3( 1.0 ), mix( vec3( 1.0 ), own, 0.35 ) * 1.18, 0.8 ), vec3( 1.1, 0.88, 0.8 ), sfSkin );
 	material.specularColor = vec3( 0.012 ) * sfCloth + vec3( 0.07, 0.058, 0.05 ) * sfSkin + ( 0.05 + 0.22 * c ) * sfHide + ( 0.05 + 0.9 * c ) * sfHair + mix( vec3( 0.9 - 0.72 * sfDark ), vec3( 1.0, 0.78, 0.42 ), sfGold ) * sfMetal;
 	material.specularShininess = 9.0 + 5.0 * sfSkin + 14.0 * sfHide + 46.0 * sfMetal;
-	material.diffuseColor = c * ( 1.0 - 0.58 * sfMetal );
+	material.diffuseColor = c * ( 1.0 - mix( 0.58, 0.7, sfArm ) * sfMetal );
 }`;
 
 /** What's mirrored in it, and the light round its edges. */
@@ -344,7 +353,7 @@ const FINISH = /* glsl */ `if ( ! sfEye ) {
 	vec3 c = diffuseColor.rgb;
 	float up = dot( sfN, sfUp );
 	if ( sfMetal > 0.01 ) {
-		outgoingLight += sfMirror( c, reflect( - sfV, sfN ), sfEdge, sfGold, sfDark ) * sfMetal * sfOpen;
+		outgoingLight += sfMirror( c * ( 1.0 - 0.1 * sfArm ), sfArm > 0.5 ? sfHammered( reflect( - sfV, sfN ), vViewPosition ) : reflect( - sfV, sfN ), sfEdge, sfGold, sfDark ) * sfMetal * sfOpen;
 	}
 	vec3 own = c / max( max( c.r, max( c.g, c.b ) ), 0.05 );
 	outgoingLight += sfCloth * sfEdge * sfEdge * sfEdge * ( 0.675 + 0.325 * up ) * ( 0.08 + 0.92 * own ) * dot( sfSky, vec3( 0.0333 ) );

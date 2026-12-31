@@ -93,10 +93,10 @@ float arms = sfYellow(material.diffuseColor);
 vec3 armed = material.diffuseColor;
 material.specularColor = mix(material.specularColor, mix(vec3(0.9), vec3(1.0, 0.78, 0.42), arms), uMetal);
 material.specularShininess += 13.0 * uMetal;
-material.diffuseColor *= 1.0 - 0.58 * uMetal;`)
+material.diffuseColor *= 1.0 - 0.7 * uMetal;`)
     .replace('#include <opaque_fragment>', `{
   vec3 n = normalize(normal), v = normalize(vViewPosition);
-  if (uMetal > 0.5) outgoingLight += sfMirror(armed, reflect(-v, n), 1.0 - clamp(dot(n, v), 0.0, 1.0), arms, 0.0);
+  if (uMetal > 0.5) outgoingLight += sfMirror(armed * 0.9, sfHammered(reflect(-v, n), vViewPosition), 1.0 - clamp(dot(n, v), 0.0, 1.0), arms, 0.0);
   else outgoingLight = mix(outgoingLight, outgoingLight * 0.62 + sqrt(armed) * lsRound(n, v) * 0.62, 0.75);
 }
 #include <opaque_fragment>`);
