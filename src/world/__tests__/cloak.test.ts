@@ -183,6 +183,13 @@ describe('a cape', () => {
     expect(plain.high).toBeGreaterThan(0.31);
     expect(w.high).toBeLessThan(0.3);
     expect(w.low).toBeGreaterThan(0.35);
+    // (And goes round with his chest, as the quiver does, when he turns at the waist.)
+    const t = quivered();
+    run(t, 0.5, 0);
+    const lies = t.chest.worldToLocal(t.at(2, 4));
+    t.chest.rotation.y = 1.1;
+    for (let i = 0; i < 20; i++) t.cloak.update(1 / 60);
+    expect(t.chest.worldToLocal(t.at(2, 4)).distanceTo(lies)).toBeLessThan(0.01);
   });
 
   it('leaves every bone of him where he is, and none of them where he was', () => {

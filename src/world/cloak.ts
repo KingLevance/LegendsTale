@@ -317,9 +317,9 @@ export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.
     while (n < DOWN - 2 && made[(n + 1) * ACROSS * 3 + 1] > y * 0.7) n++;
     return n;
   })();
-  /** How far down his quiver's strapped over it (in rows), and holds it to his back. */
-  const strapped = (() => {
-    if (!quiver) return -1;
+  /** The last row of it that's fast to him: the one it's sewn on by, or as far down as his quiver's strapped over it. */
+  const fast = (() => {
+    if (!quiver) return 0;
     const verts = quiver.geometry.getAttribute('position').count;
     let y = Infinity;
     const at1 = new THREE.Vector3();
@@ -328,6 +328,7 @@ export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.
     while (n < DOWN - 2 && made[(n + 1) * ACROSS * 3 + 1] > y) n++;
     return n;
   })();
+  const FAST = (fast + 1) * ACROSS * 3;
   const held: { by: THREE.Object3D; from: THREE.Vector3; to: THREE.Vector3; o: (typeof over)[number] }[] = [];
   const feet = ['footl', 'footr'].flatMap((n) => bone(n) ?? []);
   const hands = ['l', 'r'].flatMap((s) => bone('handslot' + s) ?? bone('wrist' + s) ?? []);
@@ -402,7 +403,8 @@ export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.
     straight.makeRotationY(-twist).multiply(M).setPosition(c[12], c[13], c[14]);
     seam.makeRotationY(-twist * 0.5).multiply(M).setPosition(c[12], c[13], c[14]);
     for (let i = 0; i < N * 3; i += 3) {
-      const e = (i < ACROSS * 3 ? seam : straight).elements;
+      // (Strapped down, it goes round with his chest as the quiver does: square to the way he's going, it was over the quiver at every swing.)
+      const e = (fast && i < FAST + ACROSS * 3 ? chest.matrixWorld : i < ACROSS * 3 ? seam : straight).elements;
       const [x, y, z] = [made[i], made[i + 1], made[i + 2]];
       hung[i] = e[0] * x + e[4] * y + e[8] * z + e[12];
       hung[i + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
@@ -462,10 +464,8 @@ export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.
       }
     for (let t = 0; t < TURNS; t++) {
       // Sewn to him along the top, and stiff there: it follows his shoulders less and less further down.
-      for (let i = 0; i < ACROSS * 3; i++) {
-        p[i] = hung[i];
-        p[i + ACROSS * 3] += (hung[i + ACROSS * 3] - p[i + ACROSS * 3]) * 0.4;
-      }
+      for (let i = 0; i < FAST; i++) p[i] = hung[i];
+      for (let i = FAST; i < FAST + ACROSS * 3; i++) p[i] += (hung[i] - p[i]) * 0.4;
       for (let j = 0; j < TN; j++) {
         const a = ta[j];
         const b = tb[j];
@@ -490,19 +490,7 @@ export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.
       if (t < TURNS - 1) continue;
       // Over his back and his legs: wherever it's in line with one, it's behind it. (Seen from behind him: across, up and
       // out towards you. `flatten` has put what it lies over in those terms.)
-      for (let i = ACROSS * 3; i < N * 3; i += 3) {
-        // (Under a strap it's no further out than it lies: it billowed over his quiver as he shot, and left the two ends of it showing.)
-        const under = i < (strapped + 1) * ACROSS * 3;
-        if (under) {
-          const out = ((p[i] - hung[i]) * bx + (p[i + 1] - hung[i + 1]) * by + (p[i + 2] - hung[i + 2]) * bz) * upright - 0.02 * him;
-          if (out > 0)
-            for (const a of [p, was]) {
-              const k = a === p ? out : out * 0.8;
-              a[i] -= bx * k;
-              a[i + 1] -= by * k;
-              a[i + 2] -= bz * k;
-            }
-        }
+      for (let i = FAST; i < N * 3; i += 3) {
         const x = p[i];
         const y = p[i + 1];
         const z = p[i + 2];
@@ -511,7 +499,7 @@ export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.
         if (need < 0) need = 0;
         const px = x * sx + z * sz;
         const py = x * ux + y * uy + z * uz;
-        const room = quiver && i >= strapped * ACROSS * 3 ? 0.06 * him : 0;
+        const room = quiver ? 0.06 * him : 0;
         for (let j = 0; j < flats.length; j += 10) {
           const qx = px - flats[j];
           const qy = py - flats[j + 1];
@@ -691,7 +679,7 @@ export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.
         spare = Math.min(spare + dt, MOST * STEP);
         for (; spare >= STEP * 0.99; spare -= STEP) step(big, him, floor);
         // (Whatever became of it, his shoulders have it.)
-        for (let i = 0; i < ACROSS * 3; i++) p[i] = hung[i];
+        for (let i = 0; i < FAST; i++) p[i] = hung[i];
       }
       rootWas.copy(rootAt);
       chestWas.copy(chestAt);
