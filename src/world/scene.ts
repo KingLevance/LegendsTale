@@ -3713,6 +3713,10 @@ export class WorldScene {
           cut.left = { x: this.tmp.x, y: this.tmp.y, z: this.tmp.z };
         }
       }
+      if (cut && ch.flail) {
+        this.tmp.copy(ch.flail.top).sub(h.root.position).add(off);
+        cut.tip = { x: this.tmp.x, y: this.tmp.y, z: this.tmp.z };
+      }
       if (ch.blade) {
         this.drawBlade(p, ch, dt, Math.max(cut?.blaze ?? 0, p.slices > 0 ? 0.35 + 0.45 * Math.min(1, p.slices / 12) : 0));
         if (cut) {

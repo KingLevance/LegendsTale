@@ -213,6 +213,8 @@ export interface LiveFlail {
   /** How fast it's being dragged along the ground just now, and where (for the dust it raises). */
   drag: number;
   spot: THREE.Vector3;
+  /** The top of the haft, that it all hangs from. */
+  top: THREE.Vector3;
   update(dt: number): void;
 }
 
@@ -250,12 +252,14 @@ export function liveFlail(root: THREE.Group, tip: THREE.Object3D, glow: string, 
     hidden: false,
     drag: 0,
     spot: new THREE.Vector3(),
+    top: new THREE.Vector3(),
     update(dt) {
       root.updateWorldMatrix(true, false);
       tip.updateWorldMatrix(true, false);
       const unit = root.matrixWorld.getMaxScaleOnAxis();
       o1.setFromMatrixPosition(root.matrixWorld);
       h1.setFromMatrixPosition(tip.matrixWorld);
+      f.top.copy(h1);
       const n = Math.min(IRON_MOST, Math.max(0, Math.round(f.iron)));
       if (n !== shown) {
         shown = n;
