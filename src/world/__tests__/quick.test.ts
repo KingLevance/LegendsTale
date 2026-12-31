@@ -101,4 +101,30 @@ describe('the quick sums', () => {
     QUICK.skinnedSphere.call(mesh);
     expect(mesh.boundingSphere).toEqual(own);
   });
+
+  it('turns a place, and one turn by another, as three does', () => {
+    const turn = (n: number) => new THREE.Quaternion().setFromEuler(new THREE.Euler(n * 1.7, 0.3 - n, n * n));
+    for (let n = 0; n < 40; n++) {
+      const [p, q] = [turn(n * 0.13), turn(2 - n * 0.21)];
+      const v = new THREE.Vector3(Math.sin(n), n - 20, 0.1 * n);
+      expect(QUICK.applyQuaternion.call(v.clone(), p)).toEqual(OWN.applyQuaternion.call(v.clone(), p));
+      expect(QUICK.normalize.call(v.clone())).toEqual(OWN.normalize.call(v.clone()));
+      expect(QUICK.distanceTo.call(v, new THREE.Vector3(1, 2, 3))).toBe(OWN.distanceTo.call(v, new THREE.Vector3(1, 2, 3)));
+      for (const [own, quick] of [[OWN.multiply, QUICK.multiply], [OWN.premultiply, QUICK.premultiply], [OWN.copyTurn, QUICK.copyTurn]] as [Any, Any][]) {
+        const [a, b] = [p.clone(), p.clone()];
+        own.call(a, q);
+        // (And whoever's asked to be told is.)
+        let told = 0;
+        b._onChange(() => void told++);
+        quick.call(b, q);
+        expect(b.toArray()).toEqual(a.toArray());
+        expect(told).toBe(1);
+      }
+    }
+    expect(QUICK.normalize.call(new THREE.Vector3()).toArray()).toEqual([0, 0, 0]);
+    // (Any four numbers by the right names will do for three.)
+    const bare = { x: 0, y: 0.6, z: 0, w: 0.8 } as THREE.Quaternion;
+    expect((QUICK.copyTurn as Any).call(new THREE.Quaternion(), bare)).toEqual(new THREE.Quaternion(0, 0.6, 0, 0.8));
+    expect(QUICK.applyQuaternion.call(new THREE.Vector3(1, 2, 3), bare)).toEqual(OWN.applyQuaternion.call(new THREE.Vector3(1, 2, 3), bare));
+  });
 });
