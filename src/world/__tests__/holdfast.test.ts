@@ -40,6 +40,26 @@ describe('Holdfast', () => {
     expect(sim.player.iron).toBe(IRON_MOST);
   });
 
+  it('has its chain on the end of the haft all through its special move, and not in the hand with his head in the way', () => {
+    const { sim } = field([[0, 9]], 1e5);
+    sim.player.surge = 1;
+    const input = makeInput();
+    input.special = true;
+    step(sim, input, statsOf('holdfast'), using('holdfast'), 1 / 30);
+    let seen = 0;
+    for (let i = 0; i < 600 && sim.cut; i++) {
+      // (As the drawing would have it: the haft held up and out to one side.)
+      Object.assign(sim.cut, { hand: { x: 0.3, y: 1.6, z: 0 }, tip: { x: 0.9, y: 2.6, z: 0.2 } });
+      step(sim, makeInput(), statsOf('holdfast'), using('holdfast'), 1 / 30);
+      const chain = sim.cut?.props.find((q) => q.kind === 'ironchain' && q.a > 0);
+      // (All but the one that hangs from the ball, over the clouds.)
+      if (!chain || !sim.cut || chain.y > sim.player.y + 20) continue;
+      seen++;
+      expect(Math.hypot(chain.x - sim.player.x - 0.9, chain.y - sim.player.y - 2.6, chain.z - sim.player.z - 0.2)).toBeLessThan(0.05);
+    }
+    expect(seen).toBeGreaterThan(60);
+  });
+
   it('is the heavier for it: the same blow does more', () => {
     const dealt = [0, IRON_MOST].map((iron) => {
       const { sim, foes } = field([[0, 3]], 5000);

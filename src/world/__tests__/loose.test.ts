@@ -82,4 +82,25 @@ describe('a figure’s own weight', () => {
     expect(Math.min(...after)).toBeLessThan(-0.01);
     expect(Math.abs(after[179])).toBeLessThan(0.04);
   });
+  it('throws them out when he turns, and not when he’s whirled up out of the light', () => {
+    const out = (own: boolean) => {
+      const { root, body, at } = figure();
+      const loose = new Loose(body, 1);
+      let most = 0;
+      for (let i = 0; i < 90; i++) {
+        // (As a change of shape has him: round and round, slower and slower, and growing.)
+        const up = Math.min(1, i / 26);
+        root.rotation.y = (1 - up) ** 2 * 9;
+        root.scale.setScalar(0.1 + 0.9 * up);
+        if (!own) [loose.spun.by, loose.spun.size] = [root.rotation.y, root.scale.y];
+        loose.undo();
+        loose.update(1 / 60, root);
+        const [hand, top] = [at('handl'), at('upperarml')].map((v) => root.worldToLocal(v));
+        most = Math.max(most, Math.atan2(Math.hypot(hand.x - top.x, hand.z - top.z), top.y - hand.y));
+      }
+      return most;
+    };
+    expect(out(true)).toBeGreaterThan(0.4);
+    expect(out(false)).toBeLessThan(0.15);
+  });
 });

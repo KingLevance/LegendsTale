@@ -35,6 +35,8 @@ export interface Stance {
   /** Each foot, in leg's lengths: on the ground, from under the figure's middle (y: raised off it)... */
   rf: Three;
   lf: Three;
+  /** ...both turned round so far with the rest of him (radians, to the left), as anybody's are who's stood a little side on. */
+  turns: number;
   /** ...or (1) hanging, from its own hip. */
   hang: number;
   /** How much of the clip that's playing is left alone (0..1): the legs, walking or running under all this; and the
@@ -47,6 +49,8 @@ export interface Stance {
   /** The left hand's behind the back (the right too, if it's been put there): that elbow out to the side, and not down;
       and where it's put turns with the trunk, so that it's behind it however side-on he stands. */
   back: number;
+  /** The left hand's on him (1): in against his hip, or his stomach, or his chest, however far out that is on somebody of his build. */
+  rests: number;
   /** Over legs left to the clip: the hips this much lower (a share of the leg's length), the knees bent for it and the
       feet still where the clip has them; and each foot picked up this much higher. */
   sink: number;
@@ -61,13 +65,13 @@ export interface Stance {
   grip: number;
 }
 
-export const REST: Stance = { drop: 0.04, hip: 0, lean: 0, twist: 0, tip: 0, nod: 0, look: 0, r: [-0.3, -0.9, 0.12], l: [0.3, -0.9, 0.12], rp: 0, lp: 0, rt: [0, 0, 0], rk: [0, 0, 0], lt: [0, 0, 0], lk: [0, 0, 0], edge: 0, rf: [-0.32, 0, 0], lf: [0.32, 0, 0], hang: 0, walk: 0, rs: 0, ls: 0, pump: 0, back: 0, sink: 0, rh: 0, lh: 0, rb: 0, lb: 0, both: 0, grip: 0 };
+export const REST: Stance = { drop: 0.04, hip: 0, lean: 0, twist: 0, tip: 0, nod: 0, look: 0, r: [-0.3, -0.9, 0.12], l: [0.3, -0.9, 0.12], rp: 0, lp: 0, rt: [0, 0, 0], rk: [0, 0, 0], lt: [0, 0, 0], lk: [0, 0, 0], edge: 0, rf: [-0.32, 0, 0], lf: [0.32, 0, 0], turns: 0, hang: 0, walk: 0, rs: 0, ls: 0, pump: 0, back: 0, rests: 0, sink: 0, rh: 0, lh: 0, rb: 0, lb: 0, both: 0, grip: 0 };
 
 /** One place in a line of stances: when, and what (anything not said is as at rest). `cut`: there at once, with no
  *  going between it and the one before. */
 export type Beat = [at: number, pose: Partial<Stance>, cut?: 'cut'];
 
-export const NUMS = ['drop', 'hip', 'lean', 'twist', 'tip', 'nod', 'look', 'rp', 'lp', 'edge', 'hang', 'walk', 'rs', 'ls', 'pump', 'back', 'sink', 'rh', 'lh', 'rb', 'lb', 'both', 'grip'] as const;
+export const NUMS = ['drop', 'hip', 'lean', 'twist', 'tip', 'nod', 'look', 'rp', 'lp', 'edge', 'turns', 'hang', 'walk', 'rs', 'ls', 'pump', 'back', 'rests', 'sink', 'rh', 'lh', 'rb', 'lb', 'both', 'grip'] as const;
 export const WAYS = ['r', 'l', 'rf', 'lf', 'rt', 'rk', 'lt', 'lk'] as const;
 
 /** The stance `k` of the way from one to another. */
@@ -80,9 +84,112 @@ export function between(a: Stance, b: Stance, k: number): Stance {
 
 /** The same, put into `out` (which may be either of them), so that nothing's made: for what's done every frame. */
 export function toward(out: Stance, a: Stance, b: Stance, k: number): Stance {
+  // (See `rounded`.)
+  const far = k > 0 && k < 1;
+  if (far) {
+    rounded(R, a.r, b.r, k, -1);
+    rounded(L, a.l, b.l, k, 1);
+    pointed(RT, a.rt, b.rt, k, -1);
+    pointed(LT, a.lt, b.lt, k, 1);
+  }
   for (const n of NUMS) out[n] = a[n] + (b[n] - a[n]) * k;
   for (const w of WAYS) for (let i = 0; i < 3; i++) out[w][i] = a[w][i] + (b[w][i] - a[w][i]) * k;
+  if (far)
+    for (let i = 0; i < 3; i++) {
+      out.r[i] = R[i];
+      out.l[i] = L[i];
+      out.rt[i] = RT[i];
+      out.lt[i] = LT[i];
+    }
   return out;
+}
+const [R, L, RT, LT]: Three[] = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]];
+/** The way what's in a hand points, `k` of the way from `a` to `b`: turned round at an even rate, and not straight across from one to the
+    other, which for two that are nearly opposite is all of the turn in the one moment in the middle. (Quite opposite: by the outside.) */
+function pointed(out: Three, a: Three, b: Three, k: number, side: number) {
+  const [m, n] = [Math.hypot(a[0], a[1], a[2]), Math.hypot(b[0], b[1], b[2])];
+  const cos = m > 1e-3 && n > 1e-3 ? (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (m * n) : 1;
+  if (cos > 0.7) {
+    for (let i = 0; i < 3; i++) out[i] = a[i] + (b[i] - a[i]) * k;
+    return;
+  }
+  // (`P`: square to the first of them, on the way round to the other; and the more nearly they're opposite, the more by his own side.)
+  const by = Math.max(0, -cos - 0.8) * 5;
+  for (let i = 0; i < 3; i++) P[i] = b[i] / n - (cos * a[i]) / m;
+  P[0] += side * by;
+  P[2] += 0.5 * by;
+  const along = (P[0] * a[0] + P[1] * a[1] + P[2] * a[2]) / m;
+  for (let i = 0; i < 3; i++) P[i] -= (along * a[i]) / m;
+  const p = Math.hypot(P[0], P[1], P[2]);
+  if (p < 1e-3) {
+    for (let i = 0; i < 3; i++) out[i] = a[i] + (b[i] - a[i]) * k;
+    return;
+  }
+  const turn = Math.acos(Math.max(-1, cos));
+  const [s, c, long] = [Math.sin(k * turn) / p, Math.cos(k * turn) / m, m + (n - m) * k];
+  // (Going by the outside it'd come out a little to one side of where it's to be: made up by the time it's there.)
+  for (let i = 0; i < 3; i++) out[i] = a[i] * c + P[i] * s;
+  const [sx, cx] = [Math.sin(turn) / p, Math.cos(turn) / m];
+  for (let i = 0; i < 3; i++) out[i] += (b[i] / n - (a[i] * cx + P[i] * sx)) * k;
+  const is = long / Math.max(1e-3, Math.hypot(out[0], out[1], out[2]));
+  for (let i = 0; i < 3; i++) out[i] *= is;
+}
+const P: Three = [0, 0, 0];
+/** How far it is from one stance to another, for whichever hand has the furthest to go (arm's lengths, and as much for a radian's turn). */
+export function apart(a: Stance, b: Stance): number {
+  let most = 0;
+  for (const [h, t] of [['r', 'rt'], ['l', 'lt']] as const) {
+    const [p, q, u, w] = [a[h], b[h], a[t], b[t]];
+    const long = Math.hypot(u[0], u[1], u[2]) * Math.hypot(w[0], w[1], w[2]);
+    const round = long > 1e-3 ? Math.acos(Math.max(-1, Math.min(1, (u[0] * w[0] + u[1] * w[1] + u[2] * w[2]) / long))) : 0;
+    most = Math.max(most, Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]), round);
+  }
+  return most;
+}
+/** A hand `k` of the way from `a` to `b` (both from its shoulder, which is on the `side` side of him). One that's a long way round from
+    where it was goes round, on the end of its arm, and by the outside: straight across, it'd be in at the shoulder half-way, and
+    the arm would whip over. */
+function rounded(out: Three, a: Three, b: Three, k: number, side: number) {
+  const [m, n] = [Math.hypot(a[0], a[1], a[2]), Math.hypot(b[0], b[1], b[2])];
+  for (let i = 0; i < 3; i++) out[i] = a[i] + (b[i] - a[i]) * k;
+  const cos = m > 1e-4 && n > 1e-4 ? (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (m * n) : 1;
+  if (cos >= 0.5) return;
+  const wide = Math.min(1, (0.5 - cos) / 1.2);
+  out[0] += side * wide * 0.75 * (m + n) * k * (1 - k);
+  const across = Math.hypot(out[0], out[1], out[2]);
+  const by = 1 + (Math.min(3, (m + (n - m) * k) / Math.max(1e-3, across)) - 1) * Math.min(1, wide * 4);
+  for (let i = 0; i < 3; i++) out[i] *= by;
+}
+/** Something somebody does where they stand (`does`, `k` of the way into it), laid over how they do stand. Whatever of them it leaves to the
+    clip (`walk`, `rs`, `ls`), it leaves as they had it: a man with a way of standing doesn't come out of it, and shuffle his feet, to
+    scratch his head. (`out` may be `s`.) */
+export function laidOver(out: Stance, s: Stance, does: Stance, k: number): Stance {
+  const legs = 1 - k * (1 - does.walk);
+  // (With his feet left to him he only leans from there; told where to put them, he's told all of it.)
+  for (const n of TRUNK) out[n] = s[n] * legs + does[n] * k;
+  out.look = Math.max(-0.9, Math.min(0.9, out.look));
+  part(out, s, does, LEGS, FEET, 1 - legs, legs * (1 - s.walk));
+  out.walk = s.walk * legs;
+  for (const [free, nums, ways] of ARMS) {
+    const own = 1 - k * (1 - does[free]);
+    part(out, s, does, nums, ways, 1 - own, own * (1 - s[free]));
+    out[free] = s[free] * own;
+  }
+  for (const n of ['both', 'pump', 'edge'] as const) out[n] = s[n] + (does[n] - s[n]) * k;
+  return out;
+}
+const TRUNK = ['hip', 'lean', 'twist', 'tip', 'nod', 'look', 'sink', 'rh', 'lh'] as const;
+const LEGS = ['drop', 'turns', 'hang', 'rb', 'lb'] as const;
+const FEET = ['rf', 'lf'] as const;
+const ARMS = [
+  ['rs', ['rp'], ['r', 'rt', 'rk']],
+  ['ls', ['lp', 'back', 'rests', 'grip'], ['l', 'lt', 'lk']],
+] as const;
+/** Some of a stance, `a` of it from one and `b` from the other. */
+function part(out: Stance, s: Stance, does: Stance, nums: readonly (typeof NUMS)[number][], ways: readonly (typeof WAYS)[number][], a: number, b: number) {
+  const to = a + b > 1e-6 ? a / (a + b) : 1;
+  for (const n of nums) out[n] = s[n] + (does[n] - s[n]) * to;
+  for (const w of ways) for (let i = 0; i < 3; i++) out[w][i] = s[w][i] + (does[w][i] - s[w][i]) * to;
 }
 /** A stance of its own, to be written over. */
 export const blank = (from: Partial<Stance> = {}): Stance => {

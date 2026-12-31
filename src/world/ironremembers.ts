@@ -108,6 +108,8 @@ function ironremembers() {
   const p = st.p;
   const h = c.hand;
   const hand: [number, number, number] = h ? [p.x + h.x, p.y + h.y, p.z + h.z] : [p.x, p.y + 2.2, p.z];
+  // (The chain's on the end of the haft. Hung from his hand it went by way of the back of his head.)
+  const end: [number, number, number] = c.tip ? [p.x + c.tip.x, p.y + c.tip.y, p.z + c.tip.z] : hand;
 
   // --- The light going out of the day, and coming back.
   if (over) {
@@ -175,7 +177,7 @@ function ironremembers() {
     const q = prop(3, 'ironball', bx, by, bz, R, 1);
     [q.h, q.k] = [t < IR.loft ? 0.04 + 0.5 * grown : 0.56, ang * 0.8];
     [q.nx, q.ny, q.nz] = [0.3, 1, 0.2];
-    const reach = propTo(4, 'ironchain', hand[0], hand[1], hand[2], bx, by - 0.4 * R, bz, lerp(0.15, 0.42, Math.max(grown, 0)), 1);
+    const reach = propTo(4, 'ironchain', end[0], end[1], end[2], bx, by - 0.4 * R, bz, lerp(0.15, 0.42, Math.max(grown, 0)), 1);
     reach.h = t < IR.loft ? 0 : 0.6 * (1 - up1);
     [reach.nx, reach.ny, reach.nz] = [cz, 0, -sx];
     if (tick(24)) {
@@ -251,10 +253,12 @@ function ironremembers() {
     // The chain: over their shoulder and up, and each pull goes away up it.
     const taut = seg(IR.first, IR.first + 0.1);
     if (t < IR.call + 0.1) {
-      const [hx, hy, hz] = [X(0.15, 0.25), Math.max(hand[1], g0 + 1), Z(0.15, 0.25)];
+      const [hx, hy, hz] = [end[0], Math.max(end[1], g0 + 0.3), end[2]];
       const l = propTo(4, 'ironchain', hx, hy, hz, mx, by - (t < IR.land ? HOUSE * 0.9 : 0), mz, t < IR.land ? 0.34 : 0.3, 1);
       l.h = t < IR.land ? 3.4 * (1 - taut) : 5 * sm(seg(IR.land, IR.land + 0.5));
-      [l.nx, l.ny, l.nz] = [0, -1, 0];
+      // (Slack, it falls away to whichever side of him the haft is: straight down from the end of it, it went through the leg he has out behind.)
+      const out = t < IR.land ? 0 : Math.max(-1, Math.min(1, ((end[0] - p.x) * cz - (end[2] - p.z) * sx) / 0.35)) * 0.55;
+      [l.nx, l.ny, l.nz] = [cz * out, -Math.sqrt(1 - out * out), -sx * out];
       const w = t < IR.yank ? seg(IR.first, IR.first + 0.5) : seg(IR.yank, IR.yank + 0.4);
       [l.m, l.k] = [w > 0 && w < 1 ? -1.6 - 2 * w : 0, w];
     }

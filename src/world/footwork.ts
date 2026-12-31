@@ -40,21 +40,21 @@ const mirrored = (p: P): P => {
 const both = (l: Line): [Line, Line] => [l, l.map(([t, p]) => [t, mirrored(p)])];
 
 /** (The left foot out in front. The arms go up and out for balance, whichever have nothing in them.) */
-const HELD: P = { drop: 0.24, hip: -0.1, lean: -0.16, twist: 0.12, nod: 0.06, lf: [0.26, 0, 0.56], rf: [-0.3, 0, -0.3], lb: -0.22, rb: 0.5, l: [0.62, -0.5, 0.32], r: [-0.62, -0.62, -0.12] };
-const SITS: P = { drop: 0.2, hip: -0.06, lean: 0.13, twist: 0.04, nod: 0, lf: [0.27, 0, 0.44], rf: [-0.31, 0, -0.26], rb: 0.3, l: [0.5, -0.74, 0.2], r: [-0.5, -0.74, 0.1] };
-const RISES: P = { drop: 0.08, hip: 0, lean: 0.03, lf: [0.3, 0, 0.22], rf: [-0.31, 0, -0.02], rb: 0.05, l: [0.36, -0.88, 0.12], r: [-0.36, -0.88, 0.12] };
-const LEVEL: P = { drop: 0.04, lf: [0.31, 0, 0.05], rf: [-0.31, 0, 0], l: [0.32, -0.9, 0.1], r: [-0.32, -0.9, 0.1] };
-const STOPS = both([[0, HELD], [0.09, HELD], [0.2, SITS], [0.32, RISES], [0.44, LEVEL]]);
+const HELD: P = { drop: 0.19, hip: -0.1, lean: -0.16, twist: 0.12, nod: 0.06, lf: [0.26, 0, 0.56], rf: [-0.3, 0, -0.3], lb: -0.22, rb: 0.5, l: [0.62, -0.5, 0.32], r: [-0.62, -0.62, -0.12] };
+const SITS: P = { drop: 0.15, hip: -0.06, lean: 0.13, twist: 0.04, nod: 0, lf: [0.27, 0, 0.44], rf: [-0.31, 0, -0.26], rb: 0.3, l: [0.5, -0.74, 0.2], r: [-0.5, -0.74, 0.1] };
+const RISES: P = { drop: 0.06, hip: 0, lean: 0.03, lf: [0.3, 0, 0.22], rf: [-0.31, 0, -0.02], rb: 0.05, l: [0.36, -0.88, 0.12], r: [-0.36, -0.88, 0.12] };
+const LEVEL: P = { drop: 0.02, lf: [0.31, 0, 0.05], rf: [-0.31, 0, 0], l: [0.32, -0.9, 0.1], r: [-0.32, -0.9, 0.1] };
+const STOPS = both([[0, HELD], [0.09, HELD], [0.18, SITS], [0.28, RISES], [0.36, LEVEL]]);
 
 /** Down off the left foot, out wide, the other driving away behind him. */
-const PLANTS: P = { drop: 0.42, hip: 0.1, lean: 0.36, tip: -0.12, nod: -0.24, lf: [0.42, 0, 0.36], rf: [-0.24, 0, -0.62], rb: 0.85, l: [0.5, -0.5, -0.4], r: [-0.4, -0.4, 0.5] };
-const DRIVES: P = { drop: 0.26, hip: -0.1, lean: 0.4, nod: -0.26, lf: [0.26, 0, -0.4], rf: [-0.22, 0.24, 0.44], lb: 0.9, l: [0.36, -0.4, 0.5], r: [-0.42, -0.5, -0.4] };
+const PLANTS: P = { drop: 0.32, hip: 0.1, lean: 0.36, tip: -0.12, nod: -0.24, lf: [0.42, 0, 0.36], rf: [-0.24, 0, -0.62], rb: 0.85, l: [0.5, -0.5, -0.4], r: [-0.4, -0.4, 0.5] };
+const DRIVES: P = { drop: 0.21, hip: -0.1, lean: 0.4, nod: -0.26, lf: [0.26, 0, -0.4], rf: [-0.22, 0.24, 0.44], lb: 0.9, l: [0.36, -0.4, 0.5], r: [-0.42, -0.5, -0.4] };
 const TURNS = both([[0, PLANTS], [0.05, PLANTS], [0.16, DRIVES]]);
 
 /** Down: into his knees, his arms still up; the weight on through him; and up again. */
-const LANDS: P = { drop: 0.5, lean: 0.34, nod: -0.16, lf: [0.36, 0, 0.18], rf: [-0.36, 0, -0.14], rb: 0.4, l: [0.72, -0.4, 0.14], r: [-0.72, -0.4, 0.14] };
-const SINKS: P = { drop: 0.62, lean: 0.52, nod: -0.24, lf: [0.36, 0, 0.18], rf: [-0.36, 0, -0.14], rb: 0.5, l: [0.5, -0.7, 0.3], r: [-0.5, -0.7, 0.3] };
-const COMES_DOWN: Line = [[0, LANDS], [0.05, SINKS], [0.1, SINKS], [0.24, RISES], [0.36, LEVEL]];
+const LANDS: P = { drop: 0.34, lean: 0.24, nod: -0.12, lf: [0.36, 0, 0.18], rf: [-0.36, 0, -0.14], rb: 0.4, l: [0.6, -0.55, 0.2], r: [-0.6, -0.55, 0.2] };
+const SINKS: P = { drop: 0.44, lean: 0.36, nod: -0.18, lf: [0.36, 0, 0.18], rf: [-0.36, 0, -0.14], rb: 0.5, l: [0.44, -0.74, 0.34], r: [-0.44, -0.74, 0.34] };
+const COMES_DOWN: Line = [[0, LANDS], [0.05, SINKS], [0.1, SINKS], [0.21, RISES], [0.29, LEVEL]];
 
 /** In the air: the legs from the hip. Going up, over the top, and coming down; standing, and at a run. */
 const UP: P = { hang: 1, lean: 0.1, nod: -0.16, lf: [0.17, -0.46, 0.46], rf: [-0.15, -0.98, -0.2], lb: 0.5, rb: 1.1 };
@@ -68,12 +68,12 @@ const AIR_RUN = [LEAPS, STRIDES, REACHES].map((p) => blank(p));
 const AIR_RUN2 = [LEAPS, STRIDES, REACHES].map((p) => blank(mirrored(p)));
 
 /** Stretched out along a dash: ahead, back, and to his left (his right's the same, the other way about). */
-const ALONG = blank({ drop: 0.28, hip: -0.1, lean: 0.72, nod: -0.52, lf: [0.16, 0.08, 0.6], rf: [-0.16, 0.3, -0.98], lb: 0, rb: 1.1, l: [0.42, -0.34, -0.78], r: [-0.42, -0.3, -0.8], rt: [-0.3, -0.12, -0.92] });
+const ALONG = blank({ drop: 0.28, hip: -0.1, lean: 0.72, nod: -0.52, lf: [0.16, 0.08, 0.6], rf: [-0.16, 0.3, -0.84], lb: 0, rb: 1.1, l: [0.42, -0.34, -0.78], r: [-0.42, -0.3, -0.8], rt: [-0.3, -0.12, -0.92] });
 const AWAY = blank({ drop: 0.34, lean: 0.24, nod: -0.16, lf: [0.26, 0.04, 0.72], rf: [-0.26, 0, -0.5], lb: -0.3, rb: 0.6, l: [0.5, -0.2, 0.72], r: [-0.5, -0.3, 0.66], rt: [-0.2, 0.3, 0.9] });
 const ASIDE_P: P = { drop: 0.34, lean: 0.2, tip: -0.44, look: 0.2, lf: [0.62, 0, 0.12], rf: [-0.72, 0.16, -0.12], rb: 0.7, l: [0.5, -0.5, 0.3], r: [-0.86, 0.02, 0.1], rt: [-0.7, 0.2, 0.6] };
 const ASIDE = [blank(ASIDE_P), blank({ ...mirrored(ASIDE_P), rt: [-0.7, 0.2, 0.6] })];
 /** The end of one straight ahead: the leg he drove off comes through under him, and he's running. */
-const THROUGH = blank({ drop: 0.2, hip: 0.02, lean: 0.5, nod: -0.36, lf: [0.15, 0, -0.12], rf: [-0.15, 0.34, 0.1], lb: 0.3, rb: 0.9, l: [0.4, -0.62, 0.2], r: [-0.42, -0.6, -0.36], rt: [-0.3, 0.1, 0.9] });
+const THROUGH = blank({ drop: 0.2, hip: 0.02, lean: 0.5, nod: -0.36, lf: [0.15, 0, -0.12], rf: [-0.15, 0.24, 0.1], lb: 0.3, rb: 0.6, l: [0.4, -0.62, 0.2], r: [-0.42, -0.6, -0.36], rt: [-0.3, 0.1, 0.9] });
 const lunge = blank();
 /** How a body with no way of its own is held through a dash: `ahead` and `left`, which way that goes; `k`, how far through it is
     (0..1). (Good till it's next asked.) */
@@ -120,8 +120,10 @@ export class Footwork {
     this.since += dt;
     const speed = Math.hypot(g.ahead, g.left);
     // The way he's going, whichever way he's facing.
-    const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
-    const [vx, vz] = [g.ahead * sin + g.left * cos, g.ahead * cos - g.left * sin];
+    const sin = Math.sin(yaw);
+    const cos = Math.cos(yaw);
+    const vx = g.ahead * sin + g.left * cos;
+    const vz = g.ahead * cos - g.left * sin;
     if (!g.ground) {
       if (!this.airborne) {
         this.running = speed > FAST ? 1 : 0;
@@ -148,15 +150,18 @@ export class Footwork {
     this.airborne = !g.ground;
     // (Remembered for a moment: he stops in less than a tenth of a second, and it's what he was doing before it that counts.)
     const keep = Math.exp(-9 * dt);
-    if (speed >= this.was * keep) [this.was, this.ax, this.az] = [speed, vx, vz];
-    else this.was *= keep;
+    if (speed >= this.was * keep) {
+      this.was = speed;
+      this.ax = vx;
+      this.az = vz;
+    } else this.was *= keep;
     // Going again, he's let go of what he was stopping for; and landed at a run, he goes on running.
     const moving = speed > 1.5;
     const over = !this.line || this.t > this.line[this.line.length - 1][0];
     const turning = this.line === TURNS[0] || this.line === TURNS[1];
     const to = !free || over || !g.ground ? 0 : turning ? this.want * 0.8 : moving ? 0 : this.want;
-    this.share += (to - this.share) * (1 - Math.exp(-(to > this.share ? 34 : moving ? 16 : 11) * dt));
-    this.air += ((free && !g.ground ? 1 : 0) - this.air) * (1 - Math.exp(-(g.ground ? 30 : 15) * dt));
+    this.share += (to - this.share) * (1 - Math.exp(-(to > this.share ? 34 : moving ? 16 : 15) * dt));
+    this.air += ((free && !g.ground ? 1 : 0) - this.air) * (1 - Math.exp(-(g.ground ? 30 : 12) * dt));
     // Round on the spot: a step to every so much of it.
     const spin = free && g.ground && speed < 0.6 ? Math.min(1, Math.max(0, (Math.abs(g.turning) - 0.7) / 2)) : 0;
     this.shuffle += (spin - this.shuffle) * (1 - Math.exp(-(spin > this.shuffle ? 20 : 8) * dt));
@@ -180,11 +185,12 @@ export class Footwork {
     this.airborne = false;
   }
 
-  /** Laid over the stance he's in (written over), if there's any of it. `r`, `l`: which arms are free to go out for balance. */
-  lay(s: Stance, r: boolean, l: boolean): boolean {
+  /** Laid over the stance he's in (written over), if there's any of it. `r`, `l`: which arms are free to go out for balance;
+      `steps`: he picks his own feet up and puts them down as he's wanted to (see plant.ts), and needn't be told. */
+  lay(s: Stance, r: boolean, l: boolean, steps = false): boolean {
     if (this.air < 0.004 && this.share < 0.004 && this.shuffle < 0.004 && this.dip < 0.004) return false;
     if (this.shuffle > 0.004 || this.dip > 0.004) {
-      const k = soft(this.shuffle) * 0.2;
+      const k = steps ? 0 : soft(this.shuffle) * 0.2;
       s.rh += Math.max(0, Math.sin(this.step)) * k;
       s.lh += Math.max(0, -Math.sin(this.step)) * k;
       s.sink += this.dip + 0.035 * soft(this.shuffle);

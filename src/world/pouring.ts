@@ -23,6 +23,8 @@ export interface Pour {
 /** Drawn back until here, and driven out by here. */
 export const DRAWN = 0.52;
 export const DRIVEN = 0.66;
+/** (His hands set off a little before: they go round him to get there, not through him, and it's a long way.) */
+const OFF = DRAWN - 0.06;
 
 const POLES = new Set<WeaponKind>(['staff', 'spear', 'scythe', 'hammer', 'axe']);
 export const holdOf = (weapon: WeaponKind, id?: string): Hold => (id === 'wand' ? 'wand' : weapon === 'sword' ? 'blade' : POLES.has(weapon) ? 'pole' : 'palms');
@@ -69,15 +71,15 @@ const ease = (k: number) => {
 export function pouring(hold: Hold, p: Pour, clock: number, seed = 0, out: Stance = blank()): Stance {
   const { c } = p;
   const s = SET[hold];
-  if (c.t < DRAWN) return Object.assign(out, between(CLIP, s.drawn, ease(c.t / (DRAWN - 0.12))));
+  if (c.t < OFF) return Object.assign(out, between(CLIP, s.drawn, ease(c.t / (DRAWN - 0.12))));
   const press = p.foe ? 0 : (c.press ?? 0);
   // (How it's going for them, as far as it shows: it's in the shoulders and the knees before it's over.)
   const going = Math.min(1, Math.max(-1, ((p.foe ? 0.5 - c.k : c.k - 0.5) / 0.38) * ease((c.t - 1) / 0.5) + 0.45 * press));
   const held = going >= 0 ? between(s.out, s.ahead, going) : between(s.out, s.behind, -going);
   // (Driven out past where it's held, and settling back.)
-  const drive = (c.t - DRAWN) / (DRIVEN - DRAWN);
+  const drive = (c.t - OFF) / (DRIVEN - OFF);
   const over = Math.max(0, 1 - Math.abs(c.t - DRIVEN - 0.05) / 0.2);
-  toward(out, s.drawn, held, drive >= 1 ? 1 : Math.max(0, drive) ** 2);
+  toward(out, s.drawn, held, drive >= 1 ? 1 : Math.max(0, drive) ** 1.5);
   const shake = (0.012 + 0.02 * Math.max(0, -going)) * Math.min(1, drive);
   const w = clock * 47 + seed * 2.1;
   const [jx, jy, jz] = [Math.sin(w) * shake, Math.sin(w * 1.31 + 1) * shake, 0.07 * press + 0.05 * over];

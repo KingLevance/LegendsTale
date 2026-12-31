@@ -73,6 +73,19 @@ describe('how each form moves', () => {
       }
   });
 
+  it('lets an empty hand hang, stood about, unless it’s on something', () => {
+    for (const f of FORMS) {
+      const i = MANNERS[f].idle;
+      if (!i) continue;
+      const s = bear(blank({ rs: 1, ls: 1 }), MANNERS[f], now({ still: 1 }));
+      // (Left to hang, or straight down at his side. Or on his hip, his belt, his chest, his face or his back: and it says which.)
+      const hangs = s.ls === 1 || (long(s.l) > 0.95 && s.l[1] < -0.95);
+      expect([f, hangs]).toEqual([f, !i.on]);
+      // (On him, it's to be brought in till it is.)
+      expect([f, s.rests]).toEqual([f, i.on && i.on !== 'face' ? 1 : 0]);
+    }
+  });
+
   it('swings each empty hand against the leg on its own side', () => {
     for (const f of FORMS) {
       if (!MANNERS[f].run?.arm) continue;

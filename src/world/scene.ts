@@ -57,6 +57,7 @@ import { forgetModel, modelNow, preloadModels } from './models';
 import type { ModelName } from './models';
 import { buildDressing, buildHubProps, buildObstacles, figureGeometry, glow, HubPortal, monsterRig, paletteOf, part, Rig, soldierRig, paint, wizardRig } from './art';
 import { Book, BLADE_LENGTH, makeBook, PAGE_GEOMETRY, pageMaterial, SwingTrail } from './gear';
+import { Downhill } from './plant';
 import { Portal, type Vista } from './portals';
 import { isComing } from './arrivals';
 import { CAMERA_DISTANCE } from './input';
@@ -64,7 +65,7 @@ import { WING_LIGHT, WINGS_OF } from './formwings';
 import { Aura, AURA_SIZE, dreaded, enchantBurst, type Enchantment, enchantPaint, hasAura, Shade, shedGlow, starlit, STARS_TIME } from './aura';
 import { floats, MANNERS } from './manners';
 import { gild, GOLD_TIME, leaveTrail } from './finery';
-import { Character, CharacterKind, makeCharacter, ownBody, PACKED_GLOW, rosterModel, twistOf } from './characters';
+import { angled, Character, CharacterKind, makeCharacter, ownBody, PACKED_GLOW, rosterModel, twistOf } from './characters';
 import { stepAt } from '../engine/climb';
 import { CROWNING, RISE, stairModels } from './climb';
 import { READING, SAID, speaking } from './speak';
@@ -450,6 +451,8 @@ const ROLL_MID = 0.72;
 const ROLL_LOW = 0.52;
 /** How a fighter stands with a foe in front of him and no blow in hand: on guard, not at ease. (Not a champion:
     his long axe held out at the ready would be through the man in front of him.) */
+/** How long after a shot he goes on being drawn facing what he shot at (seconds): long enough for the next. */
+const AIMS = 0.35;
 const ON_GUARD: Partial<Record<UnitKind, string>> = { soldier: 'Unarmed_Idle', fiend: 'Unarmed_Idle' };
 
 /** A blow that has the whole of him, struck on the run: what the arms and the trunk do over legs that go on running. (One he'd
@@ -929,6 +932,10 @@ export class WorldScene {
   private shape: OutfitId = 'wizard';
   private morph = -1;
   private cocoon: Record<'shell' | 'ring', THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>> | null = null;
+  private downhill = new Downhill();
+  /** What he last let fly at: which way that was, how long he's still to be drawn facing it, and which of the ways of going sideways his
+      legs are in for it. */
+  private aimed: { yaw: number; for: number; off: boolean; dir: 'back' | 'left' | 'right' | undefined } = { yaw: 0, for: 0, off: false, dir: undefined };
   private heroState = { rooted: false, casts: 0, down: false, blinkCd: 0, flash: 0, castColor: new THREE.Color(), castGlow: 0, blade: 0, lit: false, swing: 0, flip: 1, spin: 0, squash: 0, travel: '', slam: false, deflects: 0, fell: 0, yaw: NaN, air: false, charge: 0, shut: false, lying: false, pose: '', faced: NaN };
   /** What the hero fights with, and its colours. */
   private weapon: WeaponKind = 'staff';
@@ -1581,7 +1588,8 @@ export class WorldScene {
   }
 
   /** Changing shape: they're gone into a turning column of light, and out of it steps somebody else. */
-  private stepMorph(dt: number, root: THREE.Object3D) {
+  private stepMorph(dt: number, root: THREE.Object3D, spun = { by: 0, size: 1 }) {
+    [spun.by, spun.size] = [0, 1];
     if (this.morph < 0) return;
     const was = this.morph;
     const t = (this.morph += dt);
@@ -1610,8 +1618,8 @@ export class WorldScene {
     const k = Math.max(0, (t - open) / (end - open));
     const up = Math.min(1, k * 1.7);
     const grown = t < open ? 0.02 : 1 + 2.7 * (up - 1) ** 3 + 1.7 * (up - 1) ** 2;
-    root.scale.multiplyScalar(Math.max(0.02, grown));
-    root.rotation.y += (1 - up) ** 2 * 9;
+    root.scale.multiplyScalar((spun.size = Math.max(0.02, grown)));
+    root.rotation.y += spun.by = (1 - up) ** 2 * 9;
     shell.visible = ring.visible = true;
     const shut = Math.min(1, t / (open * 0.7));
     shell.position.set(x, y + 0.03, z);
@@ -2936,7 +2944,7 @@ export class WorldScene {
         this.drawUnit(sim, u, v, p, cut && !caught ? dt * cut.scale : dt * pace, caught, !!cut);
         if (caught?.look && !dead) {
           const head = v.body.root.getObjectByName('head');
-          if (head) head.rotation.y += caught.look;
+          if (head) angled(head).y += caught.look;
         }
         if (!dead && v.body.root.visible) crowd.blob(u.x, u.y - u.air - (u.leap ?? 0), u.z, 1.25 * u.def.scale * Math.max(0.4, 1 - (u.air + (u.leap ?? 0)) * 0.15), sim.arena.slopeAt?.(u.x, u.z, this.slope));
         continue;
@@ -3047,12 +3055,12 @@ export class WorldScene {
       if (v) {
         // ...and he tips his head back to stare up at the sky.
         const head = v.body.root.getObjectByName('head');
-        if (head && this.introUp > 0) head.rotation.x -= 0.75 * this.introUp;
+        if (head && this.introUp > 0) angled(head).x -= 0.75 * this.introUp;
         // (His foe stares up too.)
         const w = sim.units.find((o) => o.uid === sim.witness);
         const foe = w && w.target && w.target !== 'player' ? this.units.get(w.target.uid) : undefined;
         const fhead = foe?.body.root.getObjectByName('head');
-        if (fhead && this.introUp > 0) fhead.rotation.x -= 0.6 * this.introUp;
+        if (fhead && this.introUp > 0) angled(fhead).x -= 0.6 * this.introUp;
       }
     }
 
@@ -3443,12 +3451,19 @@ export class WorldScene {
       this.undress(lying);
     }
     h.root.position.set(p.x, p.y + (tr?.kind === 'up' ? Math.min(1, tr.t / 0.6) * 0.5 + fade * 1.6 : 0) + (cut?.lift ?? 0) + gone.lift - 2.4 * under, p.z);
+    h.root.position.y -= this.downhill.update(dt, p.y, sim.arena.heightAt(p.x, p.z), Math.hypot(p.vx, p.vz) * dt, !cut && !tr && !lying && p.down === 0 && p.onGround && p.vy <= 0 && !p.dash && !p.plunge && !p.wings?.open);
     // (Turning takes a moment, not a frame, unless a script or a journey has you.)
     if (cut || tr || Number.isNaN(hs.yaw)) hs.yaw = p.yaw;
     else {
       // (Some dashes have to be faced; it's round to it at once, and back after as ever.)
       const faced = dashes.on && dashes.own && !dashes.back && !dashes.def.glides;
-      const to = faced ? dashes.yaw : p.yaw;
+      // (Between one shot and the next he's reckoned to turn and run: seven frames of it, and round again. He was drawn whipping round
+      // and back at every shot, his legs a stride behind him all the way. He's drawn facing what he's at till he's done with it.)
+      const { aimed } = this;
+      if (p.casting > 0) [aimed.yaw, aimed.for] = [p.yaw, AIMS];
+      else if (p.dash || !p.onGround || p.wings?.open || p.down > 0 || lying) aimed.for = 0;
+      else aimed.for = Math.max(0, aimed.for - dt);
+      const to = faced ? dashes.yaw : aimed.for > 0 ? aimed.yaw : p.yaw;
       hs.yaw += Math.atan2(Math.sin(to - hs.yaw), Math.cos(to - hs.yaw)) * (1 - Math.exp(-(faced ? 60 : 20) * dt));
     }
     h.root.rotation.y = hs.yaw + fade * fade * 5 + (cut ? 0 : (h.ch?.round ?? 0));
@@ -3470,7 +3485,7 @@ export class WorldScene {
     hs.squash *= Math.exp(-7 * dt);
     const thin = 1 - 0.9 * fade;
     h.root.scale.set(shrink * thin * (1 + 0.18 * hs.squash), shrink * (1 + 0.6 * fade) * (1 - 0.32 * hs.squash), shrink * thin * (1 + 0.18 * hs.squash));
-    this.stepMorph(dt, h.root);
+    this.stepMorph(dt, h.root, h.ch?.spun);
     this.drawBeam(sim, dt, fade);
     const height = p.y - sim.arena.heightAt(p.x, p.z);
     // (Hanging in the slow turn you float upright, arms out; then tip over into the dive.)
@@ -3515,6 +3530,7 @@ export class WorldScene {
       h.root.position.x += Math.sin(y) * fell.along;
       h.root.position.y += fell.up + this.flood.lift(sim, p.x, p.z, 1, 0) * Math.min(1, hs.fell * 1.5);
       h.root.position.z += Math.cos(y) * fell.along;
+      h.ch!.raised = fell.up;
     }
     const ch = h.ch;
     if (ch) {
@@ -3611,14 +3627,20 @@ export class WorldScene {
         hs.air = !p.onGround;
         // (Squared up to a foe you're locked on to, or striking one way and going another: feet the way you're going, face the
         // way you're looking.)
+        // (By the way he's drawn, and till he's drawn facing the way he's going; and once they're at it, not out of it for a hair.)
+        const { aimed } = this;
         let dir: 'back' | 'left' | 'right' | undefined;
         const v = Math.hypot(p.vx, p.vz);
-        if ((sim.lock !== null || p.casting > 0 || p.charge > 0) && v > 1) {
-          const fwd = (p.vx * Math.sin(p.yaw) + p.vz * Math.cos(p.yaw)) / v;
-          const left = (p.vx * Math.cos(p.yaw) - p.vz * Math.sin(p.yaw)) / v;
-          if (fwd < -0.75) dir = 'back';
-          else if (Math.abs(left) > 0.7) dir = left > 0 ? 'left' : 'right';
+        const at = sim.lock !== null || p.casting > 0 || p.charge > 0 || aimed.for > 0;
+        if ((at || aimed.off) && v > 1) {
+          const fwd = (p.vx * Math.sin(hs.yaw) + p.vz * Math.cos(hs.yaw)) / v;
+          const left = (p.vx * Math.cos(hs.yaw) - p.vz * Math.sin(hs.yaw)) / v;
+          const was = aimed.dir;
+          if (fwd < (was === 'back' ? -0.6 : was ? -0.83 : -0.75)) dir = 'back';
+          else if (Math.abs(left) > (was === 'left' || was === 'right' ? 0.55 : 0.7)) dir = left > 0 ? 'left' : 'right';
         }
+        aimed.dir = dir;
+        aimed.off = at || !!dir;
         // (Off at a run in the middle of a blow: the legs go, and the rest of him finishes it.)
         if (hs.rooted && !ch.busy()) hs.rooted = false;
         if (hs.rooted && p.speed > 1.2) {
@@ -3643,6 +3665,7 @@ export class WorldScene {
         [m.ahead, m.left, m.up, m.ground] = [p.vx * sin + p.vz * cos, p.vx * cos - p.vz * sin, p.vy, p.onGround || p.plunge > 0];
         if (dt > 0) m.turning = Math.atan2(Math.sin(hs.yaw - hs.faced), Math.cos(hs.yaw - hs.faced)) / dt;
       }
+      ch.land = ch.motion && sim.arena.slopeAt ? sim.arena : null;
       hs.faced = hs.yaw;
       ch.wing = !cut && !p.travel && p.wings ? { open: p.wings.open && p.plunge === 0, beats: p.wings.beats, fast: p.wings.fast } : this.wing.light && dashes.on ? { open: true, beats: 0, fast: 0.7 } : null;
       ch.ease = !cut && !p.travel && p.down === 0 && !lying;
@@ -3691,6 +3714,10 @@ export class WorldScene {
           other.getWorldPosition(this.tmp).sub(h.root.position).add(off);
           cut.left = { x: this.tmp.x, y: this.tmp.y, z: this.tmp.z };
         }
+      }
+      if (cut && ch.flail) {
+        this.tmp.copy(ch.flail.top).sub(h.root.position).add(off);
+        cut.tip = { x: this.tmp.x, y: this.tmp.y, z: this.tmp.z };
       }
       if (ch.blade) {
         this.drawBlade(p, ch, dt, Math.max(cut?.blaze ?? 0, p.slices > 0 ? 0.35 + 0.45 * Math.min(1, p.slices / 12) : 0));
@@ -3929,8 +3956,9 @@ export class WorldScene {
     else if (!free || sim.battle || c || Math.hypot(p.vx, p.vz) > 0.4 || !p.onGround || ch.busy()) {
       this.still = 0;
       d.start(null);
-    } else if ((this.still += dt) > 7 && !d.id) {
-      this.still = 2 - Math.random() * 3;
+    } else if ((this.still += dt) > 12 && !d.id) {
+      // (Now and then: a quarter of a minute apart, or more. Every five seconds he was hardly ever just standing there, arms down.)
+      this.still = -4 - Math.random() * 10;
       d.start(FIDGETS[Math.floor(Math.random() * FIDGETS.length)]);
     }
     const does = d.update(dt);
@@ -4596,6 +4624,7 @@ export class WorldScene {
         [m.up, m.ground] = [u.vy, u.air < 0.05];
         if (dt > 0) m.turning = Math.atan2(Math.sin(v.yaw - was), Math.cos(v.yaw - was)) / dt;
       }
+      ch.land = ch.motion && sim.arena.slopeAt ? sim.arena : null;
       // Only the nearest few are animated every frame: the rest of those close by every other one (half on each frame),
       // and on the frame between a figure is only moved along, posed as it was (see sweep). Further off, every third
       // frame; across the field, or behind you, every sixth.
@@ -4608,6 +4637,8 @@ export class WorldScene {
       if (theirs) ch.gait = theirs.gait ?? null;
       else if (ch.gait) ch.gait = null;
       if (!carved && (this.frameNo + u.uid) % every === 0) {
+        // (Nor is it worth keeping each foot where it's down, and a fist a hand's breadth off a hip, for whoever's a thumbnail high.)
+        ch.far = every > 1 && dist > 11;
         ch.update(v.pendingDt);
         v.pendingDt = 0;
         if (pour) this.leaves(ch, grip, v.yaw, v.size, (pour.at ??= { x: u.x, y: u.y + 1.45, z: u.z }));
@@ -4788,6 +4819,7 @@ export class WorldScene {
     const s = v.size;
     root.rotation.set(at.tilt, v.yaw + at.turn, 0, 'YXZ');
     root.position.y += at.up * s;
+    ch!.raised = at.up * s;
     root.position.x += Math.sin(v.yaw + at.turn) * at.along * s;
     root.position.z += Math.cos(v.yaw + at.turn) * at.along * s;
     ch!.stance = at.stance;
@@ -4866,7 +4898,7 @@ export class WorldScene {
   /** An animation a special move's script asked for, on the caster or someone caught. */
   private cueAnim(who: 'hero' | number, clip: string, dur: number, hold: boolean) {
     const ch = who === 'hero' || who === YOU ? this.hero.ch : this.units.get(who)?.body.ch;
-    ch?.whole(clip, dur, hold);
+    ch?.whole(clip, dur, hold, 0, true);
   }
 
   /** A special move is over: everyone comes out of the poses it held them in. */

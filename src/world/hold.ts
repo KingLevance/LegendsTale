@@ -51,7 +51,7 @@ export const HOLDS: Record<string, Hold> = {
   // A hand of cards, held up to choose from.
   talismans: { r: { at: [-0.44, -0.56, 0.6], thumb: [-0.25, 0.9, 0.36], fist: [0.8, 0.1, 0.6] }, moving: true },
   // Both sticks up over the skin, ready.
-  drum: { r: { at: [-0.14, -0.5, 0.62], thumb: [0.42, 0.32, 0.72], fist: [0.2, -0.95, 0.2] }, l: { at: [0.14, -0.42, 0.62], thumb: [-0.42, 0.42, 0.7], fist: [-0.2, -0.95, 0.2] }, moving: true },
+  drum: { r: { at: [-0.14, -0.46, 0.62], thumb: [0.42, 0.32, 0.72], fist: [0.2, -0.95, 0.2] }, l: { at: [0.14, -0.39, 0.62], thumb: [-0.42, 0.42, 0.7], fist: [-0.2, -0.95, 0.2] }, moving: true },
   // Before you, its back to your hand and its face to them, and its rim under your chin. (A left hand's own x runs back up
   // the arm: given the other way, the glass faced you and the fist came out through it.)
   mirror: { l: { at: [0.24, -0.68, 0.66], thumb: [-0.08, 0.95, 0.3], fist: [0.97, 0.08, 0.05] }, moving: true },
@@ -100,8 +100,8 @@ export function holder(root: THREE.Object3D, body: THREE.Object3D, hold: Hold, h
     if (!want || !top || !mid || !end || !slot) return [];
     return [{ want, top, mid, end, slot, side: s === 'r' ? -1 : 1, bones: [top, mid, end], was: [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()] }];
   });
-  let on = 0;
-  let calm = 0;
+  let on = 1;
+  let calm = 1;
   let laid = false;
   return {
     undo() {
@@ -109,7 +109,8 @@ export function holder(root: THREE.Object3D, body: THREE.Object3D, hold: Hold, h
       laid = false;
       for (const l of arms) l.bones.forEach((o, i) => o.quaternion.copy(l.was[i]));
     },
-    /** `free`: nothing else has a claim on the arms; `going`: on the move; `easy`: whatever has a claim on them is in no hurry. */
+    /** `free`: nothing else has a claim on the arms (a blow hasn't: it puts them where it wants them over the top of this, and it's
+        this they come back to when it lets go, and not to hanging at his sides with whatever's in them through his legs); `going`: on the move; `easy`: whatever has a claim on them is in no hurry. */
     update(dt: number, free: boolean, going: boolean, easy = false) {
       calm = free ? calm + dt : 0;
       const want = calm > 0.25 && (hold.moving || !going) ? 1 : 0;
@@ -117,7 +118,7 @@ export function holder(root: THREE.Object3D, body: THREE.Object3D, hold: Hold, h
       const k = on * on * (3 - 2 * on);
       if (held && hold.slip) held.position.y = hold.slip * k;
       if (on < 0.004) return;
-      root.updateWorldMatrix(true, true);
+      root.updateWorldMatrix(true, true); // (all of him: see cloak.ts)
       const m = root.matrixWorld;
       L.setFromMatrixColumn(m, 0).normalize();
       U.setFromMatrixColumn(m, 1).normalize();

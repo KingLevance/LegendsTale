@@ -82,6 +82,26 @@ const A = THREE.BufferAttribute.prototype;
 const G = THREE.BufferGeometry.prototype;
 const B = THREE.Box3.prototype;
 const S = THREE.SkinnedMesh.prototype;
+const V = THREE.Vector3.prototype;
+const Q = THREE.Quaternion.prototype;
+/** A turn's four numbers, as three keeps them: asked for by their own names there's a call to each. */
+interface Turn extends THREE.Quaternion {
+  _x: number;
+  _y: number;
+  _z: number;
+  _w: number;
+}
+/** `m` and then, on top of it, `n`, written to `out`. */
+function onto(out: Turn, m: Turn, n: Turn) {
+  const { _x: ax, _y: ay, _z: az, _w: aw } = m;
+  const { _x: bx, _y: by, _z: bz, _w: bw } = n;
+  out._x = ax * bw + aw * bx + ay * bz - az * by;
+  out._y = ay * bw + aw * by + az * bx - ax * bz;
+  out._z = az * bw + aw * bz + ax * by - ay * bx;
+  out._w = aw * bw - ax * bx - ay * by - az * bz;
+  out._onChangeCallback();
+  return out;
+}
 /** Three's own. (For the test, and for whatever isn't plain.) */
 export const OWN = {
   applyMatrix4: A.applyMatrix4,
@@ -92,6 +112,12 @@ export const OWN = {
   normalizeNormals: G.normalizeNormals,
   toNonIndexed: G.toNonIndexed,
   skinnedSphere: S.computeBoundingSphere,
+  applyQuaternion: V.applyQuaternion,
+  normalize: V.normalize,
+  distanceTo: V.distanceTo,
+  copyTurn: Q.copy,
+  multiply: Q.multiply,
+  premultiply: Q.premultiply,
 };
 
 export const QUICK = {
@@ -287,6 +313,50 @@ export const QUICK = {
       ball.expandByPoint(v3.applyMatrix4(this.bindMatrixInverse));
     }
   },
+  // (And what every figure's bones are turned by, some hundreds of times a frame.)
+  applyQuaternion(this: THREE.Vector3, q: THREE.Quaternion): THREE.Vector3 {
+    const { x, y, z } = this;
+    const { _x: qx, _y: qy, _z: qz, _w: qw } = q as Turn;
+    if (qx === undefined) return OWN.applyQuaternion.call(this, q) as THREE.Vector3;
+    const tx = 2 * (qy * z - qz * y);
+    const ty = 2 * (qz * x - qx * z);
+    const tz = 2 * (qx * y - qy * x);
+    this.x = x + qw * tx + qy * tz - qz * ty;
+    this.y = y + qw * ty + qz * tx - qx * tz;
+    this.z = z + qw * tz + qx * ty - qy * tx;
+    return this;
+  },
+  normalize(this: THREE.Vector3): THREE.Vector3 {
+    const { x, y, z } = this;
+    const by = 1 / (Math.sqrt(x * x + y * y + z * z) || 1);
+    this.x = x * by;
+    this.y = y * by;
+    this.z = z * by;
+    return this;
+  },
+  distanceTo(this: THREE.Vector3, v: THREE.Vector3): number {
+    const x = this.x - v.x;
+    const y = this.y - v.y;
+    const z = this.z - v.z;
+    return Math.sqrt(x * x + y * y + z * z);
+  },
+  copyTurn(this: Turn, q: THREE.Quaternion): Turn {
+    const { _x, _y, _z, _w } = q as Turn;
+    // (Any four numbers by those names will do for three.)
+    if (_x === undefined) return OWN.copyTurn.call(this, q) as Turn;
+    this._x = _x;
+    this._y = _y;
+    this._z = _z;
+    this._w = _w;
+    this._onChangeCallback();
+    return this;
+  },
+  multiply(this: Turn, q: THREE.Quaternion): Turn {
+    return onto(this, this, q as Turn);
+  },
+  premultiply(this: Turn, q: THREE.Quaternion): Turn {
+    return onto(this, q as Turn, this);
+  },
 };
 
 /** Have three use these from here on. */
@@ -299,4 +369,10 @@ export function hurry() {
   G.normalizeNormals = QUICK.normalizeNormals;
   G.toNonIndexed = QUICK.toNonIndexed as typeof G.toNonIndexed;
   S.computeBoundingSphere = QUICK.skinnedSphere;
+  V.applyQuaternion = QUICK.applyQuaternion as typeof V.applyQuaternion;
+  V.normalize = QUICK.normalize as typeof V.normalize;
+  V.distanceTo = QUICK.distanceTo;
+  Q.copy = QUICK.copyTurn as typeof Q.copy;
+  Q.multiply = QUICK.multiply as typeof Q.multiply;
+  Q.premultiply = QUICK.premultiply as typeof Q.premultiply;
 }
