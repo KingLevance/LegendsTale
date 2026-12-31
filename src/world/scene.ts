@@ -4608,7 +4608,7 @@ export class WorldScene {
       else if (ch.gait) ch.gait = null;
       if (!carved && (this.frameNo + u.uid) % every === 0) {
         // (Nor is it worth keeping each foot where it's down, and a fist a hand's breadth off a hip, for whoever's a thumbnail high.)
-        ch.far = every > 1 && dist > 13;
+        ch.far = every > 1 && dist > 11;
         ch.update(v.pendingDt);
         v.pendingDt = 0;
         if (pour) this.leaves(ch, grip, v.yaw, v.size, (pour.at ??= { x: u.x, y: u.y + 1.45, z: u.z }));
