@@ -7,7 +7,7 @@ import { STRIDE, swingArms, swings } from './armswing';
 import { shed } from './bones';
 import { hangCloak, type Cloak } from './cloak';
 import { Loose } from './loose';
-import { Footing, type Mood } from './plant';
+import { Footing, type Land, type Mood } from './plant';
 import { evened, evenly, Handover } from './handover';
 import { outlined, Poser } from './poser';
 import { standIn } from './post';
@@ -760,6 +760,8 @@ export interface Character {
   /** How it's going just now, for what its feet do between one way of going and the next (see footwork.ts); null: nothing's to be
       done about it. */
   motion: Going | null;
+  /** The ground he's on, if it isn't flat (null: it is, or he isn't on it). */
+  land: Land | null;
   /** ...and once there's been any, the feet themselves. */
   feet: Footwork | null;
   /** Dashing, and held so (null: not, or not any more: it's let go of over the next moment). */
@@ -1432,6 +1434,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     dash: null,
     raised: 0,
     motion: null,
+    land: null,
     feet: null,
     flash,
     tip: held.tip,
@@ -1879,13 +1882,15 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         poser.apply(under ?? JOG, ch.stance || cutting ? undefined : loose.flung, feet);
       }
       ch.raised = 0;
-      skirts?.();
-      cape?.();
       // (Off the ground they trail; and they're up again to meet it as he comes down.)
       const flies = !!ch.motion && !ch.motion.ground;
       const level = flies ? Math.min(1, Math.max(0, -ch.motion!.up / 4)) : planted.mood.off ? 0 : 1;
       toed += Math.max(-10 * dt, Math.min(10 * dt, level - toed));
       toes?.(ch.far || ch.gait ? 0 : toed);
+      // (And then the ground as it lies: his toes are bent as they'd be on the level, and his coat hangs about his legs as they are.)
+      if (feet && ch.land) poser!.stand(dt, ch.land, !feet.mood.off && !(under && under.hang > 0.5), !!toes && !ch.gait && toed > 0);
+      skirts?.();
+      cape?.();
       // (On the shoulder: wherever all that has put it.)
       gun?.update(dt, free && !ch.empty);
       if (ch.far) wrists.forget();

@@ -3643,6 +3643,7 @@ export class WorldScene {
         [m.ahead, m.left, m.up, m.ground] = [p.vx * sin + p.vz * cos, p.vx * cos - p.vz * sin, p.vy, p.onGround || p.plunge > 0];
         if (dt > 0) m.turning = Math.atan2(Math.sin(hs.yaw - hs.faced), Math.cos(hs.yaw - hs.faced)) / dt;
       }
+      ch.land = ch.motion && sim.arena.slopeAt ? sim.arena : null;
       hs.faced = hs.yaw;
       ch.wing = !cut && !p.travel && p.wings ? { open: p.wings.open && p.plunge === 0, beats: p.wings.beats, fast: p.wings.fast } : this.wing.light && dashes.on ? { open: true, beats: 0, fast: 0.7 } : null;
       ch.ease = !cut && !p.travel && p.down === 0 && !lying;
@@ -4597,6 +4598,7 @@ export class WorldScene {
         [m.up, m.ground] = [u.vy, u.air < 0.05];
         if (dt > 0) m.turning = Math.atan2(Math.sin(v.yaw - was), Math.cos(v.yaw - was)) / dt;
       }
+      ch.land = ch.motion && sim.arena.slopeAt ? sim.arena : null;
       // Only the nearest few are animated every frame: the rest of those close by every other one (half on each frame),
       // and on the frame between a figure is only moved along, posed as it was (see sweep). Further off, every third
       // frame; across the field, or behind you, every sixth.

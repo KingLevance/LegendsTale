@@ -3,7 +3,7 @@
    still writes nothing, and would leave this on for good). */
 import * as THREE from 'three';
 import { clearOf, type Girth, outAt, shortOf, throughHim } from './girth';
-import type { Footing, Mood, Want } from './plant';
+import type { Footing, Land, Mood, Want } from './plant';
 import { flat } from './quick';
 import { SOLES } from './refit';
 import type { Stance, Three } from './stance';
@@ -303,6 +303,9 @@ const HANG: Three = [0, 0, 0];
 const lies3 = new THREE.Matrix4();
 /** How long a foot is from the ankle to the ball of it (leg's lengths): what a raised heel lifts the ankle by. */
 const BALL = 0.2;
+/** As steep as he'll set a foot to (its rise by its run). */
+const STEEP = 0.8;
+const SLOPE: [number, number] = [0, 0];
 /** How quick an arm is to get going (radians a second, each second). */
 const GATHERS = 1000;
 /** ...and as quick as it goes, flat out (radians a second). */
@@ -468,6 +471,7 @@ export class Poser {
     this.low = soles?.low ?? 0;
     this.girth = soles?.girth ?? undefined;
     this.tip = soles?.tip ?? 0;
+    this.toes = this.legs.map((l) => body.getObjectByName(`toes${l.side > 0 ? 'l' : 'r'}`));
     this.balls = this.legs.map((l) => (soles?.balls as THREE.Vector3[] | undefined)?.[l.side > 0 ? 0 : 1] ?? new THREE.Vector3());
     this.fores = this.legs.map((l) => (soles?.fore as THREE.Vector3[] | undefined)?.[l.side > 0 ? 0 : 1] ?? new THREE.Vector3(0, 0, 1));
     this.square = this.legs.map((l) => (soles?.square as number[] | undefined)?.[l.side > 0 ? 0 : 1] ?? Math.PI / 2);
@@ -946,7 +950,11 @@ export class Poser {
         this.haft.on = true;
       }
     }
-    // And all of it put to the figure.
+    this.put();
+  }
+
+  /** All of it put to the figure. */
+  private put() {
     for (let i = 0; i < this.bones.length; i++) {
       const { o, on, turned, moved, lies, at: here } = this.bones[i];
       if (turned) {
@@ -955,6 +963,70 @@ export class Poser {
       }
       if (moved && on) o.position.copy(a.copy(here).sub(on.at).applyQuaternion(qp.copy(on.lies).invert()).divide(on.size));
     }
+  }
+
+  /** How far he's stood on the ground as it really runs (0 to 1), how far he's got down for the lower foot of the two, and how the
+      ground runs under each. */
+  private lies = 0;
+  private sunk = 0;
+  private toes: (THREE.Object3D | undefined)[] = [];
+  private runs = [0, 1].map(() => [0, 0] as [number, number]);
+  /** All that's as if the ground were level. Here it's as it is: each foot as much higher or lower as the ground is under it, and tipped
+      the way it's tipped; and he's let down for whichever he couldn't reach. (On the side of a hill he ran on the flat: the one
+      in front went into it to the shin and the one behind was up in the air.) After `apply`, and after his toes have been bent.
+      `on`: whether he's on it, or in the air, or being carried; `bends`: his toes are being bent, and set afresh every time. */
+  stand(dt: number, land: Land | null, on: boolean, bends = false) {
+    this.lies = Math.max(0, Math.min(1, this.lies + (on && land ? 8 : -12) * dt));
+    if (!land || !this.on || this.lies <= 0 || this.flat === undefined || U.y < 0.97) return void (this.sunk = 0);
+    const { hips, root, lies: k } = this;
+    const size = hips!.on?.size.y ?? 1;
+    // (Worked out by his own measure, as the rest is: see `plant`.)
+    const big = Math.max(1e-3, a.setFromMatrixColumn(root.matrixWorld, 0).length());
+    const here = land.heightAt(O.x, O.z);
+    const [first] = this.legs;
+    const long = at(first.top, a).distanceTo(at(first.mid, b)) + b.distanceTo(at(first.end, c));
+    const eased = 1 - Math.exp(-22 * dt);
+    let need = 0;
+    for (let i = 0; i < 2; i++) {
+      const { end, top } = this.legs[i];
+      const sole = this.soles[i];
+      const ball = G1.copy(this.balls[i]).multiplyScalar(size);
+      const place = G2.copy(ball).applyQuaternion(end.lies).add(end.at);
+      const [x, z] = [place.x - O.x, place.z - O.z];
+      const high = Math.max(0, place.y - O.y - this.low * size) / long;
+      // (No steeper than he'd stand on: over the edge of something, it isn't at the bottom of it that he puts his foot.)
+      const most = STEEP * Math.hypot(x, z);
+      place.y += k * Math.max(-most, Math.min(most, (land.heightAt(O.x + x * big, O.z + z * big) - here) / big));
+      const run = land.slopeAt?.(O.x + x * big, O.z + z * big, SLOPE);
+      const was = this.runs[i];
+      for (let n = 0; n < 2; n++) was[n] += (Math.max(-STEEP, Math.min(STEEP, run ? run[n] : 0)) - was[n]) * eased;
+      sole.q.copy(end.lies).premultiply(q.setFromUnitVectors(UP, d.set(-was[0] * k, 1, -was[1] * k).normalize()));
+      sole.to.copy(place).sub(b.copy(ball).applyQuaternion(sole.q));
+      // (By as much as it takes to reach: for one he's stood on, and not for one that's in the air.)
+      const off = b.subVectors(sole.to, top.at);
+      const spare = Math.sqrt(Math.max(0, (0.985 * long) ** 2 - off.x * off.x - off.z * off.z)) + off.y;
+      need = Math.max(need, -spare * Math.max(0, 1 - high / 0.12));
+    }
+    need = Math.min(need, 0.22 * long);
+    this.sunk += (need - this.sunk) * (1 - Math.exp(-(need > this.sunk ? 30 : 12) * dt));
+    if (this.sunk > 1e-4) shift(hips!, a.set(0, -this.sunk, 0));
+    for (let i = 0; i < 2; i++) {
+      const l = this.legs[i];
+      const sole = this.soles[i];
+      const top = at(l.top, G3);
+      const way = a.subVectors(l.end.at, top).normalize();
+      const over = G4.copy(l.mid.at).sub(top);
+      over.addScaledVector(way, -over.dot(way));
+      h.set(1, 0, 0).applyQuaternion(sole.q).cross(U).multiplyScalar(0.1 * long).add(over);
+      const high = Math.max(0, l.end.at.y - O.y - this.flat * size) / long;
+      this.kneel(l, sole.to, h);
+      turn(l.end, qp.copy(l.end.lies).invert().premultiply(sole.q));
+      const ground = Math.max(0, 1 - high / 0.12);
+      // (Uphill an ankle's bent as far as it goes, and it's his heel that comes up: his toes stay lying where they were.)
+      const toes = bends && this.toes[i];
+      if (this.ease(l, i, h, ground, k) > 0 && ground > 0 && toes) toes.quaternion.premultiply(q.setFromAxisAngle(a.set(1, 0, 0), -Math.min(0.9, sole.q.angleTo(l.end.lies)) * ground));
+    }
+    this.put();
   }
 
   /** How each joint of an arm was, and how fast it was going (radians a second): the right's, and the left's. */

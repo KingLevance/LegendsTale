@@ -147,6 +147,8 @@ import { GRUDGE_FULL, Grudge, grudgeBurst, grudgeDrain, moveGrudge, raiseGrudge 
 import { BALL, BALL_DRAIN, BALL_UP, endLattice, isShut, Lattice, latticeUp, makeScreen, PLATE_OUT, raiseLattice, Screen, screenUp, stepLattice, strikeScreen, takeBlow, turnScreen } from './lattice';
 
 const GRAVITY = 24;
+/** As steep as the ground can run away from under him before he's off it (its fall by its run). */
+const DOWNHILL = 1;
 /** Thrown by a blow, they come down harder than they went up (and hang at the top only a beat): struck, not floating
     down like a leaf, even with the moment slowed round them. */
 const FALL_PULL = 2.6;
@@ -4983,6 +4985,9 @@ function stepPlayer(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout
   else if (!p.dash && !flying) p.vy -= GRAVITY * (p.shade ? 3 : 1) * dt;
   if (p.settling && p.plunge === 0) p.vy = Math.max(p.vy, -LET_DOWN);
   p.y += p.vy * dt;
+  // (Running down a hill he's on it all the way. Only falling after it, from nothing again each time he touched, he went down in hops,
+  // a foot off the ground. Off the edge of something it's further down than that, and he falls.)
+  if (p.onGround && p.vy <= 0 && p.y > ground && p.y - ground <= DOWNHILL * Math.hypot(p.vx, p.vz) * dt && !flying && !p.dash && p.plunge === 0) p.y = ground;
   const roof = wings && !flying ? roofAt(arena, p.x, p.z) : null;
   const onRoof = !!roof && p.y <= roof.top && p.y - p.vy * dt >= roof.top - 0.6;
   if (onRoof) {

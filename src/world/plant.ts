@@ -28,6 +28,12 @@ export interface Mood {
   faces?: number;
 }
 
+/** The ground, where it isn't flat: how high it is, and how it runs there (its rise per unit along x and along z). */
+export interface Land {
+  heightAt(x: number, z: number): number;
+  slopeAt?(x: number, z: number, out: [number, number]): [number, number];
+}
+
 const FREE = 0;
 const DOWN = 1;
 const STEP = 2;
