@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { hangCloak } from '../cloak';
 
 /** A plain figure, facing +z, and a sheet of a cape hung down his back. */
-function figure() {
+function figure(extra?: THREE.Object3D) {
   const root = new THREE.Group();
   const add = (name: string, to: THREE.Object3D, x: number, y: number, z = 0) => {
     const o = new THREE.Group();
@@ -20,6 +20,7 @@ function figure() {
     add('foot' + s, low, 0, -0.34);
     return up;
   });
+  if (extra) chest.add(extra);
   const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 1.05, 4, 6).translate(0, -0.35, -0.26), new THREE.MeshBasicMaterial());
   cloth.name = 'X_Cape';
   chest.add(cloth);
@@ -116,6 +117,43 @@ describe('a cape', () => {
     f.cloak.update(0.5);
     expect(f.cloak.points.every(Number.isFinite)).toBe(true);
     expect(f.at(7, 2).distanceTo(f.root.position)).toBeLessThan(2);
+  });
+
+  it('is drawn over whatever’s just under it, seen from behind, and nowhere else in the picture for it', () => {
+    const f = figure();
+    f.root.position.set(4, 0, -3);
+    run(f, 0.5, 0);
+    const cam = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
+    const see = (z: number) => drawn(f, z);
+    const drawn = (f: Fig, z: number) => {
+      const mesh = f.cloak.mesh;
+      cam.position.copy(f.root.position).add(new THREE.Vector3(0.4, 2, z));
+      cam.lookAt(f.root.position);
+      cam.updateMatrixWorld(true);
+      const was = mesh.matrixWorld.clone();
+      const p = new THREE.Vector3(0.2, -0.4, -0.26);
+      const [a, b] = [p.clone().applyMatrix4(was), new THREE.Vector3()];
+      mesh.onBeforeRender(null as never, null as never, cam, mesh.geometry, mesh.material as THREE.Material, null as never);
+      b.copy(p).applyMatrix4(mesh.matrixWorld);
+      mesh.onAfterRender(null as never, null as never, cam, mesh.geometry, mesh.material as THREE.Material, null as never);
+      expect(mesh.matrixWorld.equals(was)).toBe(true);
+      const nearer = a.distanceTo(cam.position) - b.distanceTo(cam.position);
+      expect(a.project(cam).setZ(0).distanceTo(b.project(cam).setZ(0))).toBeLessThan(1e-5);
+      return nearer;
+    };
+    expect(see(-5)).toBeGreaterThan(0.025);
+    expect(see(-5)).toBeLessThan(0.045);
+    expect(see(5)).toBeCloseTo(0, 6);
+    // (But not over a hand he has out on that side of it.)
+    const hand = new THREE.Group();
+    hand.name = 'handslotl';
+    hand.position.set(0.1, -0.4, 0);
+    const g = figure(hand);
+    run(g, 0.5, 0);
+    expect(drawn(g, -5)).toBeGreaterThan(0.025);
+    hand.position.z = -0.5;
+    run(g, 0.1, 0);
+    expect(drawn(g, -5)).toBeCloseTo(0, 6);
   });
 
   it('leaves every bone of him where he is, and none of them where he was', () => {

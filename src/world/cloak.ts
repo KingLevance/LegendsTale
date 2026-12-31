@@ -36,6 +36,8 @@ const OVER: [string, string, number, number, number, number][] = [
 
 /** How far it is from the middle of him to his side. */
 const BROAD = 0.29;
+/** How much nearer it's drawn to whoever's looking at the back of it, for a figure of ordinary size. */
+const OVERLAID = 0.035;
 /** How far under the neck it's hung. */
 const COLLAR = 0.05;
 
@@ -315,6 +317,7 @@ export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.
   })();
   const held: { by: THREE.Object3D; from: THREE.Vector3; to: THREE.Vector3; o: (typeof over)[number] }[] = [];
   const feet = ['footl', 'footr'].flatMap((n) => bone(n) ?? []);
+  const hands = ['l', 'r'].flatMap((s) => bone('handslot' + s) ?? bone('wrist' + s) ?? []);
 
   const mesh = new THREE.Mesh(geo, cloth.material);
   mesh.name = cloth.name;
@@ -322,6 +325,32 @@ export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.
   mesh.receiveShadow = cloth.receiveShadow;
   mesh.frustumCulled = false;
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, top - long / 2, 0), long * 3);
+
+  // It lies over his back and his legs, but the skirts of his coat swing on their own, and a bit of white hem came through the middle of it
+  // whenever he landed. So whatever's no further out than that is under it still: seen from behind, all of it's brought in toward the eye,
+  // along the line it's looked at down (which leaves it just the same shape and in the same place in the picture).
+  const lain = new THREE.Matrix4();
+  const eye = new THREE.Vector3();
+  let brought = false;
+  mesh.onBeforeRender = (_r, _s, camera) => {
+    if (!(camera as THREE.PerspectiveCamera).isPerspectiveCamera) return;
+    eye.setFromMatrixPosition(camera.matrixWorld);
+    const e = mesh.matrixWorld.elements;
+    const off = v.set(eye.x - e[12], eye.y - e[13], eye.z - e[14]).length();
+    const behind = clamp((v.dot(back) / (off || 1)) * 3, 0, 1);
+    const near = Math.min(0.2, (OVERLAID * tall * behind * laid) / (off || 1));
+    if (!(near > 0)) return;
+    lain.copy(mesh.matrixWorld);
+    brought = true;
+    for (let c = 0; c < 12; c += 4) for (let q = c; q < c + 3; q++) e[q] *= 1 - near;
+    e[12] += (eye.x - e[12]) * near;
+    e[13] += (eye.y - e[13]) * near;
+    e[14] += (eye.z - e[14]) * near;
+  };
+  mesh.onAfterRender = () => {
+    if (brought) mesh.matrixWorld.copy(lain);
+    brought = false;
+  };
 
   const p = new Float64Array(N * 3);
   const was = new Float64Array(N * 3);
@@ -337,6 +366,10 @@ export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.
   const speed = new THREE.Vector3();
   let yawWas = 0;
   let begun = false;
+  /** How big he is, to one of ordinary size. */
+  let tall = 1;
+  /** How far it's let lie over what's under it (0: he has a hand out on the near side of it, and it's not to be drawn over that). */
+  let laid = 1;
   let spare = 0;
   let clock = seed * 7.7;
 
@@ -547,6 +580,7 @@ export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.
       const big = Math.hypot(e[4], e[5], e[6]);
       const r = root.matrixWorld.elements;
       const him = Math.hypot(r[4], r[5], r[6]);
+      tall = him;
       const yaw = Math.atan2(r[8], r[10]);
       // His back: the way out behind his chest, but no further round than he's facing (his shoulders turn with every
       // stride, and the cape doesn't).
@@ -634,6 +668,21 @@ export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.
       chestWas.copy(chestAt);
       yawWas = yaw;
       lay();
+      // (Swung back past it in a dash, his hand's in front of it to anyone behind him: half of it went under, and the hilt stood on its own.)
+      laid = 1;
+      if (!(this.tuck > 0))
+        for (const h of hands) {
+          v.setFromMatrixPosition(h.matrixWorld);
+          let near = (0.14 * him) ** 2;
+          let out = -1;
+          for (let i = 0; i < N * 3; i += 3) {
+            const [x, y, z] = [v.x - p[i], v.y - p[i + 1], v.z - p[i + 2]];
+            const d = x * bx + y * by + z * bz;
+            const aside = x * x + y * y + z * z - d * d;
+            if (aside < near) [near, out] = [aside, d / him];
+          }
+          laid = Math.min(laid, clamp((-0.03 - out) / 0.07, 0, 1));
+        }
     },
   };
 }
