@@ -73,6 +73,17 @@ describe('a stride made in code', () => {
     }
   });
 
+  it('tips from the hips into a run, some of that at a jog, and stands up straight to walk', () => {
+    const tipped = (name: keyof typeof GAITS) => {
+      const t = strideOf(GAITS[name], measure(legs(0.24))!).find((k) => k.name === 'hips.quaternion')!;
+      return 2 * Math.asin(t.values[0]);
+    };
+    expect(tipped('Running_A')).toBeGreaterThan(0.1);
+    expect(tipped('Jogging')).toBeGreaterThan(0.05);
+    expect(tipped('Jogging')).toBeLessThan(tipped('Running_A'));
+    expect(Math.abs(tipped('Walking_A'))).toBeLessThan(0.02);
+  });
+
   // (Slim as a grown man, broad as a champion, and broader than he's long in the leg.)
   it.each([0.11, 0.24, 0.4])('stands what’s down on the ground, with its knees over its feet, on hips %s either side', (half) => {
     const to = measure(legs(half))!;

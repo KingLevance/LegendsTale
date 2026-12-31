@@ -7,6 +7,7 @@
    many are going, there's nothing left to work out while the game runs. */
 import * as THREE from 'three';
 import { bendTo, LEG_BONES, type Lower, soleAt, SOLES, strained } from './refit';
+import { FROM_HIPS } from './stance';
 
 export interface Gait {
   /** Seconds a stride (both feet), played as made. */
@@ -30,6 +31,8 @@ export interface Gait {
   hip: number;
   dip: number;
   over: number;
+  /** ...and how far forward they're tipped into it. */
+  tip?: number;
   /** Which way it's going, round to the left of the way the legs are facing (radians). */
   slant?: number;
 }
@@ -37,8 +40,8 @@ export const GAITS = {
   // Upright, the leg all but straight as he goes over it: the hips are highest then, and lowest with both feet down.
   Walking_A: { time: 1, duty: 0.6, ahead: 0.36, behind: -0.45, lift: 0.045, apart: 0.13, out: 0.1, push: 0.78, land: -0.3, drop: 0.022, bob: 0.018, low: 0.05, hip: 0.09, dip: 0.055, over: 0.022 },
   // Weight forward, each foot well down: how anybody covers a few yards with something in their hands.
-  Jogging: { time: 0.66, duty: 0.33, ahead: 0.31, behind: -0.51, lift: 0.2, apart: 0.13, out: 0.06, push: 0.9, land: -0.16, drop: 0.055, bob: 0.03, low: 0.17, hip: 0.12, dip: 0.06, over: 0.014 },
-  Running_A: { time: 0.46, duty: 0.2, ahead: 0.29, behind: -0.5, lift: 0.34, apart: 0.13, out: 0.03, push: 1, land: -0.14, drop: 0.06, bob: 0.035, low: 0.12, hip: 0.17, dip: 0.07, over: 0.01 },
+  Jogging: { time: 0.66, duty: 0.33, ahead: 0.31, behind: -0.51, lift: 0.2, apart: 0.13, out: 0.06, push: 0.9, land: -0.16, drop: 0.055, bob: 0.03, low: 0.17, hip: 0.12, dip: 0.06, over: 0.014, tip: 0.6 * FROM_HIPS },
+  Running_A: { time: 0.46, duty: 0.2, ahead: 0.29, behind: -0.5, lift: 0.34, apart: 0.13, out: 0.03, push: 1, land: -0.14, drop: 0.06, bob: 0.035, low: 0.12, hip: 0.17, dip: 0.07, over: 0.01, tip: FROM_HIPS },
   // Up on the balls of the feet, knees bent, reaching back for the ground.
   Backpedal: { time: 0.56, duty: 0.42, ahead: -0.46, behind: 0.3, lift: 0.1, apart: 0.133, out: 0.1, push: 0.1, land: 0.5, drop: 0.09, bob: 0.02, low: 0.2, hip: 0.08, dip: 0.03, over: 0.012 },
   // Side on to the way he's going, and looking at whoever it is: turned most of the way to it from the waist down, and the feet go
@@ -140,7 +143,7 @@ export function strideOf(g: Gait, to: Lower): THREE.KeyframeTrack[] {
     // (+: he's on his left foot.)
     const onLeft = Math.cos((u - g.duty * 0.5) * Math.PI * 2);
     const leads = Math.cos((u - g.duty * 0.08) * Math.PI * 2);
-    hips.setFromEuler(turn.set(0, -g.hip * leads * on, g.dip * onLeft, 'YXZ'));
+    hips.setFromEuler(turn.set(g.tip ?? 0, -g.hip * leads * on, g.dip * onLeft, 'YXZ'));
     at.copy(to.hips);
     at.x += g.over * onLeft * to.long;
     at.y = to.legs[0].ankleAt.y + (1 - g.drop - g.bob * (0.5 + 0.5 * Math.cos((u - g.low) * Math.PI * 4))) * to.long - to.legs[0].hip.y;

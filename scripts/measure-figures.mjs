@@ -81,6 +81,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 const TURNERS = ['hips', 'spine', 'chest', 'head', 'upperarml', 'upperarmr', 'lowerarml', 'lowerarmr', 'upperlegl', 'upperlegr', 'lowerlegl', 'lowerlegr', 'footl', 'footr', 'handl', 'handr'];
 /** How far over a joint may be before it's worth saying (as each is measured below), and how it's to be read. */
 export const FAULTS = {
+  askew: { most: 0.035, says: 'one leg made to lie on its bones as the other does not (legs)' },
   bow: { most: 11, says: 'knee out of line with the foot, sideways (deg)' },
   wide: { most: 1.75, says: 'feet apart, stood at ease (hip widths)' },
   crouch: { most: 24, says: 'knees bent, stood at ease (deg)' },
@@ -129,6 +130,41 @@ const twistOf = (r) => {
   const a = 2 * Math.atan2(r.y, r.w) * DEG;
   return a > 180 ? a - 360 : a < -180 ? a + 360 : a;
 };
+/** How far off the middle of its thigh a leg is, going by how the other one is: as they're made, a tenth of the way down it at a time
+    (legs). Every joint can be where it ought to be and what's hung on it not. */
+function askewOf(m, b) {
+  const { position: pos } = m.geometry.attributes;
+  const { bones, boneInverses } = m.skeleton;
+  const joint = (n) => new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().copy(boneInverses[bones.indexOf(b[n])]).invert());
+  const legs = ['l', 'r'].map((s) => ['upperleg', 'lowerleg', 'foot'].map((n) => joint(n + s)));
+  const mid = (legs[0][0].x + legs[1][0].x) / 2;
+  const off = legs.map(() => Array.from({ length: 10 }, () => [Infinity, -Infinity]));
+  let from = 0;
+  const p = new THREE.Vector3();
+  for (const part of m.geometry.userData.parts) {
+    const which = /Leg_?(Left|Right|L|R)$/i.exec(part.name)?.[1][0].toLowerCase();
+    if (which) {
+      const i = 'lr'.indexOf(which);
+      const [H, K] = legs[i];
+      for (let k = from; k < from + part.count; k++) {
+        p.fromBufferAttribute(pos, k).applyMatrix4(m.bindMatrix);
+        const u = (H.y - p.y) / (H.y - K.y);
+        if (u < 0 || u >= 1) continue;
+        const x = (p.x - H.x - (K.x - H.x) * u) * Math.sign(H.x - mid);
+        const s = off[i][Math.floor(u * 10)];
+        s[0] = Math.min(s[0], x);
+        s[1] = Math.max(s[1], x);
+      }
+    }
+    from += part.count;
+  }
+  let most = 0;
+  for (let k = 0; k < 10; k++) {
+    const [l, r] = off.map((o) => (o[k][0] + o[k][1]) / 2);
+    if (Number.isFinite(l) && Number.isFinite(r)) most = Math.max(most, Math.abs(l - r));
+  }
+  return most / (legs[0][0].distanceTo(legs[0][1]) + legs[0][1].distanceTo(legs[0][2]));
+}
 class Gauge {
   constructor(W, ch, kind, opts) {
     this.ch = ch;
@@ -491,6 +527,7 @@ class Gauge {
     g.userData.parts ??= [{ name: m.name, count: g.attributes.position.count }];
     const { position: pos, skinIndex: si, skinWeight: sw } = g.attributes;
     const S = (this.shape ??= shapeOf(this, m));
+    this.note('askew', (this.askew ??= askewOf(m, this.b)), 0);
     const bones = m.skeleton.bones;
     const inv = m.skeleton.boneInverses;
     const mats = bones.map((o, i) => new THREE.Matrix4().multiplyMatrices(o.matrixWorld, inv[i]).multiply(m.bindMatrix));
