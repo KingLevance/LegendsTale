@@ -1,11 +1,8 @@
 /* A hill underfoot: his feet are on it as it runs, and so is he. */
 import { describe, expect, it } from '@jest/globals';
 import * as THREE from 'three';
-import { battleStats } from '../../engine/game';
-import type { Loadout } from '../../engine/types';
-import { makeInput } from '../input';
+import { Downhill } from '../plant';
 import { Poser } from '../poser';
-import { makeBattleSim, step } from '../sim';
 import { REST } from '../stance';
 
 /** The bones a stance moves, stood on two feet a third of a yard apart, one before the other. */
@@ -64,33 +61,29 @@ describe('on the side of a hill', () => {
 });
 
 describe('running down one', () => {
-  it('stays on it all the way, and still falls off the edge of something', () => {
-    const loadout: Loadout = { staff: 'wand', outfit: 'wizard', spells: ['spark'] };
-    const stats = battleStats({ level: 1, loadout });
-    const sim = makeBattleSim('border', 5, stats);
-    sim.units = [];
-    sim.arena.obstacles.length = 0;
-    const p = sim.player;
-    Object.assign(p, { travel: null, safe: 99, x: 0, z: 0, vx: 0, vz: 0, vy: 0, onGround: true });
-    const input = makeInput();
-    let edge = -99;
-    sim.arena.heightAt = (_x, z) => (z < edge ? -40 : 0.45 * z);
-    p.y = 0;
-    input.camYaw = 0;
-    input.moveY = 1;
-    let most = 0;
-    let last = p.z;
-    for (let i = 0; i < 90; i++) {
-      step(sim, input, stats, loadout, 1 / 60);
-      most = Math.max(most, p.y - sim.arena.heightAt(p.x, p.z));
+  /** Reckoned as the game does: falling after the ground from nothing each time he touches it. */
+  const run = (land: (z: number) => number, sec: number) => {
+    const it = new Downhill();
+    const out: { over: number; y: number; reckoned: number }[] = [];
+    let [z, y, vy] = [0, land(0), 0];
+    it.update(1 / 60, y, y, 0, true);
+    for (let t = 0; t < sec; t += 1 / 60) {
+      z += 10 / 60;
+      vy -= 24 / 60;
+      y += vy / 60;
+      if (y <= land(z)) [y, vy] = [land(z), 0];
+      const drawn = y - it.update(1 / 60, y, land(z), 10 / 60, true);
+      out.push({ over: drawn - land(z), y: drawn, reckoned: y - land(z) });
     }
-    expect(Math.abs(p.z - last)).toBeGreaterThan(5);
-    expect(most).toBeLessThan(0.02);
-    // (Over the edge: it takes him a while to get to the bottom.)
-    edge = p.z - 0.5;
-    last = p.y;
-    for (let i = 0; i < 12; i++) step(sim, input, stats, loadout, 1 / 60);
-    expect(p.y).toBeGreaterThan(sim.arena.heightAt(p.x, p.z) + 20);
-    expect(p.y).toBeLessThan(last);
+    return out;
+  };
+  it('he’s on it all the way', () => {
+    const went = run((z) => -0.45 * z, 2);
+    expect(Math.max(...went.map((w) => w.reckoned))).toBeGreaterThan(0.2);
+    expect(Math.max(...went.map((w) => Math.abs(w.over)))).toBeLessThan(0.02);
+  });
+  it('he still falls off the edge of something, and isn’t put at the bottom of it', () => {
+    const went = run((z) => (z > 8 ? -9 : -0.45 * z), 1.4);
+    for (let i = 1; i < went.length; i++) expect(went[i - 1].y - went[i].y).toBeLessThan(0.35);
   });
 });

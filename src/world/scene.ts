@@ -56,6 +56,7 @@ import { forgetModel, modelNow, preloadModels } from './models';
 import type { ModelName } from './models';
 import { buildDressing, buildHubProps, buildObstacles, figureGeometry, glow, HubPortal, monsterRig, paletteOf, part, Rig, soldierRig, paint, wizardRig } from './art';
 import { Book, BLADE_LENGTH, makeBook, PAGE_GEOMETRY, pageMaterial, SwingTrail } from './gear';
+import { Downhill } from './plant';
 import { Portal, type Vista } from './portals';
 import { isComing } from './arrivals';
 import { CAMERA_DISTANCE } from './input';
@@ -927,6 +928,7 @@ export class WorldScene {
   private shape: OutfitId = 'wizard';
   private morph = -1;
   private cocoon: Record<'shell' | 'ring', THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>> | null = null;
+  private downhill = new Downhill();
   private heroState = { rooted: false, casts: 0, down: false, blinkCd: 0, flash: 0, castColor: new THREE.Color(), castGlow: 0, blade: 0, lit: false, swing: 0, flip: 1, spin: 0, squash: 0, travel: '', slam: false, deflects: 0, fell: 0, yaw: NaN, air: false, charge: 0, shut: false, lying: false, pose: '', faced: NaN };
   /** What the hero fights with, and its colours. */
   private weapon: WeaponKind = 'staff';
@@ -3442,6 +3444,7 @@ export class WorldScene {
       this.undress(lying);
     }
     h.root.position.set(p.x, p.y + (tr?.kind === 'up' ? Math.min(1, tr.t / 0.6) * 0.5 + fade * 1.6 : 0) + (cut?.lift ?? 0) + gone.lift - 2.4 * under, p.z);
+    h.root.position.y -= this.downhill.update(dt, p.y, sim.arena.heightAt(p.x, p.z), Math.hypot(p.vx, p.vz) * dt, !cut && !tr && !lying && p.down === 0 && p.onGround && p.vy <= 0 && !p.dash && !p.plunge && !p.wings?.open);
     // (Turning takes a moment, not a frame, unless a script or a journey has you.)
     if (cut || tr || Number.isNaN(hs.yaw)) hs.yaw = p.yaw;
     else {

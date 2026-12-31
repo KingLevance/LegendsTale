@@ -34,6 +34,23 @@ export interface Land {
   slopeAt?(x: number, z: number, out: [number, number]): [number, number];
 }
 
+/** As steep as the ground can run away from under him before he's off it (its fall by its run). */
+const DOWNHILL = 1;
+/** How much lower he's to be drawn than he's reckoned to be, running down a hill. He's reckoned to fall after it, from nothing again each
+    time he touches: so he went down in hops, a foot off the ground, with his legs running under him. Off the edge of something he's off
+    it, and falls. (It's only how he's drawn: every fight's reckoned as it was.) */
+export class Downhill {
+  private by = 0;
+  private y = NaN;
+  /** `y`: how high he's reckoned to be, over `ground`; `far`: how far along he's gone; `on`: whether he's on his feet, and not jumping. */
+  update(dt: number, y: number, ground: number, far: number, on: boolean): number {
+    const kept = on && y >= ground && (y - ground < 0.01 || this.y - ground <= DOWNHILL * far + 0.01);
+    this.by = kept ? y - ground : this.by * Math.exp(-14 * dt);
+    this.y = y - this.by;
+    return this.by;
+  }
+}
+
 const FREE = 0;
 const DOWN = 1;
 const STEP = 2;
