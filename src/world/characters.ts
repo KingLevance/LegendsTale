@@ -1875,6 +1875,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       if (under || feet) {
         poser ??= new Poser(root, body);
         poser.raised = ch.raised;
+        poser.scripted = !!ch.stance;
         poser.apply(under ?? JOG, ch.stance || cutting ? undefined : loose.flung, feet);
       }
       ch.raised = 0;

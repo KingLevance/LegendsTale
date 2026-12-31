@@ -94,3 +94,26 @@ describe('bodies, as they go', () => {
     expect(over('buried', 0.05, UP)).toEqual([]);
   });
 });
+
+/** What he can fight with that's long, or that he has one of in each hand: whatever of it was in him, or jumped, was in one of these. (`through`:
+    how much of it's in him at the worst moment, in hundredths. The gauntlets are bigger round than his arm's long, near enough, and the hammer's caught hold of on the run.) */
+const HELD = ['arms.spear', 'arms.chains', 'arms.bow', 'arms.daggers', 'arms.scythe', 'arms.hammer', 'arms.axe', 'arms.gauntlets'];
+const BLOWS = ['again', 'again.run', 'cut.heavy.*'];
+
+describe('bodies, with what they fight with', () => {
+  let seen: Seen;
+  beforeAll(() => {
+    seen = JSON.parse(execFileSync(process.execPath, ['scripts/measure-figures.mjs', '--quiet', '1', '--json', '-', '--skin', '3', '--body', HELD.join(','), '--do', BLOWS.join(',')], { cwd: process.cwd(), encoding: 'utf8', maxBuffer: 1 << 26 })) as Seen;
+  }, 240000);
+  const over = (fault: string, most: (body: string) => number) =>
+    Object.entries(seen).flatMap(([body, did]) => Object.entries(did).filter(([, f]) => f[fault] && f[fault][0] > most(body)).map(([d, f]) => `${body} ${d} ${f[fault].join(' ')}`));
+
+  it('keep it out of themselves, blow after blow', () => {
+    for (const body of HELD) expect([body, !!seen[body].again.through]).toEqual([body, true]);
+    expect(over('through', (b) => (b === 'arms.gauntlets' ? 25 : 16))).toEqual([]);
+  });
+
+  it('go from one blow to the next without an arm jumping there', () => {
+    expect(over('pops', (b) => (b === 'arms.hammer' ? 48 : 35))).toEqual([]);
+  });
+});

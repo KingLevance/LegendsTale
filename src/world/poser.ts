@@ -303,6 +303,10 @@ const HANG: Three = [0, 0, 0];
 const lies3 = new THREE.Matrix4();
 /** How long a foot is from the ankle to the ball of it (leg's lengths): what a raised heel lifts the ankle by. */
 const BALL = 0.2;
+/** How quick an arm is to get going (radians a second, each second). */
+const GATHERS = 1000;
+/** ...and as quick as it goes, flat out (radians a second). */
+const FASTEST = 46;
 /** How near its shoulder's full reach a second hand will go along what it's holding before it slides down it instead. */
 const REACH = 0.96;
 /** Half as thick as a leg is, and what's held with it (arm's lengths). */
@@ -852,6 +856,7 @@ export class Poser {
       const swing = l.side < 0 ? s.rs : s.ls;
       if (swing > 0.999) {
         if (girth) this.keepOff(girth, l);
+        if (girth) this.gathers(l, feet.dt);
         if (girth && l.slot !== l.end && l.slot.o.children.length) this.swingClear(girth, l, at(l.top, a).distanceTo(at(l.mid, b)) + b.distanceTo(at(l.end, c)), 1);
         if (l.slot !== l.end && l.slot.o.children.length) this.overGround(l, at(l.top, a).distanceTo(at(l.mid, b)) + b.distanceTo(at(l.end, c)));
         continue;
@@ -917,6 +922,7 @@ export class Poser {
           if (e.lengthSq() > 1e-4) turn(l.end, q.setFromAxisAngle(g, Math.atan2(c.crossVectors(h, e.normalize()).dot(g), h.dot(e)) * flat));
         }
       }
+      if (girth) this.gathers(l, feet.dt);
       // (With his other hand on the near end of it, that's the side of him the near end's on.)
       const leans = l.side < 0 && s.grip < 0 ? 1 - 2 * s.both : 1;
       if (girth && l.slot !== l.end && l.slot.o.children.length) this.swingClear(girth, l, arm, leans);
@@ -951,6 +957,39 @@ export class Poser {
     }
   }
 
+  /** How each joint of an arm was, and how fast it was going (radians a second): the right's, and the left's. */
+  private went = [0, 1].map(() => [0, 1, 2].map(() => ({ lay: new THREE.Quaternion(), rate: -1, about: new THREE.Vector3() })));
+  /** Nothing with any weight to it's still in one frame and half-way round him in the next: a joint only gets going so fast from however
+      it was going (as slow as you like: it's stopped by whatever it hits). A place a hand's to be in the next frame may want its elbow
+      anywhere at all, and that's how it came to jump there. */
+  private gathers(l: Limb & { side: number }, dt: number) {
+    if (dt <= 0) return;
+    const was = this.went[l.side < 0 ? 0 : 1];
+    const most = GATHERS * Math.min(dt, 0.05);
+    for (let i = 0; i < 3; i++) {
+      // (The hand by its forearm, and the rest by the trunk of him.)
+      const on = i === 2 ? l.mid : (this.chest ?? this.hips!);
+      const bone = i === 0 ? l.top : i === 1 ? l.mid : l.end;
+      const w = was[i];
+      const lay = qp.copy(on.lies).invert().multiply(bone.lies);
+      const far = w.rate < 0 || this.scripted ? 0 : lay.angleTo(w.lay);
+      // (Going back the way it came isn't going on: it has to stop first.)
+      const about = q.copy(w.lay).invert().premultiply(lay);
+      const way = e.set(about.x, about.y, about.z).multiplyScalar(about.w < 0 ? -1 : 1).normalize();
+      const goes = Math.min(FASTEST, w.rate * Math.max(0, way.dot(w.about)) + most) * dt;
+      w.about.copy(way);
+      if (far > goes) {
+        w.lay.slerp(lay, goes / far);
+        w.rate = goes / dt;
+        turn(bone, q.copy(bone.lies).invert().premultiply(lay.copy(on.lies).multiply(w.lay)));
+      } else {
+        w.lay.copy(lay);
+        w.rate = far / dt;
+      }
+    }
+  }
+  /** Somebody else says how he stands (a scene of his own): he's to be put wherever it has him, there and then. */
+  scripted = false;
   /** How far he's let go of it with that one (1: altogether). */
   private lets = 1;
   /** The other hand on what the first is holding, `far` along it (or as near to that as it can reach: it slides, as a hand
@@ -991,7 +1030,7 @@ export class Poser {
       }
       // (Neither let go of nor caught hold of between one frame and the next.)
       const lets = Math.min(1, Math.max(0, short - 0.02) * 9);
-      this.lets += Math.max(-9 * dt, Math.min(24 * dt, lets - this.lets));
+      this.lets += Math.max(-9 * dt, Math.min(12 * dt, lets - this.lets));
       k *= 1 - this.lets;
       turn(l.end, q.copy(l.end.lies).invert().premultiply(lay));
     }
