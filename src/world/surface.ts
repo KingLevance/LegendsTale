@@ -226,8 +226,8 @@ void sfDirect( const in IncidentLight directLight, const in vec3 geometryPositio
 	// (A lamp too far off to matter, as most of them are.)
 	if ( max( directLight.color.r, max( directLight.color.g, directLight.color.b ) ) < 0.002 ) return;
 	float nl = dot( geometryNormal, directLight.direction );
-	float round = 0.18 + 0.2 * sfSkin - 0.1 * sfMetal;
-	float d = clamp( ( nl + round ) / ( 1.0 + round ), 0.0, 1.0 );
+	float about = 0.18 + 0.2 * sfSkin - 0.1 * sfMetal;
+	float d = clamp( ( nl + about ) / ( 1.0 + about ), 0.0, 1.0 );
 	float soft = smoothstep( 0.02, 0.62, d );
 	reflectedLight.directDiffuse += directLight.color * mix( d, soft, 0.6 ) * mix( 0.55, 1.0, sfOpen ) * RECIPROCAL_PI * material.diffuseColor * mix( vec3( 1.0 ), sfBrink, 4.0 * soft * ( 1.0 - soft ) );
 	vec3 h = normalize( directLight.direction + geometryViewDir );
