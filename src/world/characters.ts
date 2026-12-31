@@ -1674,10 +1674,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         s.o.rotation.y = s.t * s.rate;
         if (s.bob) s.o.position.y = s.y + Math.sin(s.t * 1.7) * s.bob;
       }
-      chains?.update(dt);
-      flail?.update(dt);
       for (const m of strung) m.visible = !ch.empty;
-      slung?.update(dt);
       if (ch.gale > 0) wear(true);
       if (gale) {
         blown += (ch.gale - blown) * (1 - Math.exp(-(ch.gale > blown ? 7 : 4) * dt));
@@ -1892,7 +1889,11 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
           owed = 0;
         }
       }
-      // (Last: they hang from wherever all that has put the hands.)
+      // (Last: they hang from wherever all that has put the hands. A chain hung from where the clip had his was left swinging at his belt with
+      // his arms over his head.)
+      chains?.update(dt);
+      flail?.update(dt);
+      slung?.update(dt);
       threads?.update(dt);
       ring?.update(dt);
     },
