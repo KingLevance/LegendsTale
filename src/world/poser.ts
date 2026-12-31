@@ -693,7 +693,7 @@ export class Poser {
           turn(l.end, qp.copy(l.end.lies).invert().premultiply(qw));
         }
         if (sole.up) turn(l.end, q.setFromAxisAngle(e.copy(L).applyAxisAngle(U, s.hip * s.hang + sole.out), sole.up));
-        this.ease(l, i, h, s.walk < 0.5 && s.hang < 0.5 && (l.side < 0 ? s.rf : s.lf)[1] < 0.04);
+        this.ease(l, i, h, s.walk < 0.5 && s.hang < 0.5 && (l.side < 0 ? s.rf : s.lf)[1] < 0.04 ? 1 : 0);
       }
     }
     if (feet) this.plant(feet.it, feet.dt, feet.mood, long);
@@ -931,13 +931,15 @@ export class Poser {
       this.kneel(l, sole.to, h);
       turn(l.end, qp.copy(l.end.lies).invert().premultiply(sole.q));
       // (Up on the very tips of his toes, it's time that one was picked up.)
-      if (this.ease(l, i, h, w.down, it.own) < 0 && w.down) f.go();
+      // (And as it's picked up it's his ankle that gives and not his heel; by degrees, or the leg's in one place and then another.)
+      const on = !w.down ? 0 : lift > 0 ? Math.max(0, 1 - lift / 0.06) * Math.min(1, (0.03 - w.high) / 0.012) : 1;
+      if (this.ease(l, i, h, on, it.own) < 0 && w.down) f.go();
     }
   }
 
-  /** A foot let bend on its shin no further than an ankle does (gives how much further it was; +: up toward it). `ground`: he's stood
-      on it, and it's his heel that comes up off the ball of it. `k`: by how much of that. */
-  private ease(l: Limb & { side: number }, i: number, hint: THREE.Vector3, ground: boolean, k = 1): number {
+  /** A foot let bend on its shin no further than an ankle does (gives how much further it was; +: up toward it). `ground`: how
+      much he's stood on it: it's his heel that comes up off the ball of it. `k`: by how much of that. */
+  private ease(l: Limb & { side: number }, i: number, hint: THREE.Vector3, ground: number, k = 1): number {
     let was = 0;
     for (let n = 0; n < 3; n++) {
       const by = a.copy(this.fores[i]).applyQuaternion(l.end.lies).angleTo(b.subVectors(l.end.at, l.mid.at)) - this.square[i];
@@ -945,13 +947,14 @@ export class Poser {
       if (!n) was = far;
       if (Math.abs(far) < 0.02) break;
       const lay = this.fist.copy(l.end.lies).premultiply(q.setFromAxisAngle(e.set(1, 0, 0).applyQuaternion(l.end.lies), Math.min(0.6, far)));
-      if (ground) {
+      if (ground > 0) {
         const size = this.hips?.on?.size.y ?? 1;
         const to = G6.copy(this.balls[i]).multiplyScalar(size).applyQuaternion(l.end.lies).add(l.end.at);
-        this.kneel(l, to.sub(a.copy(this.balls[i]).multiplyScalar(size).applyQuaternion(lay)), hint);
+        to.sub(a.copy(this.balls[i]).multiplyScalar(size).applyQuaternion(lay));
+        this.kneel(l, ground < 1 ? to.lerp(l.end.at, 1 - ground) : to, hint);
       }
       turn(l.end, q.copy(l.end.lies).invert().premultiply(lay));
-      if (!ground) break;
+      if (ground <= 0) break;
     }
     return was;
   }
