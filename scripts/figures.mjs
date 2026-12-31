@@ -170,6 +170,7 @@ export class Driven {
       this.root.position.x += Math.sin(this.shown) * f.along;
       this.root.position.z += Math.cos(this.shown) * f.along;
       this.root.position.y += f.up;
+      ch.raised = f.up;
       this.stance = f.stance;
       if (up > 0.62) {
         this.fell = 0;

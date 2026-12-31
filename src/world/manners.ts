@@ -728,7 +728,7 @@ const down = (drop: number, slim: number) => Math.min(EASE.drop, drop * (1 - 0.5
     shortened by a fiftieth is a knee bent by twenty degrees), its feet are level or nearly, and its back's over them. What's
     its own about it is its hands, its hips and its head. (`apart`: one foot no further ahead of the other than that; `under`: nor nearer
     to it than that, side to side: any closer, and his knees are together.) */
-const EASE = { drop: 0.01, apart: 0.17, under: 0.44, tip: 0.02, sway: 0.016, lean: [-0.08, 0.09] };
+const EASE = { drop: 0.01, apart: 0.17, under: 0.44, off: 0.04, tip: 0.02, sway: 0.016, lean: [-0.08, 0.09] };
 const within = (x: number, lo: number, hi: number) => (x < lo ? lo : x > hi ? hi : x);
 
 const arm: Three = [0, 0, 0];
@@ -836,6 +836,13 @@ export function bear(s: Stance, m: Manner, n: Now): Stance {
         if (over > 0) [r[2], l[2]] = [r[2] + over * Math.sign(l[2] - r[2]), l[2] - over * Math.sign(l[2] - r[2])];
         const near = (EASE.under - (l[0] - r[0])) / 2;
         if (near > 0) [r[0], l[0]] = [r[0] - near, l[0] + near];
+        // (And the two of them under him: set off ahead of his hips, or to a side, he's leaning on something that isn't there.)
+        for (const n of [0, 2]) {
+          const off = (l[n] + r[n]) / 2;
+          const by = off - within(off, -EASE.off, EASE.off);
+          l[n] -= by;
+          r[n] -= by;
+        }
         mix(s.rf, r, k);
         mix(s.lf, l, k);
       }

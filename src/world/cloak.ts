@@ -471,7 +471,12 @@ export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.
           was[i + 1] += by * need * 0.8;
           was[i + 2] += bz * need * 0.8;
         }
-        if (p[i + 1] < floor) p[i + 1] = floor;
+        if (p[i + 1] < floor) {
+          p[i + 1] = floor;
+          // (And stays there: put back up out of the ground it hasn't been thrown up off it, or whoever's lying on it has it standing
+          // straight up through him.)
+          if (was[i + 1] < floor) was[i + 1] = floor;
+        }
       }
     }
   };

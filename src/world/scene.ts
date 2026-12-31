@@ -3513,6 +3513,7 @@ export class WorldScene {
       h.root.position.x += Math.sin(y) * fell.along;
       h.root.position.y += fell.up + this.flood.lift(sim, p.x, p.z, 1, 0) * Math.min(1, hs.fell * 1.5);
       h.root.position.z += Math.cos(y) * fell.along;
+      h.ch!.raised = fell.up;
     }
     const ch = h.ch;
     if (ch) {
@@ -4786,6 +4787,7 @@ export class WorldScene {
     const s = v.size;
     root.rotation.set(at.tilt, v.yaw + at.turn, 0, 'YXZ');
     root.position.y += at.up * s;
+    ch!.raised = at.up * s;
     root.position.x += Math.sin(v.yaw + at.turn) * at.along * s;
     root.position.z += Math.cos(v.yaw + at.turn) * at.along * s;
     ch!.stance = at.stance;

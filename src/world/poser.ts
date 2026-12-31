@@ -284,6 +284,52 @@ const lies3 = new THREE.Matrix4();
 const BALL = 0.2;
 /** How near its shoulder's full reach a second hand will go along what it's holding before it slides down it instead. */
 const REACH = 0.96;
+/** How far into the ground a thing's let go (arm's lengths): the edge of it. */
+const BITE = 0.05;
+/** Every way there is, near enough: from the middle of a box to all over the faces of it. */
+const ROUND_ABOUT = [-2, -1, 0, 1, 2].flatMap((x) => [-2, -1, 0, 1, 2].flatMap((y) => [-2, -1, 0, 1, 2].map((z) => new THREE.Vector3(x, y, z)))).filter((v) => Math.max(Math.abs(v.x), Math.abs(v.y), Math.abs(v.z)) === 2).map((v) => v.normalize());
+/** The furthest points of a shape, every way. (Once for each there is, however many are carrying one.) */
+const OUTSIDES = new WeakMap<THREE.BufferGeometry, THREE.Vector3[]>();
+function outside(shape: THREE.BufferGeometry): THREE.Vector3[] {
+  let it = OUTSIDES.get(shape);
+  if (it) return it;
+  const p = shape.attributes.position;
+  const of = new Set<number>();
+  const v = new THREE.Vector3();
+  const [far, most] = [ROUND_ABOUT.map(() => -Infinity), ROUND_ABOUT.map(() => 0)];
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    for (let n = 0; n < far.length; n++) {
+      const is = v.dot(ROUND_ABOUT[n]);
+      if (is > far[n]) [far[n], most[n]] = [is, i];
+    }
+  }
+  if (p.count) for (const i of most) of.add(i);
+  OUTSIDES.set(shape, (it = [...of].map((i) => new THREE.Vector3().fromBufferAttribute(p, i))));
+  return it;
+}
+const LIFTS = new THREE.Vector3();
+/** The way that's up, as it was before what `lowest` last turned them by was: how high each is after it is how far along this it was. */
+const LOWEST = new THREE.Vector3();
+/** Which of these is the lowest, once they've all been turned by that. */
+function lowest(all: THREE.Vector3[], by: THREE.Quaternion): number {
+  LOWEST.set(0, 1, 0).applyQuaternion(BACK.copy(by).invert());
+  let is = 0;
+  for (let i = 1; i < all.length; i++) if (all[i].dot(LOWEST) < all[is].dot(LOWEST)) is = i;
+  return is;
+}
+const BACK = new THREE.Quaternion();
+/** How far round `axis` (the short way) something at `v`, `low` up, is turned to be `high` up; and Infinity, if that way it never is. */
+function raises(axis: THREE.Vector3, v: THREE.Vector3, low: number, high: number): number {
+  const along = axis.dot(v) * axis.y;
+  const s = LIFTS.crossVectors(axis, v).y;
+  const [h, want] = [low - along, high - along];
+  const far = Math.hypot(h, s);
+  if (far < Math.abs(want) || far < 1e-6) return Infinity;
+  const [is, up] = [Math.atan2(h, s), Math.asin(want / far)];
+  const [i, j] = [up - is, Math.PI - up - is].map((t) => Math.atan2(Math.sin(t), Math.cos(t)));
+  return Math.abs(i) < Math.abs(j) ? i : j;
+}
 export class Poser {
   /** All of it, from the figure itself down, each after what it hangs from. */
   private all: Joint[] = [];
@@ -391,6 +437,58 @@ export class Poser {
     }
     if (to.dot(way) < 0.99999) turn(l.end, q.setFromUnitVectors(way, to));
   }
+  /** What's in his hand kept up out of the ground, all round the outside of it: tipped up, or rolled over, whichever's the less, till
+      it's lying on it. (A blow brought down on the ground stops there. They were made for shorter legs, and a hand that much nearer it:
+      a hammer went in to the end of its shaft. And whoever fell with a thing in his hand fell on it, and it went through.) */
+  private overGround(l: Limb & { slot: Joint }, arm: number) {
+    const size = l.slot.on?.size.y ?? 1;
+    const out = this.outlineOf(l.slot.o);
+    const from = at(l.slot, a);
+    const least = O.y - this.raised - from.y - BITE * arm;
+    if (out.far * size < -least) return;
+    for (let n = 0; n < 5; n++) {
+      const of = l.slot.o.children[0];
+      held(l.slot, of, qw);
+      const hold = b.copy(of.position).multiplyScalar(size).applyQuaternion(l.slot.lies);
+      for (let i = 0; i < out.at.length; i++) out.now[i].copy(out.at[i]).multiply(of.scale).multiplyScalar(size).applyQuaternion(qw).add(hold);
+      const i = lowest(out.now, NONE);
+      const low = out.now[i].y;
+      if (low >= least - 0.01 * arm) return;
+      const way = g.set(0, 1, 0).applyQuaternion(qw);
+      // (Straight up or down, there's no saying which way it tips: ahead of him.)
+      const tips = d.crossVectors(way, UP);
+      if (tips.lengthSq() < 0.01) tips.crossVectors(F, UP).multiplyScalar(-Math.sign(way.y));
+      const [tip, roll] = [raises(tips.normalize(), out.now[i], low, least), raises(way, out.now[i], low, least)];
+      // (What's got up off the one end is let down on the other: it's the one that leaves all of it the least far in.)
+      const tipped = Number.isFinite(tip) ? out.now[lowest(out.now, q.setFromAxisAngle(tips, tip))].dot(LOWEST) : -Infinity;
+      const rolled = Number.isFinite(roll) ? out.now[lowest(out.now, qp.setFromAxisAngle(way, roll))].dot(LOWEST) : -Infinity;
+      const best = Math.min(least, Math.max(tipped, rolled));
+      if (best < low + 0.005 * arm) return;
+      const rolls = rolled >= best && (tipped < best || Math.abs(roll) < Math.abs(tip));
+      turn(l.slot, rolls ? qp : q);
+    }
+  }
+  /** The outside of what's in a hand: the furthest points of it every way, as it has them itself; and how far the furthest is from the
+      hand. (Gone over once, when it's put there. Light, and whatever else is seen through, lies on nothing.) */
+  private outlines = new Map<THREE.Object3D, { of: THREE.Object3D; at: THREE.Vector3[]; now: THREE.Vector3[]; far: number }>();
+  private outlineOf(slot: THREE.Object3D) {
+    const of = slot.children[0];
+    let it = this.outlines.get(slot);
+    if (it?.of === of) return it;
+    it = { of, at: [], now: [], far: 0 };
+    const v = new THREE.Vector3();
+    // (Each part by where it is on the one before it: nothing above the thing itself has to be asked where it is.)
+    const over = (o: THREE.Object3D, m: THREE.Matrix4) => {
+      const mesh = o as THREE.Mesh;
+      if (mesh.isMesh && !(mesh.material as THREE.Material).transparent && mesh.geometry.attributes.position) for (const p of outside(mesh.geometry)) it!.at.push(p.clone().applyMatrix4(m));
+      for (const c of o.children) over(c, new THREE.Matrix4().compose(c.position, c.quaternion, c.scale).premultiply(m));
+    };
+    over(of, new THREE.Matrix4());
+    for (const p of it.at) it.far = Math.max(it.far, v.copy(p).multiply(of.scale).applyQuaternion(of.quaternion).add(of.position).length());
+    it.now = it.at.map((p) => p.clone());
+    this.outlines.set(slot, it);
+    return it;
+  }
   /** How far round a thing's to go, for as much of it as there is that way from his fist to be out of him. */
   private within(girth: Girth, side: number, from: THREE.Vector3, way: THREE.Vector3, long: number, arm: number) {
     let most = 0;
@@ -457,6 +555,8 @@ export class Poser {
     }
   }
 
+  /** How far up off the ground whoever's laid him down has had to lift him (metres): it's that much lower than his own feet are. */
+  raised = 0;
   /** `follows`: whoever's next will be working out where everything on the figure is, so it needn't be done here.
       `flung`: how far each hand's been carried from where it's put by its own weight (the right, the left; arm's lengths).
       `feet`: where his feet are, if they're to be kept there (see plant.ts). */
@@ -569,6 +669,7 @@ export class Poser {
       const swing = l.side < 0 ? s.rs : s.ls;
       if (swing > 0.999) {
         if (girth) this.keepOff(girth, l);
+        if (l.slot !== l.end && l.slot.o.children.length) this.overGround(l, at(l.top, a).distanceTo(at(l.mid, b)) + b.distanceTo(at(l.end, c)));
         continue;
       }
       const tucked = Math.min(1, s.back) * (1 - swing) * (l.side > 0 ? 1 : Math.min(1, Math.max(0, -w[2] * 4 - 0.6)) * Math.min(1, Math.max(0, w[0] * 4 + 1)));
@@ -641,6 +742,7 @@ export class Poser {
           turn(l.end, q.copy(l.end.lies).invert().premultiply(r.premultiply(l.mid.lies)));
           turn(l.slot, q.copy(l.slot.lies).invert().premultiply(own));
         }
+        this.overGround(l, arm);
       }
       if (l.side < 0 && s.both > 0.01) {
         held(l.slot, l.slot.o.children[0] ?? l.slot.o, qw);

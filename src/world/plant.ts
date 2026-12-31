@@ -200,7 +200,9 @@ class Foot {
     const d = Math.max(0, (u - 0.3) / 0.7);
     const down = d * d * (3 - 2 * d);
     if (this.falls) this.level = Math.max(this.level, down);
-    this.lift = this.falls * (1 - down) + 4 * u * (1 - u) * Math.min(0.16, (this.falls ? 0.05 : 0.1) + 0.15 * far + 0.02 * Math.abs(this.sa));
+    // (Picked up so far, and what he's doing with it has it up some of that already: both together, he'd be high-stepping.)
+    const up = Math.min(0.16, (this.falls ? 0.05 : 0.1) + 0.15 * far + 0.02 * Math.abs(this.sa)) - w.high * (1 - this.sits);
+    this.lift = this.falls * (1 - down) + 4 * u * (1 - u) * Math.max(0, up);
     if (u >= 1) {
       this.lift = 0;
       this.put(w);

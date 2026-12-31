@@ -747,6 +747,8 @@ export interface Character {
   /** Set by a scripted move: walking or running, this far along (metres), the feet kept to the ground covered. */
   gait?: { clip: string; metres: number } | null;
   update(dt: number): void;
+  /** Set by whoever lays him down, for the one update: how far up off the ground it's lifted him (metres). */
+  raised: number;
   /** Too far off for his cape to be worth moving every frame. */
   far?: boolean;
   /** A shoulder cannon's recoil, this long from now (nothing, for anyone without one). */
@@ -1393,6 +1395,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     stance: null,
     gait: null,
     dash: null,
+    raised: 0,
     motion: null,
     feet: null,
     flash,
@@ -1812,7 +1815,12 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       // (Where the cloak's about to have every part of him worked out for itself, once is enough.)
       const feet = plants && !ch.far && !ch.gait ? ((planted.dt = dt), (planted.mood = { going: going && !cutting, runs: quick, quick: !!cutting || broken > 0 || lower.busy > 0, off: !!ch.dash || fly || afloat || (!!ch.motion && !ch.motion.ground) || base === 'Jump_Idle' || (lower.held && LAID_OUT.test(lower.curName)) }), planted) : null;
       if (!feet) planted.it.forget();
-      if (under || feet) (poser ??= new Poser(root, body)).apply(under ?? JOG, !!cloak && !gun && dt > 0 && (!ch.far || (idleFrames + 1) % 3 === 0), ch.stance || cutting ? undefined : loose.flung, feet);
+      if (under || feet) {
+        poser ??= new Poser(root, body);
+        poser.raised = ch.raised;
+        poser.apply(under ?? JOG, !!cloak && !gun && dt > 0 && (!ch.far || (idleFrames + 1) % 3 === 0), ch.stance || cutting ? undefined : loose.flung, feet);
+      }
+      ch.raised = 0;
       skirts?.();
       // (Off the ground they trail; and they're up again to meet it as he comes down.)
       const flies = !!ch.motion && !ch.motion.ground;
