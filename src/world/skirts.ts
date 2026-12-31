@@ -246,24 +246,17 @@ export function hangSkirts(scene: THREE.Object3D) {
         const down = (L.y - v.y) / leg;
         if (down < -0.1 * thick) continue;
         // How far it's let go of the hips; and there, it isn't the spine's at all.
-        const loose = smooth(-0.05 * thick, 0.13 * thick, down);
         const belt = smooth(-0.1 * thick, 0, down);
         tie.clear();
         for (let k = 0; k < 4; k++) {
           const w = sw[i * 4 + k];
           if (w) give(si[i * 4 + k], w * (1 - belt));
         }
-        give(iHips, belt * (1 - loose));
-        // Round it: how far to the left of him it is, and how far to the front.
-        const left = smooth(-1, 1, (v.x - mid.x) / half);
-        const z = (v.z - mid.z) / deep[v.z < mid.z ? 1 : 0];
-        // (Evenly, the most of the way: it's at the sides of him that it's drawn out, between the leg before and the one behind.)
-        const ahead = 0.4 * smooth(-1, 1, z) + 0.6 * Math.min(1, Math.max(0, z * 0.6 + 0.5));
-        const below = low[0] < 0 ? 0 : smooth(knee - 0.12, knee + 0.12, down);
+        const c = carried(down, (v.x - mid.x) / half, (v.z - mid.z) / deep[v.z < mid.z ? 1 : 0], low[0] < 0 ? undefined : knee, thick);
+        give(iHips, belt * c[0]);
         for (let k = 0; k < 4; k++) {
-          const w = loose * (k < 2 ? left : 1 - left) * (k % 2 ? 1 - ahead : ahead);
-          give(high[k], w * (1 - below));
-          give(low[k], w * below);
+          give(high[k], c[1 + k]);
+          give(low[k], c[5 + k]);
         }
         const four = [...tie].sort((a, b) => b[1] - a[1]).slice(0, 4);
         const all = four.reduce((s, t) => s + t[1], 0) || 1;
@@ -276,6 +269,40 @@ export function hangSkirts(scene: THREE.Object3D) {
     g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
     g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
   }
+}
+
+/** What has hold of a bit of cloth `down` a leg from the hips, `across` to the left (of how far out his hip is) and `z` to the front (of how
+    deep he is there): the hips, the four corners, and the four at the knees, if there are any (`knee`: how far down that is). */
+export function carried(down: number, across: number, z: number, knee?: number, thick = 1): number[] {
+  const loose = smooth(-0.05 * thick, 0.13 * thick, down);
+  const left = smooth(-1, 1, across);
+  // (Evenly, the most of the way: it's at the sides of him that it's drawn out, between the leg before and the one behind.)
+  const ahead = 0.4 * smooth(-1, 1, z) + 0.6 * Math.min(1, Math.max(0, z * 0.6 + 0.5));
+  const below = knee === undefined ? 0 : smooth(knee - 0.12, knee + 0.12, down);
+  const each = [0, 1, 2, 3].map((k) => loose * (k < 2 ? left : 1 - left) * (k % 2 ? 1 - ahead : ahead));
+  return [1 - loose, ...each.map((w) => w * (1 - below)), ...each.map((w) => w * below)];
+}
+/** The bones that carry a skirt down to the floor on whoever's short one has only the four at the hips: a skeleton for that, of his own
+    bones and four more at the knees. (Null: there's nothing at his hips to hang them from.) */
+export function hemmed(of: THREE.Skeleton): { skeleton: THREE.Skeleton; hips: number; high: number[]; low: number[] } | null {
+  const no = (n: string) => of.bones.findIndex((b) => b.name === n);
+  const [hips, knee] = [no('hips'), no('lowerlegl')];
+  const high = HIGH.map(no);
+  if (hips < 0 || knee < 0 || high.some((i) => i < 0)) return null;
+  const [bones, inverses] = [[...of.bones], [...of.boneInverses]];
+  const y = new THREE.Vector3().setFromMatrixPosition(of.boneInverses[knee].clone().invert()).y;
+  const low = LOW.map((n, i) => {
+    const had = no(n);
+    if (had >= 0) return had;
+    const from = of.boneInverses[high[i]].clone().invert();
+    const b = new THREE.Bone();
+    b.name = n;
+    b.position.setFromMatrixPosition(from).setY(y).applyMatrix4(of.boneInverses[high[i]]);
+    of.bones[high[i]].add(b);
+    inverses.push(from.multiply(new THREE.Matrix4().makeTranslation(b.position)).invert());
+    return bones.push(b) - 1;
+  });
+  return { skeleton: new THREE.Skeleton(bones, inverses), hips, high, low };
 }
 
 /** As much of a corner as is a leg's (`k` of it) given to whatever else has hold of it; or to the hips, if nothing does. */

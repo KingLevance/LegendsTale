@@ -48,6 +48,8 @@ interface Toes {
 /** A figure's toes, set by how its feet have been put; or let go, if he's off the ground. (Asked for of a figure as it was made;
     `low`: how high the balls of its feet are, stood flat; `tip`: how far its toes go past them.) */
 export function toesOf(body: THREE.Object3D, low: number, tip: number): ((own: number) => void) | null {
+  // (Some come down to a point: they've none.)
+  if (!(tip > 0.005)) return null;
   const hips = body.getObjectByName('hips');
   const feet: Toes[] = [];
   let long = 1;

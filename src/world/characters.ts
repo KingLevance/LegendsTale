@@ -1043,7 +1043,6 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const legs = ['l', 'r'].map((s) => ['upperleg', 'lowerleg', 'foot'].map((n) => body.getObjectByName(n + s))).filter((b) => b.every((o) => o)) as unknown as Leg[];
   const soles = body.getObjectByName(SOLES);
   const stretch = hipsBone && soles && legs.length === 2 ? { hips: hipsBone, legs, soles } : null;
-  const skirts = skirtsOf(body);
   const cape = capeOf(body);
   const toes = soles ? toesOf(body, soles.userData.low ?? 0, soles.userData.tip ?? 0.05) : null;
   root.add(body);
@@ -1088,6 +1087,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
 
   const like = opts.gown && meshes.find((m) => (m as THREE.SkinnedMesh).isSkinnedMesh && !CAPE.test(m.name) && !HEADGEAR.test(m.name));
   const gown = like && gownOn(like as THREE.SkinnedMesh, ...opts.gown!);
+  const skirts = skirtsOf(body);
   if (gown) {
     gown.castShadow = true;
     gown.frustumCulled = false;

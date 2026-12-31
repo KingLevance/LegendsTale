@@ -9,8 +9,8 @@ const { execFileSync } = jest.requireActual<{ execFileSync(file: string, args: s
 type Seen = Record<string, Record<string, Record<string, [number, number, string?]>>>;
 
 /** One of each build there is: the hero's coat; a tabard; a skirt on a big one; a dress; a child; a soldier, whose arms are
-    drawn in one with him; and one whose bones don't run along their own length. */
-const BODIES = ['hero', 'form.paladin', 'form.warchief', 'form.witch', 'folk.kids.0', 'foe.knight.blackKnight', 'boss.TheStove'];
+    drawn in one with him; one whose bones don't run along their own length; and one whose legs come down to a point. */
+const BODIES = ['hero', 'form.paladin', 'form.warchief', 'form.witch', 'form.thornling', 'folk.kids.0', 'foe.knight.blackKnight', 'boss.TheStove'];
 const GOING = ['walk', 'jog', 'run'];
 const STOPS = ['walk.stop', 'run.stop'];
 const ALL = ['stand', ...GOING, ...STOPS, 'jump', 'falls.crumple'];
@@ -36,6 +36,11 @@ describe('bodies, as they go', () => {
   it('are all there, each of them doing all of it', () => {
     expect(Object.keys(seen).sort()).toEqual([...BODIES].sort());
     for (const did of Object.values(seen)) expect(Object.keys(did).sort()).toEqual([...ALL].sort());
+  });
+
+  it('are all somewhere, all of the time', () => {
+    expect(over('lost', 0, ALL)).toEqual([]);
+    for (const did of Object.values(seen)) for (const d of ALL) expect(did[d].lost).toBeDefined();
   });
 
   it('stand up straight on both feet, under their own hips', () => {

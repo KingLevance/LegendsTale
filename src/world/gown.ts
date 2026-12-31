@@ -1,6 +1,7 @@
-/* A long skirt, for whoever wears one (Arbiter Selwyn). Nobody in the collection came in one: it's made here, on the
-   figure's own bones, so it goes with her legs when she walks and folds when she kneels. */
+/* A long skirt, for whoever wears one (Arbiter Selwyn). Nobody in the collection came in one: it's made here, and hung as every other
+   skirt is (see skirts.ts), so her legs push it along when she walks, and it folds when she kneels. */
 import * as THREE from 'three';
+import { carried, hemmed } from './skirts';
 
 const ROUND = 28;
 /** Down it: how far from the hips to the ankles, how wide (in half-widths of the hips), and the gold round the hem. */
@@ -22,15 +23,18 @@ const rest = (s: THREE.Skeleton, i: number) => new THREE.Vector3().setFromMatrix
 
 /** (`key`: whatever the figure's a copy of, so there's one shape between all of them.) */
 export function gownOn(like: THREE.SkinnedMesh, cloth: string, trim: string): THREE.SkinnedMesh | null {
-  const { skeleton } = like;
+  const on = hemmed(like.skeleton);
+  if (!on) return null;
+  const { skeleton } = on;
   const bone = (n: string) => skeleton.bones.findIndex((b) => b.name === n);
-  const [hips, ul, ur, ll, lr, fl] = ['hips', 'upperlegl', 'upperlegr', 'lowerlegl', 'lowerlegr', 'footl'].map(bone);
-  if ([hips, ul, ur, ll, lr, fl].some((i) => i < 0)) return null;
+  const [ul, ll, fl] = ['upperlegl', 'lowerlegl', 'footl'].map(bone);
+  if ([ul, ll, fl].some((i) => i < 0)) return null;
   const key = like.geometry;
   let geo = made.get(key);
   if (!geo) {
-    const [H, U, F] = [rest(skeleton, hips), rest(skeleton, ul), rest(skeleton, fl)];
+    const [H, U, K, F] = [on.hips, ul, ll, fl].map((i) => rest(skeleton, i));
     const side = Math.sign(U.x - H.x) || 1;
+    const leg = U.y - F.y;
     const half = Math.abs(U.x - H.x);
     const tall = H.y - F.y;
     const pos: number[] = [];
@@ -45,17 +49,14 @@ export function gownOn(like: THREE.SkinnedMesh, cloth: string, trim: string): TH
         const x = Math.sin(a) * half * row.w * fold;
         pos.push(H.x + x, H.y - tall * row.k, H.z + Math.cos(a) * half * row.w * 0.86 * fold);
         part.push(row.gold ? 1 : 0);
-        // Held at the hips; and lower down it goes with whichever leg is nearer, and in the middle with both.
-        const down = 0.85 * Math.min(1, Math.max(0, row.k * 1.5));
-        const left = 0.5 + 0.5 * side * Math.max(-1, Math.min(1, x / (half * 1.6)));
-        const shin = Math.min(1, Math.max(0, (row.k - 0.45) / 0.4)) * 0.75;
-        // (Four bones to a corner: the hips have let go of it by the time the shins take hold.)
-        if (shin) {
-          who.push(ul, ur, ll, lr);
-          share.push(left * (1 - shin), (1 - left) * (1 - shin), left * shin, (1 - left) * shin);
-        } else {
-          who.push(hips, ul, ur, 0);
-          share.push(1 - down, down * left, down * (1 - left), 0);
+        // (Four bones to a corner: whichever have the most of it.)
+        const z = Math.cos(a) * row.w * 0.86 * fold;
+        const c = carried((U.y - H.y + tall * row.k) / leg, (side * x) / half, z / (0.9 * row.w * 0.86), (U.y - K.y) / leg);
+        const four = c.map((w, k) => [w, [on.hips, ...on.high, ...on.low][k]]).sort((p, q) => q[0] - p[0]).slice(0, 4);
+        const all = four.reduce((t, p) => t + p[0], 0);
+        for (const [w, k] of four) {
+          who.push(k);
+          share.push(w / all);
         }
         if (r && i) {
           const b = r * (ROUND + 1) + i;

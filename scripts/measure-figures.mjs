@@ -99,6 +99,7 @@ export const FAULTS = {
   kink: { most: 25, says: 'a forearm off to the side of its elbow (deg)' },
   back: { most: 8, says: 'an elbow or a knee bent backward (deg)' },
   folded: { most: 150, says: 'an elbow or a knee bent right up on itself (deg)' },
+  lost: { most: 0, says: "bones that aren't anywhere: he'd not be drawn at all (how many)" },
   splay: { most: 12, says: 'a shin off to the side of its knee (deg)' },
   spun: { most: 28, says: 'a shin turned round under its knee (deg)' },
   toes: { most: 1, says: 'a foot bent past what an ankle does, up (35 deg) or down (55)' },
@@ -228,6 +229,9 @@ class Gauge {
   frame(d, t, dt, end) {
     const { b, long, half } = this;
     const P = (n, i) => this.at(n, v[i]);
+    // (Nothing else that's asked of a bone like that has an answer: it'd be passed over, and the rest of what he did with it.)
+    const lost = Object.values(b).filter((o) => o.matrixWorld.elements.some((x) => !Number.isFinite(x)));
+    this.note('lost', lost.length, t, lost[0]?.name);
     const yaw = d.root.rotation.y;
     const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
     const left = v[20].set(cos, 0, -sin);
