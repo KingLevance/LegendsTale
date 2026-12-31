@@ -295,6 +295,8 @@ const lies3 = new THREE.Matrix4();
 const BALL = 0.2;
 /** How near its shoulder's full reach a second hand will go along what it's holding before it slides down it instead. */
 const REACH = 0.96;
+/** Half as thick as a leg is, and what's held with it (arm's lengths). */
+const LEG = 0.19;
 /** How near its hip a foot's picked up in a stride (leg's lengths). */
 const FOLDED = 0.5;
 /** ...and at the very nearest, down on his haunches: his calf's against his thigh. */
@@ -477,14 +479,31 @@ export class Poser {
       one hand of a spear went in at his chest at the end of every sweep, and a knife brought up over his head went through it.) */
   private swingClear(girth: Girth, l: Limb & { slot: Joint; side: number }, arm: number, leans: number, joint = l.end) {
     const ends = this.endsOf(l.slot.o);
+    const thing = l.slot.o.children[0];
     const size = (l.slot.on?.size.y ?? 1) / arm;
+    const { limbs } = this.lengths.get(l.slot.o)!;
+    if (limbs) {
+      // (A bow's across his hand, and not along it, and comes back toward him at both ends of it: each by itself, then, and again.)
+      for (let n = 0; n < 4; n++) {
+        held(l.slot, thing, qw);
+        const way = e.copy(limbs[n % 2]).applyQuaternion(qw);
+        const long = way.length();
+        this.clear(girth, l, arm, 1, joint, way.divideScalar(long), 0, long * size);
+      }
+      return;
+    }
     const tail = Math.max(0, ends[0] * size);
     const tip = Math.max(0, ends[1] * size);
     if (tail < 0.16 && tip < 0.16) return;
-    held(l.slot, l.slot.o.children[0], qw);
-    const way = e.set(0, 1, 0).applyQuaternion(qw);
+    held(l.slot, thing, qw);
+    this.clear(girth, l, arm, leans, joint, e.set(0, 1, 0).applyQuaternion(qw), tail, tip);
+  }
+  /** One that goes on `way` from his fist by so much, and back from it by so much. */
+  private clear(girth: Girth, l: Limb & { slot: Joint; side: number }, arm: number, leans: number, joint: Joint, way: THREE.Vector3, tail: number, tip: number) {
     const from = h.subVectors(at(l.slot, a), at(l.top, b)).divideScalar(arm);
-    const [x, down, z] = [girth.out + from.dot(TA) * l.side, -from.dot(TU), girth.on + from.dot(TF)];
+    const x = girth.out + from.dot(TA) * l.side;
+    const down = -from.dot(TU);
+    const z = girth.on + from.dot(TF);
     const to = g.copy(way);
     const [by, out] = [this.byEnds, this.outward];
     for (let n = 0; n < 3; n++) {
@@ -492,6 +511,7 @@ export class Poser {
       let turns = by[1] - by[0];
       if (turns) to.addScaledVector(TA, out.x * l.side * turns).addScaledVector(TF, out.z * turns).normalize();
       turns += this.offHead(girth, l, to, tail, tip, arm);
+      turns += this.offLegs(l, to, tail, tip, arm);
       if (Math.abs(turns) < 0.01) break;
     }
     if (to.dot(way) < 0.99999) turn(joint, q.setFromUnitVectors(way, to));
@@ -526,6 +546,35 @@ export class Poser {
     const turns = Math.min(0.9, (r - has) / Math.abs(near)) * Math.sign(near);
     way.addScaledVector(off, turns / has).normalize();
     return turns;
+  }
+  /** ...and for either leg, above the knee and below it, wherever he's put them. */
+  private offLegs(l: Limb & { slot: Joint; side: number }, way: THREE.Vector3, tail: number, tip: number, arm: number) {
+    const hand = l.slot.at;
+    // (Not down as far as them at either end: and that's nearly always.)
+    if (hand.y - Math.max(-tail * way.y, tip * way.y, tail * way.y, -tip * way.y) * arm > this.legs[0]?.top.at.y) return 0;
+    let all = 0;
+    for (const leg of this.legs)
+      for (let n = 0; n < 2; n++) {
+        const [from, to] = n ? [leg.mid.at, leg.end.at] : [leg.top.at, leg.mid.at];
+        // (The nearest the one line comes to the other: `s` along the thing, `t` along the bone.)
+        const bone = a.subVectors(to, from).divideScalar(arm);
+        const off = b.subVectors(hand, from).divideScalar(arm);
+        const [bb, wb, wo, bo] = [bone.lengthSq(), way.dot(bone), way.dot(off), bone.dot(off)];
+        const flat = bb - wb * wb;
+        let t = flat > 1e-4 ? Math.min(1, Math.max(0, (bo - wb * wo) / flat)) : 0.5;
+        const s = Math.min(tip, Math.max(-tail, t * wb - wo));
+        t = Math.min(1, Math.max(0, (bo + s * wb) / bb));
+        if (Math.abs(s) < 0.2) continue;
+        off.addScaledVector(way, s).addScaledVector(bone, -t);
+        const has = off.length();
+        if (has >= LEG) continue;
+        // (Through the very middle of it, it goes out to his own side.)
+        off.addScaledVector(TA, l.side * 0.04).normalize();
+        const turns = Math.min(0.6, (LEG - has) / Math.abs(s)) * Math.sign(s);
+        way.addScaledVector(off, turns).normalize();
+        all += Math.abs(turns);
+      }
+    return all;
   }
   /** What's in his hand kept up out of the ground, all round the outside of it: tipped up, or rolled over, whichever's the less, till
       it's lying on it. (A blow brought down on the ground stops there. They were made for shorter legs, and a hand that much nearer it:
@@ -598,7 +647,7 @@ export class Poser {
   }
   /** How far what's in a hand goes on behind it, down its own length, and ahead of it. (Gone over once, when it's put there: but where
       along it he has hold of it is another matter, and that's as it is now.) */
-  private lengths = new Map<THREE.Object3D, { of: THREE.Object3D; least: number; most: number; guard: number }>();
+  private lengths = new Map<THREE.Object3D, { of: THREE.Object3D; least: number; most: number; guard: number; limbs?: THREE.Vector3[] }>();
   private ends: [number, number, number] = [0, 0, 0];
   private endsOf(slot: THREE.Object3D): [number, number, number] {
     const of = slot.children[0];
@@ -621,6 +670,11 @@ export class Poser {
           if (Math.abs(y - hold) < 0.16 / of.scale.y) it!.guard = Math.max(it!.guard, Math.hypot(x, z));
         }
       });
+      const box = this.outlineOf(slot);
+      if (box.half.x > 1.6 * box.half.y && box.half.x > 2 * box.half.z) {
+        const by = (way: number) => box.at.reduce((far, p) => (p.x * way > far.x * way ? p : far));
+        it.limbs = [1, -1].map((way) => by(way).clone().multiply(of.scale).add(v.copy(of.position).applyQuaternion(qp.copy(of.quaternion).invert())));
+      }
       this.lengths.set(slot, it);
     }
     const here = this.along(of);
@@ -788,6 +842,7 @@ export class Poser {
       const swing = l.side < 0 ? s.rs : s.ls;
       if (swing > 0.999) {
         if (girth) this.keepOff(girth, l);
+        if (girth && l.slot !== l.end && l.slot.o.children.length) this.swingClear(girth, l, at(l.top, a).distanceTo(at(l.mid, b)) + b.distanceTo(at(l.end, c)), 1);
         if (l.slot !== l.end && l.slot.o.children.length) this.overGround(l, at(l.top, a).distanceTo(at(l.mid, b)) + b.distanceTo(at(l.end, c)));
         continue;
       }
