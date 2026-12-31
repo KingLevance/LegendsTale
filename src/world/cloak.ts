@@ -38,6 +38,8 @@ const OVER: [string, string, number, number, number, number][] = [
 const BROAD = 0.29;
 /** How much nearer it's drawn to whoever's looking at the back of it, for a figure of ordinary size. */
 const OVERLAID = 0.035;
+/** The same for a quiver, that's slung over the cape. */
+const SLUNG = 0.08;
 /** How far under the neck it's hung. */
 const COLLAR = 0.05;
 
@@ -115,8 +117,8 @@ function shapeOf(cloth: THREE.Mesh, chest: THREE.Object3D, times: number): THREE
   return geo;
 }
 
-/** Hang `cloth` (a figure's cape, off its model) from his chest. (Null if it isn't one that can be.) */
-export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.Object3D, body: THREE.Object3D, seed = 0): Cloak | null {
+/** Hang `cloth` (a figure's cape, off its model) from his chest, under his `quiver` if he has one. (Null if it isn't one that can be.) */
+export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.Object3D, body: THREE.Object3D, seed = 0, quiver?: THREE.Mesh): Cloak | null {
   const sheet = (cloth.geometry.index ?? cloth.geometry.getAttribute('position')).count < 200 * 3;
   const geo = shapeOf(cloth, chest, sheet ? 1 : 0);
   if (!geo) return null;
@@ -315,6 +317,17 @@ export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.
     while (n < DOWN - 2 && made[(n + 1) * ACROSS * 3 + 1] > y * 0.7) n++;
     return n;
   })();
+  /** How far down his quiver's strapped over it (in rows), and holds it to his back. */
+  const strapped = (() => {
+    if (!quiver) return -1;
+    const verts = quiver.geometry.getAttribute('position').count;
+    let y = Infinity;
+    const at1 = new THREE.Vector3();
+    for (let i = 0; i < verts; i++) y = Math.min(y, quiver.getVertexPosition(i, at1).applyMatrix4(quiver.matrixWorld).applyMatrix4(inv).y);
+    let n = 1;
+    while (n < DOWN - 2 && made[(n + 1) * ACROSS * 3 + 1] > y) n++;
+    return n;
+  })();
   const held: { by: THREE.Object3D; from: THREE.Vector3; to: THREE.Vector3; o: (typeof over)[number] }[] = [];
   const feet = ['footl', 'footr'].flatMap((n) => bone(n) ?? []);
   const hands = ['l', 'r'].flatMap((s) => bone('handslot' + s) ?? bone('wrist' + s) ?? []);
@@ -328,29 +341,34 @@ export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.
 
   // It lies over his back and his legs, but the skirts of his coat swing on their own, and a bit of white hem came through the middle of it
   // whenever he landed. So whatever's no further out than that is under it still: seen from behind, all of it's brought in toward the eye,
-  // along the line it's looked at down (which leaves it just the same shape and in the same place in the picture).
-  const lain = new THREE.Matrix4();
+  // along the line it's looked at down (which leaves it just the same shape and in the same place in the picture). One that goes under a
+  // quiver isn't, or it'd be over that too, and the scarf round his neck: the quiver is, and the cape hangs that much further out below it.
   const eye = new THREE.Vector3();
-  let brought = false;
-  mesh.onBeforeRender = (_r, _s, camera) => {
-    if (!(camera as THREE.PerspectiveCamera).isPerspectiveCamera) return;
-    eye.setFromMatrixPosition(camera.matrixWorld);
-    const e = mesh.matrixWorld.elements;
-    const off = v.set(eye.x - e[12], eye.y - e[13], eye.z - e[14]).length();
-    const behind = clamp((v.dot(back) / (off || 1)) * 3, 0, 1);
-    const near = Math.min(0.2, (OVERLAID * tall * behind * laid) / (off || 1));
-    if (!(near > 0)) return;
-    lain.copy(mesh.matrixWorld);
-    brought = true;
-    for (let c = 0; c < 12; c += 4) for (let q = c; q < c + 3; q++) e[q] *= 1 - near;
-    e[12] += (eye.x - e[12]) * near;
-    e[13] += (eye.y - e[13]) * near;
-    e[14] += (eye.z - e[14]) * near;
+  const bring = (what: THREE.Mesh, by: () => number) => {
+    const lain = new THREE.Matrix4();
+    let brought = false;
+    what.onBeforeRender = (_r, _s, camera) => {
+      if (!(camera as THREE.PerspectiveCamera).isPerspectiveCamera) return;
+      eye.setFromMatrixPosition(camera.matrixWorld);
+      const e = what.matrixWorld.elements;
+      const off = v.set(eye.x - e[12], eye.y - e[13], eye.z - e[14]).length();
+      const behind = clamp((v.dot(back) / (off || 1)) * 3, 0, 1);
+      const near = Math.min(0.2, (by() * tall * behind) / (off || 1));
+      if (!(near > 0)) return;
+      lain.copy(what.matrixWorld);
+      brought = true;
+      for (let c = 0; c < 12; c += 4) for (let q = c; q < c + 3; q++) e[q] *= 1 - near;
+      e[12] += (eye.x - e[12]) * near;
+      e[13] += (eye.y - e[13]) * near;
+      e[14] += (eye.z - e[14]) * near;
+    };
+    what.onAfterRender = () => {
+      if (brought) what.matrixWorld.copy(lain);
+      brought = false;
+    };
   };
-  mesh.onAfterRender = () => {
-    if (brought) mesh.matrixWorld.copy(lain);
-    brought = false;
-  };
+  if (quiver) bring(quiver, () => SLUNG);
+  else bring(mesh, () => OVERLAID * laid);
 
   const p = new Float64Array(N * 3);
   const was = new Float64Array(N * 3);
@@ -473,6 +491,18 @@ export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.
       // Over his back and his legs: wherever it's in line with one, it's behind it. (Seen from behind him: across, up and
       // out towards you. `flatten` has put what it lies over in those terms.)
       for (let i = ACROSS * 3; i < N * 3; i += 3) {
+        // (Under a strap it's no further out than it lies: it billowed over his quiver as he shot, and left the two ends of it showing.)
+        const under = i < (strapped + 1) * ACROSS * 3;
+        if (under) {
+          const out = ((p[i] - hung[i]) * bx + (p[i + 1] - hung[i + 1]) * by + (p[i + 2] - hung[i + 2]) * bz) * upright - 0.02 * him;
+          if (out > 0)
+            for (const a of [p, was]) {
+              const k = a === p ? out : out * 0.8;
+              a[i] -= bx * k;
+              a[i + 1] -= by * k;
+              a[i + 2] -= bz * k;
+            }
+        }
         const x = p[i];
         const y = p[i + 1];
         const z = p[i + 2];
@@ -481,6 +511,7 @@ export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.
         if (need < 0) need = 0;
         const px = x * sx + z * sz;
         const py = x * ux + y * uy + z * uz;
+        const room = quiver && i >= strapped * ACROSS * 3 ? 0.06 * him : 0;
         for (let j = 0; j < flats.length; j += 10) {
           const qx = px - flats[j];
           const qy = py - flats[j + 1];
@@ -493,7 +524,7 @@ export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.
           const ey = qy - fy * k;
           const e2 = (ex * ex + ey * ey) * flats[j + 9];
           if (e2 >= 1) continue;
-          const n = (flats[j + 5] + flats[j + 6] * k + flats[j + 7] * Math.sqrt(1 - e2) - deep) * flats[j + 8];
+          const n = (flats[j + 5] + flats[j + 6] * k + flats[j + 7] * Math.sqrt(1 - e2) + room - deep) * flats[j + 8];
           if (n > need) need = n;
         }
         if (need > 0) {
@@ -557,8 +588,13 @@ export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.
   const trunk = over.find((o) => o.p === chest);
   const deep = trunk ? [trunk.ra, trunk.rb] : [0, 0];
   const arms = over.filter((o) => o.p.name.startsWith('lowerarm'));
-  /** His hands, from the wrist to the fist: put in with the rest the first time he has one behind him. */
-  let fists: typeof over | null = null;
+  /** His hands, from the wrist to the fist: it goes over one he has behind him, and one with nothing in it. (It went over his arm as far as
+      the wrist, and his knuckles came out through it as he dashed.) */
+  const fists = arms.flatMap((o) => {
+    const q = bone('handslot' + o.p.name.slice(-1));
+    return q ? [{ p: o.q, q, ra: 0.17, rb: 0.17, w: 0.2, k: 1, a: new THREE.Vector3(), b: new THREE.Vector3() }] : [];
+  });
+  over.push(...fists);
 
   return {
     mesh,
@@ -590,13 +626,6 @@ export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.
       let floor = rootAt.y;
       for (const f of feet) floor = Math.min(floor, f.matrixWorld.elements[13]);
       floor += 0.03 * him;
-      if (this.tuck > 0 && !fists) {
-        fists = arms.flatMap((o) => {
-          const q = bone('handslot' + o.p.name.slice(-1));
-          return q ? [{ p: o.q, q, ra: 0.17, rb: 0.17, w: 0.2, k: 1, a: new THREE.Vector3(), b: new THREE.Vector3() }] : [];
-        });
-        over.push(...fists);
-      }
       for (const o of over) {
         o.a.setFromMatrixPosition(o.p.matrixWorld);
         o.b.setFromMatrixPosition(o.q.matrixWorld);
@@ -608,10 +637,10 @@ export function hangCloak(cloth: THREE.Mesh, chest: THREE.Object3D, root: THREE.
         o.w = 0.15 + 0.05 * this.tuck;
         // (Straight on from the forearm, for a hand that hasn't any more to it. One that has is laid over as it lies: it's bent back from
         // the arm, and it came out through the cape.)
-        if (this.tuck > 0 && !fists?.length) o.b.lerp(o.a, -0.5 * this.tuck);
+        if (this.tuck > 0 && !fists.length) o.b.lerp(o.a, -0.5 * this.tuck);
       }
       // (In front of him it's nothing to do with the cape.)
-      if (fists) for (const o of fists) o.k = this.tuck;
+      for (const o of fists) o.k = o.q.children.some((c) => c.visible) ? this.tuck : 1;
       for (const h of held) {
         h.o.a.copy(h.from).applyMatrix4(h.by.matrixWorld);
         h.o.b.copy(h.to).applyMatrix4(h.by.matrixWorld);

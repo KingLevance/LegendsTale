@@ -263,7 +263,7 @@ const WHOLE: [number, number, number, number][] = [[0, 0, 1, 1]];
 // (Not the paladin's helm: there's no head under it, it is the head.)
 const HEADGEAR = /^(?!Paladin_).*_(Hat|Helmet|Hood|Crown)$/;
 const CAPE = /_(Cape|Cloak)$/;
-const HEADGEAR_OR_CAPE = /^(?!Paladin_Helmet$).*_(Hat|Helmet|Hood|Crown|Cape|Cloak)$/;
+const OWN_PIECE = /^(?!Paladin_Helmet$).*_(Hat|Helmet|Hood|Crown|Cape|Cloak|Quiver)$/;
 const prepared = new Map<string, Prepared | null>();
 
 /** The shared clips in two halves, for a figure that stands like this one: each fitted to its legs (see refit.ts), and the ways of
@@ -323,7 +323,7 @@ function clipsFor(scene: THREE.Group, made: Lower | undefined, moved: Map<string
 }
 
 /** `hero`: the hat (or helm) and cape (or cloak) stay pieces of their own, so the wardrobe can take them off or dye them
-    apart; everyone else's are merged into the body, to draw a whole army cheaply. */
+    apart, and so does a quiver, which goes over the cape; everyone else's are merged into the body, to draw a whole army cheaply. */
 function prepare(name: ModelName, hero = false, worn: Worn | null = null): Prepared | null {
   const key = hero ? `${name}:hero${worn ? `:${worn.hair}:${worn.covered}:${worn.specs}` : ''}` : name;
   if (prepared.has(key)) return prepared.get(key)!;
@@ -344,7 +344,7 @@ function prepare(name: ModelName, hero = false, worn: Worn | null = null): Prepa
     const clipHips = modelNow('anims')?.scene.getObjectByName('hips')?.position.y ?? 0;
     const big = clipHips > 0 && ownHips / clipHips > 1.15 ? ownHips / clipHips : 1;
     if (worn) behead(scene, headOf(worn.hair, worn.covered, worn.specs));
-    mergeSkinnedParts(scene, hero ? HEADGEAR_OR_CAPE : null);
+    mergeSkinnedParts(scene, hero ? OWN_PIECE : null);
     // Smooth shading: the low-poly facets blend into round, toy-like surfaces (only really sharp corners stay crisp).
     scene.traverse((o) => {
       const m = o as THREE.Mesh;
@@ -1096,7 +1096,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     casters.push(m);
   }
 
-  const like = opts.gown && meshes.find((m) => (m as THREE.SkinnedMesh).isSkinnedMesh && !CAPE.test(m.name) && !HEADGEAR.test(m.name));
+  const like = opts.gown && meshes.find((m) => (m as THREE.SkinnedMesh).isSkinnedMesh && !OWN_PIECE.test(m.name));
   const gown = like && gownOn(like as THREE.SkinnedMesh, ...opts.gown!);
   const skirts = skirtsOf(body);
   if (gown) {
@@ -1132,7 +1132,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const cloth = kind === 'mage' ? meshes.find((m) => /_Cape$/.test(m.name) && m.visible) : undefined;
   const back = body.getObjectByName('chest');
   if (cloth && back) {
-    cloak = hangCloak(cloth, back, root, body, ((opts.seed ?? 0) * 0.37) % 1);
+    cloak = hangCloak(cloth, back, root, body, ((opts.seed ?? 0) * 0.37) % 1, meshes.find((m) => /_Quiver$/.test(m.name)));
     if (cloak) {
       cloth.removeFromParent();
       casters.splice(casters.indexOf(cloth), 1, cloak.mesh);
