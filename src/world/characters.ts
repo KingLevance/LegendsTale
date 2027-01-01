@@ -300,11 +300,26 @@ function clipsFor(scene: THREE.Group, made: Lower | undefined, moved: Map<string
     for (let i = 0; i < c.values.length; i++) c.values[i] = own.getComponent(i % 3) + (c.values[i] - was.getComponent(i % 3)) * big;
     return c;
   };
+  // (And what a clip has nothing to say about, others do, is held where it is at rest. Left out, it's let go of by three.js when the last
+  // clip to move it stops, and put back to how it was when that one started: as some blow had him then, bent double, and there he stayed
+  // for as long as he only stood about.)
+  const moving = new Set<string>();
+  for (const clip of byName.values()) for (const t of clip.tracks) if (names.has(boneOf(t)) && !t.name.endsWith('.scale') && !boneOf(t).startsWith('toes')) moving.add(t.name);
+  const whole = (clip: THREE.AnimationClip, top: boolean) => {
+    const has = new Set(clip.tracks.map((t) => t.name));
+    for (const name of moving) {
+      const bone = name.slice(0, name.lastIndexOf('.'));
+      if (has.has(name) || above.has(bone) !== top) continue;
+      const o = scene.getObjectByName(bone)!;
+      clip.tracks.push(name.endsWith('.position') ? new THREE.VectorKeyframeTrack(name, [0], o.position.toArray()) : new THREE.QuaternionKeyframeTrack(name, [0], o.quaternion.toArray()));
+    }
+    return clip;
+  };
   const upper: Clips = new Clips(new Set([...byName.keys(), ...Object.keys(GAITS)]), (name) => {
     const clip = byName.get(isGait(name) ? topOf(name) : name)!;
     const top = closeIn(new THREE.AnimationClip(`${name}#up`, clip.duration, clip.tracks.filter((t) => above.has(boneOf(t))).map(shifted)), scene, Math.max(0.8, slim));
     const made = isGait(name) ? paced(top, GAITS[name].time) : top;
-    return (swings(name) && swingArms(scene, name, made, lower.get(name)!)) || made;
+    return whole((swings(name) && swingArms(scene, name, made, lower.get(name)!)) || made, true);
   });
   for (const clip of byName.values()) for (const t of clip.tracks) if (names.has(boneOf(t))) upper.moves.add(boneOf(t));
   const lower: Clips = new Clips(new Set([...byName.keys(), ...Object.keys(GAITS)]), (name) => {
@@ -316,7 +331,7 @@ function clipsFor(scene: THREE.Group, made: Lower | undefined, moved: Map<string
     // (Which way the whole of him's turned to go sideways is in the clip it's made from.)
     const from = clip ?? (isGait(name) && SIDEWAYS.test(name) ? paced(byName.get(topOf(name))!, time) : undefined);
     const rest = from?.tracks.filter((t) => !above.has(boneOf(t)) && names.has(boneOf(t)) && kept(t)) ?? [];
-    return new THREE.AnimationClip(`${name}#low`, time, [...(legs ?? []), ...rest]);
+    return whole(new THREE.AnimationClip(`${name}#low`, time, [...(legs ?? []), ...rest]), false);
   });
   const out = { upper, lower, soon: ['Running_A', 'Jogging', 'Walking_A', 'Jump_Idle'] };
   fitted.set(key, out);
