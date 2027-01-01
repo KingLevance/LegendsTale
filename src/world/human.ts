@@ -7,7 +7,7 @@ import * as THREE from 'three';
 const ARMS = { l: ['upperarml', 'lowerarml', 'wristl', 'handl'], r: ['upperarmr', 'lowerarmr', 'wristr', 'handr'] };
 const TRUNK = ['hips', 'spine', 'chest', 'head', 'upperlegl', 'lowerlegl', 'footl', 'toesl', 'upperlegr', 'lowerlegr', 'footr', 'toesr'];
 /** How far one stride goes (his own measure, hips and all), and how fast it's gone at as it was acted. */
-const GAIT = { Walk: { time: 1.333, pace: 1.37 }, Jog: { time: 0.933, pace: 8.3 }, Sprint: { time: 0.667, pace: 12.6 } };
+const GAIT = { Walk: { time: 1.333, pace: 1.28 }, Jog: { time: 0.933, pace: 7.8 }, Sprint: { time: 0.667, pace: 11.8 } };
 /** Which performance each blow is, and when in it that lands. */
 const BLOWS: Record<string, [string, number]> = { sword0: ['SwordA', 0.23], sword1: ['SwordB', 0.25], sword2: ['SwordC', 0.63] };
 /** Where somebody who acted one held still at the end of it, for the look of it: he's straight on through it. */
@@ -185,7 +185,7 @@ export class Human {
     } else if (d.armed && this.guard > 0) {
       key = 'guard';
       fade = 0.35;
-      this.mix([['Armed', this.clock % 1.667, 1]]);
+      this.mix([['Armed', this.clock % 1.667, 0.55], ['Idle', this.clock % 2.5, 0.45]]);
     } else this.mix([['Idle', this.clock % 2.5, 1]]);
     if (key !== this.key) {
       if (this.key) {

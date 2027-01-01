@@ -230,7 +230,7 @@ const SKIN_AREAS: Partial<Record<ModelName, [number, number, number, number][]>>
 
 /** Bodies made as they're to be seen, long legs, hands and all: nothing of theirs is drawn out or leaned down, and the clips are fitted
     to them as to anybody who has been. Where the eyes are, from the joint of the neck. */
-const MADE_WHOLE: Partial<Record<ModelName, { eyes: [number, number, number] }>> = { mannequin: { eyes: [0.059, 0.083, 0.124] } };
+const MADE_WHOLE: Partial<Record<ModelName, { eyes: [number, number, number] }>> = { mannequin: { eyes: [0.07, 0.1, 0.149] } };
 
 /** ...and the hair, in all of them. */
 const HAIR_AREA = [0.125, 0, 0.25, 0.25] as const;
