@@ -3,7 +3,7 @@
    everything, so it costs next to nothing and never comes any nearer. */
 import * as THREE from 'three';
 import { rng } from '../engine/rng';
-import { HAZE_FOCUS, HAZE_GLOW } from './look';
+import { HAZE_FOCUS } from './look';
 
 type Shape = 'hills' | 'peaks' | 'dunes' | 'firs' | 'dead' | 'city' | 'shards' | 'isles';
 /** One row: its shape, how high it stands (degrees), its colour, and how much of that colour the air lets through. */
@@ -98,7 +98,7 @@ function outline(shape: Shape, r: () => number): [number[], number[]?] {
 
 export class Backdrop {
   readonly group = new THREE.Group();
-  private uniforms = { uHorizon: { value: new THREE.Color() }, uSun: { value: new THREE.Color() }, uSunDir: { value: new THREE.Vector3() }, uDark: { value: 0 } };
+  private uniforms = { uHorizon: { value: new THREE.Color() }, uSun: { value: new THREE.Color() }, uSunDir: { value: new THREE.Vector3() }, uGlow: { value: 0 }, uDark: { value: 0 } };
 
   constructor(contract: string, seed: number, sky: THREE.ShaderMaterial, horizon: THREE.Color) {
     const rows = ROWS[contract] ?? ROWS.border;
@@ -137,6 +137,7 @@ export class Backdrop {
     this.uniforms.uHorizon = sky.uniforms.uHorizon as { value: THREE.Color };
     this.uniforms.uSun = sky.uniforms.uSun as { value: THREE.Color };
     this.uniforms.uSunDir = sky.uniforms.uSunDir as { value: THREE.Vector3 };
+    this.uniforms.uGlow = sky.uniforms.uGlow as { value: number };
     const mat = new THREE.ShaderMaterial({
       uniforms: { ...this.uniforms, uDay: { value: horizon.clone() } },
       vertexShader: `attribute float aK;
@@ -152,6 +153,7 @@ void main() {
   gl_Position = vec4(p.xy, p.w * 0.99995, p.w);
 }`,
       fragmentShader: `uniform vec3 uHorizon, uSun, uSunDir, uDay;
+uniform float uGlow;
 uniform float uDark;
 varying vec3 vC;
 varying vec3 vDir;
@@ -159,7 +161,7 @@ varying float vK;
 void main() {
   vec3 d = normalize(vDir);
   float s = max(dot(d, uSunDir), 0.0);
-  vec3 air = uHorizon + uSun * pow(s, ${HAZE_FOCUS.toFixed(1)}) * ${HAZE_GLOW.toFixed(3)};
+  vec3 air = uHorizon + uSun * pow(s, ${HAZE_FOCUS.toFixed(1)}) * uGlow;
   // (What's seen of it is how it differs from the day's own horizon: in the dark there's no such difference.)
   vec3 col = air + (vC - uDay) * vK * (1.0 - uDark);
   gl_FragColor = vec4(max(col, 0.0), 1.0);

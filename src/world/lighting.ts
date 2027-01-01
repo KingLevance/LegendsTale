@@ -2,8 +2,9 @@
    sky that colours those shadows, a soft fill from the other side, and a few small lights that spells carry with them
    (a fireball lights the ground it flies over; a blast lights up everything round it for a moment). */
 import * as THREE from 'three';
-import { Palette, RIM_LIGHT } from './art';
+import { RIM_LIGHT } from './art';
 import { gradeExposure, HAZE_FOCUS, HAZE_GLOW, installLook } from './look';
+import type { Palette } from './palettes';
 
 /** How many spell lights can shine at once. Fixed, so materials never need rebuilding as spells come and go. */
 const SPELL_LIGHTS = 3;
@@ -38,6 +39,7 @@ uniform vec3 uTop;
 uniform vec3 uHorizon;
 uniform vec3 uSunDir;
 uniform vec3 uSun;
+uniform float uGlow;
 varying vec3 vDir;
 void main() {
   vec3 d = normalize(vDir);
@@ -48,7 +50,7 @@ void main() {
   // The sun: a soft disc, a halo round it, and a warm glow along the horizon on its side of the sky.
   float s = max(dot(d, uSunDir), 0.0);
   // (That glow is the haze's too: see look.ts. The far ground and the sky behind it are one colour.)
-  col += uSun * (smoothstep(0.9975, 0.9988, s) * 1.6 + pow(s, 64.0) * 0.45 + pow(s, ${HAZE_FOCUS.toFixed(1)}) * ${HAZE_GLOW.toFixed(3)} * (1.0 - clamp(h * 2.0, 0.0, 1.0)));
+  col += uSun * (smoothstep(0.9975, 0.9988, s) * 1.6 + pow(s, 64.0) * 0.45 + pow(s, ${HAZE_FOCUS.toFixed(1)}) * uGlow * (1.0 - clamp(h * 2.0, 0.0, 1.0)));
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -59,6 +61,8 @@ export class Lighting {
   readonly sky: THREE.Mesh;
   readonly exposure: number;
   private readonly grade: number;
+  /** How strongly the haze glows toward the sun. */
+  private readonly glow: number;
   private sunDir: THREE.Vector3;
   private spells: THREE.PointLight[] = [];
   private flashes: Flash[] = [];
@@ -86,6 +90,7 @@ export class Lighting {
     this.sunDir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
     this.exposure = pal.exposure;
     this.grade = pal.grade;
+    this.glow = pal.glow ?? HAZE_GLOW;
 
     // A misty battlefield: the haze comes in close, and the sky fades into the same mist at the horizon.
     const horizon = pal.mist?.color ?? pal.horizon;
@@ -118,7 +123,7 @@ export class Lighting {
     // numbers. Only the sun casts shadows, and three puts those that do first.)
     scene.add(this.sun, this.sun.target, fill, ambient);
     if (this.looked) scene.add(this.cloud, this.haze);
-    this.haze.color.set(pal.sun).multiplyScalar(HAZE_GLOW);
+    this.haze.color.set(pal.sun).multiplyScalar(this.glow);
     this.cloud.color.setRGB(0, 0, this.shade);
     const bg = scene.background as THREE.Color;
 
@@ -138,6 +143,7 @@ export class Lighting {
           uHorizon: { value: new THREE.Color(horizon) },
           uSunDir: { value: this.sunDir },
           uSun: { value: new THREE.Color(pal.sun) },
+          uGlow: { value: this.glow },
         },
         side: THREE.BackSide,
         depthWrite: false,
@@ -185,7 +191,7 @@ export class Lighting {
     (u.uSun.value as THREE.Color).copy(b.sun).multiplyScalar((1 - k) * (1 + 0.7 * hot));
     this.hazeTo(b.fog, u.uHorizon.value as THREE.Color);
     b.bg.copy(u.uHorizon.value as THREE.Color);
-    this.haze.color.copy(u.uSun.value as THREE.Color).multiplyScalar(HAZE_GLOW);
+    this.haze.color.copy(u.uSun.value as THREE.Color).multiplyScalar(this.glow);
   }
 
   /** The haze's colour. With our look in, haze is mixed into the picture before it's graded, in the same light the sky

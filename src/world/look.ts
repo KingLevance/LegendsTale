@@ -17,7 +17,7 @@ export const HAZE_FOCUS = 4;
 /** Cloud shadows: how big (the pattern's turns per unit of ground). */
 const CLOUD_SCALE = 0.085;
 /** What's left of the sky's light, and of the light thrown back, on ground that's in shadow: the blue lasts best. */
-const SHADED: [number, number, number] = [0.5, 0.56, 0.7];
+export const SHADED: [number, number, number] = [0.5, 0.56, 0.7];
 /** The grade of each place (see Palette.grade): how much S-curve, how much richer the colour, and the tints the shadows
     and the lit side take. The grade is picked by the exposure (see gradeExposure): one shader serves every map. */
 interface Grade {
