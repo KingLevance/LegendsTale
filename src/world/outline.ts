@@ -539,17 +539,17 @@ function finer(mesh: THREE.SkinnedMesh, field: Field, round: boolean): Int32Arra
         while (!is[r] || (cuts === 2 && is[(r + 2) % 3])) r++;
         const [a, b, c] = [i + r, i + ((r + 1) % 3), i + ((r + 2) % 3)];
         if (cuts === 1) {
-          put(a), half(a, b), put(c);
-          half(a, b), put(b), put(c);
+          put(a); half(a, b); put(c);
+          half(a, b); put(b); put(c);
         } else if (cuts === 2) {
-          half(a, b), put(b), half(b, c);
-          put(a), half(a, b), half(b, c);
-          put(a), half(b, c), put(c);
+          half(a, b); put(b); half(b, c);
+          put(a); half(a, b); half(b, c);
+          put(a); half(b, c); put(c);
         } else {
-          put(a), half(a, b), half(c, a);
-          half(a, b), put(b), half(b, c);
-          half(c, a), half(b, c), put(c);
-          half(a, b), half(b, c), half(c, a);
+          put(a); half(a, b); half(c, a);
+          half(a, b); put(b); half(b, c);
+          half(c, a); half(b, c); put(c);
+          half(a, b); half(b, c); half(c, a);
         }
       }
     if (from < k1) keep(from, k1);
