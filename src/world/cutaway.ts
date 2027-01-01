@@ -676,6 +676,8 @@ export interface CutFriend extends CutVictim {
   gait: { clip: string; metres: number } | null;
   /** Which side of the line there's room to see it from (1: the caster's left). */
   side: 1 | -1;
+  /** Set, for a frame: no rubble's to be left lying where the two of them are going to stand, round about here. */
+  tidy?: { x: number; z: number };
 }
 
 /** Things for the scene to show, queued by scripts and taken by the scene each frame. */

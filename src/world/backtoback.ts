@@ -75,6 +75,11 @@ const REELS: Partial<Stance> = { drop: 0.18, lean: -0.3, twist: 0.3, r: [-0.8, 0
 const SQUARES: Partial<Stance> = { drop: 0.16, lean: 0.12, r: [-0.5, -0.2, 0.55], l: [0.5, -0.25, 0.5], rf: [-0.4, 0, -0.2], lf: [0.4, 0, 0.25], nod: 0.1 };
 const KNEELS: Partial<Stance> = { drop: 0.6, lean: 0.5, r: [-0.5, -0.65, 0.4], l: [0.45, -0.6, 0.5], rf: [-0.35, 0, -0.5], lf: [0.4, 0, 0.35], nod: 0.35 };
 const FLOORED: Partial<Stance> = { drop: 0.85, lean: 0.85, r: [-0.6, -0.55, 0.55], l: [0.6, -0.55, 0.5], rf: [-0.5, 0, 0.35], lf: [0.5, 0, -0.55], nod: 0.5 };
+/** (With a great long axe, or whatever it is: up out of the way; and then out to the side, or it's all you'd see.) */
+const LOOMS: Partial<Stance> = { ...SQUARES, r: [-0.75, 0, 0.3], rt: [-0.45, 0.88, -0.1] };
+const ROCKS: Partial<Stance> = { ...REELS, rt: [-0.6, 0.75, -0.3] };
+const SAGS: Partial<Stance> = { ...KNEELS, r: [-0.75, -0.6, 0.05], rt: [-0.9, 0.12, -0.42] };
+const PINNED: Partial<Stance> = { ...FLOORED, rt: [-0.92, 0.05, -0.4] };
 const FLAILS: Partial<Stance> = { lean: -0.25, r: [-0.9, 0.35, 0.1], l: [0.9, 0.2, 0.3], rf: [-0.4, -0.7, 0.35], lf: [0.4, -0.75, -0.1], hang: 1 };
 
 /** How you fight: with an edge, with weight, from a distance, or at the end of something long. */
@@ -149,7 +154,7 @@ function backtoback() {
   for (const at of HOLDS) if (t >= at && t < at + 0.012) c.pace = at === BB.down || at === BB.wheel ? 0.1 : 0.14;
   c.lasts = BB.end + 0.5;
   slow(t < BB.blow ? 0.05 : 0.8);
-  dark(0.24 * sm(seg(0, 0.3)) * (1 - sm(seg(BB.blow + 0.15, BB.after + 0.3))), NIGHT);
+  dark(0.18 * sm(seg(0, 0.3)) * (1 - sm(seg(BB.blow + 0.15, BB.after + 0.3))), NIGHT);
   if (t < BB.end - 0.05) apart();
   if (on(0)) {
     act('Idle', 0.1);
@@ -239,8 +244,10 @@ function backtoback() {
     const turns = sm(seg(BB.clink - 0.3, BB.clink - 0.08)) * (1 - sm(seg(BB.clink + 0.12, BB.clink + 0.34)));
     const looks = late ? sm(seg(BB.late + 0.06, BB.late + 0.26)) : 0;
     you.d = E;
-    you.e = 0.85 * s;
-    you.a = Math.PI + 0.25 * s + 0.95 * s * turns + 0.9 * s * looks;
+    you.e = 0.95 * s;
+    // (Less far round with a book: it'd come between you and being seen.)
+    const far1 = kind === 'grimoire' ? 0.3 : 1;
+    you.a = Math.PI + 0.25 * s + (0.95 * turns + 0.6 * looks) * s * far1;
     stance = flow(t, [[BB.after, TURNED], [BB.clink - 0.28, TURNED], [BB.clink, CLINKS], [BB.clink + 0.1, CLINKS], [BB.clink + 0.4, TURNED], [BB.late + 0.06, TURNED], [BB.late + 0.3, { ...TURNED, look: 0.75 * s, nod: 0.12 }], [BB.end - 0.35, { ...TURNED, look: 0.75 * s, nod: 0.12 }], [BB.end - 0.1, { ...TURNED, nod: 0.05 }]]);
   }
   stand(PX(you.d, you.e), PZ(you.d, you.e), c.yaw + you.a, you.lift);
@@ -309,7 +316,7 @@ function backtoback() {
     const looks = late ? sm(seg(BB.late + 0.02, BB.late + 0.2)) : 0;
     const away = 2.5 * (1 - k);
     his.d = E + away;
-    his.e = -0.85 * s;
+    his.e = -0.95 * s;
     his.y = 0;
     his.a = Math.PI - 0.1 * s - 1.1 * s * turns - 0.9 * s * looks;
     f.hidden = false;
@@ -366,15 +373,15 @@ function backtoback() {
       fell(v, BB.blow, 6, 1);
       if (v === late && c.total) {
         // One more.
-        const [x, z] = [PX(E + 2, -0.45 * s), PZ(E + 2, -0.45 * s)];
+        // (Laid out by the blow already, as he goes up; so he comes down like it, flat on his back between the two of them.)
+        const [x, z] = [PX(E + 2, -1.3 * s), PZ(E + 2, -1.3 * s)];
         const k = seg(BB.late - 0.4, BB.late);
-        v.keeps = true;
+        v.keeps = t > BB.blow + 0.3;
         if (t < BB.end - 0.05) {
-          seize(v, x, ground(x, z), z);
-          v.y = t < BB.late - 0.4 ? ground(x, z) + 60 : lerp(ground(x, z) + 15, ground(x, z) - 0.82 * v.u.def.scale + 0.35 * Math.sin(Math.PI * seg(BB.late, BB.late + 0.16)), easeIn(k));
-          v.spin = -Math.PI / 2;
-          v.u.yaw = c.yaw + 1.2 * s;
-          v.stance = flow(t, [[BB.blow, FLAILS], [BB.late, FLAILS], [BB.late + 0.1, { r: [-0.95, -0.1, 0], l: [0.95, 0.1, 0], rf: [-0.35, -0.95, 0], lf: [0.35, -0.92, 0.05], hang: 1 }]]);
+          const y = ground(x, z) + (t < BB.late - 0.4 ? 60 : 15 * (1 - easeIn(k)) + 0.35 * Math.sin(Math.PI * seg(BB.late, BB.late + 0.16)));
+          seize(v, x, y, z);
+          v.stance = null;
+          v.u.yaw = c.yaw + 1.45 * s;
         }
       }
       return;
@@ -391,8 +398,9 @@ function backtoback() {
       seize(v, lerp(v.hx, x, sm(seg(0, 0.5))), ground(x, z) + y, lerp(v.hz, z, sm(seg(0, 0.5))));
       v.u.yaw = c.yaw + Math.PI + (great ? 0 : 7 * k2 * seg(BB.wheel, BB.blow));
       if (!great && t > BB.four && t < BB.down) v.spin = -0.9 * easeOut(seg(BB.four, BB.four + 0.4));
-      const line: Beat[] = [[0, SQUARES], [BB.one - 0.02, SQUARES], [BB.one + 0.06, REELS], [BB.one + 0.4, SQUARES], [BB.three - 0.02, SQUARES], [BB.three + 0.06, REELS], [BB.three + 0.4, SQUARES], [BB.four, SQUARES]];
-      if (great) line.push([BB.four + 0.12, KNEELS], [BB.down - 0.01, KNEELS], [BB.down + 0.1, FLOORED], [BB.wheel, FLOORED], [BB.wheel + 0.3, HUNG]);
+      const [squares, reels] = great ? [LOOMS, ROCKS] : [SQUARES, REELS];
+      const line: Beat[] = [[0, squares], [BB.one - 0.02, squares], [BB.one + 0.06, reels], [BB.one + 0.4, squares], [BB.three - 0.02, squares], [BB.three + 0.06, reels], [BB.three + 0.4, squares], [BB.four, squares]];
+      if (great) line.push([BB.four + 0.12, SAGS], [BB.down - 0.01, SAGS], [BB.down + 0.1, PINNED], [BB.wheel, PINNED], [BB.wheel + 0.3, HUNG]);
       else line.push([BB.four + 0.08, FLAILS], [BB.down - 0.01, FLAILS], [BB.down + 0.12, FLOORED], [BB.wheel, FLOORED], [BB.wheel + 0.2, FLAILS]);
       v.stance = flow(t, line);
       return;
@@ -608,7 +616,8 @@ function backtoback() {
     shake(1);
     each((v, i) => {
       chip(v, 0.07);
-      if (i < 8) hitFx(vx(v), midY(v), vz(v), 2, YOURS);
+      // (Not the one in front: it'd be all you could see.)
+      if (i > 0 && i < 9) hitFx(vx(v), midY(v), vz(v), 1.8, YOURS);
     });
   }
   const spun = easeOut(seg(BB.wheel, BB.wheel + 0.45));
@@ -725,23 +734,24 @@ function backtoback() {
     const [x, z] = [PX(d, e), PZ(d, e)];
     camAt(x, Math.max(ground(x, z) + 0.7, g0 + h), z, PX(at[0], at[1]), y, PZ(at[0], at[1]), fov, roll);
   };
+  if (on(0.02)) f.tidy = { x: PX(M + 2), z: PZ(M + 2) };
+  if (on(BB.blow + 0.06)) f.tidy = { x: PX(E + 3.5), z: PZ(E + 3.5) };
   const gM = ground(PX(M), PZ(M));
-  if (t < BB.turn || t > BB.after) key(2.2, '#fff0dc', 9);
   // (In close, nobody's kept in who'd only be a shoulder across the lens.)
   if (t < BB.turn) aside();
   else if (t > BB.sky) showAll();
   if (t < BB.coil) {
     // Close on the two of them; out and round to the side as it starts; down by the spear; and up after you.
-    // (From further round behind the two of them, if there's somebody that size to have in it.)
+    // (From further round behind the two of them, if there's somebody that size to have in it; or nobody else to, and they're side by side.)
     const S = 0.55 * size;
-    const B = great ? 0.5 : 0;
+    const B = few ? 0.95 : great ? 0.5 : 0;
     const [a, r, h, ld, ly, fov] = through(t, [
       [0, 0.72, 4.5, 1.5, 0, 1.25, 0],
-      [BB.turn, 0.86 + 0.6 * B, 3.9, 1.5, 0, 1.25, 0],
+      [BB.turn, 0.86 + (great ? 0.3 : 0), 3.9, 1.5, 0, 1.25, 0],
       [BB.one, 1.2 + B, 5, 1.7, 0.3, 1.25, 2],
       [BB.swap, 1.45 + B, 5.9 + S, 2.2, 0.4, 1.25, 2],
-      [BB.five, 1.62 + 0.7 * B, 6 + S, 2, 0, 1.3, 2],
-      [BB.knee, 1.72 + 0.4 * B, 5.4, 1.5, -0.8, 1.25, 0],
+      [BB.five, 1.62 + 0.45 * B, 6 + S, 2, 0, 1.3, 2],
+      [BB.knee, 1.72 + 0.2 * B, 5.4, 1.5, -0.8, 1.25, 0],
       [BB.up, 1.7, 5.3 + 0.4 * S, 1.35, -0.1, 1.5, 0],
       [BB.up + 0.4, 1.58, 6.6 + S, 1.9, 0.9, 3 + 0.3 * S, 4],
       [BB.down, 1.5, 6.9 + S, 2.1, 1.6, 2.5 + 0.3 * S, 3],
@@ -767,6 +777,8 @@ function backtoback() {
     const k = sm(seg(BB.after, BB.end));
     see(E - lerp(4.6, 3.7, k), s * lerp(1.3, 0.8, k), lerp(2.1, 1.9, k) + ground(p.x, p.z) - g0, [E, 0], ground(p.x, p.z) + lerp(1.05, 1.2, k), 0, 0);
   }
+  // (A little light on the two of them: it may be evening, and it's them it's about.)
+  if (t < BB.sky || t > BB.after) key(t < BB.turn || t > BB.after ? 2.2 : 1.6, '#fff0dc', 9);
 }
 defineMove('backtoback', 'Back to Back', backtoback, BB.end, 20, 9);
 setBlast('backtoback', 26);

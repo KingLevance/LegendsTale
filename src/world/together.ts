@@ -21,11 +21,11 @@ export function atYourSide(sim: Sim): Unit | null {
 }
 
 /** How far short of what they're fighting the two of them stand, for something this big; and how far back they come out of it. */
-export const standsOff = (size: number) => 2.5 + 0.6 * size;
+export const standsOff = (size: number) => (size > 1.7 ? 3.1 : 2.5) + 0.6 * size;
 export const endsAt = (size: number) => standsOff(size) + 7.4;
 
-/** In the way: too tall to see over, and not about to be knocked down. */
-const blocks = (o: Obstacle, r: number) => !o.broken && o.h > 1 && o.r > 0 && r < 60;
+/** In the way: something to fall over, or stood in front of the lens. (What'll break is knocked down for them, but it's left lying about.) */
+const blocks = (o: Obstacle, r: number) => !o.broken && o.h > 0.4 && o.r > 0 && r < 60;
 
 /** The way in with the most room: which way they'd be facing for it (near enough `yaw`, if it's all one), and which side it can be seen
     from. Nothing in it stands inside a house, and there isn't a hill in front of the lens. */
@@ -47,7 +47,7 @@ export function wayIn(sim: Sim, x: number, z: number, size: number, yaw: number)
         const [px, pz] = [x + sx * d + cz * e, z + cz * d - sx * e];
         for (const o of near) {
           const gap = Math.hypot(o.x - px, o.z - pz) - o.r - r;
-          if (gap < 0) bad += k * (o.hp === undefined ? 1 : 0.35);
+          if (gap < 0) bad += k * (o.hp === undefined ? 1 : 0.6);
         }
         bad += 0.5 * Math.max(0, Math.abs(arena.heightAt(px, pz) - g) - 0.6);
         if (!arena.round && (Math.abs(px) > arena.halfX - 3 || Math.abs(pz) > arena.halfZ - 3)) bad += k * 1.5;
@@ -70,9 +70,11 @@ export function joinsIn(sim: Sim, u: Unit, side: 1 | -1): CutFriend {
   return { u, full: 0, dealt: 0, hx: u.x, hy: u.y, hz: u.z, big: false, held: true, x: u.x, y: u.y, z: u.z, spin: 0, flat: false, scale: 1, iced: false, hidden: false, gait: null, side };
 }
 
-/** He's where it has him, whatever else is going on; and there's nothing can touch him. */
-export function holdsHim(c: Cut, hp: number) {
+/** He's where it has him, whatever else is going on; and there's nothing can touch him (nor is he on fire, or any of that). */
+export function holdsHim(sim: Sim, c: Cut, hp: number) {
   const f = c.friend!;
-  Object.assign(f.u, { x: f.x, y: f.y, z: f.z, air: 0, vy: 0, kvx: 0, kvz: 0, down: 0, stun: 0, flash: 0 });
+  if (f.tidy) (sim.arena.dug ??= []).push({ ...f.tidy, r: 2, flat: true, way: c.yaw });
+  f.tidy = undefined;
+  Object.assign(f.u, { x: f.x, y: f.y, z: f.z, air: 0, vy: 0, kvx: 0, kvz: 0, down: 0, stun: 0, flash: 0, slow: 0, burn: 0, frozen: 0, shocked: 0 });
   f.u.hp = Math.max(f.u.hp, hp);
 }

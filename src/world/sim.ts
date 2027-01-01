@@ -8635,7 +8635,7 @@ function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEve
   const hp = mate?.u.hp ?? 0;
   if (mate) held.add(mate.u);
   runOn(sim, stats, w, held);
-  if (mate) holdsHim(c, hp);
+  if (mate) holdsHim(sim, c, hp);
   if (c.t < c.dur) return [];
   // Over: the world takes up where it was, and you're given a moment.
   sim.cut = null;
