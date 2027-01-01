@@ -26,6 +26,7 @@ const TIPS = [
   'Every form has its own strengths. Change shape to suit how you want to fight.',
   'Wind on a burning foe makes a firestorm.',
   'Fire beats frost, and frost beats wind. The first page of your inventory has the rest.',
+  'Perrin’s on the job with you? Use your special move or a great spell, then tap the button with his face on it.',
   'Before you leave, check the Contract Board to see what your enemies are weak to.',
   'Your form has an element too. Match it to your weapon and spells to hit harder.',
   'Pinch with two fingers to pull the camera in or out.',

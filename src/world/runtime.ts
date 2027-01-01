@@ -195,7 +195,9 @@ export interface HudSnapshot {
   scroll: SpellId | null;
   /** Another spell that could come in on the one that's playing: on its button (-1: it's round the wheel), for so many seconds more;
    *  and whether you've said so (see duets.ts). */
-  duet: { key: string; icon: string; name: string; slot: number; seconds: number; taken: boolean }[] | null;
+  duet: { key: string; icon: string; name: string; who?: string; slot: number; seconds: number; taken: boolean }[] | null;
+  /** Perrin's on this job with you, on your side (see together.ts). */
+  beside: boolean;
   cut: { key: number; icon: string; name: string; note?: string; combo?: boolean; spell: boolean; color: string; dur: number; hits: number; dealt: number; total: boolean } | null;
 }
 
@@ -395,7 +397,7 @@ export class WorldRuntime {
 
   /** What the hero's own magic wants made ahead, wherever there's anybody to use it on (see ready.ts). */
   needs() {
-    return this.sim.battle || this.sim.units.length ? propsOf(this.loadout.staff, this.ring(), this.firstSight()) : [];
+    return this.sim.battle || this.sim.units.length ? propsOf(this.loadout.staff, this.ring(), this.firstSight(), this.sim.battle?.rival?.call.side === 'ally') : [];
   }
 
   /** You're about to be shown the King's Stair for the first time. */
@@ -1009,12 +1011,13 @@ export class WorldRuntime {
       page: b?.climb && !b.result ? (b.climb.page ?? null) : null,
       tower: this.sim.cut?.id === FIRST_SIGHT && this.sim.cut.t < SIGHT.near,
       choosing: b?.king?.stage === 'choose' && !b.king.ending ? b.king.path : null,
+      beside: b?.rival?.call.side === 'ally',
       duet: ((c) => {
         const on = c?.duet?.filter((d) => d.open || d.taken);
-        return c && on?.length ? on.map((d) => ({ key: `${c.key}${d.of.cut}`, icon: SPELL_ICON(d.of.second), name: SPELLS[d.of.second].name, slot: d.slot, seconds: Math.max(0, d.of.till - c.t), taken: d.taken })) : null;
+        return c && on?.length ? on.map((d) => ({ key: `${c.key}${d.of.cut}`, ...(d.of.friend ? { icon: 'head_rook', name: d.of.name, who: 'With Perrin' } : { icon: SPELL_ICON(d.of.second), name: SPELLS[d.of.second].name }), slot: d.press ?? d.slot, seconds: Math.max(0, d.of.till - c.t), taken: d.taken })) : null;
       })(this.sim.cut),
       // (A near miss with Slipstream isn't a move: nothing's said about it. A boss's own is named for what it's made of.)
-      cut: ((c) => (c && c.id !== 'slipstream.near' ? { key: c.key, icon: c.foe && !(c.id in SPELLS) ? SPELL_ICON(c.element === 'fire' ? 'meteor' : 'dawnlances') : duetBy(c.id) || (c.spell && c.id in SPELLS) ? SPELL_ICON(duetBy(c.id)?.second ?? (c.id as SpellId)) : weaponIcon(STAFFS[this.loadout.staff]), name: c.name, note: c.note, combo: !!duetBy(c.id), spell: !!c.spell, color: c.color, dur: c.lasts ?? c.dur / (c.pace ?? cutDef(c.id)?.speed ?? 1), hits: c.hits, dealt: Math.round(c.dealt), total: c.total } : null))(this.sim.cut),
+      cut: ((c) => (c && c.id !== 'slipstream.near' ? { key: c.key, icon: c.foe && !(c.id in SPELLS) ? SPELL_ICON(c.element === 'fire' ? 'meteor' : 'dawnlances') : c.friend ? 'head_rook' : duetBy(c.id) || (c.spell && c.id in SPELLS) ? SPELL_ICON(duetBy(c.id)?.second ?? (c.id as SpellId)) : weaponIcon(STAFFS[this.loadout.staff]), name: c.name, note: c.note, combo: !!duetBy(c.id), spell: !!c.spell, color: c.color, dur: c.lasts ?? c.dur / (c.pace ?? cutDef(c.id)?.speed ?? 1), hits: c.hits, dealt: Math.round(c.dealt), total: c.total } : null))(this.sim.cut),
     };
   }
 }

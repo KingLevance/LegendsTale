@@ -91,5 +91,6 @@ export const VOICES_OF: Record<string, string[]> = {
   blooddraw: ['blood.scythes', 'blood.tree', 'blood.undertow', 'blood.last'],
   whiteout: ['whiteout.snowman', 'whiteout.snowwolf', 'whiteout.yeti', 'whiteout.mammoth', 'whiteout.krampus'],
   scalesoftruth: ['scales.for', 'scales.against'],
+  backtoback: ['stormcage'],
 };
 export const voicesOf = (moves: readonly (string | null | undefined)[]) => moves.flatMap((id) => (!id ? [] : (VOICES_OF[id] ?? (VOICED[id] ? [id] : []))));

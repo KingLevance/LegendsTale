@@ -10,7 +10,7 @@
    The sim runs it (`stepRival`) and the screen shows what `rivalView` says. */
 import { jobOf } from '../engine/after';
 import { BELL, HILL, TOMBS, TRUCE } from '../engine/records';
-import { AGAIN, FELL, GATE, KNEE, PRACTISED, RESCUE, RISING, SIEGE, STAYED, type Meeting, type RivalCall, type Said, type Voice } from '../engine/story';
+import { AGAIN, FELL, GATE, KNEE, PRACTISED, RESCUE, RISING, SIEGE, STAYED, type Meeting, type RivalCall, type Said, TEAMWORK, type Voice } from '../engine/story';
 import type { Element } from '../engine/types';
 import { reading, SPEAKER } from './exam';
 import { ARRIVE, type RookMove } from './rook';
@@ -129,6 +129,11 @@ export function sayNext(r: Rival, lines: Said[]) {
 }
 /** One of these, not the one you had last. */
 const oneOf = (r: Rival, lines: string[]) => [lines[(r.call.seed + r.said++) % lines.length]];
+/** You've done something together (see backtoback.ts), and he's somebody who'd mention it. (His own follow-up to your move was in it.) */
+export function wellDone(r: Rival, surge: number) {
+  r.surge = surge;
+  if (!r.line && !r.queue.length) say(r, oneOf(r, TEAMWORK));
+}
 /** On to the next thing being said (a tap on it). */
 export function hurryRival(r: Rival) {
   r.lineLeft = Math.min(r.lineLeft, 0.01);

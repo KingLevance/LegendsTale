@@ -2652,6 +2652,8 @@ export class WorldScene {
 
   /** (`way`: where the arrow points, if there's to be one.) */
   update(sim: Sim, input: Input, aim: Unit | null, dt: number, way: Way | null = null) {
+    // (With two of you at it, a blow that lands holds everything for a moment: see backtoback.ts.)
+    if (sim.cut?.friend) dt *= sim.cut.pace ?? 1;
     // (A move that's stood still on a blow: all there is to see stands there with it, or as good as.)
     const held = sim.cut?.held ?? 0;
     dt *= 1 - 0.93 * held;
@@ -3018,7 +3020,7 @@ export class WorldScene {
       if (!v && !dead && this.full.has(u.uid) && (this.built < BUILD_PER_FRAME || this.units.size < 8 || this.introWeight > 0 || this.spare.get(`${u.def.kind}:${sideOf(u)}`)?.length)) v = this.viewOf(u);
       if (v) {
         // In a cutaway the world all but stops; those caught in it move as it says.
-        const caught = cut?.foe?.by === u ? this.foeCaster(cut) : cut?.victims.find((c) => c.u === u);
+        const caught = cut?.foe?.by === u ? this.foeCaster(cut) : cut?.friend?.u === u ? cut.friend : cut?.victims.find((c) => c.u === u);
         this.drawUnit(sim, u, v, p, cut && !caught ? dt * cut.scale : dt * pace, caught, !!cut);
         if (caught?.look && !dead) {
           const head = v.body.root.getObjectByName('head');
@@ -3092,6 +3094,10 @@ export class WorldScene {
         // (Whose it is, when it's not yours: they're seen when it says they are.)
         if (uid === cut.foe?.by.uid) {
           if (cut.hidden) v.body.root.visible = false;
+          continue;
+        }
+        if (uid === cut.friend?.u.uid) {
+          if (cut.friend.hidden) v.body.root.visible = false;
           continue;
         }
         if (cut.star < 0 ? cut.victims.some((c) => c.u.uid === uid) : uid === cut.star) {
@@ -3294,7 +3300,8 @@ export class WorldScene {
       for (const d of dug) {
         if (d.tiers) this.layTiers(sim.arena, d);
         if (!d.flat) this.redig(sim.arena, d);
-        else if (d.way !== undefined) this.rubble?.sweep(d.x, d.z, d.r, d.way);
+        else if (d.way !== undefined) this.rubble?.sweep(d.x, d.z, d.r, d.way, d.clear);
+        if (d.clear) this.scenery?.clear(d.x, d.z, d.clear);
       }
       dug.length = 0;
     }
@@ -3548,7 +3555,7 @@ export class WorldScene {
       const to = faced ? dashes.yaw : aimed.for > 0 ? aimed.yaw : p.yaw;
       hs.yaw += Math.atan2(Math.sin(to - hs.yaw), Math.cos(to - hs.yaw)) * (1 - Math.exp(-(faced ? 60 : 20) * dt));
     }
-    h.root.rotation.y = hs.yaw + fade * fade * 5 + (cut ? 0 : (h.ch?.round ?? 0));
+    h.root.rotation.y = hs.yaw + fade * fade * 5 + (cut && !cut.friend ? 0 : (h.ch?.round ?? 0));
     // (Coming down inside the portal on the first drop: as far off as it's deep, and straight down the middle of it as
     // he sees it who's looking up at it from below.)
     const deep = !cut && tr?.kind === 'drop' && tr.intro !== undefined && tr.t < EMERGE ? 1 - tr.t / EMERGE : 0;
@@ -4715,6 +4722,7 @@ export class WorldScene {
       v.fresh = false;
       const theirs = sim.cut?.foe?.by === u ? sim.cut : null;
       if (theirs) ch.gait = theirs.gait ?? null;
+      else if (sim.cut?.friend?.u === u) ch.gait = sim.cut.friend.gait;
       else if (ch.gait) ch.gait = null;
       if (!carved && (this.frameNo + u.uid) % every === 0) {
         // (Nor is it worth keeping each foot where it's down, and a fist a hand's breadth off a hip, for whoever's a thumbnail high.)
@@ -4994,7 +5002,13 @@ export class WorldScene {
 
   /** An animation a special move's script asked for, on the caster or someone caught. */
   private cueAnim(who: 'hero' | number, clip: string, dur: number, hold: boolean) {
-    const ch = who === 'hero' || who === YOU ? this.hero.ch : this.units.get(who)?.body.ch;
+    const v = who === 'hero' ? undefined : this.units.get(who);
+    const ch = who === 'hero' || who === YOU ? this.hero.ch : v?.body.ch;
+    // (Or one of the blows they'd strike in a fight, to land that long from now: see cuts.ts.)
+    if (ch && isCut(clip)) {
+      if (v) v.strikeAt = this.clock + dur;
+      return ch.cut(clip, dur);
+    }
     ch?.whole(clip, dur, hold, 0, true);
   }
 

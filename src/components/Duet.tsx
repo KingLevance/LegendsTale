@@ -1,4 +1,4 @@
-/* In the middle of a great spell: another you're carrying could come in on it, and here's the button (see world/duets.ts). It's
+/* In the middle of a great spell: another you're carrying could come in on it (or Perrin could), and here's the button (see world/duets.ts). It's
    where the attack is, under the thumb, and the ring of it runs out as the time does. */
 import React, { useEffect, useMemo, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -56,13 +56,14 @@ export function DuetPrompt({ duet, along, onTake }: { duet: NonNullable<HudSnaps
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
       <Animated.View pointerEvents={taken ? 'none' : 'box-none'} style={[styles.spot, { right: right + 26 + spot * (R * 2 + 46), bottom: bottom + 44 }, styled.all]}>
         <View pointerEvents="none" style={styles.word}>
+          {duet.who ? <Outlined style={styles.who}>{duet.who}</Outlined> : null}
           <Outlined style={styles.name}>{duet.name}</Outlined>
         </View>
         <Animated.View pointerEvents="none" style={[styles.ripple, styled.ripple]} />
-        <Pressable accessibilityRole="button" accessibilityLabel={`${duet.name}: cast it now, for a combo`} hitSlop={26} onPressIn={onTake} style={styles.press}>
+        <Pressable accessibilityRole="button" accessibilityLabel={duet.who ? `${duet.name}, ${duet.who}: now, for a combo` : `${duet.name}: cast it now, for a combo`} hitSlop={26} onPressIn={onTake} style={styles.press}>
           <Animated.View style={[styles.button, FACE, styled.button]}>
             <Icon name={duet.icon} size={74} />
-            {pad ? <PadMark of={ON[Math.max(0, duet.slot)]} kind={pad} style={styles.mark} /> : <Text style={styles.tap}>TAP!</Text>}
+            {pad && !(duet.who && duet.slot < 0) ? <PadMark of={ON[Math.max(0, duet.slot)]} kind={pad} style={styles.mark} /> : <Text style={styles.tap}>TAP!</Text>}
           </Animated.View>
           <View pointerEvents="none" style={styles.ring}>
             <View style={[styles.half, { right: 0 }]}>
@@ -89,6 +90,7 @@ const styles = StyleSheet.create({
   spot: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
   word: { position: 'absolute', bottom: R * 2 + 2, width: 260, alignItems: 'center' },
   name: { color: '#ffffff', fontFamily: fonts.slant, fontSize: 24, lineHeight: 30, letterSpacing: 0.6 },
+  who: { color: '#d9c2ff', fontFamily: fonts.slant, fontSize: 16, lineHeight: 20, letterSpacing: 0.4, marginBottom: -3 },
   ripple: { position: 'absolute', width: R * 2, height: R * 2, borderRadius: R, borderWidth: 5, borderColor: '#d9b0ff' },
   press: { width: R * 2, height: R * 2, alignItems: 'center', justifyContent: 'center' },
   button: { width: R * 2 - RIM * 2 + 2, height: R * 2 - RIM * 2 + 2, borderRadius: R, alignItems: 'center', justifyContent: 'center' },
