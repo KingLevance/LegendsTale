@@ -44,6 +44,7 @@ import { DUSK_AT, longShadow, tenthStep } from './stairarms';
 import { makeStaff } from './staffs';
 import { Wrists } from './wrists';
 import { Human } from './human';
+import { Tails } from './tails';
 import { Yoke } from './yoke';
 import type { HairId, OutfitId, StaffId, WeaponKind } from '../engine/types';
 import { ModelName, modelNow } from './models';
@@ -226,6 +227,7 @@ const SKIN_AREAS: Partial<Record<ModelName, [number, number, number, number][]>>
   moondancer: [[0, 0, 0.0625, 0.125], [0.5, 0, 0.5625, 0.125]],
   highwayman: [[0, 0, 0.0625, 0.25], [0.5, 0, 0.5625, 0.25]],
   stormskald: [[0, 0, 0.0625, 0.125], [0.5, 0, 0.5625, 0.125]],
+  mannequin: [[0, 0, 0.5, 0.6666]],
 };
 
 /** Bodies made as they're to be seen, long legs, hands and all: nothing of theirs is drawn out or leaned down, and the clips are fitted
@@ -234,6 +236,10 @@ const MADE_WHOLE: Partial<Record<ModelName, { eyes: [number, number, number] }>>
 
 /** ...and the hair, in all of them. */
 const HAIR_AREA = [0.125, 0, 0.25, 0.25] as const;
+/** Where a body made whole has its clothes, in its picture: of what's there, whatever's blue is the cloth that takes dye (the gold and the
+    lining stay as they are). And its hair. */
+const MADE_CLOTH: [number, number, number, number][] = [[0, 0.6667, 0.5, 1]];
+const MADE_HAIR = [0.75, 0.5, 1, 0.5834] as const;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Getting a model ready, once: body parts merged into one mesh, clips split into upper and lower halves.
@@ -270,7 +276,7 @@ const WHOLE: [number, number, number, number][] = [[0, 0, 1, 1]];
 // (Not the paladin's helm: there's no head under it, it is the head.)
 const HEADGEAR = /^(?!Paladin_).*_(Hat|Helmet|Hood|Crown)$/;
 const CAPE = /_(Cape|Cloak)$/;
-const OWN_PIECE = /^(?!Paladin_Helmet$).*_(Hat|Helmet|Hood|Crown|Cape|Cloak|Quiver)$/;
+const OWN_PIECE = /^(?!Paladin_Helmet$).*_(Hat|Helmet|Hood|Crown|Cape|Cloak|Quiver|Hair|Tucked)$/;
 const prepared = new Map<string, Prepared | null>();
 
 /** The shared clips in two halves, for a figure that stands like this one: each fitted to its legs (see refit.ts), and the ways of
@@ -506,7 +512,7 @@ function mergeSkinnedParts(scene: THREE.Group, keep: RegExp | null) {
 // ---------------------------------------------------------------------------------------------------------------
 // Materials
 
-function plasticFrom(src: THREE.Material, dye?: string, areas?: [number, number, number, number][], skin?: string, bare?: [number, number, number, number][], hair?: string): THREE.MeshPhongMaterial {
+function plasticFrom(src: THREE.Material, dye?: string, areas?: [number, number, number, number][], skin?: string, bare?: [number, number, number, number][], hair?: string, made = false): THREE.MeshPhongMaterial {
   const s = src as THREE.MeshStandardMaterial;
   const glowing = /glow/i.test(s.name);
   const mat = new THREE.MeshPhongMaterial({
@@ -539,7 +545,7 @@ function plasticFrom(src: THREE.Material, dye?: string, areas?: [number, number,
     const uBare = { value: rects(skin ? bare : undefined, 2) };
     // (Hair's in the same place in all of them; its own shading, from light at the top to dark, is put back.)
     const uHair = { value: new THREE.Color(hair ?? '#ffffff') };
-    const uLocks = { value: new THREE.Vector4(...(hair ? HAIR_AREA : ([-1, -1, -1, -1] as const))) };
+    const uLocks = { value: new THREE.Vector4(...(hair ? (made ? MADE_HAIR : HAIR_AREA) : ([-1, -1, -1, -1] as const))) };
     mat.onBeforeCompile = (shader, renderer) => {
       gloss.call(mat, shader, renderer);
       shader.uniforms.uDye = uDye;
@@ -561,12 +567,12 @@ float within(vec4 r, vec2 p) { return step(r.x, p.x) * step(p.x, r.z) * step(r.y
     float inDye = 0.0;
     for (int i = 0; i < 4; i++) inDye = max(inDye, within(uRects[i], vMapUv));
     float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-    ${tone ? 'float inSkin = max(within(uBare[0], vMapUv), within(uBare[1], vMapUv));\n    diffuseColor.rgb = mix(diffuseColor.rgb, uSkin * clamp(lum / 0.587, 0.6, 1.3), inSkin);\n    diffuseColor.rgb = mix(diffuseColor.rgb, uHair * (1.16 - 2.0 * vMapUv.y), within(uLocks, vMapUv));' : ''}
-    diffuseColor.rgb = mix(diffuseColor.rgb, uDye * clamp(lum * 2.6 + 0.16, 0.0, 1.25), inDye);
+    ${tone ? 'float inSkin = max(within(uBare[0], vMapUv), within(uBare[1], vMapUv));\n    diffuseColor.rgb = mix(diffuseColor.rgb, uSkin * clamp(lum / 0.587, 0.6, 1.3), inSkin);\n    diffuseColor.rgb = mix(diffuseColor.rgb, ' + (made ? 'uHair * clamp(lum * 9.0 + 0.45, 0.0, 1.5)' : 'uHair * (1.16 - 2.0 * vMapUv.y)') + ', within(uLocks, vMapUv));' : ''}
+    ${made ? 'inDye *= smoothstep(0.42, 0.66, 1.0 - max(diffuseColor.r, diffuseColor.g) / max(diffuseColor.b, 0.001));\n    diffuseColor.rgb = mix(diffuseColor.rgb, uDye * clamp(lum * 15.0 + 0.3, 0.0, 1.3), inDye);' : 'diffuseColor.rgb = mix(diffuseColor.rgb, uDye * clamp(lum * 2.6 + 0.16, 0.0, 1.25), inDye);'}
   }`,
       );
     };
-    mat.customProgramCacheKey = () => (tone ? 'legendstale-plastic-dye-skin' : 'legendstale-plastic-dye');
+    mat.customProgramCacheKey = () => (tone ? 'legendstale-plastic-dye-skin' : 'legendstale-plastic-dye') + (made ? '-made' : '');
   }
   return mat;
 }
@@ -1121,7 +1127,8 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const flash: THREE.MeshPhongMaterial[] = [];
   const casters: THREE.Mesh[] = [];
   const mats = new Map<THREE.Material, THREE.MeshPhongMaterial>();
-  const areas = DYE_AREAS[name];
+  const made = !!MADE_WHOLE[name];
+  const areas = made ? MADE_CLOTH : DYE_AREAS[name];
   const meshes: THREE.Mesh[] = [];
   body.traverse((o) => {
     if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
@@ -1136,16 +1143,18 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     let mat = mats.get(src);
     if (own) {
       // (A cape is dyed whole, whatever cloth or fur the model gave it; a hat keeps its band and buckle.)
-      mat = plasticFrom(src, own, cape ? WHOLE : areas);
+      mat = plasticFrom(src, own, cape ? WHOLE : areas, undefined, undefined, undefined, made);
       flash.push(mat);
     } else if (!mat) {
-      mat = plasticFrom(src, opts.dye, areas, opts.skin, SKIN_AREAS[name], comes ? opts.hairColor : undefined);
+      mat = plasticFrom(src, opts.dye, areas, opts.skin, SKIN_AREAS[name], comes || made ? opts.hairColor : undefined, made);
       mats.set(src, mat);
       if (!/glow/i.test(src.name)) flash.push(mat);
     }
     // (A soldier's hat is about to be folded into his body, and stays in the body's own paint.)
     m.material = kind === 'mage' && !own && !(m as THREE.SkinnedMesh).isSkinnedMesh ? standIn(mat) : mat;
     if ((hat && opts.hat === false) || (cape && opts.cape === false)) m.visible = false;
+    // (Hair up inside the hat; or the hat's off, and it's all there.)
+    if (made && /_(Hair|Tucked)$/.test(m.name)) m.visible = /_Hair$/.test(m.name) === (opts.hat === false);
     settle(m, SKIN_AREAS[name]);
     m.castShadow = true;
     m.receiveShadow = false;
@@ -1327,6 +1336,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const wrists = new Wrists(body);
   const yoke = MADE_WHOLE[name] ? new Yoke(body) : null;
   const human = MADE_WHOLE[name] && !(globalThis as { __STIFF?: boolean }).__STIFF ? new Human(body, modelNow(name)?.animations ?? []) : null;
+  const tails = MADE_WHOLE[name] ? Tails.of(body) : null;
   // (A sword swings at the end of an arm as it would of anybody's; the rest are held as they have to be.)
   const plainly = !opts.weapon || opts.weapon === 'none' || opts.weapon === 'sword';
   let fast = 0;
@@ -2020,6 +2030,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         keeps: { l: !plainly && !now.left, r: !plainly && !ch.empty }, armed: !plainly || opts.weapon === 'sword',
       }, MODEL_SCALE * fit * (opts.scale ?? 1));
       yoke?.update({ l: !held.left || ch.empty, r: !held.right || ch.empty });
+      if (!ch.far) tails?.update(dt);
       if (cloak) {
         owed += dt;
         if (!ch.far || ++idleFrames % 3 === 0 || !owed) {

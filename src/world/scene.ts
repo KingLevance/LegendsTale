@@ -1497,7 +1497,7 @@ export class WorldScene {
     const wings = WINGS_OF[own ?? 'wizard'] ?? (look.flies && WINGS_OF[look.flies]);
     this.heroDress = { form: own ?? 'wizard', size: hasAura(own) ? AURA_SIZE[own] : undefined, starlit: own === 'starself' ? starlit : own === 'kingsfear' ? dreaded : look.enchant ? enchantPaint(look.enchant) : undefined, gild: look.forged ? gild : undefined, dye: look.robe ?? undefined, tip: look.orb, weapon, staff: gear.id, blade: gear.color, trim: gear.trim, demon: gear.id === 'demonblade', wings, hat: app?.hat, cape: app?.cape, hatDye: app?.hatColor ?? undefined, capeDye: app?.capeColor ?? (king ? KING_LOOK.capeDye : undefined), skin: app?.skin ?? (king ? KING_LOOK.skin : undefined), hair: (HAIRED.has(app?.outfit ?? 'wizard') && app?.hair) || (king ? KING_LOOK.hair : undefined), hairColor: app?.hairColor ?? (king ? '#3a2620' : undefined), outfit: OUTFIT_MODEL[app?.outfit ?? 'wizard'], headwear: hatOf(app) };
     WEARER.hat = pointed(this.heroDress);
-    this.hero = this.makeBody('mage', (globalThis as { __MAN?: boolean }).__MAN ? { ...this.heroDress, outfit: 'mannequin' as const, hair: undefined, headwear: undefined, hat: false } : this.heroDress, () => wizardRig(this.geo, look.robe ?? '#5b6fd8', look.orb, app?.skin ?? undefined));
+    this.hero = this.makeBody('mage', (globalThis as { __MAN?: boolean }).__MAN ? { ...this.heroDress, outfit: 'mannequin' as const, hair: undefined, headwear: undefined } : this.heroDress, () => wizardRig(this.geo, look.robe ?? '#5b6fd8', look.orb, app?.skin ?? undefined));
     this.dashes.dress(own ?? 'wizard', this.hero.ch);
     if (this.aura?.form === own) this.aura?.moved();
     else {
