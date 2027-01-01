@@ -26,7 +26,7 @@ import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeom
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { glow, paint, plastic } from './art';
-import { settle } from './surface';
+import { type Seat, seatOf, settle } from './surface';
 import { makeHilt } from './gear';
 import { holder, HOLDS } from './hold';
 import { type FormWings, formWings, WING_WAY, type WingKind } from './formwings';
@@ -44,6 +44,7 @@ import { DUSK_AT, longShadow, tenthStep } from './stairarms';
 import { makeStaff } from './staffs';
 import { Wrists } from './wrists';
 import { acts, Human } from './human';
+import { mellowCloth, mellowHair } from './mellow';
 import { Cape, Tails } from './tails';
 import { Yoke } from './yoke';
 import type { HairId, OutfitId, StaffId, WeaponKind } from '../engine/types';
@@ -64,7 +65,7 @@ const MODEL_OF: Record<CharacterKind, ModelName> = {
 
 /** Clothes of their own, for those on the bodies made whole. */
 /** What one or another of them has on, and nobody else. (Only fetched for where they are: see `suitsFor` in scene.ts.) */
-export const SUITS: ModelName[] = ['suitRook', 'suitKing', 'suitLorne', 'suitVale', 'suitLoom', 'suitTowns', 'suitSelwyn', 'suitRime', 'suitKrane', 'suitKeeper', 'suitTeacher', 'suitVenn', 'suitTuck', 'suitReed', 'suitHob', 'suitKeeperOld', 'suitTeacherOld', 'suitMaster', 'suitRanger', 'suitKnight', 'suitDuelist', 'suitWitch', 'suitWayfarer', 'suitNinja', 'suitCorsair', 'suitHighwayman', 'suitSandblade', 'suitStormWitch', 'suitCleric', 'suitMagpie', 'suitTidecaller', 'suitMoondancer', 'suitThicket', 'suitLorekeeper', 'suitRoseKnight', 'suitDruid', 'suitGalerunner', 'suitSeraph', 'suitPaladin', 'suitVampire', 'suitBlackIron', 'suitRegalia', 'suitHartKnight', 'suitForgehand', 'suitPixie', 'suitMorningstar', 'suitFirstfire', 'suitStarhorn', 'suitHellkin'];
+export const SUITS: ModelName[] = ['suitRook', 'suitKing', 'suitLorne', 'suitVale', 'suitLoom', 'suitTowns', 'suitSelwyn', 'suitRime', 'suitKrane', 'suitKeeper', 'suitTeacher', 'suitVenn', 'suitTuck', 'suitReed', 'suitHob', 'suitKeeperOld', 'suitTeacherOld', 'suitMaster', 'suitRanger', 'suitKnight', 'suitDuelist', 'suitWitch', 'suitWayfarer', 'suitNinja', 'suitCorsair', 'suitHighwayman', 'suitSandblade', 'suitStormWitch', 'suitCleric', 'suitMagpie', 'suitTidecaller', 'suitMoondancer', 'suitThicket', 'suitLorekeeper', 'suitRoseKnight', 'suitDruid', 'suitGalerunner', 'suitSeraph', 'suitPaladin', 'suitVampire', 'suitBlackIron', 'suitRegalia', 'suitHartKnight', 'suitForgehand', 'suitPixie', 'suitMorningstar', 'suitFirstfire', 'suitStarhorn', 'suitHellkin', 'suitToySoldier', 'suitStormSkald', 'suitThunderguard', 'suitBearLord', 'suitCinderhelm', 'suitPaleKing'];
 /** ...and those of them that the story can send along at any moment. (The rest are only anybody's who's wearing them.) */
 export const CAST_SUITS = SUITS.slice(0, SUITS.indexOf('suitMaster') + 1);
 /** Everything a battle draws its figures from: the characters, the clips they all share, and the weapons. */
@@ -278,6 +279,12 @@ const SKIN_AREAS: Partial<Record<ModelName, [number, number, number, number][]>>
   suitFirstfire: [[0, 0, 0.5, 0.6666]],
   suitStarhorn: [[0, 0, 0.5, 0.6666]],
   suitHellkin: [[0, 0, 0.5, 0.6666]],
+  suitToySoldier: [[0, 0, 0.5, 0.6666]],
+  suitStormSkald: [[0, 0, 0.5, 0.6666]],
+  suitThunderguard: [[0, 0, 0.5, 0.6666]],
+  suitBearLord: [[0, 0, 0.5, 0.6666]],
+  suitCinderhelm: [[0, 0, 0.5, 0.6666]],
+  suitPaleKing: [[0, 0, 0.5, 0.6666]],
   suitSelwyn: [[0, 0, 0.5, 0.6666]],
   suitRime: [[0, 0, 0.5, 0.6666]],
   suitKrane: [[0, 0, 0.5, 0.6666]],
@@ -336,6 +343,12 @@ const MADE_WHOLE: Partial<Record<ModelName, { eyes: [number, number, number]; ha
   suitFirstfire: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'short', moves: 'mannequinF', shut: true },
   suitStarhorn: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF', shut: true },
   suitHellkin: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF', shut: true },
+  suitToySoldier: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin' },
+  suitStormSkald: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', shut: true },
+  suitThunderguard: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', shut: true },
+  suitBearLord: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', shut: true },
+  suitCinderhelm: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', shut: true },
+  suitPaleKing: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin' },
   suitSelwyn: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF', shut: true },
   suitRime: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF', shut: true },
   suitKrane: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF' },
@@ -496,6 +509,8 @@ function prepare(name: ModelName, hero = false, worn: Worn | null = null): Prepa
       const m = o as THREE.Mesh;
       // (One made whole comes with how it's to be lit worked out: a face as if it were smooth.)
       if (m.isMesh && !whole) m.geometry = toCreasedNormals(m.geometry, (80 * Math.PI) / 180);
+      else if (m.isMesh && /_(Hair|Tucked)$/.test(m.name)) m.geometry = mellowHair(m.geometry);
+      else if (m.isMesh) mellowCloth(m.geometry, SKIN_AREAS[name] ?? []);
       const gloves = GLOVES[name];
       if (gloves && (m as THREE.SkinnedMesh).isSkinnedMesh) gloved(m as THREE.SkinnedMesh, gloves);
     });
@@ -629,7 +644,25 @@ function mergeSkinnedParts(scene: THREE.Group, keep: RegExp | null) {
 // ---------------------------------------------------------------------------------------------------------------
 // Materials
 
-function plasticFrom(src: THREE.Material, dye?: string, areas?: [number, number, number, number][], skin?: string, bare?: [number, number, number, number][], hair?: string, made = false, locks: readonly [number, number, number, number] = made ? MADE_HAIR : HAIR_AREA): THREE.MeshPhongMaterial {
+/** Dye, on those made whole. Where the gold of a trim runs into the blue of the cloth in the picture there's a mud of the two, which is
+    neither, and was left as it was: a dark line down both sides of all of it. So it's told how much of each there is, and is that much
+    gold and that much whatever the cloth's been dyed. And his jumper, under the robe, is the robe's colour behind and over the
+    shoulders, where there's nothing else to cover it if he's no cape on. */
+const MADE_DYE = `vec3 dyed = uDye * clamp(lum * 9.0 + 0.55, 0.0, 1.25);
+    vec3 was = max(diffuseColor.rgb, vec3(0.0001));
+    float q = was.b / was.r;
+    float some = clamp((0.855 * q - 0.058) / (0.04 + 0.838 * q), 0.0, 1.0);
+    // (Gold in shadow's only darker, and keeps its shadow; and a pale cloth's far brighter than such a mud could be.)
+    float trim = inDye * smoothstep(0.4, 0.46, was.g / was.r) * smoothstep(0.02, 0.1, some) * (1.0 - smoothstep(0.15, 0.4, (was.r - 0.855 + 0.838 * some) / was.r));
+    inDye *= smoothstep(0.42, 0.66, 1.0 - max(was.r, was.g) / was.b);
+    #ifdef SF_JUMPER
+    if (vMapUv.x > 0.53 && vMapUv.x < 0.97 && vMapUv.y > 0.118 && vMapUv.y < 0.334)
+      inDye = max(1.0 - smoothstep(-0.03, 0.0, vRest.z), smoothstep(0.082, 0.09, abs(vRest.x)));
+    #endif
+    diffuseColor.rgb = mix(mix(was, mix(vec3(0.855, 0.434, 0.058), dyed, some), trim), dyed, inDye);`;
+/** Their clothes' picture a size down, so a line on it's as broad as the lines on everything round them; and their face as it is. */
+const blurred = (by: string) => THREE.ShaderChunk.map_fragment.replace('texture2D( map, vMapUv )', `texture2D( map, vMapUv, ${by} )`);
+function plasticFrom(src: THREE.Material, dye?: string, areas?: [number, number, number, number][], skin?: string, bare?: [number, number, number, number][], hair?: string, made = false, locks: readonly [number, number, number, number] = made ? MADE_HAIR : HAIR_AREA, who = ''): THREE.MeshPhongMaterial {
   const s = src as THREE.MeshStandardMaterial;
   const glowing = /glow/i.test(s.name);
   const mat = new THREE.MeshPhongMaterial({
@@ -650,6 +683,11 @@ function plasticFrom(src: THREE.Material, dye?: string, areas?: [number, number,
     mat.shadowSide = THREE.BackSide;
   }
   plastic(mat, true);
+  const lit = who === 'suitPaleKing';
+  if (made) {
+    mat.defines = { ...mat.defines, SF_MADE: '', ...(/^mannequin/.test(who) ? { SF_JUMPER: '' } : lit ? { SF_LIT: '' } : {}) };
+    (mat.userData.seat as Seat).soft.value = seatOf(who).soft.value;
+  }
   const cloth = !!(dye && areas?.length && s.map);
   const tone = !!((skin || hair) && bare?.length && s.map);
   if (cloth || tone) {
@@ -685,17 +723,26 @@ ${tone ? 'uniform vec3 uSkin;\nuniform vec4 uBare[2];\nuniform vec3 uHair;\nunif
 float within(vec4 r, vec2 p) { return step(r.x, p.x) * step(p.x, r.z) * step(r.y, p.y) * step(p.y, r.w); }
 ` + shader.fragmentShader.replace(
         '#include <map_fragment>',
-        `#include <map_fragment>
+        `${made ? blurred(locks === ALL_HAIR ? '1.25' : 'vMapUv.x < 0.5 && vMapUv.y < 0.6666 ? 0.25 : 1.25') : '#include <map_fragment>'}
   {
     float inDye = 0.0;
     for (int i = 0; i < 4; i++) inDye = max(inDye, within(uRects[i], vMapUv));
     float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
     ${tone ? 'float inSkin = max(within(uBare[0], vMapUv), within(uBare[1], vMapUv));\n    diffuseColor.rgb = mix(diffuseColor.rgb, uSkin * clamp(lum / 0.587, 0.6, 1.3), inSkin);\n    diffuseColor.rgb = mix(diffuseColor.rgb, ' + (made ? 'uHair * clamp(lum * 9.0 + 0.45, 0.0, 1.5)' : 'uHair * (1.16 - 2.0 * vMapUv.y)') + ', within(uLocks, vMapUv));' : ''}
-    ${made ? 'inDye *= smoothstep(0.42, 0.66, 1.0 - max(diffuseColor.r, diffuseColor.g) / max(diffuseColor.b, 0.001));\n    diffuseColor.rgb = mix(diffuseColor.rgb, uDye * clamp(lum * 15.0 + 0.3, 0.0, 1.3), inDye);' : 'diffuseColor.rgb = mix(diffuseColor.rgb, uDye * clamp(lum * 2.6 + 0.16, 0.0, 1.25), inDye);'}
+    ${made ? `#ifdef SF_LIT
+    if (vMapUv.x > 0.5 && vMapUv.x < 0.75 && vMapUv.y > 0.5 && vMapUv.y < 0.5834) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.85, 1.0), smoothstep(0.02, 0.2, lum));
+    #endif
+    ` + MADE_DYE : 'diffuseColor.rgb = mix(diffuseColor.rgb, uDye * clamp(lum * 2.6 + 0.16, 0.0, 1.25), inDye);'}
   }`,
       );
+      // (A king's eyes, that were alight on his old body too.)
+      if (lit)
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <emissivemap_fragment>',
+          '#include <emissivemap_fragment>\n  if (vMapUv.x > 0.5 && vMapUv.x < 0.75 && vMapUv.y > 0.5 && vMapUv.y < 0.5834) totalEmissiveRadiance += diffuseColor.rgb * 1.5 * smoothstep(0.2, 0.7, diffuseColor.g);',
+        );
     };
-    mat.customProgramCacheKey = () => (tone ? 'legendstale-plastic-dye-skin' : 'legendstale-plastic-dye') + (made ? '-made' : '');
+    mat.customProgramCacheKey = () => (tone ? 'legendstale-plastic-dye-skin' : 'legendstale-plastic-dye') + (made ? (locks === ALL_HAIR ? '-locks' : '-made') : '');
   }
   return mat;
 }
@@ -1310,7 +1357,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       mat = plasticFrom(src, own, cape ? WHOLE : areas, undefined, undefined, undefined, made);
       flash.push(mat);
     } else if (!mat) {
-      mat = plasticFrom(src, opts.dye, areas, opts.skin, SKIN_AREAS[name], comes || made ? opts.hairColor : undefined, made);
+      mat = plasticFrom(src, opts.dye, areas, opts.skin, SKIN_AREAS[name], comes || made ? opts.hairColor : undefined, made, undefined, name);
       mats.set(src, mat);
       if (!/glow/i.test(src.name)) flash.push(mat);
     }
@@ -1354,7 +1401,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       const paint = plasticFrom(kindOf.material as THREE.Material, undefined, undefined, undefined, [[0, 0, 0, 0]], opts.hairColor ?? HAIR_COMES, true, ALL_HAIR);
       paint.side = THREE.DoubleSide;
       paint.defines = { ...paint.defines, SF_LOCKS: '' };
-      const locks = new THREE.Mesh(kindOf.geometry, paint);
+      const locks = new THREE.Mesh(mellowHair(kindOf.geometry), paint);
       locks.name = 'Made_Locks';
       locks.applyMatrix4(skull.skeleton.boneInverses[top]);
       locks.castShadow = true;

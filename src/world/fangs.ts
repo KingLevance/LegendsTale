@@ -21,17 +21,18 @@ const UNDER: Partial<Stance> = { drop: 0.86, lean: 1.05, hip: -0.4, twist: -0.5,
 const COILED: Partial<Stance> = { drop: 0.7, lean: 0.65, hip: -0.5, twist: -0.95, r: [-0.7, -0.15, -0.6], l: [0.35, -0.1, 0.9], rf: [-0.4, 0, 0.9], lf: [0.4, 0, -0.8], nod: -0.55 };
 /** The hand driven up into him. */
 const UPWARD: Partial<Stance> = { drop: 0.55, lean: 0.35, hip: 0.4, twist: 0.6, r: [0.1, 0.75, 0.65], l: [0.6, -0.35, -0.65], rf: [-0.35, 0, 0.8], lf: [0.4, 0, -0.9], nod: -0.55 };
-/** In mid-air: lying back with the light over their head; balled up; and stretched out with it drawn back. */
-const ALOFT: Partial<Stance> = { lean: -0.2, twist: -0.6, r: [-0.45, 0.85, 0.2], l: [0.55, 0.3, 0.7], rf: [-0.15, -0.45, 0.7], lf: [0.2, -0.95, 0.1], hang: 1, nod: 0.3 };
+/** In mid-air: lying back with the light over their head; balled up; and opened out with it drawn back, a knee up and the other leg
+ *  folded behind. */
+const ALOFT: Partial<Stance> = { lean: -0.2, twist: -0.6, r: [-0.45, 0.85, 0.2], l: [0.55, 0.3, 0.7], rf: [-0.15, -0.3, 0.6], lf: [0.2, -0.6, -0.4], hang: 1, nod: 0.3 };
 const BALLED: Partial<Stance> = { lean: 0.9, twist: 0.3, r: [0.1, -0.15, 0.9], l: [-0.1, -0.35, 0.85], rf: [-0.15, -0.2, 0.75], lf: [0.2, -0.35, 0.6], hang: 1, nod: 0.5 };
-const DRAWN: Partial<Stance> = { lean: -0.15, twist: -0.95, r: [-0.45, -0.1, -0.9], l: [0.2, 0.45, 0.8], rf: [-0.15, -0.8, -0.35], lf: [0.2, -0.95, 0.15], hang: 1, nod: -0.75, look: 0.35 };
-const DRAWN_FAR: Partial<Stance> = { ...DRAWN, twist: -1.15, r: [-0.4, -0.35, -0.9], lean: -0.25 };
+const DRAWN: Partial<Stance> = { lean: -0.15, twist: -0.95, r: [-0.45, -0.1, -0.9], l: [0.2, 0.45, 0.8], rf: [-0.18, -0.68, -0.26], lf: [0.22, -0.25, 0.5], hang: 1, nod: -0.75, look: 0.35 };
+const DRAWN_FAR: Partial<Stance> = { ...DRAWN, twist: -1.15, r: [-0.4, -0.35, -0.9], lean: -0.25, rf: [-0.18, -0.62, -0.32], lf: [0.24, -0.12, 0.5] };
 /** Hurled at him, the light out ahead. */
-const HURLED: Partial<Stance> = { lean: 0.1, twist: 0.6, r: [-0.05, 0.95, 0.25], l: [0.5, -0.6, -0.4], rf: [-0.15, -0.95, -0.1], lf: [0.2, -0.85, -0.3], hang: 1, nod: -0.9 };
+const HURLED: Partial<Stance> = { lean: 0.1, twist: 0.6, r: [-0.05, 0.95, 0.25], l: [0.5, -0.6, -0.4], rf: [-0.15, -0.55, 0.35], lf: [0.2, -0.6, -0.55], hang: 1, nod: -0.9 };
 /** Springing back off him, and down. */
-const SPRUNG: Partial<Stance> = { lean: -0.35, r: [-0.6, 0.7, 0.2], l: [0.6, 0.7, 0.2], rf: [-0.15, -0.7, 0.6], lf: [0.2, -0.85, 0.35], hang: 1, nod: -0.4 };
+const SPRUNG: Partial<Stance> = { lean: -0.35, r: [-0.6, 0.7, 0.2], l: [0.6, 0.7, 0.2], rf: [-0.15, -0.45, 0.55], lf: [0.2, -0.65, 0.3], hang: 1, nod: -0.4 };
 const TUCKED: Partial<Stance> = { lean: 0.6, r: [-0.45, -0.3, 0.75], l: [0.45, -0.3, 0.75], rf: [-0.2, -0.3, 0.65], lf: [0.2, -0.4, 0.6], hang: 1, nod: 0.3 };
-const REACHING: Partial<Stance> = { lean: 0.35, r: [-0.7, 0.1, 0.6], l: [0.75, 0.3, 0.4], rf: [-0.25, -0.85, 0.2], lf: [0.25, -0.9, -0.15], hang: 1, nod: 0.1 };
+const REACHING: Partial<Stance> = { lean: 0.35, r: [-0.7, 0.1, 0.6], l: [0.75, 0.3, 0.4], rf: [-0.25, -0.75, 0.3], lf: [0.25, -0.75, -0.25], hang: 1, nod: 0.1 };
 const LANDED: Partial<Stance> = { drop: 0.72, lean: 0.85, r: [-0.35, -0.75, 0.55], l: [0.7, 0.1, 0.55], rf: [-0.55, 0, 0.35], lf: [0.5, 0, -0.55], nod: -0.55 };
 const RISEN: Partial<Stance> = { drop: 0.16, lean: 0.14, r: [-0.5, -0.75, 0.2], l: [0.5, -0.75, 0.2], rf: [-0.4, 0, 0.3], lf: [0.4, 0, -0.35], nod: -0.05 };
 

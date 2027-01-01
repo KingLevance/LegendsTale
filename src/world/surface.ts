@@ -63,6 +63,8 @@ const SOFT: Record<string, readonly Rect[]> = {
   tiefling: [[0.82, 0.1, 0.925, 0.21]],
   witch: [[0.64, 0.05, 0.86, 0.74]],
   skeleton: [[0.19, 0.66, 0.235, 0.73]],
+  // (A beard, and the plaits of it. His paint has the same name as everybody's on the new bodies, so this is by whose it is.)
+  suitStormSkald: [[0.787, 0.6667, 0.938, 0.768], [0.5, 0.766, 0.5635, 0.868]],
 };
 
 /** How high a neck is. */
@@ -232,6 +234,10 @@ void sfDirect( const in IncidentLight directLight, const in vec3 geometryPositio
 	if ( max( directLight.color.r, max( directLight.color.g, directLight.color.b ) ) < 0.002 ) return;
 	float nl = dot( geometryNormal, directLight.direction );
 	float about = 0.18 + 0.2 * sfSkin - 0.1 * sfMetal;
+	#ifdef SF_MADE
+	// (Theirs comes further round: there's more of them to fold than there is of anybody else, and every fold was an edge.)
+	about += 0.16 * ( 1.0 - sfMetal );
+	#endif
 	float d = clamp( ( nl + about ) / ( 1.0 + about ), 0.0, 1.0 );
 	float soft = smoothstep( 0.02, 0.62, d );
 	reflectedLight.directDiffuse += directLight.color * mix( d, soft, 0.6 ) * mix( 0.55, 1.0, sfOpen ) * RECIPROCAL_PI * material.diffuseColor * mix( vec3( 1.0 ), sfBrink, 4.0 * soft * ( 1.0 - soft ) );
