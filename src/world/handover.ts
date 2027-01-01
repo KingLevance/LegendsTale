@@ -38,6 +38,15 @@ export class Handover {
   ask(long: number) {
     this.asked = long;
   }
+  /** Nothing between them any more: he's somebody else from here. */
+  drop() {
+    if (this.live) {
+      this.bones.forEach((b, i) => b.quaternion.copy(this.clean[i]));
+      this.hips?.position.copy(this.at.clean);
+    }
+    this.live = false;
+    this.asked = 0;
+  }
   /** Before the clips have moved on. (They don't put back what they haven't changed.) */
   before() {
     if (!this.live && !this.asked) return;

@@ -228,3 +228,33 @@ export function paced(clip: THREE.AnimationClip, time: number): THREE.AnimationC
     return c;
   }));
 }
+
+/** Above these it's a jog, and a run. Between a stroll and a sprint there was nothing: whoever closed in on you at a trot was
+ *  sprinting in slow motion, or sliding along at a walk. (Whoever's at one keeps to it a little past where they'd have taken it up.) */
+const JOGS = 1.9;
+const RUNS = 4.1;
+/** ...and where one gives way to the other for anybody who's facing one way and going another: how he goes under it, and over. */
+const SHUFFLES = 3.1;
+export type Aside = 'back' | 'left' | 'right';
+export const SIDELONG: Record<Aside, [GaitName, GaitName]> = { back: ['Backpedal', 'Back_Run'], left: ['Running_Strafe_Left', 'Left_Run'], right: ['Running_Strafe_Right', 'Right_Run'] };
+/** Slower than this he's standing. */
+export const STIRS = 0.4;
+/** Which of them anybody goes at this speed in, who was in `was` till now, with legs this long (`reach`, to most people's). */
+export function goesIn(speed: number, dir: Aside | undefined, was: string, reach: number): GaitName | null {
+  if (!(speed > STIRS)) return null;
+  const k = Math.sqrt(reach);
+  // (Facing one way and going another: at a shuffle, or at a run.)
+  if (dir) return speed > SHUFFLES * k + (was === SIDELONG[dir][1] ? -0.3 : 0.1) ? SIDELONG[dir][1] : SIDELONG[dir][0];
+  if (speed > RUNS * k + (was === 'Running_A' ? -0.3 : 0.1)) return 'Running_A';
+  return speed > JOGS * k + (was === 'Jogging' ? -0.2 : 0.1) ? 'Jogging' : 'Walking_A';
+}
+/** How fast each is played: none any slower or quicker than this, whatever the ground's doing. */
+export const paceOf = (g: GaitName, speed: number, covers: number) => Math.min(g === 'Walking_A' ? 2.2 : 1.9, Math.max(g === 'Jogging' || g === 'Running_A' ? 0.5 : 0.4, speed / covers));
+/** Which way he's going, if it's not the way he's facing. */
+export function asideOf(vx: number, vz: number, yaw: number): Aside | undefined {
+  const speed = Math.hypot(vx, vz);
+  if (speed <= STIRS) return undefined;
+  const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
+  const left = (vx * cos - vz * sin) / speed;
+  return (vx * sin + vz * cos) / speed < -0.5 ? 'back' : Math.abs(left) > 0.75 ? (left > 0 ? 'left' : 'right') : undefined;
+}
