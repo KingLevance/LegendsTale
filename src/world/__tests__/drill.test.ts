@@ -264,4 +264,16 @@ describe('one of the ranks', () => {
       if (u.timer < 0) expect(cut!.t).toBeCloseTo(c.hit - u.timer, 1);
     }
   });
+
+  it('stands, and isn’t left with a foot in the air, when he’s trying to go and there’s somebody in the way', () => {
+    const u = soldier({ moving: true, vz: 5 });
+    const r = ranker(u);
+    frame(r, u, true);
+    for (let i = 0; i < 90; i++) {
+      frame(r, u);
+      // (Put back where he was.)
+      u.z = 0;
+    }
+    expect(r.shown.name).toBe('Idle');
+  });
 });

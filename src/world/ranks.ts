@@ -33,6 +33,10 @@ export interface Ranker {
   vx: number;
   vz: number;
   went: number;
+  /** The same by the ground he's really got over, and not by what he was trying for: a man up against another's back is going nowhere, and
+      isn't to be held with one foot in the air. */
+  gx: number;
+  gz: number;
   /** The last time round he was seen to. */
   seen: number;
   /** How far through his stride (1: both feet), with his left foot's reach at nought whichever way he's going; and which that is. */
@@ -83,6 +87,8 @@ export const ranker = (u: Unit): Ranker => ({
   vx: 0,
   vz: 0,
   went: 0,
+  gx: 0,
+  gz: 0,
   seen: -9,
   // (Nobody's in step with anybody, nor breathes with them.)
   stride: (u.uid * 0.618) % 1,
@@ -118,7 +124,7 @@ function into(m: Move, u: number): number {
 
 /** He's been a whole figure till now: taken on as that left him. `where`: what its legs were doing. */
 export function takeOn(r: Ranker, u: Unit, d: Drill, x: number, y: number, z: number, yaw: number, where: { clip: string; u: number }, deadFor: number) {
-  Object.assign(r, { x, y, z, yaw, vx: u.moving ? u.vx : 0, vz: u.moving ? u.vz : 0, went: 0, state: u.state, blows: u.blows, flash: u.flash, guard: u.guard, brace: u.brace, dodge: u.dodge, cheer: u.cheer, dead: u.state === 'dead' ? deadFor : 0, act: null, over: 1 });
+  Object.assign(r, { x, y, z, yaw, vx: u.moving ? u.vx : 0, vz: u.moving ? u.vz : 0, went: 0, gx: u.moving ? u.vx : 0, gz: u.moving ? u.vz : 0, state: u.state, blows: u.blows, flash: u.flash, guard: u.guard, brace: u.brace, dodge: u.dodge, cheer: u.cheer, dead: u.state === 'dead' ? deadFor : 0, act: null, over: 1 });
   r.floored = u.down > 0 || u.air > 0.5 ? 1 : 0;
   const m = d.moves.get(where.clip);
   if (!m) return void (r.shown.name = '');
@@ -161,7 +167,7 @@ export function keepUp(r: Ranker, u: Unit, d: Drill, dt: number, size: number, g
     const m = d.moves.get(name);
     if (m) r.act = { name, t, end: end ?? m.time, left: m.hit ? Math.max(0.2, Math.min(u.timer, 2)) : 0, id: ++r.acts };
   };
-  const speed = u.state !== 'dead' ? Math.hypot(r.vx, r.vz) : 0;
+  const speed = u.state !== 'dead' ? Math.hypot(r.gx, r.gz) : 0;
   const act = r.act;
   if (act) {
     const m = d.moves.get(act.name)!;
@@ -233,7 +239,7 @@ export function keepUp(r: Ranker, u: Unit, d: Drill, dt: number, size: number, g
 
   // --- His feet. (It's the ground he covers that moves them: they stay where they're put.)
   // (And he's in no hurry to go some other way about it: shouldered this way and that, he'd have changed his mind before he'd changed his feet.)
-  const to = goesIn(speed, asideOf(r.vx, r.vz, r.yaw), r.gait ?? '', d.reach * size);
+  const to = goesIn(speed, asideOf(r.gx, r.gz, r.yaw), r.gait ?? '', d.reach * size);
   r.due = to === r.gait ? 0 : r.due + dt;
   const gait = fresh || u.state === 'dead' || r.due > (r.gait ? HOLDS : 0.04) ? to : r.gait;
   if (gait === to) r.due = 0;
@@ -286,7 +292,7 @@ export function keepUp(r: Ranker, u: Unit, d: Drill, dt: number, size: number, g
 export function goOn(r: Ranker, u: Unit, dt: number, behind: number, fresh: boolean) {
   const [vx, vz] = u.moving || u.air > 0 ? [u.vx, u.vz] : [0, 0];
   const [x, z] = [u.x + vx * behind, u.z + vz * behind];
-  if (fresh || Math.abs(r.x - u.x) > 4 || Math.abs(r.z - u.z) > 4) Object.assign(r, { x, z, y: u.y, yaw: u.yaw, vx, vz, went: 0 });
+  if (fresh || Math.abs(r.x - u.x) > 4 || Math.abs(r.z - u.z) > 4) Object.assign(r, { x, z, y: u.y, yaw: u.yaw, vx, vz, went: 0, gx: vx, gz: vz });
   else {
     const k = Math.exp(-10 * dt);
     const s = 1 - Math.exp(-8 * dt);
@@ -296,6 +302,10 @@ export function goOn(r: Ranker, u: Unit, dt: number, behind: number, fresh: bool
     r.x = x + (r.x + r.vx * dt - x) * k;
     r.z = z + (r.z + r.vz * dt - z) * k;
     r.went = Math.hypot(r.x - wx, r.z - wz);
+    if (dt > 0) {
+      r.gx += ((r.x - wx) / dt - r.gx) * s;
+      r.gz += ((r.z - wz) / dt - r.gz) * s;
+    }
     r.y = (u.every ?? 1) > 1 && u.air <= 0 ? u.y + (r.y - u.y) * k : u.y;
     r.yaw += Math.atan2(Math.sin(u.yaw - r.yaw), Math.cos(u.yaw - r.yaw)) * (1 - Math.exp(-13 * dt));
   }
