@@ -56,10 +56,14 @@ export class Tails {
   private left = 0;
   private fresh = true;
   private last = new THREE.Vector3();
-  static of(body: THREE.Object3D) {
-    return body.getObjectByName('tail00') ? new Tails(body) : null;
+  /** `shut`: it goes all the way round (a skirt, or a gown closed at the front), and isn't open there like a coat. */
+  static of(body: THREE.Object3D, shut = false) {
+    return body.getObjectByName('tail00') ? new Tails(body, shut) : null;
   }
-  constructor(private body: THREE.Object3D) {
+  constructor(
+    private body: THREE.Object3D,
+    private shut: boolean,
+  ) {
     this.hips = body.getObjectByName('hips')!;
     for (let i = 0; body.getObjectByName(`tail${i}0`); i++) {
       const bones = [0, 1, 2, 3].map((k) => body.getObjectByName(`tail${i}${k}`)!);
@@ -72,13 +76,16 @@ export class Tails {
       this.strands.push({ bones, ways: [1, 2, 3].map((k) => bones[k].position.clone().normalize()), knots, out: new THREE.Vector3(rest.x, 0, rest.z).normalize(), beside: [] });
     }
     this.strands.forEach((s, i) => {
-      const next = this.strands[i + 1];
+      const next = this.after(i);
       if (next) s.beside = s.knots.map((k, j) => k.rest.distanceTo(next.knots[j].rest));
     });
     for (const [f, t, r0, r1] of LEGS) {
       const [o, to] = [body.getObjectByName(f), body.getObjectByName(t)];
       if (o && to) this.legs.push({ from: o, to, r: [r0, r1], a: new THREE.Vector3(), way: new THREE.Vector3(), long: 1 });
     }
+  }
+  private after(i: number): Strand | undefined {
+    return this.strands[i + 1] ?? (this.shut ? this.strands[0] : undefined);
   }
   /** One place on the cloth, kept outside his legs: how far it's to go, written into `d`. */
   private clear(p: THREE.Vector3, out: THREE.Vector3, k: number): boolean {
@@ -173,7 +180,7 @@ export class Tails {
   private settle(k: number, floor: number) {
     for (const s of this.strands) s.knots[0].p.copy(s.knots[0].rest).applyMatrix4(this.hips.matrixWorld);
     this.strands.forEach((s, i) => {
-      const next = this.strands[i + 1];
+      const next = this.after(i);
       if (!next) return;
       for (let j = 1; j <= DOWN; j++) {
         const [x, y] = [s.knots[j].p, next.knots[j].p];
@@ -190,7 +197,7 @@ export class Tails {
     });
     this.strands.forEach((s, i) => {
       const out = o1.copy(s.out).applyQuaternion(turn);
-      const next = this.strands[i + 1];
+      const next = this.after(i);
       for (let j = 1; j <= DOWN; j++) {
         const o = s.knots[j];
         if (this.clear(o.p, out, this.heft)) o.p.addScaledVector(d, 0.7);

@@ -19,6 +19,18 @@ export const MODEL_FILES = {
   // (...and both again with half as much to draw, for whoever's about: they've no performances in them, and use those of the others.)
   mannequinLite: require('../../assets/models/a_mannequin_lite.glb'),
   mannequinFLite: require('../../assets/models/a_mannequin_f_lite.glb'),
+  // (...and in clothes of their own: who each is for is in scene.ts.)
+  suitRook: require('../../assets/models/o_rook.glb'),
+  suitKing: require('../../assets/models/o_king.glb'),
+  suitLorne: require('../../assets/models/o_lorne.glb'),
+  suitVale: require('../../assets/models/o_vale.glb'),
+  suitLoom: require('../../assets/models/o_loom.glb'),
+  suitTowns: require('../../assets/models/o_towns.glb'),
+  suitSelwyn: require('../../assets/models/o_selwyn.glb'),
+  suitRime: require('../../assets/models/o_rime.glb'),
+  suitKrane: require('../../assets/models/o_krane.glb'),
+  suitKeeper: require('../../assets/models/o_keeper.glb'),
+  suitTeacher: require('../../assets/models/o_teacher.glb'),
   knight: require('../../assets/models/a_knight.glb'),
   barbarian: require('../../assets/models/a_barbarian.glb'),
   rogueHooded: require('../../assets/models/a_rogue_hooded.glb'),

@@ -291,47 +291,47 @@ const HEAVY: Partial<Record<UnitKind, string>> = { soldier: 'Melee_1H_Attack_Jum
 const RIPOSTE: Partial<Record<UnitKind, string>> = { soldier: 'Block_Attack', fiend: '1H_Melee_Attack_Stab', brute: '2H_Melee_Attack_Stab' };
 /** Perrin Rook (see rook.ts): a worn dark coat, long red hair, a storm spear; and the clip for each blow (a thrust, the wide
     sweep, the spear raised to call the storm down). */
-const ROOK_LOOK = { dye: '#3a3450', tip: '#b79cff', weapon: 'spear' as const, staff: 'skypiercer' as const, blade: STAFFS.skypiercer.color, trim: STAFFS.skypiercer.trim, outfit: 'rogueHooded' as const, hat: false, hair: 'waves' as const, hairColor: '#c9602a', skin: '#f8d8c4', capeDye: '#2b2740', seed: 0.4 };
+const ROOK_LOOK = { suit: 'suitRook' as const, dye: '#3a3450', tip: '#b79cff', weapon: 'spear' as const, staff: 'skypiercer' as const, blade: STAFFS.skypiercer.color, trim: STAFFS.skypiercer.trim, outfit: 'rogueHooded' as const, hat: false, hair: 'waves' as const, hairColor: '#c9602a', skin: '#f8d8c4', capeDye: '#2b2740', seed: 0.4 };
 /** ...and in the coat the Concord gave them (see sunder.ts). */
 const ROOK_COAT = { ...ROOK_LOOK, dye: '#f1e8d6', capeDye: '#c9962f' };
 /** Arbiter Selwyn (see arbiter.ts): the Concord's white and gold, long white hair and a gown to the ground, and an archmage's staff. */
-const ARBITER_LOOK = { woman: true, dye: '#ffffff', tip: '#ffd36a', weapon: 'staff' as const, staff: 'archstaff' as const, blade: STAFFS.archstaff.color, trim: STAFFS.archstaff.trim, capeDye: '#c9962f', hat: false, hair: 'waves' as const, gown: ['#e9dfcc', '#d9a63c'] as [string, string], hairColor: '#f3f4f8', skin: '#5f3722', seed: 0.7 };
+const ARBITER_LOOK = { woman: true, suit: 'suitSelwyn' as const, dye: '#ffffff', tip: '#ffd36a', weapon: 'staff' as const, staff: 'archstaff' as const, blade: STAFFS.archstaff.color, trim: STAFFS.archstaff.trim, capeDye: '#c9962f', hat: false, hair: 'waves' as const, gown: ['#e9dfcc', '#d9a63c'] as [string, string], hairColor: '#f3f4f8', skin: '#5f3722', seed: 0.7 };
 /** The King of Aurelia (see king.ts): royal blue, and a crown he never liked. And who's under it: a young man in a robe that
     was old three hundred years ago. */
-const KING_LOOK = { dye: '#2c4a9e', tip: '#ffe9a8', weapon: 'sword' as const, staff: 'ninecrown' as const, blade: '#ffd98a', trim: '#e0b13c', headwear: 'crown' as const, hair: 'mane' as const, hairColor: '#c3c6cf', skin: '#c2855a', capeDye: '#8c1f3c', seed: 0.2 };
-const LORNE_LOOK = { dye: '#e9dfc8', tip: '#ffffff', weapon: 'sword' as const, staff: 'ninecrown' as const, blade: '#fff6e0', trim: '#c9a85a', hat: false, hair: 'curls' as const, hairColor: '#241a1c', skin: '#c2855a', capeDye: '#6b5a8f', seed: 0.2 };
+const KING_LOOK = { suit: 'suitKing' as const, dye: '#2c4a9e', tip: '#ffe9a8', weapon: 'sword' as const, staff: 'ninecrown' as const, blade: '#ffd98a', trim: '#e0b13c', headwear: 'crown' as const, hair: 'mane' as const, hairColor: '#c3c6cf', skin: '#c2855a', capeDye: '#8c1f3c', seed: 0.2 };
+const LORNE_LOOK = { suit: 'suitLorne' as const, dye: '#e9dfc8', tip: '#ffffff', weapon: 'sword' as const, staff: 'ninecrown' as const, blade: '#fff6e0', trim: '#c9a85a', hat: false, hair: 'curls' as const, hairColor: '#241a1c', skin: '#c2855a', capeDye: '#6b5a8f', seed: 0.2 };
 /** Speaker Rime (see stalk.ts): an old woman in the Clans' pale blue. */
-const RIME_LOOK = { woman: true, dye: '#7fa6c2', tip: '#ffd98a', weapon: 'staff' as const, staff: 'archstaff' as const, blade: '#ffd98a', trim: '#dfeaf2', capeDye: '#3f5f80', hatDye: '#cfe2ee', hair: 'loose' as const, hairColor: '#f3f4f8', skin: '#f8d8c4', seed: 0.55 };
+const RIME_LOOK = { woman: true, suit: 'suitRime' as const, dye: '#7fa6c2', tip: '#ffd98a', weapon: 'staff' as const, staff: 'archstaff' as const, blade: '#ffd98a', trim: '#dfeaf2', capeDye: '#3f5f80', hatDye: '#cfe2ee', hair: 'loose' as const, hairColor: '#f3f4f8', skin: '#f8d8c4', seed: 0.55 };
 /** Who there is in Emeric's head (see mind.ts): his own people, as well as he can remember them; what's left when he
     can't; and what's in the middle of it, in nine crowns' worth of black, and then in nothing. */
-const FRIEND_LOOK = { dye: '#b98a56', tip: '#ffe3a0', weapon: 'staff' as const, staff: 'archstaff' as const, blade: '#ffe3a0', trim: '#8a6a44', hat: false, hair: 'high' as const, hairColor: '#6e4128', skin: '#a2683f', capeDye: '#7d8f5a', seed: 0.4 };
+const FRIEND_LOOK = { suit: 'suitTowns' as const, dye: '#b98a56', tip: '#ffe3a0', weapon: 'staff' as const, staff: 'archstaff' as const, blade: '#ffe3a0', trim: '#8a6a44', hat: false, hair: 'high' as const, hairColor: '#6e4128', skin: '#a2683f', capeDye: '#7d8f5a', seed: 0.4 };
 const FADED_LOOK = { ...FRIEND_LOOK, hairColor: '#b9bdc9', skin: '#dcdfe8', dye: '#c9ccd6', capeDye: '#b4b8c6', trim: '#d8dbe6', seed: 0.9 };
 const HUSK_LOOK = { ...KING_LOOK, hairColor: '#3a2a55', dye: '#1c1526', capeDye: '#3a1258', trim: '#6a4a9a', tip: '#a98cff', blade: '#a98cff' };
 const BLANK_LOOK = { ...LORNE_LOOK, dye: '#d9d4ea', capeDye: '#2a1840', trim: '#8f7ac0', tip: '#a98cff', blade: '#a98cff' };
 /** The other three who sit round the Concord's table, each in the colours of whoever they advise. */
 const COUNCIL: Record<string, NonNullable<Parameters<typeof makeCharacter>[1]>> = {
-  vale: { dye: '#2f5fb8', weapon: 'none', capeDye: '#e6c25a', hat: false, hair: 'beard', hairColor: '#e6e2da', seed: 0.15 },
-  krane: { woman: true, dye: '#a8322a', weapon: 'none', capeDye: '#3a2024', hat: false, hair: 'high', hairColor: '#1d1a20', seed: 0.35, skin: SKIN_TONES[4].color },
-  loom: { dye: '#2f8a4a', weapon: 'none', capeDye: '#8a6a2a', hatDye: '#e0c060', hair: 'goatee', hairColor: '#8f3b22', glasses: true, seed: 0.8, skin: SKIN_TONES[2].color },
+  vale: { suit: 'suitVale', dye: '#2f5fb8', weapon: 'none', capeDye: '#e6c25a', hat: false, hair: 'beard', hairColor: '#e6e2da', seed: 0.15 },
+  krane: { woman: true, suit: 'suitKrane', dye: '#a8322a', weapon: 'none', capeDye: '#3a2024', hat: false, hair: 'high', hairColor: '#1d1a20', seed: 0.35, skin: SKIN_TONES[4].color },
+  loom: { suit: 'suitLoom', dye: '#2f8a4a', weapon: 'none', capeDye: '#8a6a2a', hatDye: '#e0c060', hair: 'goatee', hairColor: '#8f3b22', glasses: true, seed: 0.8, skin: SKIN_TONES[2].color },
   rime: { ...RIME_LOOK, weapon: 'none', staff: undefined },
 };
 /** Those who keep the shops and teach the schools, and Mrs. Tansy: nobody in Magacia looks like anybody else. (A school's
     teacher is the same outside its door as in.) */
-type Person = Pick<NonNullable<Parameters<typeof makeCharacter>[1]>, 'woman' | 'hair' | 'hairColor' | 'skin' | 'glasses' | 'hat' | 'headwear' | 'hatDye'>;
+type Person = Pick<NonNullable<Parameters<typeof makeCharacter>[1]>, 'woman' | 'suit' | 'hair' | 'hairColor' | 'skin' | 'glasses' | 'hat' | 'headwear' | 'hatDye'>;
 const PEOPLE: Record<string, Person> = {
   contracts: { hat: false, hair: 'tied', hairColor: '#aeb4c0', skin: '#a2683f', glasses: true },
-  staffs: { woman: true, hat: false, hair: 'high', hairColor: '#8f3b22', skin: '#7f4d2f' },
-  robes: { woman: true, hat: false, hair: 'buns', hairColor: '#ec7fa6', skin: '#f8d8c4' },
-  tansy: { woman: true, hat: false, hair: 'loose', hairColor: '#aeb4c0', skin: '#c2855a', glasses: true },
-  fire: { woman: true, hair: 'loose', hairColor: '#d0672a', skin: '#f4b993' },
+  staffs: { woman: true, suit: 'suitKeeper', hat: false, hair: 'high', hairColor: '#8f3b22', skin: '#7f4d2f' },
+  robes: { woman: true, suit: 'suitKeeper', hat: false, hair: 'buns', hairColor: '#ec7fa6', skin: '#f8d8c4' },
+  tansy: { woman: true, suit: 'suitKeeper', hat: false, hair: 'loose', hairColor: '#aeb4c0', skin: '#c2855a', glasses: true },
+  fire: { woman: true, suit: 'suitTeacher', hair: 'loose', hairColor: '#d0672a', skin: '#f4b993' },
   frost: { hair: 'goatee', hairColor: '#f0e6cf', skin: '#f8d8c4' },
   storm: { hat: false, hair: 'waves', hairColor: '#ecc46a', skin: '#a2683f' },
-  earth: { woman: true, headwear: 'straw', hair: 'loose', hairColor: '#f3f4f8', skin: '#7f4d2f' },
+  earth: { woman: true, suit: 'suitTeacher', headwear: 'straw', hair: 'loose', hairColor: '#f3f4f8', skin: '#7f4d2f' },
   wind: { hair: 'curls', hairColor: '#b98443', skin: '#dda36c' },
   shadow: { hair: 'mane', hairColor: '#1d1a20', skin: '#f8d8c4' },
-  light: { woman: true, hat: false, hair: 'curls', hairColor: '#3f2a20', skin: '#5f3722' },
+  light: { woman: true, suit: 'suitTeacher', hat: false, hair: 'curls', hairColor: '#3f2a20', skin: '#5f3722' },
   arcane: { hair: 'beard', hairColor: '#8a5be0', skin: '#c2855a', glasses: true },
-  hob: { headwear: 'straw', hair: 'beard', hairColor: '#f3f4f8', skin: '#dda36c' },
+  hob: { suit: 'suitTowns', headwear: 'straw', hair: 'beard', hairColor: '#f3f4f8', skin: '#dda36c' },
 };
 const HAIR_KINDS = ['curls', 'tied', 'loose', 'short', 'waves', 'high', 'goatee', 'buns', 'beard'] as const;
 /** ...and which of the town's who are women have. */
@@ -339,7 +339,9 @@ const WOMENS = new Set<(typeof HAIR_KINDS)[number]>(['loose', 'waves', 'high', '
 /** Everybody in the plain robe there was, or near enough to it, on the new bodies (tried out, and not for playing yet). */
 const PLAINLY = new Set<string | undefined>([undefined, 'mage', 'rogueHooded', 'vampire', 'ranger']);
 const madeOver = (o: Parameters<typeof makeCharacter>[1]): Parameters<typeof makeCharacter>[1] =>
-  (globalThis as { __MAN?: boolean | string }).__MAN && !(o && 'form' in o) && PLAINLY.has(o?.outfit) ? { ...o, outfit: o?.woman ? 'mannequinFLite' : 'mannequinLite', gown: undefined, headwear: undefined } : o;
+  (globalThis as { __MAN?: boolean | string }).__MAN && !(o && 'form' in o) && PLAINLY.has(o?.outfit) ? { ...o, outfit: o?.suit ?? (o?.woman ? 'mannequinFLite' : 'mannequinLite'), gown: undefined, headwear: o?.headwear === 'crown' ? 'crown' : undefined } : o;
+/** What somebody in the town has on: robes, or what they work in. */
+const townWear = (n: number, woman: boolean): ModelName | undefined => (woman ? (['suitKeeper', undefined, 'suitTeacher', 'suitKeeper'] as const)[n % 4] : (['suitTowns', undefined, 'suitTowns', 'suitLoom'] as const)[n % 4]);
 const SEAT_HIGH = 0.14;
 const REED_UP = 0.1;
 /** What each thing on the end of a line sounds like. */
@@ -425,7 +427,7 @@ const COUNCIL_VIEW: Record<View, [number, number, number, number, number, number
 /** His own people, not all the same; and the children, with nothing in their hands. */
 const FRIENDS = [
   FRIEND_LOOK,
-  { ...FRIEND_LOOK, dye: '#8d7a4c', capeDye: '#5f6f8a', hair: 'loose' as const, hairColor: '#3f2a20', skin: '#f4b993', seed: 0.15, woman: true },
+  { ...FRIEND_LOOK, dye: '#8d7a4c', capeDye: '#5f6f8a', hair: 'loose' as const, hairColor: '#3f2a20', skin: '#f4b993', seed: 0.15, woman: true, suit: 'suitKeeper' as const },
   { ...FRIEND_LOOK, dye: '#a5674a', capeDye: '#8a6a44', hair: 'beard' as const, hairColor: '#aeb4c0', skin: '#dda36c', seed: 0.65 },
   { ...FRIEND_LOOK, dye: '#7d8a6a', capeDye: '#a5674a', hair: 'curls' as const, hairColor: '#1d1a20', skin: '#5f3722', seed: 0.8 },
   { ...FRIEND_LOOK, dye: '#c7a86a', capeDye: '#6b5a48', hair: 'tied' as const, hairColor: '#d0672a', skin: '#f8d8c4', seed: 0.3 },
@@ -1503,7 +1505,10 @@ export class WorldScene {
     const wings = WINGS_OF[own ?? 'wizard'] ?? (look.flies && WINGS_OF[look.flies]);
     this.heroDress = { form: own ?? 'wizard', size: hasAura(own) ? AURA_SIZE[own] : undefined, starlit: own === 'starself' ? starlit : own === 'kingsfear' ? dreaded : look.enchant ? enchantPaint(look.enchant) : undefined, gild: look.forged ? gild : undefined, dye: look.robe ?? undefined, tip: look.orb, weapon, staff: gear.id, blade: gear.color, trim: gear.trim, demon: gear.id === 'demonblade', wings, hat: app?.hat, cape: app?.cape, hatDye: app?.hatColor ?? undefined, capeDye: app?.capeColor ?? (king ? KING_LOOK.capeDye : undefined), skin: app?.skin ?? (king ? KING_LOOK.skin : undefined), hair: (HAIRED.has(app?.outfit ?? 'wizard') && app?.hair) || (king ? KING_LOOK.hair : undefined), hairColor: app?.hairColor ?? (king ? '#3a2620' : undefined), outfit: OUTFIT_MODEL[app?.outfit ?? 'wizard'], headwear: hatOf(app) };
     WEARER.hat = pointed(this.heroDress);
-    this.hero = this.makeBody('mage', (globalThis as { __MAN?: boolean }).__MAN ? { ...this.heroDress, outfit: (globalThis as { __MAN?: boolean | string }).__MAN === 'her' ? ('mannequinF' as const) : ('mannequin' as const), headwear: undefined } : this.heroDress, () => wizardRig(this.geo, look.robe ?? '#5b6fd8', look.orb, app?.skin ?? undefined));
+    // (The new bodies, to try: a man, a woman, or either in somebody's clothes.)
+    const trial = globalThis as { __MAN?: boolean | string; __AS?: object };
+    const suit = typeof trial.__MAN === 'string' && trial.__MAN.startsWith('suit') ? (trial.__MAN as ModelName) : trial.__MAN === 'her' ? 'mannequinF' : 'mannequin';
+    this.hero = this.makeBody('mage', trial.__MAN ? { ...this.heroDress, outfit: suit, headwear: undefined, ...trial.__AS } : this.heroDress, () => wizardRig(this.geo, look.robe ?? '#5b6fd8', look.orb, app?.skin ?? undefined));
     this.dashes.dress(own ?? 'wizard', this.hero.ch);
     if (this.aura?.form === own) this.aura?.moved();
     else {
@@ -1755,7 +1760,7 @@ export class WorldScene {
     if (arena.tower || arena.cellar || arena.cells || (arena.lodge && arena.lodge.place !== 'hall')) return;
     const add = (color: string, x: number, z: number, yaw: number, walk?: { r: number; a: number; v: number }, pair?: number) => {
       const n = this.folk.length;
-      const body = this.makeBody('mage', { dye: color, weapon: arena.school ? undefined : 'none', tip: '#ffe27a', seed: 0.13 + n * 0.61, hat: n % 3 !== 1, cape: n % 4 !== 2, skin: SKIN_TONES[(n * 3) % SKIN_TONES.length].color, hair: HAIR_KINDS[(n * 4 + 1) % HAIR_KINDS.length], woman: WOMENS.has(HAIR_KINDS[(n * 4 + 1) % HAIR_KINDS.length]), hairColor: HAIR_COLORS[(n * 5) % HAIR_COLORS.length].color }, () => wizardRig(this.geo, color, '#ffe27a'));
+      const body = this.makeBody('mage', { dye: color, weapon: arena.school ? undefined : 'none', tip: '#ffe27a', seed: 0.13 + n * 0.61, hat: n % 3 !== 1, cape: n % 4 !== 2, skin: SKIN_TONES[(n * 3) % SKIN_TONES.length].color, hair: HAIR_KINDS[(n * 4 + 1) % HAIR_KINDS.length], woman: WOMENS.has(HAIR_KINDS[(n * 4 + 1) % HAIR_KINDS.length]), hairColor: HAIR_COLORS[(n * 5) % HAIR_COLORS.length].color, suit: townWear(n, WOMENS.has(HAIR_KINDS[(n * 4 + 1) % HAIR_KINDS.length])) }, () => wizardRig(this.geo, color, '#ffe27a'));
       body.root.position.set(x, arena.heightAt(x, z), z);
       body.root.rotation.y = yaw;
       // (Their hats and capes go without shadows of their own: it can't be told, and there are a good many of them.)

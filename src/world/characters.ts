@@ -62,11 +62,13 @@ const MODEL_OF: Record<CharacterKind, ModelName> = {
   warMage: 'mage',
 };
 
+/** Clothes of their own, for those on the bodies made whole. */
+const SUITS: ModelName[] = ['suitRook', 'suitKing', 'suitLorne', 'suitVale', 'suitLoom', 'suitTowns', 'suitSelwyn', 'suitRime', 'suitKrane', 'suitKeeper', 'suitTeacher'];
 /** Everything a battle draws its figures from: the characters, the clips they all share, and the weapons. */
-export const CHARACTER_MODELS: ModelName[] = ['anims', 'weapons', 'heads', 'mannequin', 'manHair', 'mannequinF', 'herHair', 'mannequinLite', 'mannequinFLite', ...new Set(Object.values(MODEL_OF))];
+export const CHARACTER_MODELS: ModelName[] = ['anims', 'weapons', 'heads', 'mannequin', 'manHair', 'mannequinF', 'herHair', 'mannequinLite', 'mannequinFLite', ...SUITS, ...new Set(Object.values(MODEL_OF))];
 /** What Magacia and its rooms are drawn from: everybody there's a mage, but for Perrin, in a hood. (Anybody new who lives
     there in something else goes here, or they'll be stood in for by a plain shape.) And the training yard's dummies. */
-export const TOWN_MODELS: ModelName[] = ['anims', 'weapons', 'heads', 'mannequin', 'manHair', 'mannequinF', 'herHair', 'mannequinLite', 'mannequinFLite', 'mage', 'rogueHooded'];
+export const TOWN_MODELS: ModelName[] = ['anims', 'weapons', 'heads', 'mannequin', 'manHair', 'mannequinF', 'herHair', 'mannequinLite', 'mannequinFLite', ...SUITS, 'mage', 'rogueHooded'];
 export const YARD_MODELS: ModelName[] = ['knight', 'barbarian'];
 
 /** Each nation fields soldiers of its own, and each haunt its own dead: the model for a kind of figure there, where it
@@ -231,15 +233,37 @@ const SKIN_AREAS: Partial<Record<ModelName, [number, number, number, number][]>>
   mannequinF: [[0, 0, 0.5, 0.6666]],
   mannequinLite: [[0, 0, 0.5, 0.6666]],
   mannequinFLite: [[0, 0, 0.5, 0.6666]],
+  suitRook: [[0, 0, 0.5, 0.6666]],
+  suitKing: [[0, 0, 0.5, 0.6666]],
+  suitLorne: [[0, 0, 0.5, 0.6666]],
+  suitVale: [[0, 0, 0.5, 0.6666]],
+  suitLoom: [[0, 0, 0.5, 0.6666]],
+  suitTowns: [[0, 0, 0.5, 0.6666]],
+  suitSelwyn: [[0, 0, 0.5, 0.6666]],
+  suitRime: [[0, 0, 0.5, 0.6666]],
+  suitKrane: [[0, 0, 0.5, 0.6666]],
+  suitKeeper: [[0, 0, 0.5, 0.6666]],
+  suitTeacher: [[0, 0, 0.5, 0.6666]],
 };
 
 /** Bodies made as they're to be seen, long legs, hands and all: nothing of theirs is drawn out or leaned down, and the clips are fitted
     to them as to anybody who has been. Where the eyes are, from the joint of the neck. */
-const MADE_WHOLE: Partial<Record<ModelName, { eyes: [number, number, number]; hair: ModelName; comes?: HairId; moves?: ModelName }>> = {
+const MADE_WHOLE: Partial<Record<ModelName, { eyes: [number, number, number]; hair: ModelName; comes?: HairId; moves?: ModelName; shut?: boolean }>> = {
   mannequin: { eyes: [0.07, 0.1, 0.149], hair: 'manHair' },
   mannequinF: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose' },
   mannequinLite: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin' },
   mannequinFLite: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF' },
+  suitRook: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin' },
+  suitKing: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin' },
+  suitLorne: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', shut: true },
+  suitVale: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', shut: true },
+  suitLoom: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin' },
+  suitTowns: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin' },
+  suitSelwyn: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF', shut: true },
+  suitRime: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF', shut: true },
+  suitKrane: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF' },
+  suitKeeper: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF', shut: true },
+  suitTeacher: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF', shut: true },
 };
 
 /** ...and everything they hold was made for a figure with fists like hams: so much of its size in a hand like yours. */
@@ -884,6 +908,8 @@ export interface CharacterOpts {
   floats?: boolean;
   /** The hero only: wear another figure altogether (a knight's plate, a skeleton's bones) in place of the mage's. */
   outfit?: ModelName;
+  /** What they've on, where they're on a body made whole (see `madeOver` in scene.ts). */
+  suit?: ModelName;
   /** The hero only: in place of the outfit's own hat, the one off this figure's head, or one made here. */
   headwear?: ModelName | MadeHat;
   /** Which form it is, for how it moves (see manners.ts); as everybody does, if not given. */
@@ -1226,6 +1252,11 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       for (const m of meshes) if (HEADGEAR.test(m.name)) m.visible = false;
       worn.position.multiplyScalar(1 / own);
       worn.scale.multiplyScalar(1 / own);
+      // (A crown's as big round as their hair is, on those made whole, and down over the top of it.)
+      if (whole && opts.headwear === 'crown') {
+        worn.position.set(0, 0.25, -0.005);
+        worn.scale.set(0.49, 0.49, 0.53);
+      }
       head.add(worn);
       casters.push(worn);
       flash.push(worn.material as THREE.MeshPhongMaterial);
@@ -1377,8 +1408,8 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   if (opts.gild) chains?.meshes.slice(1).forEach(opts.gild);
   const wrists = new Wrists(body);
   const yoke = MADE_WHOLE[name] ? new Yoke(body) : null;
-  const human = MADE_WHOLE[name] && !(globalThis as { __STIFF?: boolean }).__STIFF ? new Human(body, modelNow(MADE_WHOLE[name]?.moves ?? name)?.animations ?? [], name.startsWith('mannequinF')) : null;
-  const tails = MADE_WHOLE[name] ? Tails.of(body) : null;
+  const human = MADE_WHOLE[name] && !(globalThis as { __STIFF?: boolean }).__STIFF ? new Human(body, modelNow(MADE_WHOLE[name]?.moves ?? name)?.animations ?? [], MADE_WHOLE[name]?.hair === 'herHair') : null;
+  const tails = MADE_WHOLE[name] ? Tails.of(body, MADE_WHOLE[name]?.shut) : null;
   // (A sword swings at the end of an arm as it would of anybody's; the rest are held as they have to be.)
   const plainly = !opts.weapon || opts.weapon === 'none' || opts.weapon === 'sword';
   let fast = 0;
