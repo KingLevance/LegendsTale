@@ -44,7 +44,7 @@ import { DUSK_AT, longShadow, tenthStep } from './stairarms';
 import { makeStaff } from './staffs';
 import { Wrists } from './wrists';
 import { acts, Human } from './human';
-import { Tails } from './tails';
+import { Cape, Tails } from './tails';
 import { Yoke } from './yoke';
 import type { HairId, OutfitId, StaffId, WeaponKind } from '../engine/types';
 import { ModelName, modelNow } from './models';
@@ -64,7 +64,7 @@ const MODEL_OF: Record<CharacterKind, ModelName> = {
 
 /** Clothes of their own, for those on the bodies made whole. */
 /** What one or another of them has on, and nobody else. (Only fetched for where they are: see `suitsFor` in scene.ts.) */
-export const SUITS: ModelName[] = ['suitRook', 'suitKing', 'suitLorne', 'suitVale', 'suitLoom', 'suitTowns', 'suitSelwyn', 'suitRime', 'suitKrane', 'suitKeeper', 'suitTeacher', 'suitVenn', 'suitTuck', 'suitReed', 'suitMaster', 'suitRanger', 'suitKnight', 'suitDuelist', 'suitWitch'];
+export const SUITS: ModelName[] = ['suitRook', 'suitKing', 'suitLorne', 'suitVale', 'suitLoom', 'suitTowns', 'suitSelwyn', 'suitRime', 'suitKrane', 'suitKeeper', 'suitTeacher', 'suitVenn', 'suitTuck', 'suitReed', 'suitMaster', 'suitRanger', 'suitKnight', 'suitDuelist', 'suitWitch', 'suitWayfarer', 'suitNinja', 'suitCorsair', 'suitHighwayman', 'suitSandblade', 'suitStormWitch', 'suitCleric', 'suitMagpie', 'suitTidecaller', 'suitMoondancer'];
 /** Everything a battle draws its figures from: the characters, the clips they all share, and the weapons. */
 export const CHARACTER_MODELS: ModelName[] = ['anims', 'weapons', 'heads', 'mannequin', 'manHair', 'mannequinF', 'herHair', 'mannequinLite', 'mannequinFLite', ...new Set(Object.values(MODEL_OF))];
 /** What Magacia and its rooms are drawn from: everybody there's a mage, but for Perrin, in a hood. (Anybody new who lives
@@ -248,6 +248,16 @@ const SKIN_AREAS: Partial<Record<ModelName, [number, number, number, number][]>>
   suitKnight: [[0, 0, 0.5, 0.6666]],
   suitDuelist: [[0, 0, 0.5, 0.6666]],
   suitWitch: [[0, 0, 0.5, 0.6666]],
+  suitWayfarer: [[0, 0, 0.5, 0.6666]],
+  suitNinja: [[0, 0, 0.5, 0.6666]],
+  suitCorsair: [[0, 0, 0.5, 0.6666]],
+  suitHighwayman: [[0, 0, 0.5, 0.6666]],
+  suitSandblade: [[0, 0, 0.5, 0.6666]],
+  suitStormWitch: [[0, 0, 0.5, 0.6666]],
+  suitCleric: [[0, 0, 0.5, 0.6666]],
+  suitMagpie: [[0, 0, 0.5, 0.6666]],
+  suitTidecaller: [[0, 0, 0.5, 0.6666]],
+  suitMoondancer: [[0, 0, 0.5, 0.6666]],
   suitSelwyn: [[0, 0, 0.5, 0.6666]],
   suitRime: [[0, 0, 0.5, 0.6666]],
   suitKrane: [[0, 0, 0.5, 0.6666]],
@@ -275,7 +285,17 @@ const MADE_WHOLE: Partial<Record<ModelName, { eyes: [number, number, number]; ha
   suitRanger: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin' },
   suitKnight: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', shut: true },
   suitDuelist: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin' },
+  suitWayfarer: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin' },
+  suitNinja: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin' },
+  suitCorsair: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin' },
+  suitHighwayman: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin' },
+  suitSandblade: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin' },
   suitWitch: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF', shut: true },
+  suitStormWitch: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF', shut: true },
+  suitCleric: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF', shut: true },
+  suitMagpie: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF' },
+  suitTidecaller: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF', shut: true },
+  suitMoondancer: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF', shut: true },
   suitSelwyn: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF', shut: true },
   suitRime: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF', shut: true },
   suitKrane: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF' },
@@ -331,7 +351,7 @@ const WHOLE: [number, number, number, number][] = [[0, 0, 1, 1]];
 // (Not the paladin's helm: there's no head under it, it is the head.)
 const HEADGEAR = /^(?!Paladin_).*_(Hat|Helmet|Hood|Crown)$/;
 const CAPE = /_(Cape|Cloak)$/;
-const OWN_PIECE = /^(?!Paladin_Helmet$).*_(Hat|Helmet|Hood|Crown|Cape|Cloak|Quiver|Hair|Tucked|Shawl)$/;
+const OWN_PIECE = /^(?!Paladin_Helmet$).*_(Hat|Helmet|Hood|Crown|Cape|Cloak|Quiver|Hair|Tucked|Shawl|Mask)$/;
 const prepared = new Map<string, Prepared | null>();
 
 /** The shared clips in two halves, for a figure that stands like this one: each fitted to its legs (see refit.ts), and the ways of
@@ -1008,6 +1028,25 @@ const slimness = (near: number) => Math.min(1, Math.max(0, (0.28 - near) / 0.12)
 const hipsOf = ([l, r]: Leg[]) => Math.abs(l[0].position.x - r[0].position.x) / 2 / (l[1].position.length() + l[2].position.length());
 /** How long it takes to go from one blow into the next (seconds), if it's no distance. */
 const TAKEN_UP = 0.075;
+/** How fast each of it's going, so much of a second apart; and it gone on that way for so much longer. (Not his feet: those are where they're put.) */
+const GO_ON = ['drop', 'hip', 'lean', 'twist', 'tip', 'nod', 'look'] as const;
+const ROUND_ON = ['r', 'l', 'rt', 'lt'] as const;
+function speedOf(out: Stance, was: Stance, now: Stance, dt: number) {
+  if (dt <= 0) return;
+  for (const n of GO_ON) out[n] = (now[n] - was[n]) / dt;
+  for (const w of ROUND_ON) for (let j = 0; j < 3; j++) out[w][j] = (now[w][j] - was[w][j]) / dt;
+}
+function onFrom(s: Stance, speed: Stance, by: number) {
+  for (const n of GO_ON) s[n] += Math.max(-8, Math.min(8, speed[n])) * by;
+  for (const w of ROUND_ON) {
+    const long = Math.hypot(s[w][0], s[w][1], s[w][2]);
+    if (long < 1e-3) continue;
+    for (let j = 0; j < 3; j++) s[w][j] += Math.max(-9, Math.min(9, speed[w][j])) * by;
+    // (Round, at the length it was: an arm's as long as it is.)
+    const now = Math.hypot(s[w][0], s[w][1], s[w][2]) || 1;
+    for (let j = 0; j < 3; j++) s[w][j] *= long / now;
+  }
+}
 /** As fast as a foot's put anywhere in a blow (leg's lengths a second). */
 const LUNGES = 12;
 /** A foot on from where it was (`was`, written over) to where it's to be (`to`, and that too), by no more than `most`. */
@@ -1452,7 +1491,8 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const wrists = new Wrists(body);
   const yoke = MADE_WHOLE[name] ? new Yoke(body) : null;
   const human = MADE_WHOLE[name] && !(globalThis as { __STIFF?: boolean }).__STIFF ? new Human(body, modelNow(MADE_WHOLE[name]?.moves ?? name)?.animations ?? [], MADE_WHOLE[name]?.hair === 'herHair') : null;
-  const tails = MADE_WHOLE[name] ? Tails.of(body, MADE_WHOLE[name]?.shut) : null;
+  const tails = MADE_WHOLE[name] ? Tails.of(name, body, MADE_WHOLE[name]?.shut) : null;
+  const drape = MADE_WHOLE[name] ? Cape.of(name, body) : null;
   // (A sword swings at the end of an arm as it would of anybody's; the rest are held as they have to be.)
   const plainly = !opts.weapon || opts.weapon === 'none' || opts.weapon === 'sword';
   let fast = 0;
@@ -1560,6 +1600,9 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   let lunged = false;
   // (Written over, and each made the first time it's wanted: most of a crowd never strike a blow by hand.)
   let lastCut: Stance = REST;
+  let hadCut: Stance | null = null;
+  const goingCut: Stance = blank();
+  let wentCut: Stance | null = null;
   let atCut: Stance | null = null;
   let fromCut: Stance | null = null;
   // What he was held in last, and whether by a script; and how far he's yet to go out of that into one (1: all the way).
@@ -1670,12 +1713,14 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       lower.busy = 0;
       // (From wherever the last one had got to.)
       const from = cutting || broken > 0 ? toward((fromCut ??= blank()), lastCut, lastCut, 0) : null;
+      if (made) toward((wentCut ??= blank()), goingCut, goingCut, 0);
       // (Shown first: drawn back, and held there till there's only just time.)
       const back = tell && windup ? cocked(c) : 0;
       const lead = tell && windup ? Math.max(0, windup - (c.hit - back)) : 0;
       cutting = { name, t: back, slow: windup ? (c.hit - back) / (windup - lead) : 1, pace, off: c.off, from, age: 0, lead, into: TAKEN_UP };
       // (The further his hands are from where it begins, the longer they're about it: but he's in it well before it lands.)
-      if (from) cutting.into = Math.max(TAKEN_UP, Math.min((c.hit - back) * pace * 0.8, TAKEN_UP + 0.06 * apart(from, cutAt(c, back, (atCut ??= blank()), made))));
+      if (made && !(lead > 0.08)) cutting.into = Math.max(TAKEN_UP, Math.min(0.17, (c.hit - back) * pace * 0.85));
+      else if (from) cutting.into = Math.max(TAKEN_UP, Math.min((c.hit - back) * pace * 0.8, TAKEN_UP + 0.06 * apart(from, cutAt(c, back, (atCut ??= blank()), made))));
       broken = 0;
       loose.swing(windup ?? c.hit, 0.5, 0);
     },
@@ -1889,7 +1934,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       if (carry) {
         // (Down into the hands for a blow or a cast, and for anything the whole body is held in; not for a flinch.)
         const cur = upper.curName;
-        carry.update(dt, ch.empty || lower.held || ((upper.busy > 0 || lower.busy > 0) && cur !== 'Hit_A' && cur !== 'Block' && !cur.startsWith('Dodge')));
+        carry.update(dt, !!cutting || ch.empty || lower.held || ((upper.busy > 0 || lower.busy > 0) && cur !== 'Hit_A' && cur !== 'Block' && !cur.startsWith('Dodge')));
       }
       now.right = !kept || ch.empty;
       now.left = !kept || ch.empty || ONE_HANDED.has(kept);
@@ -2071,9 +2116,13 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         const left = c.off === undefined ? 1 : 1 - Math.min(1, Math.max(0, (t - c.off) / (c.ease ?? LETTING_GO)));
         const k = came < 1 ? came : left;
         const about = (came < 1 && cutting.from) || under || JOG;
+        // (What he was in the middle of goes on a bit as it's left: he was moving.)
+        if (made && came < 1 && cutting.from && wentCut) onFrom(cutting.from, wentCut, dt * Math.exp(-age / 0.05));
         // (Taken up in four or five frames, at an even rate: see `brisk` in cuts.ts.)
         const soft = k * k * (3 - 2 * k);
-        lastCut = toward(lastCut === REST ? blank() : lastCut, about, pose, came < 1 && lead <= 0.08 ? (soft + k) / 2 : soft);
+        const had = made && lastCut !== REST && (age > dt * 1.5 || cutting.from) ? toward((hadCut ??= blank()), lastCut, lastCut, 0) : null;
+        lastCut = toward(lastCut === REST ? blank() : lastCut, about, pose, came < 1 && lead <= 0.08 && !made ? (soft + k) / 2 : soft);
+        if (had) speedOf(goingCut, had, lastCut, dt);
         // (His hands are there when it lands. His feet are after them as fast as feet go, and no faster.)
         if (lastCut.walk < 0.5 && lastCut.hang < 0.5) {
           stepped(strode[0], lastCut.rf, lunged ? LUNGES * dt : Infinity);
@@ -2153,7 +2202,10 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         keeps: { l: !plainly && !now.left, r: (!plainly || (!opts.weapon && !!held.right)) && !ch.empty }, armed: !plainly || opts.weapon === 'sword',
       }, MODEL_SCALE * fit * (opts.scale ?? 1));
       yoke?.update({ l: !held.left || ch.empty, r: !held.right || ch.empty });
-      if (!ch.far) tails?.update(dt);
+      if (!ch.far) {
+        tails?.update(dt);
+        drape?.update(dt);
+      }
       if (cloak) {
         owed += dt;
         if (!ch.far || ++idleFrames % 3 === 0 || !owed) {
@@ -3118,7 +3170,8 @@ function backCarry(root: THREE.Group, body: THREE.Object3D, holder: THREE.Group,
     update(dt: number, acting: boolean) {
       idle = acting ? 0 : idle + dt;
       const want = idle > 0.3 ? 1 : 0;
-      on += (want - on) * Math.min(1, dt * (want ? 8 : 26));
+      // (Up again by degrees; and off them in a tenth of a second, and not in the one frame.)
+      on = want ? on + (1 - on) * Math.min(1, dt * 8) : Math.max(0, on - dt * 10);
       const k = on * on * (3 - 2 * on);
       scythe.position.y = CARRY_SLIP * k;
       if (on < 0.002) {

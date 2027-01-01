@@ -5,7 +5,7 @@
    (Laid over whatever the legs are doing, by the poser: see characters.ts.) */
 import { type Cast, CASTS } from './casts';
 import { FOE_CUTS, type FoeCut } from './foeblows';
-import { blank, NUMS, type Stance, type Three, WAYS } from './stance';
+import { blank, NUMS, type Stance, type Three, toward, WAYS } from './stance';
 import { type Swing, SWINGS } from './swings';
 
 type Own = `${'sword' | 'ring'}${0 | 1 | 2}` | `${'charge' | 'heavy' | 'air' | 'dash'}.${'sword' | 'ring'}`;
@@ -141,6 +141,83 @@ export function timesOf(c: Cut): number[] {
   for (let i = lands + 1; i < n; i++) if (at[i] < at[i - 1]) at[i] = at[i - 1];
   return at;
 }
+/** What stays steady while it's waiting, and how much of the rest's give there is in it: what's aimed is kept on what it's aimed at, and
+    what's heavy has him on after it a good way before it's stopped. */
+const STEADY: [RegExp, number][] = [[/bow|cannon|crossbow/, 0.25], [/mirror|drum|strings|book|tome/, 0.4], [/gauntlets/, 0.35], [/scythe|axe|hammer|flail/, 1.7], [/^(sword|ring|spear|daggers|gauntlets|chains|talismans)\d$|^(heavy|air|dash)\./, 1]];
+let gives: Map<Cut, number> | null = null;
+const giveOf = (c: Cut) => {
+  gives ??= new Map(Object.entries(CUTS).map(([name, cut]) => [cut, STEADY.find(([is]) => is.test(name))?.[1] ?? 0.45]));
+  return gives.get(c) ?? 0.45;
+};
+/** As far round from `from` as `to` is, and on past it by so much of that again (and no more than `most`, in radians). */
+function beyond(to: Three, from: Three, by: number, most: number): Three {
+  const [la, lb] = [Math.hypot(...to), Math.hypot(...from)];
+  if (la < 1e-3 || lb < 1e-3) return [...to];
+  const on = Math.max(-1, Math.min(1, (to[0] * from[0] + to[1] * from[1] + to[2] * from[2]) / (la * lb)));
+  const apart = Math.acos(on);
+  if (apart < 0.02 || apart > 3.05) return [...to];
+  const turn = Math.min(most, apart * by);
+  const [x, y] = [(Math.sin(apart + turn) / Math.sin(apart)) / la, -Math.sin(turn) / Math.sin(apart) / lb];
+  return [0, 1, 2].map((j) => (to[j] * x + from[j] * y) * la) as Three;
+}
+/** Nobody waits by stopping. After a blow he's carried on a bit further the way it was going, and comes back out of that; before one he
+ *  goes back a bit from it first. So wherever he was to stay as he was, it's there he was to stay: `x`, with `before` behind it (if there
+ *  was anything) and `after` to come. */
+function gone(x: Stance, before: Stance | null, after: Stance | null, much: number): Stance {
+  const o = blank(x);
+  for (const [other, by] of [[before, before && after ? 0.14 : 0.2], [after, before && after ? 0.1 : 0.17]] as const) {
+    if (!other) continue;
+    const k = by * much;
+    const on = (n: 'twist' | 'lean' | 'drop' | 'tip' | 'hip', max: number) => {
+      const most = max * Math.max(1, much);
+      o[n] += Math.max(-most, Math.min(most, (x[n] - other[n]) * k));
+    };
+    on('twist', 0.24);
+    on('lean', 0.12);
+    on('tip', 0.1);
+    on('hip', 0.12);
+    if (x.hang < 0.3) on('drop', 0.05);
+    for (const w of ['r', 'l', 'rt', 'lt'] as const) {
+      const to = beyond(x[w], other[w], k, (w === 'rt' || w === 'lt' ? 0.42 : 0.3) * Math.max(1, much));
+      for (let j = 0; j < 3; j++) o[w][j] += to[j] - x[w][j];
+    }
+  }
+  return o;
+}
+function flowing(c: Cut, at: number[], places: Stance[]): { at: number[]; places: Stance[] } {
+  const much = giveOf(c);
+  // (Longer about slowing down after it than he'd been set down as: what he'd have spent stood there, he spends getting there.)
+  const end = places.length - 2;
+  if (end > 0 && c.line[end][1] === c.line[end + 1][1] && at[end] > c.hit + 0.02) {
+    const more = 1 + Math.min(0.45, (0.5 * (at[end + 1] - at[end])) / (at[end] - c.hit)) * much;
+    at = at.map((t, i) => (i <= end && t > c.hit ? c.hit + (t - c.hit) * more : t));
+  }
+  const when: number[] = [];
+  const out: Stance[] = [];
+  for (let i = 0; i < places.length; i++) {
+    const same = i > 0 && c.line[i][1] === c.line[i - 1][1];
+    if (!same || at[i] - at[i - 1] < 0.035) {
+      when.push(at[i]);
+      out.push(places[i]);
+      continue;
+    }
+    const before = i > 1 ? places[i - 2] : null;
+    const after = i < places.length - 1 ? places[i + 1] : null;
+    if (before && !after) {
+      // (On past it, and back most of the way.)
+      when.push(at[i - 1] + Math.min(0.15, (at[i] - at[i - 1]) * 0.6), at[i]);
+      const far = gone(places[i], before, null, much);
+      const back = toward(blank(), places[i], far, 0.25);
+      back.drop = Math.max(0, back.drop - 0.015 * much);
+      out.push(far, back);
+    } else {
+      // (And off again out of it the sooner, and by degrees: it's as quick by the time it lands.)
+      when.push(after ? at[i] - (at[i] - at[i - 1]) * 0.5 * much : at[i]);
+      out.push(gone(places[i], before, after, much));
+    }
+  }
+  return { at: when, places: out };
+}
 /** The places of each, whole, and when: made once. */
 const whole = [new Map<Cut, { at: number[]; places: Stance[] }>(), new Map<Cut, { at: number[]; places: Stance[] }>()];
 function placesOf(c: Cut, made = false) {
@@ -148,7 +225,9 @@ function placesOf(c: Cut, made = false) {
   let w = had.get(c);
   if (!w) {
     const all = made && c.made ? { ...c, line: c.made } : c;
-    had.set(c, (w = { at: timesOf(all), places: all.line.map(([, p]) => blank(p)) }));
+    w = { at: timesOf(all), places: all.line.map(([, p]) => blank(p)) };
+    if (made) w = flowing(all === c ? c : { ...all, line: all.line }, w.at, w.places);
+    had.set(c, w);
   }
   return w;
 }
@@ -170,27 +249,45 @@ export function cutAt(c: Cut, t: number, o: Stance = blank(), made = false): Sta
   const [ka, kb] = [2 * k3 - 3 * k2 + 1, 3 * k2 - 2 * k3];
   // (All of a stroke that's over in four or five frames is seen in one or two of them, if it's eased: it gets under way at once, and
   // goes at an even rate.)
-  const brisk = Math.max(0, Math.min(0.85, 1.2 - run * 10));
+  const brisk = made ? 0 : Math.max(0, Math.min(0.85, 1.2 - run * 10));
+  const [dp, dq] = [Math.max(1e-6, t0 - tp), Math.max(1e-6, tq - t1)];
   const go = (w: number, x: number, y: number, z: number) => {
+    // (Somebody made whole goes on through each at whatever's between how fast he came and how fast he's off again: and where he turns
+    // back on himself, he's still, and nowhere else.)
+    if (made) {
+      const s = (y - x) / Math.max(1e-6, run);
+      const m0 = i === 0 ? 0 : through((x - w) / dp, s, dp, run);
+      const m1 = tq === t1 ? 0 : through(s, (z - y) / dq, run, dq);
+      return ka * x + (k3 - 2 * k2 + k) * m0 * run + kb * y + (k3 - k2) * m1 * run;
+    }
     const m0 = i === 0 || w === x ? 0 : ((y - w) / Math.max(1e-6, t1 - tp)) * run;
     const m1 = tq === t1 || z === y ? 0 : ((z - x) / Math.max(1e-6, tq - t0)) * run;
     return (ka * x + (k3 - 2 * k2 + k) * m0 + kb * y + (k3 - k2) * m1) * (1 - brisk) + (x + (y - x) * k) * brisk;
   };
   for (const n of NUMS) o[n] = go(p[n], a[n], b[n], q[n]);
   for (const w of WAYS) for (let j = 0; j < 3; j++) o[w][j] = go(p[w][j], a[w][j], b[w][j], q[w][j]);
+  /** ...and how far along from the one to the next, for what goes round and not across. */
+  const along = (w: 'r' | 'l' | 'rt' | 'lt') => {
+    const s = round3(a[w], b[w]);
+    if (s < 1e-4) return k;
+    const m0 = i === 0 ? 0 : through(on(p[w], a[w], a[w], b[w]) / dp, s / run, dp, run);
+    const m1 = tq === t1 ? 0 : through(s / run, on(b[w], q[w], a[w], b[w]) / dq, run, dq);
+    return Math.min(1, Math.max(0, kb + ((k3 - 2 * k2 + k) * m0 * run + (k3 - k2) * m1 * run) / s));
+  };
   // (A hand goes round on the end of its arm: straight from out in front to out behind, it'd be in at his own shoulder on the way, and the
   // elbow would whip over to let it by.)
-  for (const w of ['r', 'l'] as const) round(o[w], a[w], b[w], kb * (1 - brisk) + k * brisk, w === 'r' ? -1 : 1);
+  for (const w of ['r', 'l'] as const) round(o[w], a[w], b[w], made ? along(w) : kb * (1 - brisk) + k * brisk, w === 'r' ? -1 : 1);
   // (However he's bent, he keeps his eyes on them.)
   o.nod -= o.lean * 0.75;
   for (const w of ['rt', 'lt'] as const) {
     // (More than a quarter turn from one place to the next, it's taken round at an even rate: straight across from the one to the
     // other, it'd go all of that way at once in the middle.)
     const [la, lb] = [Math.hypot(...a[w]), Math.hypot(...b[w])];
-    const on = la > 1e-3 && lb > 1e-3 ? (a[w][0] * b[w][0] + a[w][1] * b[w][1] + a[w][2] * b[w][2]) / (la * lb) : 1;
-    if (on < 0.1 && on > -0.999) {
-      const turn = Math.acos(on);
-      const [x, y] = [Math.sin((1 - k) * turn) / la, Math.sin(k * turn) / lb];
+    const same = la > 1e-3 && lb > 1e-3 ? (a[w][0] * b[w][0] + a[w][1] * b[w][1] + a[w][2] * b[w][2]) / (la * lb) : 1;
+    if (same < 0.1 && same > -0.999) {
+      const turn = Math.acos(same);
+      const far = made ? along(w) : k;
+      const [x, y] = [Math.sin((1 - far) * turn) / la, Math.sin(far * turn) / lb];
       for (let j = 0; j < 3; j++) o[w][j] = a[w][j] * x + b[w][j] * y;
     }
     const far = Math.hypot(...o[w]);
@@ -207,6 +304,21 @@ export function cutAt(c: Cut, t: number, o: Stance = blank(), made = false): Sta
     }
   return o;
 }
+/** How fast through the place between two strokes: none at all if it turns back there. */
+function through(came: number, goes: number, long: number, next: number): number {
+  if (came * goes <= 0) return 0;
+  const [x, y] = [2 * next + long, next + 2 * long];
+  return (x + y) / (x / came + y / goes);
+}
+const round3 = (a: Three, b: Three) => {
+  const l = Math.hypot(...a) * Math.hypot(...b);
+  return l < 1e-5 ? 0 : Math.acos(Math.max(-1, Math.min(1, (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / l)));
+};
+/** How far round from `a` to `b`, and less than nothing if that's the other way from how `x` goes to `y`. */
+const on = (a: Three, b: Three, x: Three, y: Three) => {
+  const same = (b[0] - a[0]) * (y[0] - x[0]) + (b[1] - a[1]) * (y[1] - x[1]) + (b[2] - a[2]) * (y[2] - x[2]);
+  return Math.sign(same) * round3(a, b);
+};
 /** A hand that's going more than a third of the way round from where it was taken there by the outside, `k` of the way, at the one distance from
     its shoulder and the one speed, more or less. */
 function round(out: Three, a: Three, b: Three, k: number, side: number) {

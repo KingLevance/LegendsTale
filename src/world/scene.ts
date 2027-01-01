@@ -114,7 +114,7 @@ const MORPH = [0.42, 1.15] as const;
 /** Which figure each outfit puts on the hero. */
 const OUTFIT_MODEL: Record<OutfitId, ModelName> = { wizard: 'mage', knight: 'knight', ranger: 'rogueHooded', wildheart: 'barbarian', lich: 'skeletonMage', dread: 'skeletonWarrior', duelist: 'rogue', wayfarer: 'ranger', paladin: 'paladin', blackiron: 'blackKnight', gravecrown: 'necromancer', warchief: 'orcBrute', regalia: 'mage', witch: 'witch', ninja: 'ninja', cleric: 'cleric', toysoldier: 'toySoldier', druid: 'druid', vampire: 'vampire', thornling: 'plantWarrior', skywarden: 'avian', hellkin: 'tiefling', forgehand: 'forgehand', lorekeeper: 'lorekeeper', stitched: 'stitched', firstfire: 'firstfire', thicket: 'thicket', magpie: 'magpie', morningstar: 'morningstar', thunderguard: 'thunderguard', galerunner: 'galerunner', bearlord: 'bearlord', frostwolf: 'frostwolf', seraph: 'seraph', pixie: 'pixie', hartknight: 'hartknight', cinderhelm: 'cinderhelm', tidecaller: 'tidecaller', stormwitch: 'stormwitch', sandblade: 'sandblade', whitebishop: 'whitebishop', corsair: 'corsair', moondancer: 'moondancer', roseknight: 'roseknight', paleking: 'paleking', highwayman: 'highwayman', starhorn: 'starhorn', stormskald: 'stormskald', snowchief: 'snowchief', coldwarden: 'frostGolem', karrow: 'karrow', oldking: 'mage', starself: 'mage', kingsfear: 'mage' };
 /** ...and on the new bodies (those that are done). */
-const MADE_OF: Partial<Record<OutfitId, ModelName>> = { ranger: 'suitRanger', knight: 'suitKnight', duelist: 'suitDuelist', witch: 'suitWitch' };
+const MADE_OF: Partial<Record<OutfitId, ModelName>> = { ranger: 'suitRanger', knight: 'suitKnight', duelist: 'suitDuelist', witch: 'suitWitch', wayfarer: 'suitWayfarer', ninja: 'suitNinja', corsair: 'suitCorsair', highwayman: 'suitHighwayman', sandblade: 'suitSandblade', stormwitch: 'suitStormWitch', cleric: 'suitCleric', magpie: 'suitMagpie', tidecaller: 'suitTidecaller', moondancer: 'suitMoondancer' };
 /** Whose head each hat comes off (or which is made in characters.ts); none for the outfit's own. */
 const HAT_FROM: Record<HatId, ModelName | 'crown' | 'straw' | undefined> = { own: undefined, wizard: 'mage', helm: 'knight', furs: 'barbarian', hood: 'skeletonRogue', ragged: 'skeletonMage', horned: 'skeletonWarrior', crown: 'crown', straw: 'straw' };
 /** The hat an appearance puts on, if not its outfit's own (only on an outfit whose head is bare under its hat). */
@@ -1529,7 +1529,9 @@ export class WorldScene {
     // (The new bodies, to try: a man, a woman, or either in somebody's clothes.)
     const trial = globalThis as { __MAN?: boolean | string; __AS?: object };
     const suit = typeof trial.__MAN === 'string' && trial.__MAN.startsWith('suit') ? (trial.__MAN as ModelName) : trial.__MAN === 'her' ? 'mannequinF' : (MADE_OF[own ?? 'wizard'] ?? 'mannequin');
-    this.hero = this.makeBody('mage', trial.__MAN ? { ...this.heroDress, outfit: suit, headwear: undefined, ...trial.__AS } : this.heroDress, () => wizardRig(this.geo, look.robe ?? '#5b6fd8', look.orb, app?.skin ?? undefined));
+    // (Dyed as these were painted to be, if he's not chosen for himself.)
+    const plain = { suitSandblade: '#d8693a', suitNinja: '#3c3f4c' }[suit as string];
+    this.hero = this.makeBody('mage', trial.__MAN ? { ...this.heroDress, ...(plain && (!look.robe || look.robe === OUTFITS[own ?? 'wizard']?.color) && { dye: plain }), outfit: suit, headwear: undefined, ...trial.__AS } : this.heroDress, () => wizardRig(this.geo, look.robe ?? '#5b6fd8', look.orb, app?.skin ?? undefined));
     this.dashes.dress(own ?? 'wizard', this.hero.ch);
     if (this.aura?.form === own) this.aura?.moved();
     else {

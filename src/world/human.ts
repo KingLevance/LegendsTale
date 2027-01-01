@@ -13,15 +13,14 @@ const GAIT = { Walk: { time: 1.333, pace: 1.28 }, Jog: { time: 0.933, pace: 7.8 
 /** Which performance each blow is, when in it that lands, and when in it he begins. One that's being saved up is gone into as far as it
     says, and held there. */
 const BLOWS: Record<string, [take: string, lands: number, from?: number]> = {
-  sword0: ['SwordA', 0.23],
-  sword1: ['SwordB', 0.25],
-  sword2: ['SwordC', 0.63],
+  // (Made to be struck one after another: each is begun where the last was left. And up and over for the last: there's no time to spin in.)
+  sword0: ['SwordA', 0.23, 0.09],
+  sword1: ['SwordB', 0.25, 0.04],
+  sword2: ['SwordC', 0.63, 0.5],
   'charge.sword': ['SwordA', 0.15, 0.05],
   'heavy.sword': ['SwordA', 0.23, 0.13],
   'air.sword': ['Chop', 0.43, 0.18],
   'dash.sword': ['SwordDash', 0.3, 0.16],
-  gauntlets2: ['Hook', 0.26, 0.08],
-  'heavy.gauntlets': ['Hook', 0.26, 0.08],
   talismans2: ['Throw', 0.38, 0.2],
   'heavy.talismans': ['Throw', 0.38, 0.2],
 };
@@ -50,7 +49,7 @@ const ACTS: Record<string, { take: string; at: [u: number, t: number][]; down?: 
 /** Whether there's one of these for a clip. */
 export const acts = (clip: string) => clip in ACTS;
 /** Where somebody who acted one held still at the end of it, for the look of it: he's straight on through it. */
-const HELD: Record<string, [from: number, to: number]> = { SwordB: [0.4, 0.72], SwordC: [0.8, 1.16], Throw: [0.45, 0.84] };
+const HELD: Record<string, [from: number, to: number]> = { SwordA: [0.46, 0.66], SwordB: [0.46, 0.8], SwordC: [0.8, 1.16], Throw: [0.45, 0.84] };
 /** As far round as a neck goes (radians); and turned further from them than these, he's less and less his eyes on them, and then not at all:
     they're behind him. */
 const NECK = 1.15;
@@ -136,6 +135,13 @@ const through = (name: string, t: number) => {
   const h = HELD[name];
   // (Three times as quick, so it's a settling and not a stop.)
   return !h || t < h[0] ? t : t < h[0] + (h[1] - h[0]) / 3 ? h[0] + (t - h[0]) * 3 : t + ((h[1] - h[0]) * 2) / 3;
+};
+/** Where he is in the clip of a blow, `t` into it. What it's sped up and slowed by comes and goes by degrees: as it was, he'd a jolt at every change. */
+const within = (name: string, t: number, hit: number, lands: number, from: number) => {
+  const at = (u: number) => (u < hit ? from + (u / Math.max(0.01, hit)) * (lands - from) : through(name, lands + u - hit));
+  let sum = 0;
+  for (let i = -3; i <= 3; i++) sum += at(t + i * 0.012) * (4 - Math.abs(i));
+  return Math.max(from * 0.6, sum / 16);
 };
 const e = new THREE.Euler();
 const a = new THREE.Quaternion();
@@ -402,12 +408,13 @@ export class Human {
     const v = this.speed;
     if (blow && d.cut) {
       key = d.cut.name;
-      fade = 0.07;
+      // (All the way to where it lands to get into it: in three frames, he was somewhere else.)
+      fade = Math.min(0.15, Math.max(0.07, d.cut.hit * 0.8));
       this.guard = GUARD;
       const take = this.takes.get(blow[0]);
       const [name, lands, from = 0] = blow;
       const held = d.cut.name.startsWith('charge.');
-      const t = d.cut.t < d.cut.hit ? from + (d.cut.t / Math.max(0.01, d.cut.hit)) * (lands - from) : held ? lands : through(name, lands + d.cut.t - d.cut.hit);
+      const t = held ? from + Math.min(1, d.cut.t / Math.max(0.01, d.cut.hit)) * (lands - from) : within(name, d.cut.t, d.cut.hit, lands, from);
       this.mix([[blow[0], Math.min(take?.long ?? 0, t), 1]]);
       if (v > 0.6) this.over(() => this.go(dt, d.aside));
     } else if (act && d.act) {
@@ -481,7 +488,7 @@ export class Human {
         onward(x.pace.copy(x.going).clampLength(0, SWING), x.off);
       }
       // (How soon it's gone: quickest in the legs, and a hand's the last to hear of it.)
-      if (doing !== x.doing) x.soon = (mine ? fade : doing === 'cut' ? 0.08 : 0.2) * (blow ? 0.45 : x.late);
+      if (doing !== x.doing) x.soon = (mine ? fade : doing === 'cut' ? 0.08 : 0.2) * (blow ? 1 : x.late);
       x.doing = doing;
       settle(x.off, x.pace, x.soon, dt);
       out.copy(at);
@@ -504,7 +511,7 @@ export class Human {
       this.hipsOff.copy(this.hipsOut).sub(sits);
       onward(this.hipsPace.copy(this.hipsGoing).clampLength(0, 2.5), this.hipsOff);
     }
-    if (now !== this.sat) this.hipsSoon = (has ? fade : 0.16) * (blow ? 0.45 : 0.9);
+    if (now !== this.sat) this.hipsSoon = (has ? fade : 0.16) * (blow ? 1 : 0.9);
     this.sat = now;
     settle(this.hipsOff, this.hipsPace, this.hipsSoon, dt);
     p.copy(sits).add(this.hipsOff);

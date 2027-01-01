@@ -37,16 +37,22 @@ const unit = (v: Three): Three => {
 /** Something with an edge: at each place on its way, turned so that the edge goes first. */
 function keen(line: Cut['line']): Cut['line'] {
   let last: Three = [0, 0, 0];
-  return line.map(([t, p], i) => {
+  const done: Cut['line'] = [];
+  line.forEach(([t, p], i) => {
+    // (Stayed at, it's the one place, by where he came to it from and where he's off to.)
+    if (i && p === line[i - 1][1]) return done.push([t, done[i - 1][1]]);
+    let on = i + 1;
+    while (on < line.length - 1 && line[on][1] === p) on++;
     const at = (n: number) => line[Math.min(line.length - 1, Math.max(0, n))][1];
-    const [a, b] = [at(i - 1), at(i + 1)];
+    const [a, b] = [at(i - 1), at(on)];
     const [h, w] = [unit(p.rt ?? [0, 1, 0]), [0, 1, 2]];
     const d = w.map((k) => 1.6 * (unit(b.rt ?? h)[k] - unit(a.rt ?? h)[k]) + ((b.r ?? h)[k] - (a.r ?? h)[k])) as Three;
     const along = d[0] * h[0] + d[1] * h[1] + d[2] * h[2];
     const e = w.map((k) => d[k] - along * h[k]) as Three;
     if (Math.hypot(...e) > 0.25) last = unit(e);
-    return [t, { rk: last, ...p }];
+    return done.push([t, { rk: last, ...p }]);
   });
+  return done;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -196,6 +202,12 @@ const G0B: P = { ...bent(0.34, 0.32, 0.72, 0.34, LEFT_DEEP), r: [0.08, 0.04, 0.9
 const G1B: P = { ...bent(0.32, -0.3, -0.6, 0.3, RIGHT), r: [-0.4, -0.2, 0.26], l: [-0.06, 0.04, 0.99] };
 /** (With legs as long as some have, he'd be stepping through himself: it's the same foot ahead, and he drives off the back one.) */
 const G1M: P = { ...bent(0.38, -0.24, -0.5, 0.36, LEFT_DEEP), r: [-0.42, -0.14, 0.24], l: [-0.06, 0.04, 0.99] };
+/** Straight out from the shoulder, on somebody whose arms are long enough that it can be seen that they aren't: the fist goes where the
+    nose points, and comes back the way it went. The last of them has all of him behind it. */
+const G0M: P = { ...G0B, twist: 0.6, r: [-0.14, 0.05, 0.99] };
+const G2W: P = { ...bent(0.36, -0.4, -0.74, 0.14, LEFT), r: [-0.52, -0.2, -0.02], l: [0.12, 0, 0.72] };
+const G2M: P = { ...bent(0.5, 0.36, 0.66, 0.46, LEFT_DEEP), r: [-0.12, 0.1, 0.99], l: [0.36, -0.3, 0.16] };
+const G2D: P = { ...bent(0.4, 0.2, 0.34, 0.26, LEFT_DEEP), ...G_UP };
 const G2A: P = { ...bent(0.38, -0.42, -0.85, 0.12, WIDE), r: [-0.86, -0.12, 0.1], l: [0.16, 0, 0.6] };
 const G2B: P = { ...bent(0.38, 0.36, 0.6, 0.18, { ...LEFT, rb: 0.9 }), r: [-0.1, 0.08, 0.86], l: [0.3, -0.12, 0.42] };
 const G2C: P = { ...bent(0.32, 0.45, 1, 0.14, { ...LEFT, rb: 0.9 }), r: [0.62, 0.04, 0.56], l: [0.32, -0.2, 0.36] };
@@ -204,6 +216,7 @@ const G3B: P = { ...bent(0.12, 0.3, 0.2, -0.42, {}), nod: 0.2, rf: [-0.08, 0.92,
 const G3C: P = { ...bent(0.36, 0.1, 0.1, 0.2, RIGHT_DEEP), ...G_UP };
 const G_WIND: P = { ...bent(0.46, -0.45, -0.78, 0.14, BACK), r: [-0.6, -0.3, -0.32], l: [0.1, 0.02, 0.78] };
 const G_DRIVE: P = { ...bent(0.5, 0.4, 0.72, 0.5, LEFT_DEEP), r: [0.12, 0.02, 0.99], l: [0.5, -0.4, -0.2] };
+const G_DROVE: P = { ...G_DRIVE, twist: 0.62, r: [-0.12, 0.06, 0.99], l: [0.46, -0.44, -0.06] };
 const G_OVER: P = { ...bent(0, 0, -0.1, -0.3, {}), rf: [-0.3, -0.5, -0.4], lf: [0.28, -0.42, 0.1], hang: 1, r: [-0.14, 0.86, 0.06], l: [0.14, 0.86, 0.06] };
 const G_POUND: P = { ...bent(0.66, 0, 0, 0.84, WIDE), rf: [-0.42, 0, -0.4], lf: [0.42, 0, 0.36], rb: 0.7, r: [-0.06, -0.6, 0.72], l: [0.06, -0.6, 0.72] };
 /** Behind his shoulder. */
@@ -322,7 +335,7 @@ const over = (hit: number, line: Cut['line'], off: number): Cut => ({ line, hit,
 export const SWINGS: Record<Swing, Cut> = {
   hammer0: { line: [[0, H_UP], [0.06, H_UP], [0.17, H_TOP], [0.225, H_TOP], [0.265, H_OVER], [0.3, H_DOWN], [0.35, H_DEEP], [0.43, H_JUMPS], [0.54, H_LIES], [0.7, H_LIES]], hit: 0.3, off: 0.66, ease: 0.34 },
   hammer1: { line: [[0, H_LIES], [0.02, H_LIES], [0.11, H_DRAG], [0.14, H_DRAG], [0.185, H_HAUL], [0.22, H_SWEEP], [0.27, H_CARRY], [0.36, H_ROUND], [0.52, H_HELD], [0.72, H_HELD]], hit: 0.22, off: 0.64, ease: 0.34 },
-  hammer2: { line: [[0, H_HELD], [0.04, H_HELD], [0.13, H_CROUCH], [0.25, H_LEAP], [0.34, H_HANG], [0.385, H_FALLS], [0.42, H_SMASH], [0.52, H_SHAKES], [0.64, H_SMASH], [1, H_SMASH]], hit: 0.42, off: 0.92, ease: 0.4 },
+  hammer2: { line: [[0, H_HELD], [0.04, H_HELD], [0.13, H_CROUCH], [0.25, H_LEAP], [0.34, H_HANG], [0.385, H_FALLS], [0.42, H_SMASH], [0.52, H_SHAKES], [0.64, H_SMASH], [1, H_SMASH]], made: [[0, H_HELD], [0.03, H_HELD], [0.12, H_CROUCH], [0.23, H_LEAP], [0.29, H_HANG], [0.365, H_FALLS], [0.42, H_SMASH], [0.52, H_SHAKES], [0.64, H_SMASH], [1, H_SMASH]], hit: 0.42, off: 0.92, ease: 0.4 },
   'charge.hammer': { line: [[0, H_UP], [0.14, H_UP], [0.4, H_TOP]], hit: 0.4 },
   'heavy.hammer': { line: [[0, H_TOP], [0.08, H_TOP], [0.125, H_OVER], [0.16, H_SMASH], [0.27, H_SHAKES], [0.4, H_SMASH], [0.9, H_SMASH]], hit: 0.16, off: 0.72, ease: 0.4 },
   'air.hammer': { line: [[0, H_UP], [0.09, H_HANG], [0.11, H_HANG], [0.155, H_FALLS], [0.2, H_SMASH], [0.32, H_SHAKES], [0.44, H_SMASH], [0.9, H_SMASH]], hit: 0.2, off: 0.74, ease: 0.4 },
@@ -376,12 +389,12 @@ export const SWINGS: Record<Swing, Cut> = {
   'air.fans': { line: [[0, N_ALOFT], [0.08, N_ALOFT], [0.16, N_DOWN], [0.34, N_DOWN], [0.5, N_DOWN]], hit: 0.16, off: 0.42, ease: 0.28 },
   'dash.fans': { line: [[0, N_LOW], [0.02, N_LOW], [0.08, past(N_WIDE, 0.36)], [0.24, past(N_WIDE, 0.36)], [0.34, N2], [0.46, N2]], hit: 0.08, off: 0.38, ease: 0.24, round: [0.01, 0.3] },
 
-  gauntlets0: { line: [[0, G0A], [0.03, G0A], [0.08, G0B], [0.13, G0B], [0.24, { ...G0B, ...G_UP, twist: 0.4 }], [0.3, { ...G0B, ...G_UP, twist: 0.4 }]], hit: 0.08, off: 0.24, ease: 0.18 },
+  gauntlets0: { line: [[0, G0A], [0.03, G0A], [0.08, G0B], [0.13, G0B], [0.24, { ...G0B, ...G_UP, twist: 0.4 }], [0.3, { ...G0B, ...G_UP, twist: 0.4 }]], made: [[0, G0A], [0.03, G0A], [0.08, G0M], [0.12, G0M], [0.24, { ...G0M, ...G_UP, twist: 0.34 }], [0.3, { ...G0M, ...G_UP, twist: 0.34 }]], hit: 0.08, off: 0.24, ease: 0.18 },
   gauntlets1: { line: [[0, G0B], [0.025, { ...G0B, ...G_UP }], [0.08, G1B], [0.13, G1B], [0.24, { ...G1B, ...G_UP, twist: -0.4 }], [0.3, { ...G1B, ...G_UP, twist: -0.4 }]], made: [[0, G0B], [0.025, { ...G0B, ...G_UP }], [0.08, G1M], [0.13, G1M], [0.24, { ...G1M, ...G_UP, twist: -0.3 }], [0.3, { ...G1M, ...G_UP, twist: -0.3 }]], hit: 0.08, off: 0.24, ease: 0.18 },
-  gauntlets2: { line: [[0, G2A], [0.045, G2A], [0.1, G2B], [0.16, G2C], [0.3, G2C]], hit: 0.1, off: 0.26, ease: 0.2 },
+  gauntlets2: { line: [[0, G2A], [0.045, G2A], [0.1, G2B], [0.16, G2C], [0.3, G2C]], made: [[0, G2W], [0.04, G2W], [0.1, G2M], [0.16, G2M], [0.3, G2D], [0.38, G2D]], hit: 0.1, off: 0.26, ease: 0.2 },
   gauntlets3: { line: [[0, G2C], [0.07, G3A], [0.14, G3B], [0.24, G3B], [0.36, G3C], [0.5, G3C]], hit: 0.14, off: 0.42, ease: 0.22 },
   'charge.gauntlets': { line: [[0, G0A], [0.32, G_WIND]], hit: 0.32 },
-  'heavy.gauntlets': { line: [[0, G_WIND], [0.05, G_WIND], [0.12, G_DRIVE], [0.34, G_DRIVE], [0.5, { ...G_DRIVE, ...G_UP, twist: 0.5, drop: 0.36 }], [0.6, { ...G_DRIVE, ...G_UP, twist: 0.5, drop: 0.36 }]], hit: 0.12, off: 0.48, ease: 0.24 },
+  'heavy.gauntlets': { line: [[0, G_WIND], [0.05, G_WIND], [0.12, G_DRIVE], [0.34, G_DRIVE], [0.5, { ...G_DRIVE, ...G_UP, twist: 0.5, drop: 0.36 }], [0.6, { ...G_DRIVE, ...G_UP, twist: 0.5, drop: 0.36 }]], made: [[0, G_WIND], [0.05, G_WIND], [0.12, G_DROVE], [0.26, G_DROVE], [0.46, { ...G_DROVE, ...G_UP, twist: 0.4, drop: 0.36 }], [0.6, { ...G_DROVE, ...G_UP, twist: 0.4, drop: 0.36 }]], hit: 0.12, off: 0.48, ease: 0.24 },
   'air.gauntlets': { line: [[0, G_OVER], [0.14, G_OVER], [0.2, G_POUND], [0.4, G_POUND], [0.7, G_POUND]], hit: 0.2, off: 0.54, ease: 0.3 },
   'dash.gauntlets': { line: [[0, G_WIND], [0.03, G_WIND], [0.12, G_BARGE], [0.28, G_BARGE], [0.4, { ...G_BARGE, ...G_UP }]], hit: 0.12, off: 0.32, ease: 0.22 },
 
