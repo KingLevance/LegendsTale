@@ -719,8 +719,6 @@ const QUALITY = [
   { full: 6, stamps: 8, near: 3, shadows: 3, bumps: 0.6 },
   { full: 4, stamps: 4, near: 2, shadows: 4, bumps: 0 },
 ];
-/** Nearer than this, whoever's to be a whole figure is made one there and then (metres). */
-const HANDS_ON = 9;
 /** How thick the mist is (a share of its banks) at full detail; less as the detail steps down. */
 const MIST = 0.7;
 /** Health bars drawn at once, at most. */
@@ -1106,6 +1104,8 @@ export class WorldScene {
   private mid = new Set<number>();
   /** What each of the others is in the middle of (see ranks.ts). */
   private ranks = new WeakMap<Unit, Ranker>();
+  /** Counts the times they've been seen to. */
+  private turn = 0;
   private shots: THREE.Mesh[] = [];
   private halos: THREE.Mesh[] = [];
   private haloMats = new Map<string, THREE.MeshBasicMaterial>();
@@ -2109,15 +2109,16 @@ export class WorldScene {
       if (u.pet) continue;
       const has = this.units.has(u.uid);
       const r = this.ranks.get(u);
-      const seen = !!r && this.frameNo - r.seen < 3;
+      const seen = !!r && this.turn - r.seen < 1;
       if (u.state === 'dead' && !has && !(seen && r.dead < GONE)) continue;
       // (Whoever has one already keeps it a little longer, so nobody flickers at the edge.)
       // (And whoever's behind the camera waits their turn: there are few to go round, and those would be wasted.)
       const behind = this.ahead(u.x, u.y + 1, u.z) < -1.5 ? 8 : 0;
       const d = Math.min(Math.hypot(u.x - p.x, u.z - p.z), Math.hypot(u.x - cam.x, u.z - cam.z)) + behind - (has ? 3 : this.mid.has(u.uid) ? 1.5 : 0) - (u.def.kind === 'boss' || u.look || u.sworn || u.strung || u.rook ? 100 : 0);
-      // (Nor is he made a whole figure in the middle of a blow, or going down: what a whole one does isn't the same to the inch, and it'd be
-      // seen. In a moment he'll be done. Unless he's nearly on you.)
-      if (d < STAMP_RANGE) near.push([d, u.uid, !has && seen && d > HANDS_ON && (u.state === 'dead' || midway(r, u))]);
+      // (Nor is he made a whole figure half-way over from one thing to another, or going down, or up: it'd be seen. In a moment he'll be
+      // done. And there's no making one of the fallen: they're after everybody who's to be.)
+      const late = u.state === 'dead' && !has;
+      if (d < STAMP_RANGE) near.push([late ? Math.max(d, FULL_RANGE) : d, u.uid, !has && seen && (late || midway(r))]);
     }
     near.sort((a, b) => a[0] - b[0]);
     this.full.clear();
@@ -2125,12 +2126,13 @@ export class WorldScene {
     const q = QUALITY[this.quality];
     // (The few nearest move every frame; the rest of the whole figures, every other one.)
     this.nearest.clear();
-    for (const [d, uid, busy] of near) {
-      if (this.full.size < q.full && d < FULL_RANGE && !busy) {
+    // (Whoever's to wait keeps his place among them: given to the next man along, it'd only be taken off him again.)
+    near.forEach(([d, uid, busy], i) => {
+      if (i < q.full && d < FULL_RANGE && !busy) {
         this.full.add(uid);
-        if (this.full.size <= q.near) this.nearest.add(uid);
+        if (i < q.near) this.nearest.add(uid);
       } else if (this.mid.size < q.stamps) this.mid.add(uid);
-    }
+    });
     // (Somebody in particular is always themselves: there's no one else's figure to draw them with.)
     for (const u of sim.units) if (u.rook || (u.look && Math.hypot(u.x - p.x, u.z - p.z) < 60)) this.full.add(u.uid);
     if (sim.lock !== null) {
@@ -2225,7 +2227,7 @@ export class WorldScene {
     const f = v.fall;
     const rises = f && v.floored === 2;
     takeOn(r, u, d, u.x, u.y, u.z, v.yaw, f ? { clip: rises ? DOES.rise : DOES[f.way], u: rises ? 1 - u.down / RISES : f.t / FALLS } : v.rolls ? { clip: DOES.roll, u: v.rolls } : v.body.ch!.where(), v.deadFor);
-    [r.seen, r.swings, r.hits] = [this.frameNo - 1, v.swings, v.hits];
+    [r.seen, r.swings, r.hits] = [this.turn - 1, v.swings, v.hits];
   }
 
   /** Put a figure away for the next soldier of its kind and side who needs one. */
@@ -2266,17 +2268,16 @@ export class WorldScene {
   private handOver(u: Unit, v: UnitView) {
     const r = this.ranks.get(u);
     v.handed = false;
-    if (!r || this.frameNo - r.seen > 2 || u.look || u.rook || !v.body.ch?.animated) return;
+    if (!r || this.turn - r.seen > 1 || u.look || u.rook || !v.body.ch?.animated) return;
     const d = this.crowd.drill(u.def.kind, sideOf(u));
-    const at = d && handOn(r, d);
+    const at = d && handOn(r, d, ON_GUARD[u.def.kind]);
     if (!at) return;
-    v.body.ch.take(at.clip, at.u);
-    v.yaw = r.yaw;
+    v.body.ch.take(at.clip, at.u, at.cut);
+    if (at.cut?.left) v.strikeAt = this.clock + at.cut.wait + at.cut.left;
     v.handed = true;
-    v.swings = r.swings;
-    v.hits = r.hits;
-    v.brace = u.brace;
-    v.cheer = u.cheer;
+    // (And what's new of him is whatever's become of him since.)
+    const { yaw, swings, hits, state, blows, flash, guard, brace, dodge, cheer } = r;
+    Object.assign(v, { yaw, swings, hits, state, blows, flash, guard, brace, dodge, cheer });
   }
 
   /** Whose soldier it is decides what it looks like: each nation has its own, and each haunt its own dead. */
@@ -2979,6 +2980,7 @@ export class WorldScene {
     // hang in the air slows it.)
     const pace = fightPace(sim);
     crowd.begin();
+    this.turn++;
     this.bars.n = this.bars.fills[0] = this.bars.fills[1] = 0;
     this.nines = sim.battle?.king ? namesLeft(sim.battle.king) : undefined;
     this.drawPets(sim, cut ? dt * cut.scale : dt * pace, !!cut && (cut.alone || !!p.travel));
@@ -3009,10 +3011,10 @@ export class WorldScene {
       if (far > SEEN_RANGE) continue;
       // --- What he's in the middle of. (Kept up with whether he's to be seen or not: he may be, the next moment.)
       let r = this.ranks.get(u);
-      if (dead && (!r || this.frameNo - r.seen > 2 || r.dead >= GONE)) continue;
+      if (dead && (!r || this.turn - r.seen > 1 || r.dead >= GONE)) continue;
       if (!r) this.ranks.set(u, (r = ranker(u)));
-      const fresh = this.frameNo - r.seen > 2;
-      r.seen = this.frameNo;
+      const fresh = this.turn - r.seen > 1;
+      r.seen = this.turn;
       const step = cut ? dt * cut.scale : dt * pace;
       goOn(r, u, step, (u.every ?? 1) > 1 && !dead ? ((sim.tick ?? 0) - (u.stepped ?? 0)) * step : 0, fresh);
       const s = u.def.scale;

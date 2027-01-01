@@ -82,8 +82,14 @@ export function tumbling(k: number) {
 // ---------------------------------------------------------------------------------------------------------------------
 // The body.
 
+/** Where a bone sits on the one above it, when he's only standing there. */
+interface Place {
+  off: THREE.Vector3;
+  turn: THREE.Quaternion;
+  on: Place | null;
+}
 /** What carries a part of him: a bone, or a thing that's hung on one; and what's done to a corner before it's carried. */
-interface Joint {
+interface Joint extends Place {
   o: THREE.Object3D;
   first: THREE.Matrix4;
 }
@@ -94,6 +100,8 @@ export interface Body {
 }
 
 const M = new THREE.Matrix4();
+
+const placeOf = (o: THREE.Object3D): Place => ({ off: o.position.clone(), turn: o.quaternion.clone(), on: (o.parent as THREE.Bone | null)?.isBone ? placeOf(o.parent!) : null });
 
 /** A figure read out as the army's drawn: where each corner is at rest, in metres with its feet on the ground (the same as its paint's
     told for a whole figure: see `settle` in surface.ts), and which joints it follows. Parts with a picture keep their own paint; the
@@ -130,7 +138,7 @@ export function bodyOf(ch: Pick<Character, 'root'>, plain: THREE.Material): Body
     let k = known.get(o);
     if (k === undefined) {
       known.set(o, (k = joints.length));
-      joints.push({ o, first: first() });
+      joints.push({ o, first: first(), ...placeOf(o) });
     }
     return k;
   }
@@ -262,52 +270,87 @@ function shaped(pos: Float32Array, nor: Float32Array, uv: Float32Array, color: F
 }
 
 /** The same with most of the detail left out, for those further off: corners within `cell` metres of each other, at rest, are made one,
-    and the slivers between them dropped. Only those with the same paint, on the same limb: at rest his arms are out to his sides, so
-    there's nothing to web them to him, but his knees are together. (Each in the middle of those it stands for, and tied to what they
-    were tied to.) */
+    and the slivers between them dropped. Only those with the same paint, on the same limb (his knees are together, at rest, and he has to
+    be able to part them). Each limb's gone over from the middle of it outwards, and the thinner it is the finer: whichever side of its
+    middle a corner's on it stays there, so there's always an arm left, or a staff, however thin. (Each corner in the middle of those it
+    stands for, and tied to what they were tied to; but its paint's that of whichever of them there's most to be seen of. The middle of a
+    red shield and its gold rim is orange.) */
 export function thinned(geo: THREE.BufferGeometry, limbs: number[], cell: number): THREE.BufferGeometry {
   const { position, normal, uv, color, aWho, aMuch } = geo.attributes;
   const [pos, pic, who, much] = [position.array, uv.array, aWho.array, aMuch.array];
   const count = position.count;
-  const into = new Int32Array(count);
-  const seen = new Map<string, number>();
+  const on = new Uint8Array(count);
+  const limb = new Map<number, number[]>();
   for (let i = 0; i < count; i++) {
-    let most = i * 4;
-    for (let k = i * 4 + 1; k < i * 4 + 4; k++) if (much[k] > much[most]) most = k;
-    const key = `${Math.round(pos[i * 3] / cell)},${Math.round(pos[i * 3 + 1] / cell)},${Math.round(pos[i * 3 + 2] / cell)},${limbs[who[most]]},${Math.floor(pic[i * 2] * 8)},${Math.floor(pic[i * 2 + 1] * 4)}`;
-    let k = seen.get(key);
-    if (k === undefined) seen.set(key, (k = seen.size));
-    into[i] = k;
+    let first = i * 4;
+    for (let k = i * 4 + 1; k < i * 4 + 4; k++) if (much[k] > much[first]) first = k;
+    on[i] = limbs[who[first]];
+    if (limb.has(on[i])) limb.get(on[i])!.push(i);
+    else limb.set(on[i], [i]);
+  }
+  // Which place each comes to; and there, which of the paints that meet in it. (The one place for all of them, or he'd come apart at
+  // the seams.)
+  const into = new Int32Array(count);
+  const place = new Int32Array(count);
+  const places = new Map<string, number>();
+  const seen = new Map<string, number>();
+  for (const [which, all] of limb) {
+    const along = [0, 1, 2].map((k) => Float32Array.from(all, (i) => pos[i * 3 + k]).sort());
+    const middle = along.map((a) => a[a.length >> 1]);
+    const across = along.map((a) => a[a.length - 1] - a[0]).sort((x, y) => x - y)[1];
+    const size = Math.min(cell, Math.max(cell * 0.6, across * 0.5)) + 1e-4;
+    const at = (i: number, k: number) => Math.floor((pos[i * 3 + k] - middle[k]) / size);
+    for (const i of all) {
+      const here = `${which},${at(i, 0)},${at(i, 1)},${at(i, 2)}`;
+      if (!places.has(here)) places.set(here, places.size);
+      place[i] = places.get(here)!;
+      const key = `${place[i]},${Math.floor(pic[i * 2] * 8)},${Math.floor(pic[i * 2 + 1] * 4)}`;
+      if (!seen.has(key)) seen.set(key, seen.size);
+      into[i] = seen.get(key)!;
+    }
   }
   const n = seen.size;
-  const share = new Float32Array(n);
-  for (let i = 0; i < count; i++) share[into[i]]++;
-  const mean = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) => {
-    const size = a.itemSize;
-    const out = new Float32Array(n * size);
-    for (let i = 0; i < count; i++) for (let k = 0; k < size; k++) out[into[i] * size + k] += a.array[i * size + k] / share[into[i]];
-    return out;
-  };
-  const tied = Array.from({ length: n }, () => new Map<number, number>());
-  for (let i = 0; i < count; i++)
-    for (let k = i * 4; k < i * 4 + 4; k++) if (much[k]) tied[into[i]].set(who[k], (tied[into[i]].get(who[k]) ?? 0) + much[k]);
-  const [who2, much2] = [new Uint8Array(n * 4), new Uint8Array(n * 4)];
-  tied.forEach((all, i) => {
-    const four = [...all].sort((a, b) => b[1] - a[1]).slice(0, 4);
-    const sum = four.reduce((s, [, k]) => s + k, 0);
-    let left = 255;
-    four.forEach(([j, k], x) => {
-      who2[i * 4 + x] = j;
-      left -= much2[i * 4 + x] = Math.round((k / sum) * 255);
-    });
-    much2[i * 4] += left;
-  });
+  const spot = new Int32Array(n);
+  for (let i = 0; i < count; i++) spot[into[i]] = place[i];
   const old = geo.index!.array;
+  /** How much there is to be seen of each: how big the triangles are that meet there. */
+  const shown = new Float32Array(count);
+  for (let i = 0; i < old.length; i += 3) {
+    const [a, b, c] = [old[i] * 3, old[i + 1] * 3, old[i + 2] * 3];
+    const [ux, uy, uz, vx, vy, vz] = [pos[b] - pos[a], pos[b + 1] - pos[a + 1], pos[b + 2] - pos[a + 2], pos[c] - pos[a], pos[c + 1] - pos[a + 1], pos[c + 2] - pos[a + 2]];
+    const [x, y, z] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+    const size = Math.sqrt(x * x + y * y + z * z) + 1e-9;
+    for (let k = 0; k < 3; k++) shown[old[i + k]] += size;
+  }
+  const best = new Int32Array(n).fill(-1);
+  for (let i = 0; i < count; i++) if (best[into[i]] < 0 || shown[i] > shown[best[into[i]]]) best[into[i]] = i;
+  const most = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) => Float32Array.from({ length: n * a.itemSize }, (_, i) => a.array[best[Math.floor(i / a.itemSize)] * a.itemSize + (i % a.itemSize)]);
+  const turned = new Float32Array(n * 3);
+  for (let i = 0; i < count; i++) for (let k = 0; k < 3; k++) turned[into[i] * 3 + k] += normal.array[i * 3 + k];
+  const middles = new Float32Array(places.size * 4);
+  const tied = Array.from({ length: places.size }, () => new Map<number, number>());
+  for (let i = 0; i < count; i++) {
+    const o = place[i] * 4;
+    for (let k = 0; k < 3; k++) middles[o + k] += pos[i * 3 + k];
+    middles[o + 3]++;
+    const t = tied[place[i]];
+    for (let k = i * 4; k < i * 4 + 4; k++) if (much[k]) t.set(who[k], (t.get(who[k]) ?? 0) + much[k]);
+  }
+  const pos2 = Float32Array.from({ length: n * 3 }, (_, i) => middles[spot[Math.floor(i / 3)] * 4 + (i % 3)] / middles[spot[Math.floor(i / 3)] * 4 + 3]);
+  const fours = tied.map((all) => {
+    const four = [...all].sort((a, b) => b[1] - a[1]).slice(0, 4);
+    const sum = four.reduce((t, [, k]) => t + k, 0);
+    const out = four.map(([j, k]) => [j, Math.round((k / sum) * 255)]);
+    out[0][1] += 255 - out.reduce((t, [, k]) => t + k, 0);
+    return out;
+  });
+  const [who2, much2] = [new Uint8Array(n * 4), new Uint8Array(n * 4)];
+  for (let i = 0; i < n; i++) fours[spot[i]].forEach(([j, k], x) => ([who2[i * 4 + x], much2[i * 4 + x]] = [j, k]));
   const index: number[] = [];
   const had = new Set<number>();
   for (let i = 0; i < old.length; i += 3) {
     const [p, q, r] = [into[old[i]], into[old[i + 1]], into[old[i + 2]]];
-    if (p === q || q === r || r === p) continue;
+    if (spot[p] === spot[q] || spot[q] === spot[r] || spot[r] === spot[p]) continue;
     // (Whichever of the three it starts from, it's the same one.)
     const [a, b, c] = p < q && p < r ? [p, q, r] : q < r ? [q, r, p] : [r, p, q];
     const key = (a * n + b) * n + c;
@@ -315,7 +358,7 @@ export function thinned(geo: THREE.BufferGeometry, limbs: number[], cell: number
     had.add(key);
     index.push(a, b, c);
   }
-  const g = shaped(mean(position), mean(normal), mean(uv), color ? mean(color) : null, who2, much2, Uint16Array.from(index));
+  const g = shaped(pos2, turned, most(uv), color ? most(color) : null, who2, much2, Uint16Array.from(index));
   g.normalizeNormals();
   return g;
 }
@@ -323,8 +366,8 @@ export function thinned(geo: THREE.BufferGeometry, limbs: number[], cell: number
 export const limbsOf = (body: Body): number[] =>
   body.joints.map(({ o }) => {
     for (let b: THREE.Object3D | null = o; b; b = b.parent) {
-      const n = /^(head|upperleg|upperarm|lowerarm|lowerleg|handslot)(l|r)?$/.exec(b.name);
-      if (n) return 1 + ['head', 'upperleg', 'upperarm', 'lowerarm', 'lowerleg', 'handslot'].indexOf(n[1]) * 2 + (n[2] === 'r' ? 1 : 0);
+      const n = /^(head|upperleg|upperarm|lowerarm|lowerleg|handslot|foot)(l|r)?$/.exec(b.name);
+      if (n) return 1 + ['head', 'upperleg', 'upperarm', 'lowerarm', 'lowerleg', 'handslot', 'foot'].indexOf(n[1]) * 2 + (n[2] === 'r' ? 1 : 0);
     }
     return 0;
   });
@@ -337,13 +380,56 @@ export const limbsOf = (body: Body): number[] =>
 const SEAM = 0.2;
 /** Rows to a stride, to his standing about, and to a blow: close together while it's on its way, or an arm that goes half round
     in one would be cut short on the way. */
-const STRIDES = 20;
+const STRIDES = 16;
 const STANDS = 24;
 const STOOD = 3.2;
 const BLOW = [0, 0.1, 0.2, 0.28, 0.33, 0.37, 0.4, 0.425, 0.45, 0.475, 0.5, 0.525, 0.55, 0.575, 0.6, 0.64, 0.7, 0.78, 0.88, 1];
 
-/** Everything a kind does, learnt from a figure of it. (As it's done from some way off: no planting its feet to the ground's own lie, which
-    isn't the same for any two of them.) */
+/** The same drill, for the other side's men of the kind: another model, but on the same bones, and it does just what this one does. So
+    there's no learning it over again, only what's between the two skins to be put right. (Null: they aren't the same after all.) */
+export function lent(d: Drill, from: Body, to: Body): Drill | null {
+  const between: [k: number, f: number[], on: number, off: THREE.Vector3][] = [];
+  for (const j of to.joints) {
+    const k = from.joints.findIndex((i) => i.o.name === j.o.name);
+    const i = from.joints[k];
+    if (!i || !(j.o as THREE.Bone).isBone || !(i.o as THREE.Bone).isBone) return null;
+    // (A coat-tail's hung from a little further out on one than on the other. Anything else, and it's not the same man's bones.)
+    for (let [a, b] = [i, j] as [Place, Place]; ; ) {
+      if (Math.abs(a.turn.dot(b.turn)) < 0.9999 || (a.off.distanceTo(b.off) > (b === j ? 0.12 : 0.001))) return null;
+      if (!a.on || !b.on) {
+        if (a.on || b.on) return null;
+        break;
+      }
+      [a, b] = [a.on, b.on];
+    }
+    const off = j.off.clone().sub(i.off);
+    const on = off.length() > 0.001 ? from.joints.findIndex((l) => l.o.name === j.o.parent?.name) : 0;
+    if (on < 0) return null;
+    between.push([k, M.copy(i.first).invert().multiply(j.first).toArray(), on, off.applyMatrix3(new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().copy(from.joints[on].first).invert()))]);
+  }
+  const [was, wide] = [d.bones * 12, between.length * 12];
+  const rows = new Float32Array(d.count * wide);
+  for (let n = 0, o = 0; n < d.count; n++)
+    for (const [k, f, on, { x, y, z }] of between)
+      for (let r = 0; r < 3; r++) {
+        // (So much further out, whichever way what it's hung from is turned.)
+        const p = n * was + on * 12 + r * 4;
+        const q = n * was + k * 12 + r * 4;
+        const [a, b, c] = [d.rows[q], d.rows[q + 1], d.rows[q + 2]];
+        rows[o++] = a * f[0] + b * f[1] + c * f[2];
+        rows[o++] = a * f[4] + b * f[5] + c * f[6];
+        rows[o++] = a * f[8] + b * f[9] + c * f[10];
+        rows[o++] = a * f[12] + b * f[13] + c * f[14] + d.rows[q + 3] + x * d.rows[p] + y * d.rows[p + 1] + z * d.rows[p + 2];
+      }
+  return { ...d, rows, bones: between.length, picture: pictured(rows, between.length, d.count) };
+}
+function pictured(rows: Float32Array, bones: number, count: number) {
+  const picture = new THREE.DataTexture(rows, bones * 3, count, THREE.RGBAFormat, THREE.FloatType);
+  picture.needsUpdate = true;
+  return picture;
+}
+
+/** Everything a kind does, learnt from a figure of it. */
 export function learn(ch: Character, body: Body, way: Habits): Drill {
   const { joints } = body;
   const moves = new Map<string, Move>();
@@ -359,7 +445,6 @@ export function learn(ch: Character, body: Body, way: Habits): Drill {
   };
   root.position.set(0, 0, 0);
   root.rotation.set(0, 0, 0);
-  ch.far = true;
   const step = (dt: number, vx = 0, vz = 0) => {
     // (Really gone along: how he leans and breathes is told from it.)
     gx += vx * dt;
@@ -394,6 +479,9 @@ export function learn(ch: Character, body: Body, way: Habits): Drill {
   /** On his feet, and with nothing left in him of whatever he was last at. */
   const settle = (clip: string, n = 2, speed = 0, dir?: Aside, vx = 0, vz = 0) => {
     ch.stance = ch.dash = null;
+    // (Only going anywhere are his feet kept where they're put, and his toes bent, as close to: it's twice the work, and standing there it
+    // can't be told.)
+    ch.far = !speed;
     set();
     ch.take(clip, 0);
     for (let i = 0; i < n; i++) {
@@ -548,9 +636,7 @@ export function learn(ch: Character, body: Body, way: Habits): Drill {
   }
   ch.stance = null;
   rows = rows.slice(0, count * wide);
-  const picture = new THREE.DataTexture(rows, joints.length * 3, count, THREE.RGBAFormat, THREE.FloatType);
-  picture.needsUpdate = true;
-  return { moves, rows, bones: joints.length, count, picture, reach: ch.reach };
+  return { moves, rows, bones: joints.length, count, picture: pictured(rows, joints.length, count), reach: ch.reach };
 }
 
 /** Which two rows he's between, `t` into a move (seconds; or, going round, how many times round: 1 is once), and how far from the one to the

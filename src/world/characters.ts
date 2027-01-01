@@ -762,7 +762,7 @@ export interface Character {
   /** What its legs are in the middle of, and how far through it (0..1); and put there, with no easing into it: somebody who's been drawn
       some other way till this moment (see drill.ts). */
   where(): { clip: string; u: number };
-  take(clip: string, u: number): void;
+  take(clip: string, u: number, cut?: { name: CutName; t: number; /** Seconds more he's to hold it, and then till it lands. */ wait: number; left: number }): void;
   /** How fast it goes over the ground in a way of going, played as made; and how long its legs are, to most people's. */
   covers(gait: GaitName): number;
   readonly reach: number;
@@ -1628,7 +1628,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       const u = lower.time() / Math.max(0.01, lower.length(lower.curName));
       return { clip: lower.curName, u: lower.busy > 0 || lower.held ? Math.min(1, u) : u - Math.floor(u) };
     },
-    take(clip, u) {
+    take(clip, u, cut) {
       if (!lower.has(clip)) return;
       breakOff();
       broken = 0;
@@ -1657,7 +1657,16 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       entering = into = 0;
       planted.it.forget();
       wrists.forget();
+      poser?.forget();
+      lunged = false;
       loose.settle();
+      ch.feet?.settle();
+      if (!cut) return;
+      // (His legs were in it with the rest of him: he goes off into a run again as he comes to it, and not all at once.)
+      hurry = stride = 0;
+      // (Well into it, as far as how he came to be there goes: and so long yet to hold it.)
+      const { hit, off } = CUTS[cut.name];
+      cutting = { name: cut.name, t: cut.t, slow: cut.t < hit && cut.left > 0 ? (hit - cut.t) / cut.left : 1, pace: 1, off, from: null, age: 1, lead: 1 + cut.wait, into: TAKEN_UP };
     },
     covers,
     reach,

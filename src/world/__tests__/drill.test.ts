@@ -1,14 +1,15 @@
 import { describe, expect, it } from '@jest/globals';
 import * as THREE from 'three';
-import { bodyOf, DOES, type Drill, drilled, learn, limbsOf, rowAt, thinned } from '../drill';
+import { CUTS } from '../cuts';
+import { bodyOf, DOES, type Drill, drilled, learn, lent, limbsOf, rowAt, thinned } from '../drill';
 import { GAITS } from '../gait';
-import { goOn, handOn, keepUp, type Ranker, ranker, takeOn } from '../ranks';
+import { goOn, handOn, keepUp, midway, type Ranker, ranker, takeOn } from '../ranks';
 import type { Unit } from '../sim';
 import { COVERS, puppet } from './puppet';
 
 /** A man of a sort: a tube of skin on three bones, every triangle with corners of its own, as the models come, and a cape hung on him
     that isn't skin at all. */
-function man() {
+function man(hung = 0.9) {
   const geo = new THREE.CylinderGeometry(0.3, 0.3, 1.8, 20, 20).toNonIndexed();
   const n = geo.attributes.position.count;
   const [si, sw] = [new Uint16Array(n * 4), new Float32Array(n * 4)];
@@ -22,7 +23,9 @@ function man() {
   geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
   const bones = [new THREE.Bone(), new THREE.Bone(), new THREE.Bone()];
   bones[0].position.y = -0.9;
-  bones[1].position.y = bones[2].position.y = 0.9;
+  bones[1].position.y = 0.9;
+  bones[2].position.y = hung;
+  bones.forEach((b, i) => (b.name = `bone${i}`));
   bones[0].add(bones[1]);
   bones[1].add(bones[2]);
   const skin = new THREE.SkinnedMesh(geo, new THREE.MeshPhongMaterial({ map: new THREE.Texture() }));
@@ -37,8 +40,8 @@ function man() {
   skin.bind(new THREE.Skeleton(bones));
   return { root, bones, skin, cape };
 }
-const taught = () => {
-  const m = man();
+const taught = (m = man(), hang = true) => {
+  if (!hang) m.cape.removeFromParent();
   const ch = puppet(m);
   const body = bodyOf(ch, new THREE.MeshPhongMaterial());
   return { ...m, ch, body, drill: learn(ch, body, { guard: 'Unarmed_Idle', blows: [[{ clip: 'Chop', at: 0.5 }], ['foe.back'], ['foe.leap']] }) };
@@ -65,7 +68,7 @@ describe('a drill', () => {
     for (const clip of ['Walking_A', 'Running_A']) {
       const m = drill.moves.get(clip)!;
       // (Away from where its end's been eased into its beginning.)
-      for (const n of [8, 13, 17]) {
+      for (const n of [6, 10, 14]) {
         ch.root.position.set(0, 0, 0);
         ch.take(clip, m.from + n / m.n);
         ch.update(0);
@@ -81,6 +84,18 @@ describe('a drill', () => {
         }
       }
     }
+  });
+
+  it('is lent to another man on the same bones, and is what he’d have learnt himself', () => {
+    const [first, second, other] = [taught(), taught(man(0.95), false), taught(man(1.4), false)];
+    const got = lent(first.drill, first.body, second.body)!;
+    expect(got.count).toBe(second.drill.count);
+    let most = 0;
+    for (let i = 0; i < got.rows.length; i++) most = Math.max(most, Math.abs(got.rows[i] - second.drill.rows[i]));
+    expect(most).toBeLessThan(1e-4);
+    // (Not to one who's made differently, nor to one with something on him that the first hasn't.)
+    expect(lent(first.drill, first.body, other.body)).toBeNull();
+    expect(lent(second.drill, second.body, first.body)).toBeNull();
   });
 
   it('comes round without a jump, and its rows are where they say', () => {
@@ -168,6 +183,22 @@ describe('one of the ranks', () => {
     expect(most).toBeLessThan(5 * DT * 1.5);
   });
 
+  it('stands his ground in the press, and doesn’t run on the spot, though he’s jostled to and fro all the time', () => {
+    const u = soldier({ moving: true });
+    const r = ranker(u);
+    frame(r, u, true);
+    const gaits = new Set<string>();
+    for (let i = 0; i < 180; i++) {
+      u.vz = i % 3 ? -2.5 : 5;
+      const was = r.z;
+      frame(r, u);
+      if (i < 30) continue;
+      gaits.add(r.shown.name);
+      expect(Math.abs(r.z - was)).toBeLessThan(0.03);
+    }
+    expect(gaits.size).toBe(1);
+  });
+
   it.each([['Chop', 0.7], ['Chop', 0.33], ['foe.back', 0.7], ['foe.back', 0.33], ['foe.leap', 0.65]] as const)('lands his blow when it lands (%s, %s seconds off)', (name, timer) => {
     const u = soldier();
     const r = ranker(u);
@@ -213,5 +244,24 @@ describe('one of the ranks', () => {
     expect(at.u).toBeCloseTo(0.42 + DT / GAITS.Running_A.time * (5.5 / COVERS('Running_A')), 2);
     const row = rowAt(drill.moves.get('Running_A')!, at.u, { a: 0, b: 0, k: 0 });
     expect(r.row).toEqual(row);
+  });
+
+  it('is handed on in the middle of a blow, with as long to go till it lands', () => {
+    const u = soldier();
+    const r = ranker(u);
+    frame(r, u, true);
+    Object.assign(u, { state: 'windup', timer: 0.7, blows: 1 });
+    const c = CUTS['foe.leap'];
+    for (let i = 0; i < 60; i++) {
+      if ((u.timer -= DT) <= 0) u.state = 'recover';
+      frame(r, u, false, () => 'foe.leap');
+      if (i < 12 || i === 42) continue;
+      expect(midway(r)).toBe(false);
+      const { cut, clip } = handOn(r, drill, 'Unarmed_Idle')!;
+      expect(clip).toBe('Unarmed_Idle');
+      if (u.timer > 0) expect(cut!.wait + cut!.left).toBeCloseTo(u.timer, 1);
+      if (u.timer > c.hit) expect(cut!.wait).toBeGreaterThan(0);
+      if (u.timer < 0) expect(cut!.t).toBeCloseTo(c.hit - u.timer, 1);
+    }
   });
 });

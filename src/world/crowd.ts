@@ -11,7 +11,7 @@ import { UNITS } from '../engine/content';
 import type { UnitKind } from '../engine/types';
 import type { Character } from './characters';
 import { fadeOf, sideOf } from './coats';
-import { type Body, bodyOf, type Drill, drilled, learn, limbsOf, thinned, type Habits } from './drill';
+import { type Body, bodyOf, type Drill, drilled, type Habits, learn, lent, limbsOf, thinned } from './drill';
 import { flat } from './quick';
 import type { Sim, Team } from './sim';
 
@@ -277,6 +277,8 @@ function blobTexture(): THREE.DataTexture {
 export class Crowd {
   private stamps = new Map<string, Stamp | null>();
   private drills = new Map<string, Drill>();
+  /** ...and who of each kind learnt it first. */
+  private learnt = new Map<string, { drill: Drill; body: Body }>();
   private pawns: THREE.InstancedMesh;
   private pawnCount = 0;
   /** A soft dark spot under every soldier: a shadow for each of them, drawn in one go (a real one each would cost the
@@ -415,7 +417,11 @@ export class Crowd {
     const body: Body = bodyOf(ch, plain);
     const near = body.shapes.map((s) => s.geo);
     const limbs = limbsOf(body);
-    return { near, far: near.map((g) => thinned(g, limbs, LESS)), drill: learn(ch, body, this.habits(kind)) };
+    // (If the other side has the same, it's learnt already.)
+    const same = this.learnt.get(kind);
+    const drill = (same && lent(same.drill, same.body, body)) ?? learn(ch, body, this.habits(kind));
+    if (!same) this.learnt.set(kind, { drill, body });
+    return { near, far: near.map((g) => thinned(g, limbs, LESS)), drill };
   }
 
   /** The same soldiers in another coat: the shapes are shared, and only the paint's their own. */

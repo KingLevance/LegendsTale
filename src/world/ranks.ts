@@ -1,6 +1,7 @@
 /* What each of those too far off to be a whole figure is in the middle of, and how far into it he's got. A few numbers a man, and
    out of them which row of his kind's drill he's at (see drill.ts). He does what the same man would close to, by the same signs
    (see drawUnit in scene.ts): so he can be handed from the one way of being drawn to the other in the middle of a stride. */
+import { type Cut, CUTS, type CutName, cocked } from './cuts';
 import { CAUGHT, CHEERS, DOES, type Drill, HOP, type Move, REELS, rowAt } from './drill';
 import { LANDS, RISES } from './falls';
 import { asideOf, type GaitName, goesIn, isGait } from './gait';
@@ -27,7 +28,12 @@ export interface Ranker {
   y: number;
   z: number;
   yaw: number;
-  /** The last frame he was seen to. */
+  /** How he's going, over the last moment or so, and how far he went this time. (In the press of it a man's to and fro a hand's breadth
+      several times a second, looking for room: he's not to run on the spot for that.) */
+  vx: number;
+  vz: number;
+  went: number;
+  /** The last time round he was seen to. */
   seen: number;
   /** How far through his stride (1: both feet), with his left foot's reach at nought whichever way he's going; and which that is. */
   stride: number;
@@ -70,6 +76,9 @@ export const ranker = (u: Unit): Ranker => ({
   y: u.y,
   z: u.z,
   yaw: u.yaw,
+  vx: 0,
+  vz: 0,
+  went: 0,
   seen: -9,
   // (Nobody's in step with anybody, nor breathes with them.)
   stride: (u.uid * 0.618) % 1,
@@ -104,7 +113,7 @@ function into(m: Move, u: number): number {
 
 /** He's been a whole figure till now: taken on as that left him. `where`: what its legs were doing. */
 export function takeOn(r: Ranker, u: Unit, d: Drill, x: number, y: number, z: number, yaw: number, where: { clip: string; u: number }, deadFor: number) {
-  Object.assign(r, { x, y, z, yaw, state: u.state, blows: u.blows, flash: u.flash, guard: u.guard, brace: u.brace, dodge: u.dodge, cheer: u.cheer, dead: u.state === 'dead' ? deadFor : 0, act: null, over: 1 });
+  Object.assign(r, { x, y, z, yaw, vx: u.moving ? u.vx : 0, vz: u.moving ? u.vz : 0, went: 0, state: u.state, blows: u.blows, flash: u.flash, guard: u.guard, brace: u.brace, dodge: u.dodge, cheer: u.cheer, dead: u.state === 'dead' ? deadFor : 0, act: null, over: 1 });
   r.floored = u.down > 0 || u.air > 0.5 ? 1 : 0;
   const m = d.moves.get(where.clip);
   if (!m) return void (r.shown.name = '');
@@ -113,13 +122,32 @@ export function takeOn(r: Ranker, u: Unit, d: Drill, x: number, y: number, z: nu
   else r.act = { name: where.clip, t: into(m, where.u), end: u.state === 'dead' || r.floored ? Infinity : m.time, left: u.timer, id: ++r.acts };
   Object.assign(r.shown, { name: where.clip, id: r.act?.id ?? 0, t: 0 });
 }
-/** ...or he's to be one from here: what its legs are to take up, and how far through it. (Null: nothing it could take up.) */
-export function handOn(r: Ranker, d: Drill): { clip: string; u: number } | null {
-  const m = d.moves.get(r.shown.name);
-  return m && m.loop && !r.act && r.shown.name[0] !== '#' ? { clip: r.shown.name, u: r.shown.t - Math.floor(r.shown.t) } : null;
+/** ...or he's to be one from here: what its legs are to take up, and how far through it; and the blow he's in the middle of. (Null: nothing
+    it could take up.) */
+export function handOn(r: Ranker, d: Drill, guard?: string): { clip: string; u: number; cut?: { name: CutName; t: number; wait: number; left: number } } | null {
+  const { name, t } = r.shown;
+  const m = d.moves.get(name);
+  if (!m) return null;
+  if (m.loop && name[0] !== '#') return { clip: name, u: t - Math.floor(t) };
+  const c = CUTS[name as CutName] as Cut | undefined;
+  const a = r.act;
+  if (!c || !a || a.id !== r.shown.id) return null;
+  const legs = r.gait ?? guard ?? 'Idle';
+  const l = d.moves.get(legs) ?? d.moves.get('Idle')!;
+  const u = l.covers ? r.stride + l.lead : r.idle / l.time;
+  const cut = { name: name as CutName, t: Math.max(0, t), wait: 0, left: 0 };
+  if (m.hit) {
+    const late = m.hit - t;
+    cut.t = Math.max(cocked(c), c.hit - late);
+    cut.left = late > 0 ? Math.max(0.01, Math.min(a.left, c.hit - cut.t)) : 0;
+    cut.wait = late > 0 ? Math.max(0, a.left - cut.left) : 0;
+  }
+  return { clip: legs, u: u - Math.floor(u), cut };
 }
-/** In the middle of something that wants seeing through before he's drawn any other way. */
-export const midway = (r: Ranker | undefined, u: Unit) => u.state === 'windup' || !!r?.act || (!!r && r.over < 1);
+/** In the middle of something that wants seeing through before he's drawn any other way. (A blow of his own can be handed on as it is; and
+    there's nothing to see through in lying there.) */
+export const midway = (r: Ranker) => r.over < 1 || (!!r.act && !(r.act.name in CUTS) && !STAYS.has(r.act.name));
+const STAYS = new Set<string>([DOES.tend, DOES.kneel, 'Sit_Floor_Idle', 'Death_A']);
 
 /** Time goes by for him. `blow`: which clip the blow he's just begun is thrown with; `guarded`: there's somebody near enough to be on his
     guard against; `fresh`: nobody saw him a moment ago, so there's nothing to go on from; `size`: how big he is. */
@@ -128,7 +156,7 @@ export function keepUp(r: Ranker, u: Unit, d: Drill, dt: number, size: number, g
     const m = d.moves.get(name);
     if (m) r.act = { name, t, end: end ?? m.time, left: m.hit ? Math.max(0.2, Math.min(u.timer, 2)) : 0, id: ++r.acts };
   };
-  const speed = u.moving && u.state !== 'dead' ? Math.hypot(u.vx, u.vz) : 0;
+  const speed = u.state !== 'dead' ? Math.hypot(r.vx, r.vz) : 0;
   const act = r.act;
   if (act) {
     const m = d.moves.get(act.name)!;
@@ -199,10 +227,10 @@ export function keepUp(r: Ranker, u: Unit, d: Drill, dt: number, size: number, g
   r.cheer = u.cheer;
 
   // --- His feet. (It's the ground he covers that moves them: they stay where they're put.)
-  const gait = goesIn(speed, asideOf(u.vx, u.vz, u.yaw), r.gait ?? '', d.reach * size);
+  const gait = goesIn(speed, asideOf(r.vx, r.vz, r.yaw), r.gait ?? '', d.reach * size);
   if (gait) {
     const m = d.moves.get(gait)!;
-    r.stride += (dt * Math.min(2.4, speed / (m.covers * size))) / m.time;
+    r.stride += Math.min(dt * 2.4, r.went / (m.covers * size)) / m.time;
   }
   r.gait = gait;
   if (!u.statue) r.idle += dt;
@@ -247,12 +275,18 @@ export function keepUp(r: Ranker, u: Unit, d: Drill, dt: number, size: number, g
 /** Where he's drawn. Those further off take a step only every few frames (see LOD_MID in sim.ts): between them he goes on as he was going, and
     whatever that turns out to have been wrong by he makes up over the next moment, and not in one. `behind`: how long since his last. */
 export function goOn(r: Ranker, u: Unit, dt: number, behind: number, fresh: boolean) {
-  const [x, z] = [u.x + u.vx * behind, u.z + u.vz * behind];
-  if (fresh || Math.abs(r.x - u.x) > 4 || Math.abs(r.z - u.z) > 4) Object.assign(r, { x, z, y: u.y, yaw: u.yaw });
+  const [vx, vz] = u.moving || u.air > 0 ? [u.vx, u.vz] : [0, 0];
+  const [x, z] = [u.x + vx * behind, u.z + vz * behind];
+  if (fresh || Math.abs(r.x - u.x) > 4 || Math.abs(r.z - u.z) > 4) Object.assign(r, { x, z, y: u.y, yaw: u.yaw, vx, vz, went: 0 });
   else {
     const k = Math.exp(-10 * dt);
-    r.x = x + (r.x + u.vx * dt - x) * k;
-    r.z = z + (r.z + u.vz * dt - z) * k;
+    const s = 1 - Math.exp(-8 * dt);
+    r.vx += (vx - r.vx) * s;
+    r.vz += (vz - r.vz) * s;
+    const [wx, wz] = [r.x, r.z];
+    r.x = x + (r.x + r.vx * dt - x) * k;
+    r.z = z + (r.z + r.vz * dt - z) * k;
+    r.went = Math.hypot(r.x - wx, r.z - wz);
     r.y = (u.every ?? 1) > 1 && u.air <= 0 ? u.y + (r.y - u.y) * k : u.y;
     r.yaw += Math.atan2(Math.sin(u.yaw - r.yaw), Math.cos(u.yaw - r.yaw)) * (1 - Math.exp(-13 * dt));
   }
