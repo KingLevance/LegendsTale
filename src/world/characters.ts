@@ -43,6 +43,7 @@ import { tipOf, toesOf } from './toes';
 import { DUSK_AT, longShadow, tenthStep } from './stairarms';
 import { makeStaff } from './staffs';
 import { Wrists } from './wrists';
+import { Yoke } from './yoke';
 import type { HairId, OutfitId, StaffId, WeaponKind } from '../engine/types';
 import { ModelName, modelNow } from './models';
 
@@ -60,10 +61,10 @@ const MODEL_OF: Record<CharacterKind, ModelName> = {
 };
 
 /** Everything a battle draws its figures from: the characters, the clips they all share, and the weapons. */
-export const CHARACTER_MODELS: ModelName[] = ['anims', 'weapons', 'heads', ...new Set(Object.values(MODEL_OF))];
+export const CHARACTER_MODELS: ModelName[] = ['anims', 'weapons', 'heads', 'mannequin', ...new Set(Object.values(MODEL_OF))];
 /** What Magacia and its rooms are drawn from: everybody there's a mage, but for Perrin, in a hood. (Anybody new who lives
     there in something else goes here, or they'll be stood in for by a plain shape.) And the training yard's dummies. */
-export const TOWN_MODELS: ModelName[] = ['anims', 'weapons', 'heads', 'mage', 'rogueHooded'];
+export const TOWN_MODELS: ModelName[] = ['anims', 'weapons', 'heads', 'mannequin', 'mage', 'rogueHooded'];
 export const YARD_MODELS: ModelName[] = ['knight', 'barbarian'];
 
 /** Each nation fields soldiers of its own, and each haunt its own dead: the model for a kind of figure there, where it
@@ -226,6 +227,10 @@ const SKIN_AREAS: Partial<Record<ModelName, [number, number, number, number][]>>
   stormskald: [[0, 0, 0.0625, 0.125], [0.5, 0, 0.5625, 0.125]],
 };
 
+/** Bodies made as they're to be seen, long legs, hands and all: nothing of theirs is drawn out or leaned down, and the clips are fitted
+    to them as to anybody who has been. Where the eyes are, from the joint of the neck. */
+const MADE_WHOLE: Partial<Record<ModelName, { eyes: [number, number, number] }>> = { mannequin: { eyes: [0.059, 0.083, 0.124] } };
+
 /** ...and the hair, in all of them. */
 const HAIR_AREA = [0.125, 0, 0.25, 0.25] as const;
 
@@ -358,31 +363,35 @@ function prepare(name: ModelName, hero = false, worn: Worn | null = null): Prepa
     // they set would stand them knee-deep in the ground, so where the hips go is scaled up to its own legs.)
     const ownHips = scene.getObjectByName('hips')?.position.y ?? 0;
     const clipHips = modelNow('anims')?.scene.getObjectByName('hips')?.position.y ?? 0;
-    const big = clipHips > 0 && ownHips / clipHips > 1.15 ? ownHips / clipHips : 1;
+    const whole = MADE_WHOLE[name];
+    const big = !whole && clipHips > 0 && ownHips / clipHips > 1.15 ? ownHips / clipHips : 1;
     if (worn) behead(scene, headOf(worn.hair, worn.covered, worn.specs));
     mergeSkinnedParts(scene, hero ? OWN_PIECE : null);
     // Smooth shading: the low-poly facets blend into round, toy-like surfaces (only really sharp corners stay crisp).
     scene.traverse((o) => {
       const m = o as THREE.Mesh;
-      if (m.isMesh) m.geometry = toCreasedNormals(m.geometry, (80 * Math.PI) / 180);
+      // (One made whole comes with how it's to be lit worked out: a face as if it were smooth.)
+      if (m.isMesh && !whole) m.geometry = toCreasedNormals(m.geometry, (80 * Math.PI) / 180);
       const gloves = GLOVES[name];
       if (gloves && (m as THREE.SkinnedMesh).isSkinnedMesh) gloved(m as THREE.SkinnedMesh, gloves);
     });
     // Taller and leaner, made into the model's own rest pose (no bone is scaled, so nothing shears as it moves).
     const made = measure(scene) ?? undefined;
+    if (made && whole) made.size = measure(modelNow('anims')!.scene)?.size ?? made.size;
     const build = (hero && HERO_BUILD[name]) || OWN_BUILD[name] || proportions();
-    const moved = rebuild(scene, build);
+    const moved = whole ? new Map<string, THREE.Vector3>() : rebuild(scene, build);
+    if (whole) scene.traverse((o) => (o as THREE.Bone).isBone && moved.set(o.name, o.position.clone()));
     // (Where the eyes are, for whatever's to light in them: on the head, so they're there whatever size it's made. See `eyes` in cutaway.ts.)
-    const [ex, ey, ez] = big > 1 ? [0.17, 0.16, 0.63] : [0.21, 0.355, 0.43];
+    const [ex, ey, ez] = whole ? whole.eyes : big > 1 ? [0.17, 0.16, 0.63] : [0.21, 0.355, 0.43];
     for (const s of [-1, 1]) {
       const at = new THREE.Object3D();
       at.name = s < 0 ? 'eyer' : 'eyel';
-      at.position.set(s * ex, ey, ez).multiplyScalar(build.head);
+      at.position.set(s * ex, ey, ez).multiplyScalar(whole ? 1 : build.head);
       scene.getObjectByName('head')?.add(at);
     }
     hangSkirts(scene);
     hangCapes(scene);
-    easeJoints(scene);
+    if (!whole) easeJoints(scene);
     roomUnder(scene);
     const tip = tipOf(scene);
     // (What carries how high the clips have its feet: see `legLift`.)
@@ -1064,6 +1073,22 @@ function headwear(from: ModelName | MadeHat, hatDye: string | undefined, dye: st
   return hat;
 }
 
+/** Fingers closed round what's in a hand, or hanging a little curled with nothing in it (radians, from the knuckle on). */
+const CLOSED = { finger: [1.15, 1.45, 0.9], thumb: [0.2, 0.6, 0.6] };
+const LOOSELY = { finger: [0.28, 0.34, 0.22], thumb: [0.05, 0.12, 0.1] };
+const ACROSS = new THREE.Vector3(1, 0, 0);
+function grip(body: THREE.Object3D, side: 'l' | 'r', full: boolean) {
+  const by = full ? CLOSED : LOOSELY;
+  const curl = (n: string, a: number) => {
+    const b = body.getObjectByName(n + side);
+    b?.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(ACROSS, -a));
+  };
+  for (let k = 0; k < 3; k++) {
+    for (let i = 1; i < 5; i++) curl(`finger${i}${k + 1}`, by.finger[k] * (full ? 1 : 0.8 + i * 0.1));
+    curl(`thumb${k + 1}`, by.thumb[k]);
+  }
+}
+
 export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Character | null {
   const name = opts.outfit ?? MODEL_OF[kind];
   // (A hooded one with hair given has the hood down.)
@@ -1255,6 +1280,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const right = body.getObjectByName('handslotr');
   const left = body.getObjectByName('handslotl');
   const held = BARE.has(name) ? {} as Held : weaponsFor(kind, opts);
+  if (MADE_WHOLE[name]) for (const [s, full] of [['r', !!held.right], ['l', !!held.left]] as const) grip(body, s, full);
   if (opts.gild) for (const o of [held.right, held.left, held.shoulder?.g, held.slung]) if (o) opts.gild(o);
   let bowHold: THREE.Group | null = null;
   let aim = 0;
@@ -1298,6 +1324,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const chains = held.chains && right && left ? liveChains(root, [right, left], opts.gild ? '#fff4d2' : held.chains) : null;
   if (opts.gild) chains?.meshes.slice(1).forEach(opts.gild);
   const wrists = new Wrists(body);
+  const yoke = MADE_WHOLE[name] ? new Yoke(body) : null;
   const carry = acrossHold && right ? backCarry(root, body, acrossHold, right) : null;
   if (chains) casters.push(...chains.meshes);
   const threads = held.threads && held.right && held.left ? liveThreads(root, [held.right, held.left], held.threads) : null;
@@ -1645,6 +1672,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       // (Nothing of whoever had this figure last is left in it: not what it was playing, nor how it was leaning.)
       stabFor = 0;
       if (lance) lance.position.y = 0;
+      yoke?.undo();
       wrists.undo();
       poser?.undo();
       rest?.undo();
@@ -1681,6 +1709,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     reach,
     update(dt) {
       if (prep.soon.length) prep.upper.get(prep.soon.pop()!);
+      yoke?.undo();
       wrists.undo();
       poser?.undo();
       rest?.undo();
@@ -1976,6 +2005,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       gun?.update(dt, free && !ch.empty);
       if (ch.far) wrists.forget();
       else wrists.update(!ch.empty, dt, !!cutting);
+      yoke?.update({ l: !held.left || ch.empty, r: !held.right || ch.empty });
       if (cloak) {
         owed += dt;
         if (!ch.far || ++idleFrames % 3 === 0 || !owed) {

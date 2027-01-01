@@ -12,6 +12,8 @@ import { nameOf, PART, Pictures, type Shelf } from './shelf';
 /* eslint-disable @typescript-eslint/no-require-imports */
 export const MODEL_FILES = {
   mage: require('../../assets/models/a_mage.glb'),
+  // (A plain body, made whole with its own build and its own fingers, to dress: see MADE_WHOLE in characters.ts.)
+  mannequin: require('../../assets/models/a_mannequin.glb'),
   knight: require('../../assets/models/a_knight.glb'),
   barbarian: require('../../assets/models/a_barbarian.glb'),
   rogueHooded: require('../../assets/models/a_rogue_hooded.glb'),
