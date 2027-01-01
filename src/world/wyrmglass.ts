@@ -299,4 +299,4 @@ function wyrmglass() {
 /** Where the ball of water is, near enough, over the sea. */
 const HIGHER = 24;
 defineMove('wyrmglass', 'Wyrmglass', wyrmglass, W.end, 22, 14);
-setBlast('wyrmglass', 22);
+setBlast('wyrmglass', 40);

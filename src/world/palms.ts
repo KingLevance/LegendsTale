@@ -742,4 +742,4 @@ const THEIRS: Beat[] = [
 ];
 
 defineMove('hundredpalms', 'Hundredfold Palms', hundredpalms, DUR, 14, 9);
-setBlast('hundredpalms', 16);
+setBlast('hundredpalms', 22);

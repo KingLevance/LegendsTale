@@ -325,4 +325,4 @@ function blackhalo() {
   }
 }
 defineMove('blackhalo', 'Black Halo', blackhalo, BH.end, 22, 14);
-setBlast('blackhalo', 20);
+setBlast('blackhalo', 40);

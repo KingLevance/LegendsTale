@@ -281,7 +281,7 @@ function scythes() {
   }
 }
 defineMove('blood.scythes', 'Blood Draw', scythes, RS.end, 18, 9, 28);
-setBlast('blood.scythes', 16);
+setBlast('blood.scythes', 30);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // AB positive: Takes From Anyone.
@@ -523,7 +523,7 @@ function tree() {
   }
 }
 defineMove('blood.tree', 'Blood Draw', tree, TA.end, 18, 10, 32);
-setBlast('blood.tree', 20);
+setBlast('blood.tree', 40);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // B negative: Undertow.
@@ -757,7 +757,7 @@ function undertow() {
   }
 }
 defineMove('blood.undertow', 'Blood Draw', undertow, UT.end, 20, 11, 42);
-setBlast('blood.undertow', 24);
+setBlast('blood.undertow', 31);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // AB negative: The Last Drop.

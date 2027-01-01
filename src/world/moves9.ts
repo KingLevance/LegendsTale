@@ -390,7 +390,7 @@ function fetters() {
   }
 }
 defineMove('fetters', "Heaven's Fetters", fetters, FT.end, 18, 8.5);
-setBlast('fetters', 15);
+setBlast('fetters', 20);
 
 /** Earth thrown up where something goes in or comes out. */
 export function dust(x: number, z: number, size: number, many: number) {
@@ -777,4 +777,4 @@ function ninefold() {
   }
 }
 defineMove('ninefold', 'Ninefold Seal', ninefold, NS.end, 18, 8);
-setBlast('ninefold', 15);
+setBlast('ninefold', 20);

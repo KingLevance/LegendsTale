@@ -433,4 +433,4 @@ function bladechoir() {
   if (t > S.dive && t < S.end) light(PX(-4, 5), g0 + 14, PZ(-4, 5), 14 * (1 - sm(day)), 50, 0.08, GOLD);
 }
 defineMove('bladechoir', 'Choir of Blades', bladechoir, CB.end, 22, 13);
-setBlast('bladechoir', 17);
+setBlast('bladechoir', 38);

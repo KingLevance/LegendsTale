@@ -238,7 +238,7 @@ defineAct('heavy.chains', 1, () => {
   const c = st.c;
   if (on(0)) {
     swish(true);
-    hooked.set(c.key, st.kit.foes(st.p.x, st.p.z, R).slice(0, 6));
+    hooked.set(c.key, st.kit.foes(st.p.x, st.p.z, R));
   }
   const out = easeOut(seg(0.02, 0.18)) * (1 - seg(0.55, 0.75));
   const those = hooked.get(c.key) ?? [];
@@ -264,7 +264,7 @@ defineAct('heavy.chains', 1, () => {
 defineAct('air.chains', 0.9, () => {
   const c = st.c;
   if (on(0)) {
-    hooked.set(c.key, st.kit.foes(st.p.x, st.p.z, 9).slice(0, 7));
+    hooked.set(c.key, st.kit.foes(st.p.x, st.p.z, 9));
     quake(0.4, 4.2, 2, 0.4, false, 1.6);
     sound('clang_big', st.p.x, st.p.z, 50, 0.9);
   }

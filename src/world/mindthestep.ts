@@ -417,4 +417,4 @@ function mindthestep() {
 }
 const seg01 = (v: number, a: number, b: number) => (v <= a ? 0 : v >= b ? 1 : (v - a) / (b - a));
 defineMove('mindthestep', 'Mind the Step', mindthestep, MS.end, 20, 8, 34);
-setBlast('mindthestep', 16);
+setBlast('mindthestep', 24);

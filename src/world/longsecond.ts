@@ -418,4 +418,4 @@ function longsecond() {
 /** `seg`, by another clock. */
 const seg2 = (x: number, a: number, b: number) => Math.min(1, Math.max(0, (x - a) / (b - a)));
 defineMove('longsecond', 'The Long Second', longsecond, LS.end, 22, 14);
-setBlast('longsecond', 20);
+setBlast('longsecond', 38);

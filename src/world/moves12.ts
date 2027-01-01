@@ -274,4 +274,4 @@ function thousanddawns() {
   }
 }
 defineMove('thousanddawns', 'A Thousand Dawns', thousanddawns, TD.end, 20, 8);
-setBlast('thousanddawns', 13);
+setBlast('thousanddawns', 20);

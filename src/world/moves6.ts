@@ -642,4 +642,4 @@ function stormfang() {
 }
 
 defineMove('stormfang', 'Stormfang', stormfang, DUR, 16, 11);
-setBlast('stormfang', 16);
+setBlast('stormfang', 20);

@@ -1296,3 +1296,4 @@ function abyssorbs() {
   }
 }
 defineMove('abyssorbs', 'Abyss Orbs', abyssorbs, 14.5, 20, 12);
+setBlast('abyssorbs', 24);

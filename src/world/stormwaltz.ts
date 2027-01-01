@@ -360,4 +360,4 @@ function stormwaltz() {
   }
 }
 defineMove('stormwaltz', 'Stormwaltz', stormwaltz, SW.end, 18, 9);
-setBlast('stormwaltz', 16);
+setBlast('stormwaltz', 26);

@@ -439,4 +439,4 @@ function lensAt(X: (d: number, e?: number) => number, Z: (d: number, e?: number)
   return [X(d, e), g0 + CLOUDS + lerp(5.5, 12, near), Z(d, e)];
 }
 defineMove('ironremembers', 'Iron Remembers', ironremembers, IR.end, 20, 8, 34);
-setBlast('ironremembers', 18);
+setBlast('ironremembers', 32);

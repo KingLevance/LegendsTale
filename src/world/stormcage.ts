@@ -427,4 +427,4 @@ function stormcage() {
   }
 }
 defineMove('stormcage', 'Stormcage', stormcage, SC.end, 22, 14);
-setBlast('stormcage', 20);
+setBlast('stormcage', 38);

@@ -620,6 +620,15 @@ export interface CutShot {
   roll: number;
 }
 
+/** Somebody stood in the move that it hasn't hold of: what it's worth against them, how much of that they've had, how many of
+ *  its blows, and how long after everybody else they have each of them. */
+export interface CutRest {
+  full: number;
+  dealt: number;
+  had: number;
+  lag: number;
+}
+
 /** Someone caught in the move: what the whole of it is worth against them, how much has landed, where they stood, and
  *  (while the script holds them) where it has put them, turned and laid out. */
 export interface CutVictim {
@@ -763,6 +772,14 @@ export interface Cut {
   swell?: number;
   /** Its blast has gone through everyone else in reach (see the sim's aftershock). */
   swept?: boolean;
+  /** Everyone else of theirs stood in it: it takes hold of those round its heart, and these are further out, but they're in
+   *  it all the same. They're seen all through it, and every blow that lands on its mark lands on them. */
+  rest?: Map<Unit, CutRest>;
+  /** When that was; and whether how many it took has been said. */
+  sweptAt?: number;
+  said?: boolean;
+  /** The blows they've coming (when, and what part of the move), for each of them to have a moment after the last. */
+  blows?: [at: number, frac: number][];
   /** Where it has blown its widest crater (or tried to): the heart of its blast. */
   pit?: { x: number; z: number; r: number };
   /** Any others that can come in on this one (see duets.ts): what it costs, how long till it's ready again, what it's worth, which
@@ -954,6 +971,8 @@ export function emptyShot(): CutShot {
 }
 
 const PROPS = 40;
+/** The thing that's this one of them's, from `first` on, where there are only so many before the next thing's: any more go past the end. */
+export const slot = (i: number, first: number, room: number) => (i < room ? first + i : PROPS + i - room);
 export function emptyProps(n = PROPS): CutProp[] {
   const out: CutProp[] = [];
   for (let i = 0; i < n; i++) out.push({ on: false, kind: 'orb', x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, r: 1, h: 1, a: 1, color: '#ffffff', nx: 0, ny: 1, nz: 0, k: 0, m: 0 });
@@ -1003,7 +1022,63 @@ export function runCut(sim: Sim, kit: MoveKit, cues: Cue[], feel: Feel, def: Cut
     v.bare = false;
   }
   def.run();
+  makeRoom();
+  spread();
 }
+
+/** As many as the scripts' rings and heaps of those caught were laid out for. */
+const LAID = 12;
+/** Each of any more than that wants this much more of it to stand in (metres, by the root of how many there are). */
+const ROOM_FOR = 0.72;
+/** More of them drawn together than there's room for, where they've been drawn together: everybody a bit further out from the middle of
+ *  them, as they're stood, so it's a crowd and not a heap. */
+function makeRoom() {
+  const all = C.victims;
+  if (all.length <= LAID || C.swept) return;
+  let [n, x, z, far] = [0, 0, 0, 0];
+  for (const v of all) if (v.held && !v.big) [n, x, z] = [n + 1, x + v.x, z + v.z];
+  if (n <= LAID) return;
+  x /= n;
+  z /= n;
+  for (const v of all) if (v.held && !v.big) far += (v.x - x) ** 2 + (v.z - z) ** 2;
+  // (Spread evenly over a round, that's seven tenths of the way out.)
+  far = Math.sqrt(far / n) / 0.707;
+  const k = Math.min(2.2, (ROOM_FOR * Math.sqrt(n)) / Math.max(0.5, far));
+  if (k <= 1) return;
+  for (const v of all) {
+    if (!v.held || v.big) continue;
+    const [nx, nz] = [x + (v.x - x) * k, z + (v.z - z) * k];
+    v.y += K.ground(nx, nz) - K.ground(v.x, v.z);
+    v.x = nx;
+    v.z = nz;
+  }
+}
+
+/** No more than this many of them are lit up by a blow in one frame (each is a card to draw). */
+const SPARKS = 8;
+/** Everyone else in it has the blows its mark has had, each in their own time. (Never the one that fells them: that's the last.) */
+function spread() {
+  const { rest, blows } = C;
+  if (!rest || !blows || C.swept) return;
+  let lit = 0;
+  for (const [u, r] of rest) {
+    if (u.state === 'dead') continue;
+    let frac = 0;
+    for (; r.had < blows.length && blows[r.had][0] + r.lag <= T; r.had++) {
+      frac += blows[r.had][1];
+      C.hits++;
+    }
+    if (!frac) continue;
+    const took = K.hurt(u, Math.max(1, Math.round(r.full * frac)), true);
+    r.dealt += took;
+    C.dealt += took;
+    if (lit++ < SPARKS) card({ book: 'hit', x: u.x, y: u.y + 1.1 * u.def.scale, z: u.z, size: 2.2 * u.def.scale, life: 0.3, hot: 0.8, rot: r.lag * 20 });
+  }
+}
+/** A blow on its mark is one on all of them. */
+const pass = (v: CutVictim, frac: number) => {
+  if (v === C.victims[0]) C.blows?.push([T, frac]);
+};
 
 /** Play one frame of a spell under way (on the world's own clock: it hangs when the world does). */
 export function runAct(sim: Sim, kit: ActKit, cues: Cue[], feel: Feel, a: Act, def: ActDef, dt: number) {
@@ -1292,6 +1367,8 @@ export const slow = (k: number) => (C.scale = k);
 // Props.
 
 export function prop(i: number, kind: PropKind, x: number, y: number, z: number, r: number, a = 1, color = C.color): CutProp {
+  // (One for each of those caught, and there's no saying how many that is: as many as it takes.)
+  while (C.props.length <= i) C.props.push(...emptyProps(8));
   const pr = C.props[i];
   pr.on = true;
   pr.kind = kind;
@@ -1339,6 +1416,7 @@ export const vz = (v: CutVictim) => (v.held ? v.z : v.u.z);
 
 /** Land part of the move on someone: `frac` of what it's worth against them. Never the blow that fells them. */
 export function chip(v: CutVictim, frac: number) {
+  pass(v, frac);
   if (v.u.state === 'dead') return;
   C.hits++;
   const took = K.hurt(v.u, Math.max(1, Math.round(v.full * frac)), true);
@@ -1348,6 +1426,7 @@ export function chip(v: CutVictim, frac: number) {
 /** One of a great many light blows: counted, and its damage kept back till it comes to a whole point (a chip is never
  *  less than one, and scores of those would come to more than the move is worth). */
 export function tap(v: CutVictim, frac: number) {
+  pass(v, frac);
   if (v.u.state === 'dead') return;
   C.hits++;
   v.owed = (v.owed ?? 0) + v.full * frac;

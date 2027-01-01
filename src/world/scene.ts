@@ -712,6 +712,11 @@ const MIST = 0.7;
 /** Health bars drawn at once, at most. */
 const BARS_MAX = 48;
 const SEEN_RANGE = 56;
+/** Stood in a special move's reach, though it isn't holding them: however far apart from the battle it is, they're there. */
+const inIt = (cut: Cut, uid: number) => {
+  if (cut.rest) for (const u of cut.rest.keys()) if (u.uid === uid) return true;
+  return false;
+};
 /** No more new figures than this are built in one frame (each takes a moment: a stutter if a company arrives at once). */
 const BUILD_PER_FRAME = 3;
 /** How strongly each figure glows its side's colour. */
@@ -2105,7 +2110,9 @@ export class WorldScene {
     const q = QUALITY[this.quality];
     // (The few nearest move every frame; the rest of the whole figures, every other one.)
     this.nearest.clear();
-    for (; i < near.length && i < q.full && near[i][0] < FULL_RANGE; i++) {
+    // (With a great many caught in a special move, they're the ones to look at: fewer of anybody else.)
+    const most = victims ? Math.max(2, Math.min(q.full, q.full + 12 - victims.length)) : q.full;
+    for (; i < near.length && i < most && near[i][0] < FULL_RANGE; i++) {
       this.full.add(near[i][1]);
       if (i < q.near) this.nearest.add(near[i][1]);
     }
@@ -2955,7 +2962,7 @@ export class WorldScene {
       if (far > SEEN_RANGE) continue;
       // (In the opening shot, nobody right up against the lens or across the view of the two of them.)
       if (this.introWeight > 0.15 && (Math.hypot(u.x - cam.position.x, u.z - cam.position.z) < 2.2 || (this.introSky < 0.5 && this.inShot(cam.position, this.introPair, this.tmp.set(u.x, u.y, u.z))))) continue;
-      if (cut && (cut.alone || Math.hypot(u.x - cam.position.x, u.z - cam.position.z) < (p.travel?.kind === 'come' ? 5.5 : 3) || this.inShot(cam.position, this.cutLook.set(cut.shot.x, cut.shot.y, cut.shot.z), this.tmp.set(u.x, u.y, u.z)))) continue;
+      if (cut && ((cut.alone && !cut.rest?.has(u)) || Math.hypot(u.x - cam.position.x, u.z - cam.position.z) < (p.travel?.kind === 'come' ? 5.5 : 3) || this.inShot(cam.position, this.cutLook.set(cut.shot.x, cut.shot.y, cut.shot.z), this.tmp.set(u.x, u.y, u.z)))) continue;
       // (Those further off take a step only every few frames: glide between, rather than hop.)
       let at = this.crowdAt.get(u);
       if (!at || Math.abs(at.x - u.x) > 4 || Math.abs(at.z - u.z) > 4) this.crowdAt.set(u, (at = { x: u.x, z: u.z }));
@@ -3039,7 +3046,7 @@ export class WorldScene {
           if (Math.hypot(r.x - eye.x, r.y + sz - eye.y, r.z - eye.z) < 2.6 * sz || (along > 0 && along < len - 1.2 * sz && side < 1.3 * sz)) v.body.root.visible = false;
           continue;
         }
-        if (cut.alone || Math.hypot(r.x - cam.position.x, r.z - cam.position.z) < Math.max(close, cut.star < 0 ? 2.2 : 3) || this.inShot(cam.position, this.cutLook.set(cut.shot.x, cut.shot.y, cut.shot.z), r)) v.body.root.visible = false;
+        if ((cut.alone && !inIt(cut, uid)) || Math.hypot(r.x - cam.position.x, r.z - cam.position.z) < Math.max(close, cut.star < 0 ? 2.2 : 3) || this.inShot(cam.position, this.cutLook.set(cut.shot.x, cut.shot.y, cut.shot.z), r)) v.body.root.visible = false;
       }
     // (The same goes for whoever's only standing about: Venn and the exam's onlookers, a keeper, townsfolk by the yard.)
     for (const { body } of [...this.keepers, ...this.folk]) {

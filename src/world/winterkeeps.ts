@@ -399,4 +399,4 @@ function winterkeeps() {
   }
 }
 defineMove('winterkeeps', 'Winter Keeps Its Own', winterkeeps, WK.end, 20, 8, 34);
-setBlast('winterkeeps', 17);
+setBlast('winterkeeps', 23);

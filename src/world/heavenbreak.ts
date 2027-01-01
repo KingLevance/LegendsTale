@@ -809,4 +809,4 @@ function heavenbreak() {
   }
 }
 defineMove('heavenbreak', 'Heavenbreak', heavenbreak, HB.end, 22, 9);
-setBlast('heavenbreak', 16);
+setBlast('heavenbreak', 40);

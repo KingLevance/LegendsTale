@@ -3,7 +3,7 @@
    two to let the caster home. (See moves.ts and spellcuts.ts for how a cut reads; props21.ts for the tear and the hands.) */
 import { act, actOn, apart, blaze, bladeTip, bonus, camAt, card, chip, crater, crush, dark, drain, each, easeIn, easeOut, finish, flash, fling, frame, ground, hold, key, lerp, light, lines, on, pose, prop, propTo, punch, rnd, seg, shake, showAll, slow, sm, sound, sparks, st, stand, up, X, Z } from './cutaway';
 import type { CutVictim } from './cutaway';
-import { defineMove, shock, wham } from './moves';
+import { defineMove, setBlast, shock, wham } from './moves';
 import { BLOOD, BLOOD_CORE } from './moves7';
 import { feedBlade, SLICES_PER_SOUL, SOULS_TAKEN } from './soulblade';
 import { floor } from './spells';
@@ -518,3 +518,4 @@ function riftrend() {
   }
 }
 defineMove('riftrend', 'Rend Reality', riftrend, RR.end, 20, 8);
+setBlast('riftrend', 18);

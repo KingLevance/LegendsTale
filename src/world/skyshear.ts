@@ -295,4 +295,4 @@ function skyshear() {
   }
 }
 defineMove('skyshear', 'Skyshear', skyshear, K.end, 22, 14);
-setBlast('skyshear', 20);
+setBlast('skyshear', 40);

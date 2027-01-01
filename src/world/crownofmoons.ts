@@ -357,4 +357,4 @@ function crownofmoons() {
   }
 }
 defineMove('crownofmoons', 'Crown of Moons', crownofmoons, M.end, 22, 14);
-setBlast('crownofmoons', 22);
+setBlast('crownofmoons', 42);

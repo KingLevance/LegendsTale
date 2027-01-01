@@ -321,6 +321,7 @@ function sunfall() {
   } else cam(c.ax, g + 2, c.az, Math.PI * 0.5 + 0.5, lerp(12, 17, easeOut(seg(T3, c.dur))), 0.12 + 0.1 * seg(T3, c.dur), 8, -0.05);
 }
 defineMove('sunfall', 'Sunfall', sunfall, 4.0, 18, 7);
+setBlast('sunfall', 18);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Frost: Absolute Zero.
@@ -446,6 +447,7 @@ function zero() {
   } else cam(c.ax, g + 1.5, c.az, Math.PI * 0.5 + 0.6, lerp(10, 15, easeOut(seg(T3, c.dur))), 0.25, 6, -0.04);
 }
 defineMove('zero', 'Absolute Zero', zero, 3.8, 15, 7.5);
+setBlast('zero', 18);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Storm: Thunderking's Verdict.
@@ -558,6 +560,7 @@ function verdict() {
   else cam(c.ax, g + 3, c.az, Math.PI * 0.5 - 0.5, lerp(14, 19, easeOut(seg(T3, c.dur))), 0.05, 10, 0.05);
 }
 defineMove('verdict', "Thunderking's Verdict", verdict, 3.9, 17, 7);
+setBlast('verdict', 18);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Arcane: Void Collapse.
@@ -658,6 +661,7 @@ function collapse() {
   else cam(c.ax, cy - 0.5, c.az, Math.PI * 0.5 + 0.3, lerp(11, 17, easeOut(seg(T3, c.dur))), 0.1, 10, -0.04);
 }
 defineMove('collapse', 'Void Collapse', collapse, 3.7, 16, 6.5);
+setBlast('collapse', 19);
 
 // The grimoires' (one to each book) are in moves10.ts.
 
@@ -823,3 +827,4 @@ function severance() {
   else cam(c.ax, g + 1.5, c.az, Math.PI * 0.5 + 0.35, lerp(11, 16, easeOut(seg(T6, c.dur))), 0.18, 8, -0.05);
 }
 defineMove('severance', 'Mana Severance', severance, 4.3, 16, 6.5);
+setBlast('severance', 16);

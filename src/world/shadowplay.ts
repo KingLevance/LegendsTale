@@ -285,5 +285,5 @@ function shadowplay() {
   }
 }
 defineMove('shadowplay', 'Shadow Play', shadowplay, SP.end, 20, 10);
-setBlast('shadowplay', 16);
+setBlast('shadowplay', 23);
 

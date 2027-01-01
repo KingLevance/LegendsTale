@@ -8128,7 +8128,34 @@ export function specialFor(loadout: Loadout): string {
 }
 
 const HERO_HEIGHT = 2.3;
-const MAX_CAUGHT = 12;
+/** How far its blast goes from its heart: as far as it's drawn. */
+const blastOf = (def: CutDef, c?: Cut | null) => (def.duel ? 0 : (c?.blast ?? def.blast ?? def.area * 1.5));
+/** Somebody has to have this much more round them for it to be thrown at them, and not at who you're looking at. */
+const THICKER = 1.25;
+/** Where it's worth throwing something that wide, when you've nobody in particular in mind: at whoever's in the thick of them. (Not
+    behind you; and not if who you're looking at has nearly as many round them.) */
+function thickOf(sim: Sim, def: CutDef, foes: Unit[], aimed: Unit, camYaw: number): Unit {
+  const p = sim.player;
+  const R = blastOf(def);
+  const worth = (o: Unit) => {
+    let n = 0;
+    for (const u of foes) {
+      const d = Math.hypot(u.x - o.x, u.z - o.z);
+      n += d <= def.area ? 2 : d <= R ? 1 : 0;
+    }
+    return n;
+  };
+  let best = aimed;
+  let most = worth(aimed) * THICKER;
+  for (const o of foes) {
+    const [dx, dz] = [o.x - p.x, o.z - p.z];
+    const d = Math.hypot(dx, dz);
+    if (d > def.reach || (d > 4 && -dx * Math.sin(camYaw) - dz * Math.cos(camYaw) < 0)) continue;
+    const n = worth(o);
+    if (n > most) [best, most] = [o, n];
+  }
+  return best;
+}
 
 /** What could come in on the move just begun (see duets.ts). */
 function joining(sim: Sim, loadout: Loadout, stats: BattleStats) {
@@ -8172,6 +8199,7 @@ function beginCut(sim: Sim, id: string, def: CutDef, element: Element, color: st
   // (Not at somebody nothing can touch, if there's anybody else.)
   if (target && (dist(target) > def.reach || (beyond(sim, target) && foes.length))) target = null;
   if (!target) target = foes.filter((u) => dist(u) <= def.reach).sort((a, b) => dist(a) - dist(b))[0] ?? null;
+  if (target && !def.duel && !def.around && !isComing(id) && !lockedUnit(sim) && !lord(target) && !target.rook && sim.battle?.hunt?.who !== target) target = thickOf(sim, def, foes, target, camYaw);
   // (Some are for a boss, if there's one anywhere near whoever it's thrown at: it turns out it was thrown at them.)
   const from = target;
   if (def.boss && from && !lord(from)) target = foes.filter((u) => lord(u) && Math.hypot(u.x - from.x, u.z - from.z) <= def.boss!).sort((a, b) => dist(a) - dist(b))[0] ?? from;
@@ -8185,8 +8213,7 @@ function beginCut(sim: Sim, id: string, def: CutDef, element: Element, color: st
   const cz = def.around ? p.z : az;
   const caught = foes
     .filter((u) => u === target || (!def.duel && Math.hypot(u.x - cx, u.z - cz) <= def.area + 0.45 * u.def.scale))
-    .sort((a, b) => (a === target ? -1 : b === target ? 1 : Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz)))
-    .slice(0, MAX_CAUGHT);
+    .sort((a, b) => (a === target ? -1 : b === target ? 1 : Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz)));
   // (Whatever your weapon was in the middle of is over with: held still for all of this, it'd be left hanging in the air.)
   sim.acts = sim.acts?.filter((a) => !SWUNG.test(a.id));
   sim.cut = {
@@ -8230,6 +8257,7 @@ function beginCut(sim: Sim, id: string, def: CutDef, element: Element, color: st
     total: false,
     mem: [],
   };
+  takeIn(sim, sim.cut, def, full, cx, cz);
   p.casting = 0;
   p.speed = 0;
   p.vy = 0;
@@ -8255,22 +8283,45 @@ function worthOf(sim: Sim, c: Cut, def: CutDef, stats: BattleStats): number {
   return v ? v.full / (v.fits ?? worthOn(sim, v.u, c.element, c.id)) / (lord(v.u) ? (c.grudge ?? 1) : 1) : stats.power * (c.spell ? (SPELLS[c.id as SpellId]?.potency ?? def.worth) : def.worth);
 }
 
+/** Less of it the further from its heart they are, down to this much at its edge. */
+const EDGE = 0.7;
+/** Everyone in it that it hasn't hold of (see `rest`). */
+function takeIn(sim: Sim, c: Cut, def: CutDef, full: number, x: number, z: number) {
+  const R = blastOf(def, c);
+  if (!R || !full || isComing(c.id)) return;
+  const held = new Set(c.victims.map((v) => v.u));
+  c.rest = new Map();
+  c.blows = [];
+  for (const u of sim.units) {
+    const d = Math.hypot(u.x - x, u.z - z);
+    if (u.team !== 1 || u.state === 'dead' || held.has(u) || beyond(sim, u) || d > R + 0.45 * u.def.scale) continue;
+    c.rest.set(u, { full: full * (1 - (1 - EDGE) * Math.min(1, d / R)) * worthOn(sim, u, c.element, c.id), dealt: 0, had: 0, lag: 0.03 + 0.32 * sim.random() });
+  }
+}
+/** This many gone at once is worth saying. */
+const MANY = 5;
+
 /** A move's blast going through everyone in its reach that it wasn't holding (those who stood further off when it
-    began, or past the most it can hold, or who walked in since): hit as hard as those it held, and thrown clear. */
+    began, or who walked in since): hit as hard as those it held, and thrown clear. */
 function aftershock(sim: Sim, c: Cut, def: CutDef, stats: BattleStats) {
   const held = new Set(c.victims.map((v) => v.u));
   const full = worthOf(sim, c, def, stats);
   // (From where its greatest crater was blown, if it dug any: a blow often lands well past where the foe stood.)
   const x = c.pit?.x ?? (def.around ? c.px : c.ax);
   const z = c.pit?.z ?? (def.around ? c.pz : c.az);
-  const R = c.blast ?? def.blast ?? def.area * 1.5;
+  const R = blastOf(def, c) || def.blast || def.area * 1.5;
   levelCover(sim, x, z, R, full, c.element);
   if (def.duel) return;
   for (const u of sim.units) {
     if (u.team !== 1 || u.state === 'dead' || held.has(u)) continue;
     const d = Math.hypot(u.x - x, u.z - z);
-    if (d > R + 0.45 * u.def.scale) continue;
-    damageUnit(sim, u, full * (1 - 0.3 * Math.min(1, d / R)), true, c.element);
+    // (Whoever was in it when it began has the rest of what they'd coming, wherever it's gone since.)
+    const r = c.rest?.get(u);
+    if (!r && d > R + 0.45 * u.def.scale) continue;
+    const owed = r ? Math.max(1, r.full - r.dealt) : full * (1 - (1 - EDGE) * Math.min(1, d / R));
+    damageUnit(sim, u, owed, true, c.element, false, !!r);
+    c.hits++;
+    c.dealt += owed;
     if (u.def.kind === 'boss') continue;
     const k = (1.3 - 0.6 * Math.min(1, d / R)) * (u.def.kind === 'brute' ? 0.45 : 1);
     const dead = (u.state as UnitState) === 'dead';
@@ -8460,7 +8511,11 @@ function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEve
         if (u.team !== 1 || u.state === 'dead' || held.has(u) || u.def.kind === 'boss') continue;
         const d = Math.hypot(u.x - x, u.z - z);
         if (d > wide * 1.4) continue;
-        damageUnit(sim, u, full * 0.3 * (1 - 0.5 * (d / (wide * 1.4))), true, c.element);
+        // (Whoever's in it has it out of what they're to have anyway, and isn't done with till it is.)
+        const r = c.swept ? undefined : c.rest?.get(u);
+        const hit = full * 0.3 * (1 - 0.5 * (d / (wide * 1.4)));
+        if (r) r.dealt += kit.hurt(u, Math.round(hit), true);
+        else damageUnit(sim, u, hit, true, c.element);
         const k = (1.5 - d / (wide * 1.4)) * (u.def.kind === 'brute' ? 0.45 : 1);
         const dead = (u.state as UnitState) === 'dead';
         u.vy = Math.max(u.vy, (dead ? 17 : 11) * k);
@@ -8488,7 +8543,14 @@ function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEve
   // The finisher lands (or the move ends without one): its blast takes everyone in reach, not only those it held.
   if (!c.swept && (c.total || c.t >= c.dur)) {
     c.swept = true;
+    c.sweptAt = c.t;
     aftershock(sim, c, def, stats);
+  }
+  // (And when they've all had it, how many that was.)
+  if (c.sweptAt !== undefined && !c.said && c.rest && c.t > c.sweptAt + 0.5) {
+    c.said = true;
+    const gone = c.victims.filter((v) => v.u.state === 'dead').length + [...c.rest.keys()].filter((u) => u.state === 'dead').length;
+    if (gone >= MANY && !c.note) c.note = `Swept away\n${gone} FELLED`;
   }
   // A blow's flash on those caught passes in real time (the world's own clock is all but stopped).
   for (const v of c.victims) v.u.flash = Math.max(0, v.u.flash - dt);

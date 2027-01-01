@@ -321,4 +321,4 @@ function runninghills() {
   }
 }
 defineMove('runninghills', 'The Hills Get Up', runninghills, RH.end, 20, 9);
-setBlast('runninghills', 17);
+setBlast('runninghills', 33);

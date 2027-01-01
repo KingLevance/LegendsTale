@@ -412,4 +412,4 @@ function starsnow() {
   }
 }
 defineMove('starsnow', 'Starsnow', starsnow, SS.end, 22, 14);
-setBlast('starsnow', 22);
+setBlast('starsnow', 45);

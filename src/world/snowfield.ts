@@ -21,12 +21,12 @@ export const SNOW_REACH = 24;
 
 /** What comes, by how many of them are in the snow (counted as `snowCount` counts). */
 export const SNOW_TIERS: readonly SnowTier[] = [
-  { kind: 'snowman', name: 'Snowman', from: 0, power: 1, blast: 13 },
-  { kind: 'snowwolf', name: 'Snow Wolf', from: 3, power: 1.2, blast: 16 },
-  { kind: 'yeti', name: 'Yeti', from: 6, power: 1.45, blast: 20 },
-  { kind: 'mammoth', name: 'Old Winter', from: 10, power: 1.75, blast: SNOW_REACH },
+  { kind: 'snowman', name: 'Snowman', from: 0, power: 1, blast: 24 },
+  { kind: 'snowwolf', name: 'Snow Wolf', from: 3, power: 1.2, blast: 28 },
+  { kind: 'yeti', name: 'Yeti', from: 6, power: 1.45, blast: 32 },
+  { kind: 'mammoth', name: 'Old Winter', from: 10, power: 1.75, blast: 38 },
   // (Not for any number of them: see `snowComes`.)
-  { kind: 'krampus', name: 'Krampus', from: Infinity, power: 1.75, blast: SNOW_REACH },
+  { kind: 'krampus', name: 'Krampus', from: Infinity, power: 1.75, blast: 44 },
 ];
 /** ...and to whoever he's come for, he's worth this much again: there's nothing in the book hits a boss harder. */
 export const GRUDGE = 1.55;

@@ -427,4 +427,4 @@ function titanfold() {
   }
 }
 defineMove('titanfold', 'Titanfold', titanfold, TF.end, 22, 14);
-setBlast('titanfold', 20);
+setBlast('titanfold', 40);

@@ -7,7 +7,7 @@
    what the spell is worth (`pow`), so that someone who stands in the whole of it takes about one `pow`: a spell that
    strikes many times scales each strike by how many there are to strike (`share`), so that it is neither wasted on a
    crowd nor a death sentence for one. */
-import { beats, bolt, card, clamp01, crater, defineAct, during, dusk, easeIn, easeOut, flash, frame, ground, lerp, light, lines, on, prop, propTo, punch, ribbon, rnd, scorch, seg, shake, sm, sound, sparks, st, streak } from './cutaway';
+import { beats, bolt, card, clamp01, crater, defineAct, during, dusk, easeIn, easeOut, flash, frame, ground, lerp, light, lines, on, prop, propTo, punch, ribbon, rnd, scorch, seg, shake, sm, sound, sparks, st, streak, slot } from './cutaway';
 import type { PropKind } from './cutaway';
 import type { Unit } from './sim';
 import { BOLT, casting, felt, fireburst, fires, floor, hand, jolt, kick, mark, motes, ringOut, shatter, smoke, STORM, strike, wham } from './spells';
@@ -403,8 +403,8 @@ defineAct('absolutezero', 3.1, () => {
   }
   // Each one caught, in their own block, till it breaks.
   if (during(T1 + 0.05, T2)) {
-    st.kit.foes(x, z, r + 1).slice(0, 12).forEach((u, i) => {
-      const pr = prop(i, 'spire', u.x, u.y - 0.2, u.z, 1.5 * u.def.scale, 0.85, '#bfe9ff');
+    st.kit.foes(x, z, r + 1).forEach((u, i) => {
+      const pr = prop(slot(i, 0, 13), 'spire', u.x, u.y - 0.2, u.z, 1.5 * u.def.scale, 0.85, '#bfe9ff');
       pr.h = 3.1 * u.def.scale * easeOut(seg(T1 + 0.05, T1 + 0.25));
     });
   }
@@ -594,7 +594,7 @@ defineAct('judgment', 2.3, () => {
     sound('thunder', x, z, 130, 1);
     sound('slam', x, z, 110, 1);
     // ...and on, to whoever stands just outside it.
-    st.kit.foes(x, z, r * 2.3).filter((u) => Math.hypot(u.x - x, u.z - z) > r).slice(0, 6).forEach((u, i) => {
+    st.kit.foes(x, z, r * 2.3).filter((u) => Math.hypot(u.x - x, u.z - z) > r).forEach((u, i) => {
       bolt(x, y + 1.5, z, u.x, chest(u), u.z, 0.22, 0.4, BOLT);
       jolt(u.x, chest(u), u.z, 1, i);
       st.kit.hurt(u, pw() * 0.3, false);
@@ -695,9 +695,9 @@ defineAct('tempestorb', 3.7, () => {
     }
   }
   beats(T0, T1, 12, (i) => {
-    const near = st.kit.foes(x, z, r).slice(0, 4);
+    const near = st.kit.foes(x, z, r);
     near.forEach((u, j) => {
-      bolt(x, y, z, u.x, chest(u), u.z, 0.2, 0.2, j ? BOLT : '#ffffff');
+      if (j < 6) bolt(x, y, z, u.x, chest(u), u.z, 0.2, 0.2, j ? BOLT : '#ffffff');
       jolt(u.x, chest(u), u.z, 0.7, i * 5 + j);
       st.kit.hurt(u, pw() * 0.085, false);
       st.kit.stun(u, 0.25);
@@ -1453,7 +1453,6 @@ const darkfire = (x: number, z: number, r: number, n: number, salt: number, life
 
 // Grasping Dark: the ground under them goes black, and chains come up out of it and take hold of each one. While they
 // hold, they drink: what's taken from each comes to you.
-const GRASP = 8;
 defineAct('graspingdark', 3.1, () => {
   const c = st.c;
   follow(0.3);
@@ -1476,7 +1475,7 @@ defineAct('graspingdark', 3.1, () => {
     beats(0.1, T1, 9, (i) => floor('swirl', x, z, r * 2, 0.6, { grow: 0.6, spin: -3, alpha: 0.5, smoke: true, color: DARK, rot: i }));
   }
   if (on(T0)) {
-    const caught = st.kit.foes(x, z, r).slice(0, GRASP);
+    const caught = st.kit.foes(x, z, r);
     c.mem[0] = caught.length;
     caught.forEach((u, i) => {
       c.mem[1 + i] = u.uid;
@@ -1507,7 +1506,7 @@ defineAct('graspingdark', 3.1, () => {
       const g = u ? easeIn(seg(T0 - 0.05, T0 + 0.12)) : 0;
       const ty = u ? chest(u) + 0.2 : by + 2;
       const reachY = lerp(by + 6 + 0.3 * Math.sin(st.t * 5 + i), ty, g);
-      const p = propTo(i, 'claw', bx, by, bz, lerp(bx, tx, 0.3 + 0.7 * g), lerp(by, reachY, up), lerp(bz, tz, 0.3 + 0.7 * g), 2.5 * Math.sqrt(s0), Math.min(1, up * 3), c.color);
+      const p = propTo(slot(i, 0, 13), 'claw', bx, by, bz, lerp(bx, tx, 0.3 + 0.7 * g), lerp(by, reachY, up), lerp(bz, tz, 0.3 + 0.7 * g), 2.5 * Math.sqrt(s0), Math.min(1, up * 3), c.color);
       p.h = 1.5 * (1 - g);
       p.nx = (tx - bx) * 0.6;
       p.ny = -1 + g;

@@ -575,4 +575,4 @@ function genesis() {
   }
 }
 defineMove('genesis', 'Genesis', genesis, GN.end, 22, 14);
-setBlast('genesis', 16);
+setBlast('genesis', 36);

@@ -606,4 +606,4 @@ function pyrebeast() {
 }
 
 defineMove('pyrebeast', 'Pyre Beast', pyrebeast, PB.end, 20, 13);
-setBlast('pyrebeast', 38);
+setBlast('pyrebeast', 40);

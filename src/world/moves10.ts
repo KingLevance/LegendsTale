@@ -1,7 +1,7 @@
 /* The grimoires' moves, one to each book: Full Stop (worn), Once Upon a Blaze (hearthfire), The Word Unbound (runebound),
    Read by Moonlight (moonlit) and The Unwritten (abyssal). Every stance is given limb by limb (see stance.ts). See
    moves.ts for how a move reads. */
-import { act, actOn, apart, bareHands, beats, bolt, camAt, card, chip, clamp01, crater, crush, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, frame, gripL, grip, ground, hold, impact, key, lerp, light, lines, march, midY, on, pose, prop, propTo, punch, rnd, seg, shake, showAll, slow, sm, sound, sparks, st, stand, tap, up, vx, vz } from './cutaway';
+import { act, actOn, apart, bareHands, beats, bolt, camAt, card, chip, clamp01, crater, crush, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, frame, gripL, grip, ground, hold, impact, key, lerp, light, lines, march, midY, on, pose, prop, propTo, punch, rnd, seg, shake, showAll, slow, sm, sound, sparks, st, stand, tap, up, vx, vz, slot } from './cutaway';
 import { defineMove, hitFx, setBlast, shock } from './moves';
 import { FLAT, stage, THROWN, WARY } from './moves8';
 import { dust } from './moves9';
@@ -245,7 +245,7 @@ function fullstop() {
     }
     if (t > at - 0.12 && t < FS.ball) {
       const s = cross(i);
-      const b = propTo(2 + i, 'brush', s.a.x, s.a.y, s.a.z, s.b.x, s.b.y, s.b.z, 0.85 * v.u.def.scale, 1 - seg(FS.crumple + 0.2, FS.crumple + 0.45), RED);
+      const b = propTo(slot(i, 2, 14), 'brush', s.a.x, s.a.y, s.a.z, s.b.x, s.b.y, s.b.z, 0.85 * v.u.def.scale, 1 - seg(FS.crumple + 0.2, FS.crumple + 0.45), RED);
       b.h = seg(FS.strike + each1 * i, FS.strike + each1 * (i + 0.55));
       b.m = i;
     }
@@ -362,7 +362,7 @@ function fullstop() {
   }
 }
 defineMove('fullstop', 'Full Stop', fullstop, FS.end, 18, 8);
-setBlast('fullstop', 14);
+setBlast('fullstop', 20);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The Hearthfire Grimoire: Once Upon a Blaze.
@@ -608,7 +608,7 @@ function blazetale() {
   }
 }
 defineMove('blazetale', 'Once Upon a Blaze', blazetale, BT.end, 18, 8);
-setBlast('blazetale', 15);
+setBlast('blazetale', 20);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The Runebound Codex: The Word Unbound.
@@ -898,7 +898,7 @@ function wordunbound() {
 }
 const during01 = (a: number, b: number) => (st.t >= a && st.t < b ? 1 : 0);
 defineMove('wordunbound', 'The Word Unbound', wordunbound, WU.end, 18, 8);
-setBlast('wordunbound', 14);
+setBlast('wordunbound', 20);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The Moonlit Grimoire: Read by Moonlight.
@@ -1129,7 +1129,7 @@ function moonread() {
 }
 const lerpAngle = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 defineMove('moonread', 'Read by Moonlight', moonread, MR.end, 18, 8);
-setBlast('moonread', 15);
+setBlast('moonread', 29);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The Abyssal Grimoire: The Unwritten.
@@ -1269,7 +1269,7 @@ function unwritten() {
       const hx = lerp(bx, tx, 0.25 + 0.75 * g);
       const hz = lerp(bz, tz, 0.25 + 0.75 * g);
       const hy = lerp(by, lerp(top(q.e) + 4.6, ty, g), k);
-      const h = propTo(i, 'claw', bx, by, bz, hx, hy, hz, 1.15 * Math.sqrt(s0), 1 - seg(UW.under - 0.05, UW.under + 0.12), VOID);
+      const h = propTo(slot(i, 0, 20), 'claw', bx, by, bz, hx, hy, hz, 1.15 * Math.sqrt(s0), 1 - seg(UW.under - 0.05, UW.under + 0.12), VOID);
       h.h = 1.4 * (1 - g);
       h.nx = (tx - bx) * 0.6;
       h.ny = -1 + g;
@@ -1406,4 +1406,4 @@ function unwritten() {
   }
 }
 defineMove('unwritten', 'The Unwritten', unwritten, UW.end, 18, 8);
-setBlast('unwritten', 14);
+setBlast('unwritten', 20);

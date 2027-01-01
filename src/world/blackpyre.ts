@@ -374,4 +374,4 @@ function blackpyre() {
   }
 }
 defineMove('blackpyre', 'Black Pyre', blackpyre, BP.end, 22, 12);
-setBlast('blackpyre', 16);
+setBlast('blackpyre', 46);

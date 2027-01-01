@@ -273,4 +273,4 @@ function earthdrum() {
   }
 }
 defineMove('earthdrum', 'Earthdrum', earthdrum, ED.end, 18, 8);
-setBlast('earthdrum', 13);
+setBlast('earthdrum', 18);

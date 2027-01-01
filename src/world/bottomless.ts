@@ -369,4 +369,4 @@ function bottomless() {
   }
 }
 defineMove('bottomless', 'Bottomless', bottomless, BL.end, 22, 9);
-setBlast('bottomless', 16);
+setBlast('bottomless', 24);

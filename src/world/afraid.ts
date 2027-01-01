@@ -288,4 +288,4 @@ function afraid() {
   }
 }
 defineMove('afraidofthedark', 'Afraid of the Dark', afraid, AD.end, 20, 8, 36);
-setBlast('afraidofthedark', 17);
+setBlast('afraidofthedark', 27);

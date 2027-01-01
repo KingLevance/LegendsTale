@@ -312,4 +312,4 @@ function littlesnow() {
   }
 }
 defineMove('littlesnow', 'A Little Snow', littlesnow, LS.end, 18, 8);
-setBlast('littlesnow', 15);
+setBlast('littlesnow', 33);

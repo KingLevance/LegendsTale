@@ -654,4 +654,4 @@ function thunderfang() {
 }
 
 defineMove('thunderfang', 'Twin Thunderfangs', thunderfang, DUR, 20, 11);
-setBlast('thunderfang', 16);
+setBlast('thunderfang', 22);

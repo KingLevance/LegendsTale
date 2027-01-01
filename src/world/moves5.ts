@@ -387,7 +387,7 @@ function colossus() {
   }
 }
 defineMove('colossus', 'Colossus', colossus, 15.9, 20, 11);
-setBlast('colossus', 26);
+setBlast('colossus', 38);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Dawnstring Bow: Heavenpiercer.
@@ -715,3 +715,4 @@ function heavenpiercer() {
   }
 }
 defineMove('heavenpiercer', 'Heavenpiercer', heavenpiercer, 10.0, 24, 11);
+setBlast('heavenpiercer', 40);

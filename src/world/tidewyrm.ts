@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { act, apart, bareHands, beats, camAt, chip, crater, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, impact, key, lerp, lines, on, pose, prop, punch, rnd, seg, shake, showAll, slow, sm, sound, sparks, st, stand, up } from './cutaway';
 import { freshFlood } from './floodwater';
-import { defineMove, gy } from './moves';
+import { defineMove, setBlast, gy } from './moves';
 import { HUNG } from './moves8';
 import { type Beat, flow, REST as EASE, type Stance } from './stance';
 import { along, BOW, HIGH, longOf, MARK, SNOUT, swell } from './wyrmway';
@@ -344,3 +344,4 @@ function tidewyrm() {
   }
 }
 defineMove('tidewyrm', 'Tidewyrm', tidewyrm, TW.end, 22, 12);
+setBlast('tidewyrm', 46);

@@ -288,4 +288,4 @@ function curtaincall() {
   }
 }
 defineMove('curtaincall', 'Curtain Call', curtaincall, CC.end, 18, 8);
-setBlast('curtaincall', 13);
+setBlast('curtaincall', 18);

@@ -374,4 +374,4 @@ function thunderdeep() {
   }
 }
 defineMove('thunderdeep', 'Thunderdeep', thunderdeep, D.end, 22, 14);
-setBlast('thunderdeep', 22);
+setBlast('thunderdeep', 40);

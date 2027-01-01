@@ -2,7 +2,7 @@
    the line of a single blow. (See moves.ts for how a cut reads; props22.ts for the sky and the blade.) */
 import { act, actOn, apart, beats, blaze, bladeTip, camAt, card, chip, crater, crush, dark, drain, each, easeIn, easeOut, finish, flash, fling, frame, grip, ground, hold, impact, key, lerp, light, lines, on, pose, prop, propTo, punch, rnd, seg, shake, slow, sm, sound, sparks, st, stand, up, X, Z } from './cutaway';
 import type { CutVictim } from './cutaway';
-import { defineMove, gather, hitFx, shock, wham } from './moves';
+import { defineMove, setBlast, gather, hitFx, shock, wham } from './moves';
 import { BLOOD, BLOOD_CORE } from './moves7';
 import { floor } from './spells';
 import { type Beat, flow, type Stance } from './stance';
@@ -328,3 +328,4 @@ function bloodeclipse() {
   }
 }
 defineMove('bloodeclipse', 'Blood Eclipse', bloodeclipse, EC.end, 20, 8);
+setBlast('bloodeclipse', 24);

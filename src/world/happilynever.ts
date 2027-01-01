@@ -337,4 +337,4 @@ function happilynever() {
   }
 }
 defineMove('happilynever', 'Happily Never After', happilynever, HN.end, 18, 8);
-setBlast('happilynever', 15);
+setBlast('happilynever', 28);

@@ -378,4 +378,4 @@ function stillwind() {
   if (t > S.blow && t < S.end) light(PX(far - 3), g0 + 8, PZ(far - 3), 5 * open * (1 - seg(S.end - 0.6, S.end)), 26, 0.08, '#ffe9b0');
 }
 defineMove('stillwind', 'Stillwind', stillwind, SW.end, 22, 12);
-setBlast('stillwind', 17);
+setBlast('stillwind', 36);

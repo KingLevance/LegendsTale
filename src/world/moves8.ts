@@ -489,7 +489,7 @@ function mountainfall() {
   }
 }
 defineMove('mountainfall', 'Mountainfall', mountainfall, WB.end, 15, 9);
-setBlast('mountainfall', 15);
+setBlast('mountainfall', 20);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Gale Fans: Dancing Tempest.
@@ -895,4 +895,4 @@ function tempest() {
 }
 const p0 = (x: number, z: number) => ground(x, z);
 defineMove('tempest', 'Dancing Tempest', tempest, GF.end, 16, 9);
-setBlast('tempest', 16);
+setBlast('tempest', 26);

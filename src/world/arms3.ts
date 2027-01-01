@@ -291,8 +291,8 @@ defineAct('arm.strings2', 0.95, () => {
   pink();
   const p = st.p;
   if (on(0)) swish(true);
-  // (Up to six of those ahead.)
-  const all = st.kit.foes(ax(5.5), az(5.5), 6).slice(0, 6);
+  // (All of those ahead.)
+  const all = st.kit.foes(ax(5.5), az(5.5), 6);
   const out = easeOut(seg(0.05, 0.16));
   const a = (1 - easeIn(seg(0.55, 0.75))) * clamp01(out * 3);
   if (st.t < 0.75) all.forEach((u, i) => tie(i, u, i % 2 ? 0.4 : -0.4, out, a));

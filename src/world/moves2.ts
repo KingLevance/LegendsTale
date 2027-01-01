@@ -325,7 +325,7 @@ function applause() {
   }
 }
 defineMove('barrage', "Titans' Applause", applause, TA.end, 14, 7);
-setBlast('barrage', 13);
+setBlast('barrage', 21);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Skypiercer: Heavenfall.
@@ -639,7 +639,7 @@ function heavenfall() {
   }
 }
 defineMove('heavenfall', 'Heavenfall', heavenfall, HF.end, 20, 7);
-setBlast('heavenfall', 14);
+setBlast('heavenfall', 23);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Aether Cannon: Starbreaker.
@@ -944,7 +944,7 @@ function starbreaker() {
   }
 }
 defineMove('starbreaker', 'Starbreaker', starbreaker, SB.end, 24, 6.5);
-setBlast('starbreaker', 12);
+setBlast('starbreaker', 18);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Apprentice Wand: Beginner's Luck.
@@ -1271,7 +1271,7 @@ function tapLight(v: Parameters<typeof chip>[0]) {
   chip(v, 0.002);
 }
 defineMove('beginnersluck', "Beginner's Luck", beginnersluck, BL.end, 16, 7);
-setBlast('beginnersluck', 12);
+setBlast('beginnersluck', 21);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Oak Battle-Staff: Elderwood.
@@ -1576,4 +1576,4 @@ function elderwood() {
   }
 }
 defineMove('elderwood', 'Elderwood', elderwood, EW.end, 17, 7);
-setBlast('elderwood', 12);
+setBlast('elderwood', 24);

@@ -374,4 +374,4 @@ function cinderspire() {
   }
 }
 defineMove('cinderspire', 'Cinderspire', cinderspire, C.end, 22, 14);
-setBlast('cinderspire', 22);
+setBlast('cinderspire', 40);

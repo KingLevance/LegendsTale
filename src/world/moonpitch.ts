@@ -361,4 +361,4 @@ function moonpitch() {
   }
 }
 defineMove('moonpitch', 'Moonpitch', moonpitch, MP.end, 22, 14);
-setBlast('moonpitch', 20);
+setBlast('moonpitch', 45);

@@ -400,4 +400,4 @@ function nightmother() {
   }
 }
 defineMove('nightmother', 'Nightmother', nightmother, N.end, 22, 14);
-setBlast('nightmother', 20);
+setBlast('nightmother', 46);

@@ -410,4 +410,4 @@ function quietharvest() {
   }
 }
 defineMove('quietharvest', 'Quiet Harvest', quietharvest, QH.end, 22, 14);
-setBlast('quietharvest', 22);
+setBlast('quietharvest', 38);
