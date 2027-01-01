@@ -248,6 +248,8 @@ function backtoback() {
     // (Less far round with a book: it'd come between you and being seen.)
     const far1 = kind === 'grimoire' ? 0.3 : 1;
     you.a = Math.PI + 0.25 * s + (0.95 * turns + 0.6 * looks) * s * far1;
+    // (And what's on his shoulder always is on the right one: so it's the other that's to the lens.)
+    if (kind === 'cannon') you.a = Math.PI - 0.7 - (s < 0 ? 0.3 * turns : 0);
     stance = flow(t, [[BB.after, TURNED], [BB.clink - 0.28, TURNED], [BB.clink, CLINKS], [BB.clink + 0.1, CLINKS], [BB.clink + 0.4, TURNED], [BB.late + 0.06, TURNED], [BB.late + 0.3, { ...TURNED, look: 0.75 * s, nod: 0.12 }], [BB.end - 0.35, { ...TURNED, look: 0.75 * s, nod: 0.12 }], [BB.end - 0.1, { ...TURNED, nod: 0.05 }]]);
   }
   stand(PX(you.d, you.e), PZ(you.d, you.e), c.yaw + you.a, you.lift);
@@ -374,7 +376,7 @@ function backtoback() {
       if (v === late && c.total) {
         // One more.
         // (Laid out by the blow already, as he goes up; so he comes down like it, flat on his back between the two of them.)
-        const [x, z] = [PX(E + 2, -1.3 * s), PZ(E + 2, -1.3 * s)];
+        const [x, z] = [PX(E + 2, -0.5 * s), PZ(E + 2, -0.5 * s)];
         const k = seg(BB.late - 0.4, BB.late);
         v.keeps = t > BB.blow + 0.3;
         if (t < BB.end - 0.05) {
@@ -749,8 +751,8 @@ function backtoback() {
       [0, 0.72, 4.5, 1.5, 0, 1.25, 0],
       [BB.turn, 0.86 + (great ? 0.3 : 0), 3.9, 1.5, 0, 1.25, 0],
       [BB.one, 1.2 + B, 5, 1.7, 0.3, 1.25, 2],
-      [BB.swap, 1.45 + B, 5.9 + S, 2.2, 0.4, 1.25, 2],
-      [BB.five, 1.62 + 0.45 * B, 6 + S, 2, 0, 1.3, 2],
+      [BB.swap, 1.45 + B, (few ? 4.9 : 5.9) + S, 2.2, 0.4, 1.25, 2],
+      [BB.five, 1.62 + 0.45 * B, (few ? 5.2 : 6) + S, 2, 0, 1.3, 2],
       [BB.knee, 1.72 + 0.2 * B, 5.4, 1.5, -0.8, 1.25, 0],
       [BB.up, 1.7, 5.3 + 0.4 * S, 1.35, -0.1, 1.5, 0],
       [BB.up + 0.4, 1.58, 6.6 + S, 1.9, 0.9, 3 + 0.3 * S, 4],
@@ -778,7 +780,7 @@ function backtoback() {
     see(E - lerp(4.6, 3.7, k), s * lerp(1.3, 0.8, k), lerp(2.1, 1.9, k) + ground(p.x, p.z) - g0, [E, 0], ground(p.x, p.z) + lerp(1.05, 1.2, k), 0, 0);
   }
   // (A little light on the two of them: it may be evening, and it's them it's about.)
-  if (t < BB.sky || t > BB.after) key(t < BB.turn || t > BB.after ? 2.2 : 1.6, '#fff0dc', 9);
+  if (t < BB.sky || t > BB.after) key(t < BB.turn || t > BB.after ? 2.2 : 1.9, '#fff0dc', 9);
 }
 defineMove('backtoback', 'Back to Back', backtoback, BB.end, 20, 9);
 setBlast('backtoback', 26);
