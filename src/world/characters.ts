@@ -633,6 +633,12 @@ function plasticFrom(src: THREE.Material, dye?: string, areas?: [number, number,
     emissiveIntensity: glowing ? 1.2 : 0,
   });
   mat.name = s.name; // (some armour's told by it: see surface.ts)
+  // (The new bodies' clothes are cut from one layer: you can see into a shoulder plate, or up a sleeve, and there has to be
+  // an inside to see. Their shadows are still cast by their backs, as everybody's are, or they'd fall on themselves.)
+  if (made && s.side === THREE.DoubleSide) {
+    mat.side = THREE.DoubleSide;
+    mat.shadowSide = THREE.BackSide;
+  }
   plastic(mat, true);
   const cloth = !!(dye && areas?.length && s.map);
   const tone = !!((skin || hair) && bare?.length && s.map);
