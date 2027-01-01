@@ -92,7 +92,7 @@ export interface Crater {
   /** (Of those: which way they went in there. They'll be walking back out the other way, so no rubble's left lying in it.) */
   way?: number;
   flat?: boolean;
-  /** (Of a flat one: and no heaps left stood this near it, either.) */
+  /** (Of a flat one: and nothing big left lying this near it, either.) */
   clear?: number;
 }
 

@@ -749,6 +749,11 @@ export class Scenery implements Cover {
     for (const d of this.decor) if (Math.hypot(d.x - x, d.z - z) < r + d.r * 0.5) d.herd.setMatrixAt(d.i, this.m.makeScale(0, 0, 0));
   }
 
+  /** Somebody's to be seen there: nothing that's only lying about is left near that's big enough to hide them. */
+  clear(x: number, z: number, r: number) {
+    for (const d of this.decor) if (d.big && Math.hypot(d.x - x, d.z - z) < r + d.big) d.herd.setMatrixAt(d.i, this.m.makeScale(0, 0, 0));
+  }
+
   dispose() {
     this.mats.forEach((m) => m.dispose());
   }
