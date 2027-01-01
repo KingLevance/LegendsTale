@@ -43,6 +43,7 @@ import { tipOf, toesOf } from './toes';
 import { DUSK_AT, longShadow, tenthStep } from './stairarms';
 import { makeStaff } from './staffs';
 import { Wrists } from './wrists';
+import { Human } from './human';
 import { Yoke } from './yoke';
 import type { HairId, OutfitId, StaffId, WeaponKind } from '../engine/types';
 import { ModelName, modelNow } from './models';
@@ -1325,6 +1326,10 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   if (opts.gild) chains?.meshes.slice(1).forEach(opts.gild);
   const wrists = new Wrists(body);
   const yoke = MADE_WHOLE[name] ? new Yoke(body) : null;
+  const human = MADE_WHOLE[name] && !(globalThis as { __STIFF?: boolean }).__STIFF ? new Human(body, modelNow(name)?.animations ?? []) : null;
+  // (A sword swings at the end of an arm as it would of anybody's; the rest are held as they have to be.)
+  const plainly = !opts.weapon || opts.weapon === 'none' || opts.weapon === 'sword';
+  let fast = 0;
   const carry = acrossHold && right ? backCarry(root, body, acrossHold, right) : null;
   if (chains) casters.push(...chains.meshes);
   const threads = held.threads && held.right && held.left ? liveThreads(root, [held.right, held.left], held.threads) : null;
@@ -1549,6 +1554,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     },
     locomote(speed, airborne, how) {
       going = speed > 0.4 || airborne;
+      fast = speed;
       travels = speed > 0.4;
       let clip = how?.idle && upper.has(how.idle) ? how.idle : (!ch.empty && stance?.idle) || 'Idle';
       let rate = pace;
@@ -1673,6 +1679,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       stabFor = 0;
       if (lance) lance.position.y = 0;
       yoke?.undo();
+      human?.undo();
       wrists.undo();
       poser?.undo();
       rest?.undo();
@@ -1710,6 +1717,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     update(dt) {
       if (prep.soon.length) prep.upper.get(prep.soon.pop()!);
       yoke?.undo();
+      human?.undo();
       wrists.undo();
       poser?.undo();
       rest?.undo();
@@ -2005,6 +2013,11 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       gun?.update(dt, free && !ch.empty);
       if (ch.far) wrists.forget();
       else wrists.update(!ch.empty, dt, !!cutting);
+      human?.update(dt, {
+        speed: travels ? fast : 0, air: base === 'Jump_Idle', cut: cutting && !ch.stance ? { name: cutting.name, t: cutting.t, hit: CUTS[cutting.name].hit } : null,
+        free: !ch.far && !ch.stance && !cutting && !lower.held && upper.busy <= 0 && lower.busy <= 0 && !ch.motion && !ch.dash && !sidelong && !afloat && !fly,
+        keeps: { l: !plainly && !now.left, r: !plainly && !ch.empty }, armed: !plainly || opts.weapon === 'sword',
+      }, MODEL_SCALE * fit * (opts.scale ?? 1));
       yoke?.update({ l: !held.left || ch.empty, r: !held.right || ch.empty });
       if (cloak) {
         owed += dt;

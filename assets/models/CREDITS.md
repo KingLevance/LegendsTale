@@ -74,3 +74,4 @@ clips (`scripts/rig-boss.py`, then `scripts/pack-snow.mjs`).
 
 On trial (`a_mannequin.glb`, not in the game yet): the base man and the hair of two **VRoid Studio sample models** by pixiv, CC0 1.0
 (https://opengameart.org/content/vroid-studio-cc0-models), fitted to the characters' skeleton here.
+- The mannequin's standing, walking, running, jumping and sword performances (trial): Universal Animation Library 1 and 2 by Quaternius, CC0 (https://opengameart.org/content/universal-animation-library), fitted to his skeleton.
