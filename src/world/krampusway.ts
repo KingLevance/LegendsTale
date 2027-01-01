@@ -69,6 +69,22 @@ export const EYE: At = [-4.5, -9];
 /** The way the boss goes, the first time; and off to the camera's side of that. */
 export const F: At = [0.9, -0.436];
 export const N: At = [-0.436, -0.9];
+/** Every blow that lands: when; how hard, next to the rest (they build: the trades are light, the three out of nowhere more, the last of
+ *  those more again, and the very last by far the most); how long it all stands still on it, really; and the way it goes (up in the middle). */
+export const BLOWS: { t: number; hard: number; hold: number; way: [number, number, number] }[] = [
+  { t: K.one, hard: 0.65, hold: 0.06, way: [F[0], 0.12, F[1]] },
+  { t: K.two, hard: 0.7, hold: 0.06, way: [-0.9 * F[0], 0.4, -0.9 * F[1]] },
+  { t: K.three, hard: 1, hold: 0.09, way: [-0.3 * F[0], -1, -0.3 * F[1]] },
+  { t: K.ground, hard: 0.5, hold: 0, way: [-0.6 * F[0], 0.8, -0.6 * F[1]] }, // (the ground's)
+  { t: K.clash, hard: 0.35, hold: 0.04, way: [-F[0], 0.1, -F[1]] },
+  { t: K.drop, hard: 0.6, hold: 0.07, way: [-F[0], 0.05, -F[1]] },
+  { t: K.caught, hard: 0.2, hold: 0.03, way: [F[0], 0.2, F[1]] }, // (the boss's)
+  { t: K.upper, hard: 0.75, hold: 0.07, way: [-0.2 * F[0], 1, -0.2 * F[1]] },
+  { t: K.lash, hard: 0.4, hold: 0.04, way: [-0.3 * F[0], -1, -0.3 * F[1]] },
+  { t: K.blow, hard: 1.5, hold: 0.14, way: [-F[0], 0.1, -F[1]] },
+];
+/** How long he's stood still on them, all told. */
+export const HELD = BLOWS.reduce((n, b) => n + b.hold, 0);
 /** Where he meets him, and where the boss ends up on his feet. */
 const MET: At = [10.5, -5.08];
 const UP: At = [2, -0.97];
@@ -140,12 +156,15 @@ const falls = (s: number, from: number, hit: number) => {
   const k = seg(s, from, hit);
   return 0.34 * k + 0.66 * k ** 5;
 };
+/** (Hit, he's gone: nearly all of it at once, and then he only slides.) */
+const KNOCKED = [K.clash, K.drop, K.blow];
+const knocked = (k: number) => 1 - (1 - k) ** 2.8;
 function along(rows: [number, number][], s: number) {
   let i = 0;
   while (i < rows.length - 1 && s >= rows[i + 1][0]) i++;
   const [a, b] = [rows[i], rows[i + 1]];
   const k = b ? (s - a[0]) / (b[0] - a[0]) : 0;
-  return !b || s <= a[0] ? a[1] : mix(a[1], b[1], rows === HIS_ALONG && a[0] > K.clash && a[0] < K.blow - 0.2 ? heave(k) : soft(k));
+  return !b || s <= a[0] ? a[1] : mix(a[1], b[1], rows === HIS_ALONG ? (a[0] > K.clash && a[0] < K.blow - 0.2 ? heave(k) : soft(k)) : KNOCKED.includes(a[0]) ? knocked(k) : soft(k));
 }
 const on = (from: At, way: At, d: number): At => [from[0] + way[0] * d, from[1] + way[1] * d];
 const between = (a: At, b: At, k: number): At => [mix(a[0], b[0], k), mix(a[1], b[1], k)];

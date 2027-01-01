@@ -8,7 +8,7 @@ import {
 import { defineMove, setBoss } from './moves';
 import { HUNG } from './moves8';
 import { audience, krampus, roomFor } from './krampus';
-import { KRAMPUS, KRAMPUS_LASTS, krampusPace } from './krampusway';
+import { BLOWS, HELD, KRAMPUS, KRAMPUS_LASTS, krampusPace } from './krampusway';
 import { freshSnow, GRUDGE, lord, SNOW_REACH, SNOW_TIERS, snowComes, snowCount, snowTier, snowWorth, track } from './snowfield';
 import { LONG, MAN, OLD, shineAt, TALL, TUSKS, WOLF, YETI } from './snowway';
 import { type Beat, flow, REST as EASE, type Stance } from './stance';
@@ -108,7 +108,8 @@ function whiteout() {
     c.blast = SNOW_TIERS[i].blast;
     if (SNOW_TIERS[i].kind === 'krampus') {
       c.grudge = GRUDGE;
-      c.lasts = OP.stir + KRAMPUS_LASTS;
+      c.lasts = OP.stir + KRAMPUS_LASTS + HELD;
+      c.holds = BLOWS.filter((b) => b.hold).map(({ t, hold }) => [OP.stir + t, hold] as const);
     }
     c.swell = SNOW_TIERS[i].power;
     each((v) => (v.full *= SNOW_TIERS[i].power * (lord(v.u) ? (c.grudge ?? 1) : 1)));
@@ -183,7 +184,7 @@ function whiteout() {
   else {
     // (Only those it takes hold of, while it has them; all who are in the snow feel the end of it.)
     if (!c.total) apart();
-    [snowman, snowwolf, yeti, oldwinter, () => krampus(h, s, (x, z, wide, hard) => last(h, x, z, wide, hard))][tier](h, s);
+    [snowman, snowwolf, yeti, oldwinter, () => krampus(h, s, (x, z, wide, hard) => last(h, x, z, wide, hard, true))][tier](h, s);
   }
   if (on(c.dur - 0.12)) act('Idle', 0.3, true);
 }
@@ -323,11 +324,14 @@ function heap(h: Here, s: number, x: number, z: number, r: number, tall: number,
   [w.h, w.k, w.m, w.nx, w.nz, w.ny] = [tall * sm(k) * shiver * (1 - 0.55 * easeOut(seg(open, open + 0.35))) * (1 - 0.8 * sm(seg(open + 0.6, down))), easeOut(seg(open, open + 0.25)), 3, st.c.yaw ? Math.sin(st.c.yaw) : 0.01, Math.cos(st.c.yaw), 1];
 }
 /** Once the last blow's landed: everyone thrown from it, and how it looks and sounds. */
-function last(h: Here, x: number, z: number, wide: number, hard: number) {
-  impact(0.18);
-  flash(0.7);
+function last(h: Here, x: number, z: number, wide: number, hard: number, bare = false) {
   shake(1.4 + hard);
-  punch(1);
+  // (Krampus sees to how his own looks: see krampus.ts.)
+  if (!bare) {
+    impact(0.18);
+    flash(0.7);
+    punch(1);
+  }
   crater(h.X(x, z), h.Z(x, z), wide);
   each((v, i) => {
     finish(v, 0.5);
