@@ -291,6 +291,8 @@ const BACKS: [string, string, number, number][] = [
 ];
 /** As far as it turns from one length to the next (radians). */
 const BENDS = 0.6;
+/** How near level each length of it is ever lifted, from the collar down (the up of the way it lies). */
+const HIGH = [-0.45, -0.28, -0.14, -0.04, 0.04, 0.1];
 interface Cut {
   /** Each string's places, as it was made (the model's own measure). */
   at: THREE.Vector3[][];
@@ -553,6 +555,7 @@ export class Cape {
       }
       // (As long as it is; and bent no further at any one place than cloth that heavy bends.)
       b.copy(s.ways[0]).applyQuaternion(turn);
+      const hung = b.y + 0.15;
       for (let j = 1; j <= LONG; j++) {
         const [x, o] = [s.knots[j - 1].p, s.knots[j]];
         c.copy(o.p).sub(x).normalize();
@@ -562,6 +565,12 @@ export class Cape {
           // (Straight back on itself, it goes round the way he's turned from.)
           if (bend > 3) c.addScaledVector(o1, 0.1).normalize();
           c.addScaledVector(b, -b.dot(c)).normalize().multiplyScalar(Math.sin(most)).addScaledVector(b, Math.cos(most));
+        }
+        // (And it's only ever so much air that gets under it: it doesn't go up over his head, unless he's gone over himself.)
+        const high = Math.max(HIGH[j - 1], hung);
+        if (c.y > high && c.y < 0.999) {
+          const flat = Math.sqrt((1 - high * high) / (1 - c.y * c.y));
+          c.set(c.x * flat, high, c.z * flat);
         }
         o.p.copy(x).addScaledVector(c, o.long * k);
         b.copy(c);

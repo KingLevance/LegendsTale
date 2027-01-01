@@ -171,7 +171,7 @@ export function outfitDetail(o: OutfitDef): string {
 }
 
 /** (`at`: the page to open it on. `onAccept`: they can set out from here.) */
-export function Inventory({ state, dispatch, trial, onTrial, at = 'you', onAccept, onPadHelp, onLeave, onClose }: { state: GameState; dispatch: (a: Action) => void; trial: Trial | null; onTrial: (t: Trial | null) => void; at?: Tab; onAccept?: Accept; onPadHelp: () => void; onLeave: () => void; onClose: () => void }) {
+export function Inventory({ state, dispatch, trial, onTrial, at = 'you', onAccept, onPadHelp, onLeave, onRedraw, onClose }: { state: GameState; dispatch: (a: Action) => void; trial: Trial | null; onTrial: (t: Trial | null) => void; at?: Tab; onAccept?: Accept; onPadHelp: () => void; onLeave: () => void; onRedraw: () => void; onClose: () => void }) {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { hero } = state;
@@ -318,7 +318,7 @@ export function Inventory({ state, dispatch, trial, onTrial, at = 'you', onAccep
       ) : tab === 'notes' ? (
         <NotesPage hero={hero} />
       ) : tab === 'settings' ? (
-        <SettingsPage hero={hero} dispatch={dispatch} onPadHelp={onPadHelp} onLeave={onLeave} />
+        <SettingsPage hero={hero} dispatch={dispatch} onPadHelp={onPadHelp} onLeave={onLeave} onRedraw={onRedraw} />
       ) : gear ? (
         <View style={styles.gear}>
           <ScrollView key={tab + only} style={[styles.list, small && styles.listSmall, big && { width: wide * 0.4 }]} contentContainerStyle={styles.rows}>

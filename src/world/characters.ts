@@ -64,12 +64,14 @@ const MODEL_OF: Record<CharacterKind, ModelName> = {
 
 /** Clothes of their own, for those on the bodies made whole. */
 /** What one or another of them has on, and nobody else. (Only fetched for where they are: see `suitsFor` in scene.ts.) */
-export const SUITS: ModelName[] = ['suitRook', 'suitKing', 'suitLorne', 'suitVale', 'suitLoom', 'suitTowns', 'suitSelwyn', 'suitRime', 'suitKrane', 'suitKeeper', 'suitTeacher', 'suitVenn', 'suitTuck', 'suitReed', 'suitMaster', 'suitRanger', 'suitKnight', 'suitDuelist', 'suitWitch', 'suitWayfarer', 'suitNinja', 'suitCorsair', 'suitHighwayman', 'suitSandblade', 'suitStormWitch', 'suitCleric', 'suitMagpie', 'suitTidecaller', 'suitMoondancer'];
+export const SUITS: ModelName[] = ['suitRook', 'suitKing', 'suitLorne', 'suitVale', 'suitLoom', 'suitTowns', 'suitSelwyn', 'suitRime', 'suitKrane', 'suitKeeper', 'suitTeacher', 'suitVenn', 'suitTuck', 'suitReed', 'suitHob', 'suitKeeperOld', 'suitTeacherOld', 'suitMaster', 'suitRanger', 'suitKnight', 'suitDuelist', 'suitWitch', 'suitWayfarer', 'suitNinja', 'suitCorsair', 'suitHighwayman', 'suitSandblade', 'suitStormWitch', 'suitCleric', 'suitMagpie', 'suitTidecaller', 'suitMoondancer'];
+/** ...and those of them that the story can send along at any moment. (The rest are only anybody's who's wearing them.) */
+export const CAST_SUITS = SUITS.slice(0, SUITS.indexOf('suitMaster') + 1);
 /** Everything a battle draws its figures from: the characters, the clips they all share, and the weapons. */
-export const CHARACTER_MODELS: ModelName[] = ['anims', 'weapons', 'heads', 'mannequin', 'manHair', 'mannequinF', 'herHair', 'mannequinLite', 'mannequinFLite', ...new Set(Object.values(MODEL_OF))];
+export const CHARACTER_MODELS: ModelName[] = ['anims', 'weapons', 'heads', ...new Set(Object.values(MODEL_OF))];
 /** What Magacia and its rooms are drawn from: everybody there's a mage, but for Perrin, in a hood. (Anybody new who lives
     there in something else goes here, or they'll be stood in for by a plain shape.) And the training yard's dummies. */
-export const TOWN_MODELS: ModelName[] = ['anims', 'weapons', 'heads', 'mannequin', 'manHair', 'mannequinF', 'herHair', 'mannequinLite', 'mannequinFLite', 'mage', 'rogueHooded'];
+export const TOWN_MODELS: ModelName[] = ['anims', 'weapons', 'heads', 'mage', 'rogueHooded'];
 export const YARD_MODELS: ModelName[] = ['knight', 'barbarian'];
 
 /** Each nation fields soldiers of its own, and each haunt its own dead: the model for a kind of figure there, where it
@@ -240,6 +242,7 @@ const SKIN_AREAS: Partial<Record<ModelName, [number, number, number, number][]>>
   suitVale: [[0, 0, 0.5, 0.6666]],
   suitLoom: [[0, 0, 0.5, 0.6666]],
   suitTowns: [[0, 0, 0.5, 0.6666]],
+  suitHob: [[0, 0, 0.5, 0.6666]],
   suitVenn: [[0, 0, 0.5, 0.6666]],
   suitTuck: [[0, 0, 0.5, 0.6666]],
   suitReed: [[0, 0, 0.5, 0.6666]],
@@ -262,7 +265,9 @@ const SKIN_AREAS: Partial<Record<ModelName, [number, number, number, number][]>>
   suitRime: [[0, 0, 0.5, 0.6666]],
   suitKrane: [[0, 0, 0.5, 0.6666]],
   suitKeeper: [[0, 0, 0.5, 0.6666]],
+  suitKeeperOld: [[0, 0, 0.5, 0.6666]],
   suitTeacher: [[0, 0, 0.5, 0.6666]],
+  suitTeacherOld: [[0, 0, 0.5, 0.6666]],
 };
 
 /** Bodies made as they're to be seen, long legs, hands and all: nothing of theirs is drawn out or leaned down, and the clips are fitted
@@ -278,6 +283,7 @@ const MADE_WHOLE: Partial<Record<ModelName, { eyes: [number, number, number]; ha
   suitVale: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', shut: true },
   suitLoom: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin' },
   suitTowns: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin' },
+  suitHob: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin' },
   suitVenn: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin' },
   suitTuck: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin' },
   suitReed: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin' },
@@ -300,7 +306,9 @@ const MADE_WHOLE: Partial<Record<ModelName, { eyes: [number, number, number]; ha
   suitRime: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF', shut: true },
   suitKrane: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF' },
   suitKeeper: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF', shut: true },
+  suitKeeperOld: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF', shut: true },
   suitTeacher: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF', shut: true },
+  suitTeacherOld: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF', shut: true },
 };
 
 /** ...and everything they hold was made for a figure with fists like hams: so much of its size in a hand like yours. */

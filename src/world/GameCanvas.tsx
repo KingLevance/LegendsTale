@@ -8,7 +8,8 @@ import { mark, marksBetween } from '../ui/marks';
 import { colors, type } from '../ui/theme';
 import { warmFxQuietly } from './fxkit';
 import { makePet, petModel } from './petlook';
-import { CHARACTER_MODELS, rosterModels, SUITS, TOWN_MODELS, YARD_MODELS } from './characters';
+import { loadNewLook } from '../ui/newlook';
+import { CAST_SUITS, CHARACTER_MODELS, rosterModels, TOWN_MODELS, YARD_MODELS } from './characters';
 import { stairModels } from './climb';
 import { duetsIn } from './duets';
 import { type ModelName, modelNow, preloadModels, SUMMONED } from './models';
@@ -16,6 +17,7 @@ import { type Box, pixelsOf, shrunk, TURNING, upright } from './picture';
 import { hurry } from './quick';
 import { createRenderer } from './renderer';
 import { perfOn, type WorldRuntime } from './runtime';
+import { isTrying } from './newlook';
 import { heroModels, Look, REED_LOOK, suitsFor, WorldScene } from './scene';
 import { specialFor } from './sim';
 
@@ -82,6 +84,8 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
     const born = (globalThis as { performance?: { now?: () => number } }).performance?.now?.() ?? Date.now();
     setMade(true); // (There to stay, now, whichever way the phone's turned.)
     if (!backdrop) mark('3d-opened');
+    await loadNewLook();
+    if (!alive.current) return;
     // The characters load first (quickly after the first time); if they take too long, the simple figures stand in.
     // (With them, the soldiers of whichever nations are fighting this battle, and the dead of wherever a raid is.)
     const c = runtime.sim.battle?.contract;
@@ -109,7 +113,7 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
     const models = preloadModels(['places', ...wanted, ...suitsFor(runtime.sim), ...heroModels(runtime.look ?? look)], (n, of) => alive.current && onLoad?.(0.05 + (0.5 * n) / of, quiet));
     await Promise.race([models, new Promise((r) => setTimeout(r, 20000))]);
     // (The rest come in behind the game: what's about in the town first, then what's likeliest to be wanted next.)
-    void models.then(warmFxQuietly).then(() => preloadModels([...(climb ? stairModels(climb.at + 3, 2) : []), 'mAnimals', ...YARD_MODELS, ...summons, ...CHARACTER_MODELS, ...SUITS, 'paladin', ...Object.values(SUMMONED).flat()], undefined, true));
+    void models.then(warmFxQuietly).then(() => preloadModels([...(climb ? stairModels(climb.at + 3, 2) : []), 'mAnimals', ...YARD_MODELS, ...summons, ...CHARACTER_MODELS, ...(isTrying() ? CAST_SUITS : []), 'paladin', ...Object.values(SUMMONED).flat()], undefined, true));
     if (!alive.current) return;
     await step(0.72, c ? 'Raising the battlefield…' : runtime.sim.den ? 'Making eight beds…' : runtime.sim.arena.school || runtime.sim.arena.tower || runtime.sim.arena.cellar || runtime.sim.arena.cells ? 'Lighting the candles…' : 'Raising Magacia…');
     if (!alive.current) return;

@@ -8,6 +8,7 @@ import { canBuzz } from '../ui/haptics';
 import { Button, Choice, page } from '../ui/kit';
 import { setButtonLayout, useButtonLayout } from '../ui/layout';
 import { Scroll } from '../ui/Press';
+import { setNewLook, useNewLook } from '../ui/newlook';
 import { setFullBook, useFullBook } from '../ui/room';
 import { Credits } from './Credits';
 
@@ -29,10 +30,11 @@ const LOUD: [number, string][] = [[0, 'Off'], [0.35, 'Low'], [0.75, 'Medium'], [
 /** Whichever of them it's nearest to. */
 const near = (n: number) => LOUD.reduce((a, b) => (Math.abs(b[0] - n) < Math.abs(a[0] - n) ? b : a))[0];
 
-export function SettingsPage({ hero, dispatch, onPadHelp, onLeave }: { hero: Hero; dispatch: (a: Action) => void; onPadHelp: () => void; onLeave: () => void }) {
+export function SettingsPage({ hero, dispatch, onPadHelp, onLeave, onRedraw }: { hero: Hero; dispatch: (a: Action) => void; onPadHelp: () => void; onLeave: () => void; onRedraw: () => void }) {
   const sound = useSoundSettings();
   const layout = useButtonLayout();
   const full = useFullBook();
+  const look = useNewLook();
   const pad = usePadKind();
   const [credits, setCredits] = useState(false);
   return (
@@ -53,6 +55,17 @@ export function SettingsPage({ hero, dispatch, onPadHelp, onLeave }: { hero: Her
           <Setting name="Fight buttons" says="Where they sit around your thumb." of={[['standard', 'Standard'], ['ring', 'Ring']]} on={layout} onPick={setButtonLayout} />
           <Setting name="This book" of={[[false, 'To one side'], [true, 'Full screen']]} on={full} onPick={setFullBook} />
           <Setting name="Guide arrow" says="Points the way to what you’re following." of={[[false, 'Off'], [true, 'On']]} on={!hero.unguided} onPick={(on) => on === !!hero.unguided && dispatch({ type: 'guide' })} />
+          <Setting
+            name="Try the new look"
+            says="New bodies and faces, still being made. Soldiers, monsters and some outfits are as they were, and so are the portraits."
+            of={[['off', 'Off'], ['him', 'Man'], ['her', 'Woman']]}
+            on={look}
+            onPick={(v) => {
+              if (v === look) return;
+              setNewLook(v);
+              onRedraw();
+            }}
+          />
           <View style={styles.more}>
             {pad && <Button label="Controller buttons" size={38} onPress={onPadHelp} />}
             <Button label="Credits" size={38} onPress={() => setCredits(true)} />

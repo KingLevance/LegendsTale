@@ -199,6 +199,14 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   useEffect(() => {
     door.visit = visit;
   });
+  // (Everybody drawn afresh, where they stand, in the new look or out of it: the same world, built again behind its loading screen.)
+  const [drawn, setDrawn] = useState(0);
+  const redraw = () => {
+    setDrawn((n) => n + 1);
+    veil.setValue(1);
+    setCover({ k: 0, note: '' });
+    setHeld(world.id);
+  };
   const loaded = (k: number, note: string) => setCover((c) => c && { k, note });
   // (Up for long enough to be read, however quick the loading was: a screen that only flickers past is worse than none.
   // A world's id is when it was asked for.)
@@ -374,7 +382,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
     <View style={styles.root}>
       {/* A new world builds a fresh scene. (Each of these needs a key of its own: two alike and React can leave the old
           world mounted, still running and drawing underneath the new one.) */}
-      <GameCanvas key={world.id} runtime={runtime} look={look} onLoad={loaded} onReady={ready} />
+      <GameCanvas key={`${world.id}-${drawn}`} runtime={runtime} look={look} onLoad={loaded} onReady={ready} />
       <DamageNumbers key={`n${world.id}`} runtime={runtime} />
       {!talking && !telling && !heeding && <TouchControls key={`t${world.id}`} input={runtime.input} hud={hud.fishing ? { ...hud, wheel: 0, special: '' } : hud} spellIcons={hud.fishing ? NO_SPELLS : spellIcons} tags={hud.fishing ? undefined : tags} peekIcons={peekIcons} castIcon={hud.fishing ? 'rod_earth' : weaponIcon(STAFFS[staff])} calls={hud.fishing?.does === 'pull'} onTap={(x, y) => runtime.tap(x, y)} onLock={() => runtime.toggleLock()} onFlick={(side) => runtime.switchLock(side)} lookOnly={!!wardrobe} noFight={hud.unarmed} noDash={hud.noDash} />}
       {hud.cut?.name ? <MoveBanner key={hud.cut.key} icon={hud.cut.icon} name={hud.cut.name} note={hud.cut.note} combo={hud.cut.combo} spell={hud.cut.spell} color={hud.cut.color} seconds={hud.cut.dur} hits={hud.cut.hits} dealt={hud.cut.dealt} total={hud.cut.total} /> : null}
@@ -411,6 +419,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
           onAccept={mode.kind === 'hub' ? (...of) => (setTrial(null), setWardrobe(null), accept(...of)) : undefined}
           onPadHelp={() => setPadHelp(true)}
           onLeave={() => router.back()}
+          onRedraw={redraw}
           onClose={() => {
             setTrial(null);
             setWardrobe(null);

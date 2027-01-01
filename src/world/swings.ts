@@ -205,6 +205,22 @@ const G1M: P = { ...bent(0.38, -0.24, -0.5, 0.36, LEFT_DEEP), r: [-0.42, -0.14, 
 /** Straight out from the shoulder, on somebody whose arms are long enough that it can be seen that they aren't: the fist goes where the
     nose points, and comes back the way it went. The last of them has all of him behind it. */
 const G0M: P = { ...G0B, twist: 0.6, r: [-0.14, 0.05, 0.99] };
+/** Back from a blow, his hands up before him again: up out of the lunge too, and his feet drawn in under him for the next. */
+const back = (from: P, twist: number, drop = 0.2): P => ({ ...from, ...G_UP, ...LEFT, twist, drop, lean: 0.16 });
+/** (Of the same bodies.) As fists are turned: palms down and knuckles first where they land, and a little in toward each other on guard. */
+const fists = (line: [number, P][]): [number, P][] =>
+  line.map(([at, p]) => {
+    const on = (out: Three, x: number): [Three, Three] => {
+      const d = Math.hypot(...out);
+      const [y, z] = [out[1] / d, out[2] / d];
+      // (Over his head, it's the backs of them that are behind him.)
+      if (y > 0.8) return [[x * 0.2, 0.1, -1], [0, x, 0]];
+      if (y < -0.45 && d > 0.75) return [[x * 0.1, z, -y], [0, x * y, x * z]];
+      return [d > 0.85 && z > 0.8 ? [x * 0.1, 1, 0] : [x * 0.5, 0.86, 0], [0, 0, x]];
+    };
+    const [[rt, rk], [lt, lk]] = [on(p.r ?? [-0.3, -0.12, 0.52], 1), on(p.l ?? [0.22, -0.06, 0.62], -1)];
+    return [at, { ...p, rt, rk, lt, lk }];
+  });
 const G2W: P = { ...bent(0.36, -0.4, -0.74, 0.14, LEFT), r: [-0.52, -0.2, -0.02], l: [0.12, 0, 0.72] };
 const G2M: P = { ...bent(0.5, 0.36, 0.66, 0.46, LEFT_DEEP), r: [-0.12, 0.1, 0.99], l: [0.36, -0.3, 0.16] };
 const G2D: P = { ...bent(0.4, 0.2, 0.34, 0.26, LEFT_DEEP), ...G_UP };
@@ -389,8 +405,8 @@ export const SWINGS: Record<Swing, Cut> = {
   'air.fans': { line: [[0, N_ALOFT], [0.08, N_ALOFT], [0.16, N_DOWN], [0.34, N_DOWN], [0.5, N_DOWN]], hit: 0.16, off: 0.42, ease: 0.28 },
   'dash.fans': { line: [[0, N_LOW], [0.02, N_LOW], [0.08, past(N_WIDE, 0.36)], [0.24, past(N_WIDE, 0.36)], [0.34, N2], [0.46, N2]], hit: 0.08, off: 0.38, ease: 0.24, round: [0.01, 0.3] },
 
-  gauntlets0: { line: [[0, G0A], [0.03, G0A], [0.08, G0B], [0.13, G0B], [0.24, { ...G0B, ...G_UP, twist: 0.4 }], [0.3, { ...G0B, ...G_UP, twist: 0.4 }]], made: [[0, G0A], [0.03, G0A], [0.08, G0M], [0.12, G0M], [0.24, { ...G0M, ...G_UP, twist: 0.34 }], [0.3, { ...G0M, ...G_UP, twist: 0.34 }]], hit: 0.08, off: 0.24, ease: 0.18 },
-  gauntlets1: { line: [[0, G0B], [0.025, { ...G0B, ...G_UP }], [0.08, G1B], [0.13, G1B], [0.24, { ...G1B, ...G_UP, twist: -0.4 }], [0.3, { ...G1B, ...G_UP, twist: -0.4 }]], made: [[0, G0B], [0.025, { ...G0B, ...G_UP }], [0.08, G1M], [0.13, G1M], [0.24, { ...G1M, ...G_UP, twist: -0.3 }], [0.3, { ...G1M, ...G_UP, twist: -0.3 }]], hit: 0.08, off: 0.24, ease: 0.18 },
+  gauntlets0: { line: [[0, G0A], [0.03, G0A], [0.08, G0B], [0.13, G0B], [0.24, { ...G0B, ...G_UP, twist: 0.4 }], [0.3, { ...G0B, ...G_UP, twist: 0.4 }]], made: [[0, G0A], [0.03, G0A], [0.08, G0M], [0.12, G0M], [0.24, back(G0M, 0.34)], [0.3, back(G0M, 0.34)]], hit: 0.08, off: 0.24, ease: 0.18 },
+  gauntlets1: { line: [[0, G0B], [0.025, { ...G0B, ...G_UP }], [0.08, G1B], [0.13, G1B], [0.24, { ...G1B, ...G_UP, twist: -0.4 }], [0.3, { ...G1B, ...G_UP, twist: -0.4 }]], made: [[0, back(G0M, 0.5)], [0.025, back(G0M, 0.5)], [0.08, G1M], [0.13, G1M], [0.24, back(G1M, -0.3)], [0.3, back(G1M, -0.3)]], hit: 0.08, off: 0.24, ease: 0.18 },
   gauntlets2: { line: [[0, G2A], [0.045, G2A], [0.1, G2B], [0.16, G2C], [0.3, G2C]], made: [[0, G2W], [0.04, G2W], [0.1, G2M], [0.16, G2M], [0.3, G2D], [0.38, G2D]], hit: 0.1, off: 0.26, ease: 0.2 },
   gauntlets3: { line: [[0, G2C], [0.07, G3A], [0.14, G3B], [0.24, G3B], [0.36, G3C], [0.5, G3C]], hit: 0.14, off: 0.42, ease: 0.22 },
   'charge.gauntlets': { line: [[0, G0A], [0.32, G_WIND]], hit: 0.32 },
@@ -465,6 +481,8 @@ export const SWINGS: Record<Swing, Cut> = {
 
   'dash.staff': { line: [[0, past(S_OPEN)], [0.02, past(S_OPEN)], [0.06, past(S_PULL)], [0.14, past(S_WHEEL)], [0.24, S_REAP], [0.32, S_THRU], [0.45, S_THRU]], hit: 0.06, off: 0.36, ease: 0.24, round: [0.01, 0.28] },
 };
+// (Every blow of those fists, for anybody made whole.)
+for (const [name, c] of Object.entries(SWINGS) as [string, Cut][]) if (name.includes('gauntlets')) c.made = fists((c.made ?? c.line) as [number, P][]);
 /** Only where the feet are. */
 function feet(p: P): P {
   return { drop: p.drop, rf: p.rf, lf: p.lf, rb: p.rb ?? 0, lb: p.lb ?? 0, hang: p.hang ?? 0 };

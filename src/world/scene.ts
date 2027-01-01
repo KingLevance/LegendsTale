@@ -106,6 +106,7 @@ import { FloodView } from './flood';
 import { floodAt } from './floodwater';
 import { LatticeView } from './latticeview';
 import { upTo } from './clearshot';
+import { isTrying, trying } from './newlook';
 
 /** What the scene needs to know that the sim doesn't: colours. */
 /** Changing shape: when the light opens, and when it's over, in seconds. */
@@ -115,6 +116,12 @@ const MORPH = [0.42, 1.15] as const;
 const OUTFIT_MODEL: Record<OutfitId, ModelName> = { wizard: 'mage', knight: 'knight', ranger: 'rogueHooded', wildheart: 'barbarian', lich: 'skeletonMage', dread: 'skeletonWarrior', duelist: 'rogue', wayfarer: 'ranger', paladin: 'paladin', blackiron: 'blackKnight', gravecrown: 'necromancer', warchief: 'orcBrute', regalia: 'mage', witch: 'witch', ninja: 'ninja', cleric: 'cleric', toysoldier: 'toySoldier', druid: 'druid', vampire: 'vampire', thornling: 'plantWarrior', skywarden: 'avian', hellkin: 'tiefling', forgehand: 'forgehand', lorekeeper: 'lorekeeper', stitched: 'stitched', firstfire: 'firstfire', thicket: 'thicket', magpie: 'magpie', morningstar: 'morningstar', thunderguard: 'thunderguard', galerunner: 'galerunner', bearlord: 'bearlord', frostwolf: 'frostwolf', seraph: 'seraph', pixie: 'pixie', hartknight: 'hartknight', cinderhelm: 'cinderhelm', tidecaller: 'tidecaller', stormwitch: 'stormwitch', sandblade: 'sandblade', whitebishop: 'whitebishop', corsair: 'corsair', moondancer: 'moondancer', roseknight: 'roseknight', paleking: 'paleking', highwayman: 'highwayman', starhorn: 'starhorn', stormskald: 'stormskald', snowchief: 'snowchief', coldwarden: 'frostGolem', karrow: 'karrow', oldking: 'mage', starself: 'mage', kingsfear: 'mage' };
 /** ...and on the new bodies (those that are done). */
 const MADE_OF: Partial<Record<OutfitId, ModelName>> = { ranger: 'suitRanger', knight: 'suitKnight', duelist: 'suitDuelist', witch: 'suitWitch', wayfarer: 'suitWayfarer', ninja: 'suitNinja', corsair: 'suitCorsair', highwayman: 'suitHighwayman', sandblade: 'suitSandblade', stormwitch: 'suitStormWitch', cleric: 'suitCleric', magpie: 'suitMagpie', tidecaller: 'suitTidecaller', moondancer: 'suitMoondancer' };
+/** ...and the dye some of those look best in, where it's not the one the outfit's always had. */
+const PAINTED: Partial<Record<ModelName, string>> = { suitSandblade: '#d8693a', suitNinja: '#3c3f4c' };
+/** What the hero's drawn as in one of them, if that's being tried; nothing for any not made yet, who's as he always was. */
+const madeFor = (own: OutfitId): ModelName | undefined => (!isTrying() ? undefined : own === 'wizard' ? (trying.look === 'her' ? 'mannequinF' : 'mannequin') : MADE_OF[own]);
+/** What everybody on those bodies has their moves and their hair from. */
+const BARE: ModelName[] = ['mannequin', 'mannequinF', 'manHair', 'herHair'];
 /** Whose head each hat comes off (or which is made in characters.ts); none for the outfit's own. */
 const HAT_FROM: Record<HatId, ModelName | 'crown' | 'straw' | undefined> = { own: undefined, wizard: 'mage', helm: 'knight', furs: 'barbarian', hood: 'skeletonRogue', ragged: 'skeletonMage', horned: 'skeletonWarrior', crown: 'crown', straw: 'straw' };
 /** The hat an appearance puts on, if not its outfit's own (only on an outfit whose head is bare under its hat). */
@@ -122,8 +129,8 @@ const hatOf = (app: Appearance | undefined) => (app && OUTFITS[app.outfit ?? 'wi
 /** The models a look's hero is made from, beyond the usual ones: to be loaded before the hero is built. */
 export function heroModels(look: Look | null | undefined): ModelName[] {
   const hat = hatOf(look?.appearance);
-  const made = (globalThis as { __MAN?: boolean | string }).__MAN === true ? MADE_OF[look?.appearance?.outfit ?? 'wizard'] : undefined;
-  return [OUTFIT_MODEL[look?.appearance?.outfit ?? 'wizard'] ?? 'mage', ...(made ? [made] : []), ...(hat && hat !== 'crown' && hat !== 'straw' ? [hat] : [])];
+  const made = madeFor(look?.appearance?.outfit ?? 'wizard');
+  return [OUTFIT_MODEL[look?.appearance?.outfit ?? 'wizard'] ?? 'mage', ...(made ? [...BARE, made] : []), ...(hat && hat !== 'crown' && hat !== 'straw' ? [hat] : [])];
 }
 
 /** Each battlefield is an island: the colour of its beach, and of the sea round it. */
@@ -325,30 +332,32 @@ const PEOPLE: Record<string, Person> = {
   contracts: { suit: 'suitVenn', hat: false, hair: 'tied', hairColor: '#aeb4c0', skin: '#a2683f', glasses: true },
   staffs: { woman: true, suit: 'suitKeeper', hat: false, hair: 'high', hairColor: '#8f3b22', skin: '#7f4d2f' },
   robes: { woman: true, suit: 'suitKeeper', hat: false, hair: 'buns', hairColor: '#ec7fa6', skin: '#f8d8c4' },
-  tansy: { woman: true, suit: 'suitKeeper', hat: false, hair: 'loose', hairColor: '#aeb4c0', skin: '#c2855a', glasses: true },
+  tansy: { woman: true, suit: 'suitKeeperOld', hat: false, hair: 'loose', hairColor: '#aeb4c0', skin: '#c2855a', glasses: true },
   fire: { woman: true, suit: 'suitTeacher', hair: 'loose', hairColor: '#d0672a', skin: '#f4b993' },
   frost: { suit: 'suitMaster', hair: 'goatee', hairColor: '#f0e6cf', skin: '#f8d8c4' },
   storm: { suit: 'suitMaster', hat: false, hair: 'waves', hairColor: '#ecc46a', skin: '#a2683f' },
-  earth: { woman: true, suit: 'suitTeacher', headwear: 'straw', hair: 'loose', hairColor: '#f3f4f8', skin: '#7f4d2f' },
+  earth: { woman: true, suit: 'suitTeacherOld', headwear: 'straw', hair: 'loose', hairColor: '#f3f4f8', skin: '#7f4d2f' },
   wind: { suit: 'suitMaster', hair: 'curls', hairColor: '#b98443', skin: '#dda36c' },
   shadow: { suit: 'suitMaster', hair: 'mane', hairColor: '#1d1a20', skin: '#f8d8c4' },
   light: { woman: true, suit: 'suitTeacher', hat: false, hair: 'curls', hairColor: '#3f2a20', skin: '#5f3722' },
   arcane: { suit: 'suitMaster', hair: 'beard', hairColor: '#8a5be0', skin: '#c2855a', glasses: true },
-  hob: { suit: 'suitTowns', headwear: 'straw', hair: 'beard', hairColor: '#f3f4f8', skin: '#dda36c' },
+  hob: { suit: 'suitHob', headwear: 'straw', hair: 'beard', hairColor: '#f3f4f8', skin: '#dda36c' },
 };
 const HAIR_KINDS = ['curls', 'tied', 'loose', 'short', 'waves', 'high', 'goatee', 'buns', 'beard'] as const;
 /** ...and which of the town's who are women have. */
 const WOMENS = new Set<(typeof HAIR_KINDS)[number]>(['loose', 'waves', 'high', 'buns']);
-/** Everybody in the plain robe there was, or near enough to it, on the new bodies (tried out, and not for playing yet). */
+/** Everybody in the plain robe there was, or near enough to it, on the new bodies, if those are being tried. (Not the ranks of an army:
+    there's nothing made for them yet, and there are a great many of them.) */
 const PLAINLY = new Set<string | undefined>([undefined, 'mage', 'rogueHooded', 'vampire', 'ranger']);
-const madeOver = (o: Parameters<typeof makeCharacter>[1]): Parameters<typeof makeCharacter>[1] =>
-  (globalThis as { __MAN?: boolean | string }).__MAN && !(o && 'form' in o) && PLAINLY.has(o?.outfit) ? { ...o, outfit: (o?.suit && modelNow(o.suit) ? o.suit : undefined) ?? (o?.woman ? 'mannequinFLite' : 'mannequinLite'), gown: undefined, headwear: o?.headwear === 'crown' ? 'crown' : undefined } : o;
+const madeOver = (o: Parameters<typeof makeCharacter>[1], fight: boolean): Parameters<typeof makeCharacter>[1] =>
+  isTrying() && !(fight && !o?.suit) && !(o && 'form' in o) && PLAINLY.has(o?.outfit) ? { ...o, outfit: (o?.suit && modelNow(o.suit) ? o.suit : undefined) ?? (o?.woman ? 'mannequinFLite' : 'mannequinLite'), gown: undefined, headwear: o?.headwear === 'crown' ? 'crown' : undefined } : o;
 /** The clothes of whoever's here, that have to be here with them. (Anybody else who turns up is in a plain robe, if theirs haven't come in yet.) */
 export function suitsFor(sim: Sim): ModelName[] {
-  const tried = (globalThis as { __MAN?: boolean | string }).__MAN;
-  const on: (ModelName | undefined)[] = typeof tried === 'string' && tried.startsWith('suit') ? [tried as ModelName] : [];
+  if (!isTrying()) return [];
+  const on: (ModelName | undefined)[] = [...BARE, 'mannequinLite', 'mannequinFLite'];
   const b = sim.battle;
   if (b) {
+    on.push('suitRook');
     if (b.rival || b.climb || b.hunt) on.push('suitRook', 'suitSelwyn', 'suitKing', 'suitLorne', 'suitRime', 'suitTowns', 'suitKeeper', 'suitVenn');
     return on as ModelName[];
   }
@@ -358,13 +367,15 @@ export function suitsFor(sim: Sim): ModelName[] {
   if (cells?.asking) on.push('suitVenn', 'suitRook');
   if (lodge?.caller) on.push('suitSelwyn');
   if (lodge?.perrin) on.push('suitRook');
+  // (And whoever's been asked round.)
+  if (sim.units.some((u) => u.look === 'friend')) on.push('suitTowns', 'suitKeeper', 'suitHob');
   if (!school && !tower && !cells && !cellar && !lodge) on.push('suitTowns', 'suitKeeper', 'suitTeacher', 'suitMaster', 'suitLoom');
   return [...new Set(on.filter((n) => !!n))] as ModelName[];
 }
 /** What somebody in the town has on: robes, or what they work in. */
 const townWear = (n: number, woman: boolean): ModelName | undefined => (woman ? (['suitKeeper', undefined, 'suitTeacher', 'suitKeeper'] as const)[n % 4] : (['suitTowns', undefined, 'suitTowns', 'suitLoom'] as const)[n % 4]);
-const SEAT_HIGH = (globalThis as { __MAN?: boolean | string }).__MAN ? 0.2 : 0.14;
-const REED_UP = (globalThis as { __MAN?: boolean | string }).__MAN ? -0.06 : 0.1;
+const seatHigh = () => (isTrying() ? 0.2 : 0.14);
+const reedUp = () => (isTrying() ? -0.06 : 0.1);
 /** What each thing on the end of a line sounds like. */
 const FISHY: Record<string, [SfxId, number][]> = {
   whoosh: [['cast_whoosh', 0.8]],
@@ -449,7 +460,7 @@ const COUNCIL_VIEW: Record<View, [number, number, number, number, number, number
 const FRIENDS = [
   FRIEND_LOOK,
   { ...FRIEND_LOOK, dye: '#8d7a4c', capeDye: '#5f6f8a', hair: 'loose' as const, hairColor: '#3f2a20', skin: '#f4b993', seed: 0.15, woman: true, suit: 'suitKeeper' as const },
-  { ...FRIEND_LOOK, dye: '#a5674a', capeDye: '#8a6a44', hair: 'beard' as const, hairColor: '#aeb4c0', skin: '#dda36c', seed: 0.65 },
+  { ...FRIEND_LOOK, dye: '#a5674a', capeDye: '#8a6a44', hair: 'beard' as const, hairColor: '#aeb4c0', skin: '#dda36c', seed: 0.65, suit: 'suitHob' as const },
   { ...FRIEND_LOOK, dye: '#7d8a6a', capeDye: '#a5674a', hair: 'curls' as const, hairColor: '#1d1a20', skin: '#5f3722', seed: 0.8 },
   { ...FRIEND_LOOK, dye: '#c7a86a', capeDye: '#6b5a48', hair: 'tied' as const, hairColor: '#d0672a', skin: '#f8d8c4', seed: 0.3 },
 ];
@@ -1001,6 +1012,9 @@ export class WorldScene {
   private slits: Portal[] = [];
   private bladeColor = new THREE.Color('#4fd8ff');
   private book: Book | null = null;
+  /** He's on one of the new bodies; and there's a battle on. */
+  private newBody = false;
+  private fighting = false;
   /** What hangs about a form from the King's Stair. */
   private aura: Aura | null = null;
   /** Under a form that floats (see `floats` in manners.ts). */
@@ -1268,6 +1282,7 @@ export class WorldScene {
   constructor(sim: Sim, look: Look, width: number, height: number, behind = false) {
     const arena = (this.arena = sim.arena);
     this.contract = sim.battle?.contract;
+    this.fighting = !!sim.battle;
     const pal = paletteOf(arena);
     this.teamColors = [new THREE.Color(look.teams[0]), new THREE.Color(look.teams[1]), new THREE.Color('#7b818d')];
     this.teamHue = [new THREE.Color('#2a5cff'), new THREE.Color('#ff2a1a'), new THREE.Color('#5d6470')];
@@ -1361,7 +1376,7 @@ export class WorldScene {
         this.scene.add(body.root);
         if (s.id !== 'reed') return;
         // (Up on the crate, looking out.)
-        body.root.position.y += REED_UP;
+        body.root.position.y += reedUp();
         body.root.rotation.y = DOCK_YAW;
       });
     }
@@ -1370,7 +1385,7 @@ export class WorldScene {
       const [x, z] = SEATS[who];
       const look = COUNCIL[who];
       const body = this.makeBody('mage', look, () => wizardRig(this.geo, look.dye!, '#ffe27a'));
-      body.root.position.set(x, SEAT_HIGH, z);
+      body.root.position.set(x, seatHigh(), z);
       body.root.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2;
       this.keepers.push({ body, station: who, cheer: 0, sits: true });
       this.scene.add(body.root);
@@ -1526,12 +1541,11 @@ export class WorldScene {
     const wings = WINGS_OF[own ?? 'wizard'] ?? (look.flies && WINGS_OF[look.flies]);
     this.heroDress = { form: own ?? 'wizard', size: hasAura(own) ? AURA_SIZE[own] : undefined, starlit: own === 'starself' ? starlit : own === 'kingsfear' ? dreaded : look.enchant ? enchantPaint(look.enchant) : undefined, gild: look.forged ? gild : undefined, dye: look.robe ?? undefined, tip: look.orb, weapon, staff: gear.id, blade: gear.color, trim: gear.trim, demon: gear.id === 'demonblade', wings, hat: app?.hat, cape: app?.cape, hatDye: app?.hatColor ?? undefined, capeDye: app?.capeColor ?? (king ? KING_LOOK.capeDye : undefined), skin: app?.skin ?? (king ? KING_LOOK.skin : undefined), hair: (HAIRED.has(app?.outfit ?? 'wizard') && app?.hair) || (king ? KING_LOOK.hair : undefined), hairColor: app?.hairColor ?? (king ? '#3a2620' : undefined), outfit: OUTFIT_MODEL[app?.outfit ?? 'wizard'], headwear: hatOf(app) };
     WEARER.hat = pointed(this.heroDress);
-    // (The new bodies, to try: a man, a woman, or either in somebody's clothes.)
-    const trial = globalThis as { __MAN?: boolean | string; __AS?: object };
-    const suit = typeof trial.__MAN === 'string' && trial.__MAN.startsWith('suit') ? (trial.__MAN as ModelName) : trial.__MAN === 'her' ? 'mannequinF' : (MADE_OF[own ?? 'wizard'] ?? 'mannequin');
-    // (Dyed as these were painted to be, if he's not chosen for himself.)
-    const plain = { suitSandblade: '#d8693a', suitNinja: '#3c3f4c' }[suit as string];
-    this.hero = this.makeBody('mage', trial.__MAN ? { ...this.heroDress, ...(plain && (!look.robe || look.robe === OUTFITS[own ?? 'wizard']?.color) && { dye: plain }), outfit: suit, headwear: undefined, ...trial.__AS } : this.heroDress, () => wizardRig(this.geo, look.robe ?? '#5b6fd8', look.orb, app?.skin ?? undefined));
+    // (On one of the new bodies, if they're being tried and there's one in that: dyed as it was painted to be, if he's not chosen.)
+    const suit = madeFor(own ?? 'wizard');
+    const plain = suit && (!look.robe || look.robe === OUTFITS[own ?? 'wizard']?.color) ? PAINTED[suit] : undefined;
+    this.newBody = !!suit;
+    this.hero = this.makeBody('mage', suit ? { ...this.heroDress, ...(plain && { dye: plain }), outfit: suit, headwear: undefined } : this.heroDress, () => wizardRig(this.geo, look.robe ?? '#5b6fd8', look.orb, app?.skin ?? undefined));
     this.dashes.dress(own ?? 'wizard', this.hero.ch);
     if (this.aura?.form === own) this.aura?.moved();
     else {
@@ -1715,7 +1729,7 @@ export class WorldScene {
   }
 
   private makeBody(kind: CharacterKind, opts: Parameters<typeof makeCharacter>[1], fallback: () => Rig): Body {
-    const ch = makeCharacter(kind, kind === 'mage' ? madeOver(opts) : opts);
+    const ch = makeCharacter(kind, kind === 'mage' ? madeOver(opts, this.fighting) : opts);
     if (ch) return { root: ch.root, ch, rig: null, flash: ch.flash };
     const rig = fallback();
     if (opts?.scale) rig.root.scale.setScalar(opts.scale);
@@ -4359,7 +4373,7 @@ export class WorldScene {
       }
     }
     b.group.position.copy(this.bookPos);
-    b.group.scale.setScalar(((globalThis as { __MAN?: boolean }).__MAN ? 0.7 : 1) * scale * (1.15 - 0.4 * on) * Math.max(0.05, this.out));
+    b.group.scale.setScalar((this.newBody ? 0.7 : 1) * scale * (1.15 - 0.4 * on) * Math.max(0.05, this.out));
     hs.spin = Math.max(0, hs.spin - dt * 2);
     const whirl = hs.spin > 0 ? (1 - hs.spin) * (1 - hs.spin) * Math.PI * 4 : 0;
     b.group.rotation.order = 'YXZ';

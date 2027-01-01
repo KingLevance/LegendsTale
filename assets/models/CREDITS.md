@@ -72,9 +72,13 @@ the bell, the boar and the King's Keeper) were made for the game with [Meshy AI]
 concept images, then cut down in Blender and put on the same skeleton as the rest of the cast, so they move by the same
 clips (`scripts/rig-boss.py`, then `scripts/pack-snow.mjs`).
 
-On trial (`a_mannequin.glb`, not in the game yet): the base man and the hair of two **VRoid Studio sample models** by pixiv, CC0 1.0
-(https://opengameart.org/content/vroid-studio-cc0-models), fitted to the characters' skeleton here.
-- Also on trial: the base woman (`a_mannequin_f.glb`, CC0 1.0), lighter copies of both (`*_lite.glb`), and heads of hair (`h_manhair.glb`, `h_herhair.glb`) from the
-  VRoid Studio sample hair (CC0) and pixiv's sample characters Sakurada Fumiriya, Sendagaya Shino and AvatarSample E, F and G, whose own terms allow
-  anyone to use, change and pass them on, for money or not, with no credit needed.
-- The mannequin's standing, walking, running, jumping and sword performances (trial): Universal Animation Library 1 and 2 by Quaternius, CC0 (https://opengameart.org/content/universal-animation-library), fitted to his skeleton.
+## The new look (being tried out: see the Settings page)
+
+The base man (`a_mannequin.glb`) and woman (`a_mannequin_f.glb`), the lighter copies of both (`*_lite.glb`) and everybody in clothes of
+their own (`o_*.glb`) are built on the **VRoid Studio sample models** by pixiv, CC0 1.0
+(https://opengameart.org/content/vroid-studio-cc0-models), fitted to the characters' skeleton here. The clothes, the armour, the beards
+and the older faces are original to this game, made in Blender. The heads of hair (`h_manhair.glb`, `h_herhair.glb`) are from the VRoid
+Studio sample hair (CC0 1.0) and pixiv's sample characters Sakurada Fumiriya, Sendagaya Shino and AvatarSample E, F and G, whose own
+terms allow anyone to use, change and pass them on, for money or not, with no credit needed. Their standing, walking, running, jumping
+and some of their sword performances are from the **Universal Animation Library** 1 and 2 by Quaternius, CC0 1.0
+(https://opengameart.org/content/universal-animation-library), fitted to their skeleton.

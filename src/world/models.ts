@@ -30,6 +30,10 @@ export const MODEL_FILES = {
   suitTuck: require('../../assets/models/o_tuck.glb'),
   suitReed: require('../../assets/models/o_reed.glb'),
   suitMaster: require('../../assets/models/o_master.glb'),
+  // (Three of those again, on somebody a good deal older.)
+  suitHob: require('../../assets/models/o_hob.glb'),
+  suitKeeperOld: require('../../assets/models/o_keeperold.glb'),
+  suitTeacherOld: require('../../assets/models/o_teacherold.glb'),
   suitRanger: require('../../assets/models/o_ranger.glb'),
   suitKnight: require('../../assets/models/o_knight.glb'),
   suitDuelist: require('../../assets/models/o_duelist.glb'),
