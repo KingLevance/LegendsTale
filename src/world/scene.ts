@@ -19,7 +19,7 @@ import { swatting } from './swat';
 import { convulsing, sheathe } from './shocked';
 import { emptyHanded, type Hold, holdOf, lettingGo, pouring, type Spot } from './pouring';
 import { between, blank, kneeling, type Stance, tending } from './stance';
-import { ROLL_TIME, rolledOver, rolling } from './roll';
+import { ROLL_TIME, rolling } from './roll';
 import type { Tome } from './tome';
 import { ELEMENT_COLOR, ELEMENT_CORE, HAIR_COLORS, HAIRED, OUTFITS, SKIN_TONES, SPELLS, STAFFS } from '../engine/content';
 import { hushed } from './stalk';
@@ -73,7 +73,9 @@ import { CROWNING, RISE, stairModels } from './climb';
 import { READING, SAID, speaking } from './speak';
 import { SpearLight } from './spearlight';
 import { coatOf, fadeOf, sideOf } from './coats';
-import { Crowd, POSE, stockOf } from './crowd';
+import { Crowd, stockOf } from './crowd';
+import { DOES, FALLS, type Habits, HOP, HOPS, tumbling } from './drill';
+import { GONE, goOn, handOn, keepUp, midway, type Ranker, ranker, takeOn } from './ranks';
 import { Glow, Lighting } from './lighting';
 import type { Input } from './input';
 import type { Way } from './guide';
@@ -264,6 +266,22 @@ const HIT_AT: Record<string, number> = {
   '2H_Melee_Attack_Spin': 0.4,
   '2H_Melee_Attack_Stab': 0.4,
 };
+/** How one of a kind a good way off stands when there's somebody to fight, and what he throws: everything he'd throw close to. */
+function habitsOf(kind: UnitKind): Habits {
+  const a = ATTACK[kind];
+  return { guard: ON_GUARD[kind], blows: FOE_BLOWS[kind] ?? [[{ clip: a.clip, at: a.hit }]] };
+}
+/** ...and which of them it is this time. (`turn`: how many he's thrown: he varies them.) */
+function throws(u: Unit, turn: number): string {
+  const all = FOE_BLOWS[u.def.kind];
+  const ours = all?.[u.swing ?? 0] ?? all?.[0];
+  return ours ? ours[turn % ours.length] : ATTACK[u.def.kind].clip;
+}
+/** The same, by a whole one a good way off. */
+function thrown(u: Unit, turn: number): string {
+  const kind = u.def.kind;
+  return (u.swing === 1 ? SECOND[kind] : u.swing === 2 ? HEAVY[kind] : u.swing === 3 ? RIPOSTE[kind] : undefined) ?? (VARIED[kind] ? SWINGS[turn % SWINGS.length] : ATTACK[kind].clip);
+}
 /** How long before a blow lands its blade begins to leave a streak in the air, and how long after. */
 const STREAK = [0.1, 0.07];
 /** Seconds after a blow lands that nothing but being struck takes the swing's follow-through away. */
@@ -439,18 +457,12 @@ const ROOK_CUTS: CutName[] = ['spear0', 'spear1', 'heavy.scythe', 'stormwrath'];
 const KING_CUTS: CutName[] = ['sword0', 'sword1', 'sword2'];
 /** ...and how near that is. */
 const WATCHED = 18;
-/** How long a hop aside is (the sim's `dodge`). */
-const HOP = 0.3;
 const ROOK_BLOWS: Record<number, string> = { 0: '2H_Melee_Attack_Stab', 2: '2H_Melee_Attack_Spin', 3: 'Spellcast_Raise' };
 /** The opening shot's camera: how far behind the soldier it's seen through, and how far out to one side of him. */
 /** How far off the portal is seen from, when nobody of yours is there to look up at it. */
 const SOLO_BACK = 16;
 const INTRO_BACK = 2.5;
 const INTRO_OUT = 3.3;
-/** How high up him (a man of 1) he turns over about, in a roll. */
-const ROLL_MID = 0.72;
-/** ...and how much lower he is at the bottom of it. */
-const ROLL_LOW = 0.52;
 /** How a fighter stands with a foe in front of him and no blow in hand: on guard, not at ease. (Not a champion:
     his long axe held out at the ready would be through the man in front of him.) */
 /** How long after a shot he goes on being drawn facing what he shot at (seconds): long enough for the next. */
@@ -691,13 +703,13 @@ interface Body {
 }
 
 /** A war of hundreds, drawn for a phone (see crowd.ts): at most this many whole animated figures, the nearest, within
-    FULL_RANGE metres; the next few out are frozen copies of the models; everyone else in sight, lighter copies of those in
+    FULL_RANGE metres; the next few out are copies of the models, all drawn together; everyone else in sight, lighter copies of those in
     the mist (which closes in at about 52 metres). Figures are handed on from whoever falls back out of range to
     whoever comes in, rather than made anew. */
 const FULL_RANGE = 18;
 const STAMP_RANGE = 40;
 /** How much is drawn, from everything (0) down: stepped down by itself on a phone that can't keep up (see pace()).
-    `full` whole figures and `stamps` frozen copies at most; the `near` nearest figures move every frame and the rest
+    `full` whole figures and `stamps` copies at most; the `near` nearest figures move every frame and the rest
     every other one; the shadows are redrawn every `shadows` frames; and how hard the ground's `bumps` catch the light
     (and how much of the unevenness in the figures' paint is worked out). */
 /** How strongly bright things glow, and how much darker the corners are (see post.ts). */
@@ -732,6 +744,8 @@ interface UnitView {
   coat?: number;
   /** Just brought into the scene: placed this frame whatever its turn. */
   fresh: boolean;
+  /** ...and taken over from how he was drawn till then, as he stood. */
+  handed?: boolean;
   /** What it holds is out of sight (struck from its hands in a special move). */
   bare?: boolean;
   state: string;
@@ -1097,7 +1111,10 @@ export class WorldScene {
   /** The battle's contract (none in Magacia): whose soldiers these are, and so what they look like. */
   private contract?: ContractDef;
   private mid = new Set<number>();
-  private crowdAt = new WeakMap<Unit, { x: number; z: number }>();
+  /** What each of the others is in the middle of (see ranks.ts). */
+  private ranks = new WeakMap<Unit, Ranker>();
+  /** Counts the times they've been seen to. */
+  private turn = 0;
   private shots: THREE.Mesh[] = [];
   private halos: THREE.Mesh[] = [];
   private haloMats = new Map<string, THREE.MeshBasicMaterial>();
@@ -1244,7 +1261,7 @@ export class WorldScene {
         }
         return ch;
       },
-      (kind) => ({ clip: ATTACK[kind as UnitKind].clip, at: ATTACK[kind as UnitKind].hit }),
+      (kind) => habitsOf(kind as UnitKind),
       this.teamHue,
       TEAM_HUE,
       (plain) => plastic(plain, true),
@@ -2102,31 +2119,37 @@ export class WorldScene {
     this.fullAge = 5;
     const p = sim.player;
     const cam = this.camera.position;
-    const near: [number, number][] = [];
+    const near: [number, number, boolean][] = [];
     for (const u of sim.units) {
       if (u.pet) continue;
       const has = this.units.has(u.uid);
-      if (u.state === 'dead' && !has) continue;
+      const r = this.ranks.get(u);
+      const seen = !!r && this.turn - r.seen < 1;
+      if (u.state === 'dead' && !has && !(seen && r.dead < GONE)) continue;
       // (Whoever has one already keeps it a little longer, so nobody flickers at the edge.)
       // (And whoever's behind the camera waits their turn: there are few to go round, and those would be wasted.)
       const behind = this.ahead(u.x, u.y + 1, u.z) < -1.5 ? 8 : 0;
-      const d = Math.min(Math.hypot(u.x - p.x, u.z - p.z), Math.hypot(u.x - cam.x, u.z - cam.z)) + behind - (has ? 3 : 0) - (u.def.kind === 'boss' || u.look || u.sworn || u.strung || u.rook ? 100 : 0);
-      if (d < STAMP_RANGE) near.push([d, u.uid]);
+      const d = Math.min(Math.hypot(u.x - p.x, u.z - p.z), Math.hypot(u.x - cam.x, u.z - cam.z)) + behind - (has ? 3 : this.mid.has(u.uid) ? 1.5 : 0) - (u.def.kind === 'boss' || u.look || u.sworn || u.strung || u.rook ? 100 : 0);
+      // (Nor is he made a whole figure half-way over from one thing to another, or going down, or up: it'd be seen. In a moment he'll be
+      // done. And there's no making one of the fallen: they're after everybody who's to be.)
+      const late = u.state === 'dead' && !has;
+      if (d < STAMP_RANGE) near.push([late ? Math.max(d, FULL_RANGE) : d, u.uid, !has && seen && (late || midway(r))]);
     }
     near.sort((a, b) => a[0] - b[0]);
     this.full.clear();
     this.mid.clear();
-    let i = 0;
     const q = QUALITY[this.quality];
     // (The few nearest move every frame; the rest of the whole figures, every other one.)
     this.nearest.clear();
     // (With a great many caught in a special move, they're the ones to look at: fewer of anybody else.)
     const most = victims ? Math.max(2, Math.min(q.full, q.full + 12 - victims.length)) : q.full;
-    for (; i < near.length && i < most && near[i][0] < FULL_RANGE; i++) {
-      this.full.add(near[i][1]);
-      if (i < q.near) this.nearest.add(near[i][1]);
-    }
-    for (let n = 0; i < near.length && n < q.stamps; i++, n++) this.mid.add(near[i][1]);
+    // (Whoever's to wait keeps his place among them: given to the next man along, it'd only be taken off him again.)
+    near.forEach(([d, uid, busy], i) => {
+      if (i < most && d < FULL_RANGE && !busy) {
+        this.full.add(uid);
+        if (i < q.near) this.nearest.add(uid);
+      } else if (this.mid.size < q.stamps) this.mid.add(uid);
+    });
     // (Somebody in particular is always themselves: there's no one else's figure to draw them with.)
     for (const u of sim.units) if (u.rook || (u.look && Math.hypot(u.x - p.x, u.z - p.z) < 60)) this.full.add(u.uid);
     if (sim.lock !== null) {
@@ -2211,6 +2234,19 @@ export class WorldScene {
   /** What you're wearing, as your figure's made from it. */
   private heroDress!: Parameters<typeof makeCharacter>[1];
 
+  /** He's not to be a whole figure any more: one of those further off from here, and just as that had him. */
+  private fallBack(u: Unit, v: UnitView) {
+    const d = v.body.ch?.animated && !u.look && !u.rook && this.crowd.drill(u.def.kind, sideOf(u));
+    if (!d || v.fresh) return;
+    let r = this.ranks.get(u);
+    if (!r) this.ranks.set(u, (r = ranker(u)));
+    // (Going over, or rolling, or hopping aside, he's set so by what's done to him, and the clips don't know it.)
+    const f = v.fall;
+    const rises = f && v.floored === 2;
+    takeOn(r, u, d, u.x, u.y, u.z, v.yaw, f ? { clip: rises ? DOES.rise : DOES[f.way], u: rises ? 1 - u.down / RISES : f.t / FALLS } : v.rolls ? { clip: DOES.roll, u: v.rolls } : v.body.ch!.where(), v.deadFor);
+    [r.seen, r.swings, r.hits] = [this.turn - 1, v.swings, v.hits];
+  }
+
   /** Put a figure away for the next soldier of its kind and side who needs one. */
   private shelve(uid: number, v: UnitView, u?: Unit) {
     this.scene.remove(v.body.root);
@@ -2234,13 +2270,31 @@ export class WorldScene {
       v.body.root.rotation.set(0, u.yaw, 0);
       this.scene.add(v.body.root);
       this.units.set(u.uid, v);
+      this.handOver(u, v);
       return v;
     }
     this.built++;
     v = this.buildView(kind, sideOf(u), u.def.scale, u.uid, u.sworn, u.look === 'you' ? ((u.dread ? { ...this.heroDress, form: 'kingsfear', outfit: 'mage', starlit: dreaded, size: undefined, headwear: undefined, hat: true, cape: true, dye: undefined, hatDye: undefined, capeDye: undefined } : this.heroDress) as RookLook) : u.look ? lookOf(u) : u.rook ? (u.rook.king ? (u.rook.king === 'lorne' ? LORNE_LOOK : KING_LOOK) : u.rook.arb ? ARBITER_LOOK : u.rook.coat ? ROOK_COAT : ROOK_LOOK) : undefined, u.warden, u.figure);
     this.scene.add(v.body.root);
     this.units.set(u.uid, v);
+    this.handOver(u, v);
     return v;
+  }
+
+  /** He was one of those further off till this frame: the whole figure takes it up where that left him, in the same place in his stride. */
+  private handOver(u: Unit, v: UnitView) {
+    const r = this.ranks.get(u);
+    v.handed = false;
+    if (!r || this.turn - r.seen > 1 || u.look || u.rook || !v.body.ch?.animated) return;
+    const d = this.crowd.drill(u.def.kind, sideOf(u));
+    const at = d && handOn(r, d, ON_GUARD[u.def.kind]);
+    if (!at) return;
+    v.body.ch.take(at.clip, at.u, at.cut);
+    if (at.cut?.left) v.strikeAt = this.clock + at.cut.wait + at.cut.left;
+    v.handed = true;
+    // (And what's new of him is whatever's become of him since.)
+    const { yaw, swings, hits, state, blows, flash, guard, brace, dodge, cheer } = r;
+    Object.assign(v, { yaw, swings, hits, state, blows, flash, guard, brace, dodge, cheer });
   }
 
   /** Whose soldier it is decides what it looks like: each nation has its own, and each haunt its own dead. */
@@ -2946,6 +3000,7 @@ export class WorldScene {
     // hang in the air slows it.)
     const pace = fightPace(sim);
     crowd.begin();
+    this.turn++;
     this.bars.n = this.bars.fills[0] = this.bars.fills[1] = 0;
     this.nines = sim.battle?.king ? namesLeft(sim.battle.king) : undefined;
     this.drawPets(sim, cut ? dt * cut.scale : dt * pace, !!cut && (cut.alone || !!p.travel));
@@ -2955,6 +3010,7 @@ export class WorldScene {
       const dead = u.state === 'dead';
       let v = this.units.get(u.uid);
       if (v && (!this.full.has(u.uid) || (dead && v.deadFor > 3.4))) {
+        this.fallBack(u, v);
         this.shelve(u.uid, v, u);
         v = undefined;
       }
@@ -2970,35 +3026,32 @@ export class WorldScene {
         if (!dead && v.body.root.visible) crowd.blob(u.x, u.y - u.air - (u.leap ?? 0), u.z, 1.25 * u.def.scale * Math.max(0.4, 1 - (u.air + (u.leap ?? 0)) * 0.15), sim.arena.slopeAt?.(u.x, u.z, this.slope));
         continue;
       }
-      if (dead || (this.full.has(u.uid) && (u.look || u.rook))) continue; // (or they'd be anybody at all, till they're ready)
+      if ((this.full.has(u.uid) && (u.look || u.rook)) || u.kept || u.sacked) continue; // (or they'd be anybody at all, till they're ready)
       const far = Math.min(Math.hypot(u.x - p.x, u.z - p.z), Math.hypot(u.x - cam.position.x, u.z - cam.position.z));
       if (far > SEEN_RANGE) continue;
+      // --- What he's in the middle of. (Kept up with whether he's to be seen or not: he may be, the next moment.)
+      let r = this.ranks.get(u);
+      if (dead && (!r || this.turn - r.seen > 1 || r.dead >= GONE)) continue;
+      if (!r) this.ranks.set(u, (r = ranker(u)));
+      const fresh = this.turn - r.seen > 1;
+      r.seen = this.turn;
+      const step = cut ? dt * cut.scale : dt * pace;
+      goOn(r, u, step, (u.every ?? 1) > 1 && !dead ? ((sim.tick ?? 0) - (u.stepped ?? 0)) * step : 0, fresh);
+      const s = u.def.scale;
+      const drill = crowd.drill(u.def.kind, sideOf(u));
+      if (drill) {
+        const foe = u.target;
+        const engaged = !u.def.ranged && foe && (foe === 'player' ? far < 9 : (foe.x - u.x) * (foe.x - u.x) + (foe.z - u.z) * (foe.z - u.z) < 64);
+        keepUp(r, u, drill, step, s, engaged ? ON_GUARD[u.def.kind] : undefined, (turn) => throws(u, turn), fresh);
+      }
       // (In the opening shot, nobody right up against the lens or across the view of the two of them.)
       if (this.introWeight > 0.15 && (Math.hypot(u.x - cam.position.x, u.z - cam.position.z) < 2.2 || (this.introSky < 0.5 && this.inShot(cam.position, this.introPair, this.tmp.set(u.x, u.y, u.z))))) continue;
       if (cut && ((cut.alone && !cut.rest?.has(u)) || Math.hypot(u.x - cam.position.x, u.z - cam.position.z) < (p.travel?.kind === 'come' ? 5.5 : 3) || this.inShot(cam.position, this.cutLook.set(cut.shot.x, cut.shot.y, cut.shot.z), this.tmp.set(u.x, u.y, u.z)))) continue;
-      // (Those further off take a step only every few frames: glide between, rather than hop.)
-      let at = this.crowdAt.get(u);
-      if (!at || Math.abs(at.x - u.x) > 4 || Math.abs(at.z - u.z) > 4) this.crowdAt.set(u, (at = { x: u.x, z: u.z }));
-      const k = Math.min(1, dt * 9);
-      at.x += (u.x - at.x) * k;
-      at.z += (u.z - at.z) * k;
-      if (this.ahead(at.x, u.y + 1, at.z) < -4) continue; // (nothing of him, nor his shadow, to be seen)
-      const s = u.def.scale;
-      const striking = u.state === 'windup' || (u.state === 'recover' && u.timer > u.def.rate * 0.6);
-      // Mid-stride, the two halves of a step turn about (each soldier in his own time).
-      const pose = striking ? POSE.strike : u.moving ? (Math.floor(this.clock * 3.2 + u.uid * 0.37) % 2 ? POSE.strideA : POSE.strideB) : POSE.stand;
-      const over = (u.roll ?? 0) > 0 ? rolledOver(1 - u.roll! / ROLL_TIME) : 0;
-      if (over) {
-        // (Rolling: turned about his middle, brought low.)
-        const m = 0.9 * s;
-        const [rx, ry, rz] = [at.x - Math.sin(u.yaw) * m * Math.sin(over), u.y + 0.65 * s - m * Math.cos(over), at.z - Math.cos(u.yaw) * m * Math.sin(over)];
-        crowd.blob(at.x, u.y, at.z, 1.25 * s, sim.arena.slopeAt?.(at.x, at.z, this.slope));
-        if (!crowd.stamp(this.mid.has(u.uid), u.def.kind, sideOf(u), POSE.strike, rx, ry, rz, u.yaw, over, s * 0.8, coatOf(u))) crowd.pawn(coatOf(u), rx, ry, rz, u.yaw, over, s * 0.8);
-        continue;
-      }
-      const y = u.y - (u.sunk ?? 0) + (u.moving ? Math.abs(Math.sin(this.clock * 10 + u.uid)) * 0.1 * s : 0);
-      crowd.blob(at.x, u.y, at.z, 1.25 * s, sim.arena.slopeAt?.(at.x, at.z, this.slope));
-      if (!crowd.stamp(this.mid.has(u.uid), u.def.kind, sideOf(u), pose, at.x, y, at.z, u.yaw, 0, s, coatOf(u))) crowd.pawn(coatOf(u), at.x, y, at.z, u.yaw, striking ? 0.35 : 0, s);
+      if (this.ahead(r.x, u.y + 1, r.z) < -4) continue; // (nothing of him, nor his shadow, to be seen)
+      if (!dead) crowd.blob(r.x, r.y - u.air, r.z, 1.25 * s * Math.max(0.4, 1 - u.air * 0.15), sim.arena.slopeAt?.(r.x, r.z, this.slope));
+      else if (r.dead >= GONE) continue;
+      const y = r.y - (u.sunk ?? 0) - r.under;
+      if (!crowd.stamp(this.mid.has(u.uid), u.def.kind, sideOf(u), r.row, r.x, y, r.z, r.yaw, s, coatOf(u)) && !dead) crowd.pawn(coatOf(u), r.x, y, r.z, r.yaw, 0, s);
     }
     crowd.end();
     for (const [uid, v] of this.units) if (!seen.has(uid)) this.shelve(uid, v);
@@ -4512,7 +4565,7 @@ export class WorldScene {
     body.root.position.set(u.x, u.y - (u.sunk ?? 0) + (caught ? 0 : this.afloat(sim, u, v, v.floored === 1 && u.air <= 0 ? 1 : 0, dt)), u.z);
     const was = Number.isNaN(v.yaw) ? u.yaw : v.yaw;
     // (Turning takes a moment, not a frame; caught up in a special move, it faces as the script says.)
-    if (caught || cutting || v.fresh || Number.isNaN(v.yaw)) v.yaw = u.yaw;
+    if (caught || cutting || (v.fresh && !v.handed) || Number.isNaN(v.yaw)) v.yaw = u.yaw;
     else v.yaw += Math.atan2(Math.sin(u.yaw - v.yaw), Math.cos(u.yaw - v.yaw)) * (1 - Math.exp(-13 * dt));
     body.root.rotation.y = v.yaw + (body.ch?.round ?? 0);
     body.root.rotation.x = 0;
@@ -4585,10 +4638,7 @@ export class WorldScene {
         // (From now to the blow landing: a quick one is quicker, a heavy one slower.)
         const windup = Math.max(0.2, Math.min(u.timer, 2));
         const turn = v.swings++ + u.uid;
-        let clip = VARIED[kind] ? SWINGS[turn % SWINGS.length] : a.clip;
-        if (u.swing === 1) clip = SECOND[kind] ?? clip;
-        else if (u.swing === 2) clip = HEAVY[kind] ?? clip;
-        else if (u.swing === 3) clip = RIPOSTE[kind] ?? clip;
+        let clip = thrown(u, turn);
         if (u.rook?.arb || u.rook?.king) clip = ARBITER_BLOWS[u.swing] ?? ARBITER_BLOWS[3];
         else if (u.rook) clip = ROOK_BLOWS[u.swing] ?? ROOK_BLOWS[0];
         // Feet planted (or the whole of him in it, for a heavy one), the body goes into the blow; stepping in, just the
@@ -4630,7 +4680,7 @@ export class WorldScene {
       else if (u.cheer > 0 && v.cheer <= 0 && !ch.busy()) ch.gesture('Cheer', 0.9);
       if (v.hop && (u.dodge <= 0 || v.floored || caught)) v.hop = null;
       ch.dash = v.hop ? lunging(v.hop.ahead, v.hop.left, 1 - u.dodge / HOP) : null;
-      if (v.hop) body.root.position.y += 0.34 * v.size * Math.sin(Math.PI * Math.min(1, u.dodge / HOP));
+      if (v.hop) body.root.position.y += HOPS * v.size * Math.sin(Math.PI * Math.min(1, u.dodge / HOP));
       // Its feet: forward as a rule; but squared up to a foe and stepping round him, or giving ground, it goes sideways
       // or backwards without turning its back.
       const speed = u.moving ? Math.hypot(u.vx, u.vz) : 0;
@@ -4824,13 +4874,11 @@ export class WorldScene {
   /** Head over heels, this far through it (see roll.ts): turned about his middle, near enough, as he goes along. */
   private tumble(u: Unit, v: UnitView, k: number, dt: number) {
     const root = v.body.root;
-    const turn = rolledOver(k);
-    const m = ROLL_MID * u.def.scale;
+    const { turn, up, ahead } = tumbling(k);
     root.rotation.x = turn;
-    // (Curled up, he's lower to the ground than he is tall: his back goes along it, he doesn't fly.)
-    root.position.y += m - m * Math.cos(turn) - u.def.scale * (ROLL_LOW * (0.5 - 0.5 * Math.cos(turn)) + 0.18 * Math.max(0, -Math.sin(turn)));
-    root.position.x -= Math.sin(v.yaw) * m * Math.sin(turn);
-    root.position.z -= Math.cos(v.yaw) * m * Math.sin(turn);
+    root.position.y += up * u.def.scale;
+    root.position.x += Math.sin(v.yaw) * ahead * u.def.scale;
+    root.position.z += Math.cos(v.yaw) * ahead * u.def.scale;
     if (dt <= 0) return;
     const was = v.rolls ?? 0;
     if (was === 0) this.sound('swing', u.x, u.z, 16, 0.45);

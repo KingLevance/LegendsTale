@@ -1,15 +1,17 @@
 /* A war of hundreds, drawn for a phone. Only the fighters nearest you are whole animated figures. The next ring out are
-   "stamps": the same models, but frozen in one of a few poses (standing, two halves of a stride, mid-blow) worked out
-   once when the battle loads, and every soldier in the same pose drawn together in one go; swapping between the poses
-   reads as movement from that far off. Beyond them, out to where the mist swallows everything, the same again with most of
-   the detail left out (see `lighten`): no dearer than a peg. (Pegs in their side's colours are what they were once, and on a
-   phone drawing as little as it could, a whole army round you was pegs. They're only for a model that hasn't loaded.) */
+   "stamps": the same models, every soldier of a kind drawn together in one go, and each of them moved to wherever his own
+   place in his kind's drill has him (learnt once, when the battle loads: see drill.ts). Beyond them, out to where the mist
+   swallows everything, the same again with most of the detail left out (see `thinned`): no dearer than a peg. (Pegs in their
+   side's colours are what they were once, and on a phone drawing as little as it could, a whole army round you was pegs. They're
+   only for a model that hasn't loaded. And after that they were frozen, in one of four poses that took turns: from the middle
+   of a field that was a flicker, and not a stride.) */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { UNITS } from '../engine/content';
 import type { UnitKind } from '../engine/types';
 import type { Character } from './characters';
 import { fadeOf, sideOf } from './coats';
+import { type Body, bodyOf, type Drill, drilled, type Habits, learn, lent, limbsOf, thinned } from './drill';
 import { flat } from './quick';
 import type { Sim, Team } from './sim';
 
@@ -35,20 +37,19 @@ export function stockOf(sim: Sim, full: number): { key: string; kind: UnitKind; 
   return [...count].map(([key, c]) => ({ key, ...c, n: Math.min(c.n, Math.ceil((full * c.n) / total) + 4) }));
 }
 
-/** The poses a stamp comes in. */
-export const POSE = { stand: 0, strideA: 1, strideB: 2, strike: 3 } as const;
-const POSES = 4;
-/** No more than this many of one kind and side in one pose at once (any more are drawn as plain shapes). */
+/** No more than this many of one kind and side near to at once (any more are drawn as those further off are). */
 const STAMP_MAX = 48;
-/** Nor of those further off. */
-const FAR_MAX = 96;
+/** Nor of those further off (any more are drawn as plain shapes). */
+const FAR_MAX = 256;
 const PAWN_MAX = 512;
 /** How fine the detail is on those further off, in metres (a tenth of the triangles, and from there it can't be told). */
-const LESS = 0.22;
+const LESS = 0.24;
 const BLOB_MAX = 400;
 
 interface Stamp {
   meshes: THREE.InstancedMesh[];
+  /** Which two rows of the drill each of them's between, and how far from the one to the other. */
+  rows: THREE.InstancedBufferAttribute;
   n: number;
   max: number;
 }
@@ -249,11 +250,11 @@ function madeOf(ch: Pick<Character, 'root'>, plain: THREE.Material): { paints: T
   return { paints: some ? [...painted, plain] : [...painted], of };
 }
 
-/** The shapes of a soldier's stamps, near and far, a list of parts to each pose. Kept from one place to the next, for the last
-    few kinds there were: the same men drill in the yard every time you're back, and the same armies are met again. */
-type Cast = { near: THREE.BufferGeometry[][]; far: THREE.BufferGeometry[][] };
+/** A soldier's shapes, near and far, a part to each paint; and his drill. Kept from one place to the next, for the last few kinds there
+    were: the same men drill in the yard every time you're back, and the same armies are met again. */
+type Cast = { near: THREE.BufferGeometry[]; far: THREE.BufferGeometry[]; drill: Drill };
 const casts = new Map<string, Cast>();
-/** (Two megabytes or so each: enough for the yard and the last fight.) */
+/** (A megabyte or so each: enough for the yard and the last fight.) */
 const CASTS = 10;
 
 /** A round soft-edged spot, dark in the middle. */
@@ -273,14 +274,11 @@ function blobTexture(): THREE.DataTexture {
   return t;
 }
 
-export interface CrowdPose {
-  /** The clip a blow is struck with, and how far through it (0 to 1) the blow lands. */
-  clip: string;
-  at: number;
-}
-
 export class Crowd {
-  private stamps = new Map<string, Stamp[] | null>();
+  private stamps = new Map<string, Stamp | null>();
+  private drills = new Map<string, Drill>();
+  /** ...and who of each kind learnt it first. */
+  private learnt = new Map<string, { drill: Drill; body: Body }>();
   private pawns: THREE.InstancedMesh;
   private pawnCount = 0;
   /** A soft dark spot under every soldier: a shadow for each of them, drawn in one go (a real one each would cost the
@@ -290,7 +288,7 @@ export class Crowd {
   private plains: THREE.Material[] = [];
   private dummy = new THREE.Object3D();
   /** The same with most of the detail left out, for those further off. */
-  private light = new Map<string, Stamp[]>();
+  private light = new Map<string, Stamp>();
   /** Those whose model wasn't there when it was wanted, and how many frames since it was last asked for. */
   private waiting = new Map<string, number>();
 
@@ -299,9 +297,10 @@ export class Crowd {
     /** Yours, theirs and neither's: those deep in the mist, everybody's cloth, and the glow on them. */
     private tints: THREE.Color[],
     private dyes: THREE.Color[],
-    /** A figure of this kind and side to take the poses from (null while its model isn't there yet). */
+    /** A figure of this kind and side to learn it all from (null while its model isn't there yet). */
     private make: (kind: string, team: number) => Character | null,
-    private blow: (kind: string) => CrowdPose,
+    /** How that kind stands, and its blows. */
+    private habits: (kind: string) => Habits,
     private hues: THREE.Color[],
     private hueLevel: number,
     /** How the plain-coloured parts take the light: as the whole figures do (handed in, so this needn't reach for the art). */
@@ -343,13 +342,18 @@ export class Crowd {
     this.blobs.setMatrixAt(this.blobCount++, d.matrix);
   }
 
-  /** Work out a kind and side's poses now (rather than the first time one is wanted, mid-battle). */
+  /** Work out a kind and side's shapes now, and its drill (rather than the first time one is wanted, mid-battle). */
   prepare(kind: string, team: number) {
     this.stampsOf(kind, team);
   }
 
-  /** The four poses of one kind and side, made the first time one is wanted. */
-  private stampsOf(kind: string, team: number): Stamp[] | null {
+  /** What one kind and side knows how to do (null: it isn't here yet). */
+  drill(kind: string, team: number): Drill | null {
+    return this.stampsOf(kind, team) ? this.drills.get(`${kind}:${team}`)! : null;
+  }
+
+  /** One kind and side, near to, made the first time one is wanted. */
+  private stampsOf(kind: string, team: number): Stamp | null {
     const key = `${kind}:${team}`;
     const have = this.stamps.get(key);
     if (have !== undefined) return have;
@@ -360,7 +364,7 @@ export class Crowd {
       this.waiting.set(key, 60);
       return null;
     }
-    let made: Stamp[] | null = null;
+    let made: Stamp | null = null;
     try {
       // (The plain-coloured parts glow their side's colour, as the whole figures do.)
       const plain = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 8, emissive: this.hues[team], emissiveIntensity: this.hueLevel });
@@ -373,73 +377,63 @@ export class Crowd {
       casts.delete(who);
       casts.set(who, cast);
       if (casts.size > CASTS) casts.delete(casts.keys().next().value!);
-      const all = (shots: THREE.BufferGeometry[][], max: number): Stamp[] =>
-        shots.map((parts) => ({
-          n: 0,
-          max,
-          meshes: parts.map((g, k) => {
-            // (Its bounds given, not measured from every corner: they're only wanted to sort what's drawn.)
-            g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.2, 0), 2.5);
-            const mesh = new THREE.InstancedMesh(g, paints[k], max);
-            mesh.count = 0;
-            mesh.frustumCulled = false;
-            mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-            this.scene.add(mesh);
-            return mesh;
-          }),
-        }));
-      made = all(cast.near, STAMP_MAX);
-      this.light.set(key, all(cast.far, FAR_MAX));
-    } catch {
+      for (const p of paints) drilled(p, cast.drill.picture);
+      this.drills.set(key, cast.drill);
+      made = this.rank(cast.near, paints, STAMP_MAX);
+      this.light.set(key, this.rank(cast.far, paints, FAR_MAX));
+    } catch (e) {
+      console.warn(`no drilling ${key}`, e);
       made = null; // (a model built some way this can't read: plain shapes will do)
     }
     this.stamps.set(key, made);
     return made;
   }
 
-  /** The shapes of the four poses, taken from a figure of them. */
+  /** Room for so many of these at once. */
+  private rank(parts: THREE.BufferGeometry[], paints: THREE.Material[], max: number): Stamp {
+    const rows = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    const meshes: THREE.InstancedMesh[] = [];
+    parts.forEach((from, k) => {
+      if (!from.index!.count) return; // (a pair of eyes: there's nothing left of them from there)
+      // (The same corners as everybody else's, and his own rows.)
+      const g = new THREE.BufferGeometry();
+      for (const name in from.attributes) g.setAttribute(name, from.attributes[name]);
+      g.setIndex(from.index);
+      g.setAttribute('aMove', rows);
+      // (Its bounds given, not measured from every corner: they're only wanted to sort what's drawn.)
+      g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.2, 0), 2.5);
+      const mesh = new THREE.InstancedMesh(g, paints[k], max);
+      mesh.count = 0;
+      mesh.frustumCulled = false;
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      this.scene.add(mesh);
+      meshes.push(mesh);
+    });
+    return { meshes, rows, n: 0, max };
+  }
+
+  /** A figure's shapes, and all it knows. */
   private cast(ch: Character, kind: string, plain: THREE.Material): Cast {
-    const shots: THREE.BufferGeometry[][] = [];
-    const parts = new Map<THREE.Object3D, Part>();
-    const shoot = () => shots.push(freeze(ch, plain, parts).map(([g]) => g));
-    ch.locomote(0, false);
-    ch.update(0.4);
-    shoot();
-    ch.locomote(4, false);
-    ch.update(0.5);
-    shoot();
-    ch.update(0.36);
-    shoot();
-    const b = this.blow(kind);
-    ch.locomote(0, false);
-    ch.whole(b.clip, 1, true);
-    ch.update(Math.min(0.95, b.at + 0.06));
-    shoot();
-    const less = shots[0].map((_, k) => lighten(shots.map((s) => s[k]), POSE.strideA, LESS));
-    return { near: shots, far: shots.map((s, i) => s.map((_, k) => less[k][i])) };
+    const body: Body = bodyOf(ch, plain);
+    const near = body.shapes.map((s) => s.geo);
+    const limbs = limbsOf(body);
+    // (If the other side has the same, it's learnt already.)
+    const same = this.learnt.get(kind);
+    const drill = (same && lent(same.drill, same.body, body)) ?? learn(ch, body, this.habits(kind));
+    if (!same) this.learnt.set(kind, { drill, body });
+    return { near, far: near.map((g) => thinned(g, limbs, LESS)), drill };
   }
 
   /** The same soldiers in another coat: the shapes are shared, and only the paint's their own. */
-  private coated(near: boolean, kind: string, team: number, coat: number): Stamp[] | null | undefined {
+  private coated(near: boolean, kind: string, team: number, coat: number): Stamp | null | undefined {
     const from = near ? this.stampsOf(kind, team) : this.light.get(`${kind}:${team}`);
     if (coat === team || !from) return from;
-    const into: Map<string, Stamp[] | null> = near ? this.stamps : this.light;
+    const all: Map<string, Stamp | null> = near ? this.stamps : this.light;
     const key = `${kind}:${team}:${coat}`;
-    const had = into.get(key);
+    const had = all.get(key);
     if (had) return had;
-    const made = from.map((s) => ({
-      n: 0,
-      max: s.max,
-      meshes: s.meshes.map((m) => {
-        const mesh = new THREE.InstancedMesh(m.geometry, this.recoat(m.material as THREE.MeshPhongMaterial, team, coat), s.max);
-        mesh.count = 0;
-        mesh.frustumCulled = false;
-        mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-        this.scene.add(mesh);
-        return mesh;
-      }),
-    }));
-    into.set(key, made);
+    const made = this.rank(from.meshes.map((m) => m.geometry), from.meshes.map((m) => this.recoat(m.material as THREE.MeshPhongMaterial, team, coat)), from.max);
+    all.set(key, made);
     return made;
   }
   private coats = new Map<string, THREE.Material>();
@@ -466,12 +460,12 @@ export class Crowd {
   begin() {
     this.pawnCount = 0;
     this.blobCount = 0;
-    for (const list of this.drawn()) for (const s of list) s.n = 0;
+    for (const s of this.drawn()) s.n = 0;
     for (const [key, n] of this.waiting) if (n > 0) this.waiting.set(key, n - 1);
   }
 
   private *drawn() {
-    for (const list of this.stamps.values()) if (list) yield list;
+    for (const s of this.stamps.values()) if (s) yield s;
     yield* this.light.values();
   }
 
@@ -484,15 +478,19 @@ export class Crowd {
     return d.matrix;
   }
 
-  /** One of the middle ring, as a frozen copy of its model (`near`), or one further off, as a lighter one. False if
-      there's none to be had (draw a plain shape). */
-  stamp(near: boolean, kind: string, team: number, pose: number, x: number, y: number, z: number, yaw: number, lean: number, scale: number, coat = team): boolean {
-    const full = (near || !this.light.has(`${kind}:${team}`)) && this.coated(true, kind, team, coat)?.[pose % POSES];
-    const s = near && full && full.n < full.max ? full : this.coated(false, kind, team, coat)?.[pose % POSES];
+  /** One of the middle ring, as a copy of its model (`near`), or one further off, as a lighter one; `row`: where he is in his drill.
+      False if there's none to be had (draw a plain shape). */
+  stamp(near: boolean, kind: string, team: number, row: { a: number; b: number; k: number }, x: number, y: number, z: number, yaw: number, scale: number, coat = team): boolean {
+    const full = near ? this.coated(true, kind, team, coat) : null;
+    const s = full && full.n < full.max ? full : this.stampsOf(kind, team) && this.coated(false, kind, team, coat);
     if (!s || s.n >= s.max) return false;
-    const m = this.place(x, y, z, yaw, lean, scale);
+    const m = this.place(x, y, z, yaw, 0, scale);
     for (const mesh of s.meshes) mesh.setMatrixAt(s.n, m);
-    s.n++;
+    const rows = s.rows.array as Float32Array;
+    const o = s.n++ * 3;
+    rows[o] = row.a;
+    rows[o + 1] = row.b;
+    rows[o + 2] = row.k;
     return true;
   }
 
@@ -512,25 +510,33 @@ export class Crowd {
     if (this.blobCount) this.blobs.instanceMatrix.needsUpdate = true;
     this.pawns.instanceMatrix.needsUpdate = true;
     if (this.pawns.instanceColor) this.pawns.instanceColor.needsUpdate = true;
-    for (const list of this.drawn())
-      for (const s of list)
-        for (const mesh of s.meshes) {
-          mesh.count = s.n;
-          mesh.visible = s.n > 0; // (no draw at all for a pose nobody is in)
-          if (s.n) mesh.instanceMatrix.needsUpdate = true;
-        }
+    for (const s of this.drawn()) {
+      for (const mesh of s.meshes) {
+        mesh.count = s.n;
+        mesh.visible = s.n > 0; // (no draw at all for a kind there's nobody of)
+      }
+      if (!s.n) continue;
+      // (And only as many as there are: there's room for a good many more.)
+      for (const a of [s.rows, ...s.meshes.map((m) => m.instanceMatrix)]) {
+        a.clearUpdateRanges();
+        a.addUpdateRange(0, s.n * a.itemSize);
+        a.needsUpdate = true;
+      }
+    }
   }
 
   /** How many are drawn each way just now (for checking). */
   counts() {
     let stamps = 0;
     let light = 0;
-    for (const list of this.stamps.values()) if (list) for (const s of list) stamps += s.n;
-    for (const list of this.light.values()) for (const s of list) light += s.n;
+    for (const s of this.stamps.values()) stamps += s?.n ?? 0;
+    for (const s of this.light.values()) light += s.n;
     return { stamps, light, pawns: this.pawnCount };
   }
 
   dispose() {
     this.plains.forEach((m) => m.dispose());
+    // (The pictures are kept for the next place, and only what the phone has of them let go.)
+    for (const d of this.drills.values()) d.picture.dispose();
   }
 }

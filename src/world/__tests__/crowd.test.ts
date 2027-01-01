@@ -4,6 +4,7 @@ import { battleStats, newGame } from '../../engine/game';
 import { HUNTS } from '../../engine/quests';
 import { sideOf } from '../coats';
 import { Crowd, freeze, lighten, stockOf } from '../crowd';
+import { puppet } from './puppet';
 import { makeBattleSim, makeHubSim, makeSchoolSim } from '../sim';
 
 // (A module Jest can't read as it comes; joining parts isn't what's being looked at here, so each is kept by itself.)
@@ -112,21 +113,22 @@ describe('a figure with most of its detail left out', () => {
 
 describe('the far ranks, on a phone drawing as little as it can', () => {
   const c = new THREE.Color('#ff0000');
-  const person = () => ({ ...figure(), animated: true, locomote: () => {}, update: () => {}, whole: () => {} });
-  const make = (figureOf: () => unknown) => new Crowd(new THREE.Scene(), [c, c, c], [c, c, c], figureOf as never, () => ({ clip: '', at: 0 }), [c, c, c], 0);
+  const person = () => puppet(figure());
+  const make = (figureOf: () => unknown) => new Crowd(new THREE.Scene(), [c, c, c], [c, c, c], figureOf as never, () => ({ blows: [] }), [c, c, c], 0);
+  const row = { a: 0, b: 1, k: 0.5 };
 
   // (A whole army stood round you as pegs, once: whoever wasn't one of the few nearest was one.)
   it('are the soldiers themselves, near or not, and never pegs', () => {
     const crowd = make(person);
     crowd.begin();
-    for (let i = 0; i < 60; i++) expect(crowd.stamp(i < 4, 'soldier', 1, 0, i, 0, 20, 0, 0, 1)).toBe(true);
+    for (let i = 0; i < 60; i++) expect(crowd.stamp(i < 4, 'soldier', 1, row, i, 0, 20, 0, 1)).toBe(true);
     expect(crowd.counts()).toEqual({ stamps: 4, light: 56, pawns: 0 });
   });
 
   it('are drawn in whichever coat they’re in, near and far, and keep within what there’s room for', () => {
     const crowd = make(person);
     crowd.begin();
-    for (let i = 0; i < 6; i++) expect(crowd.stamp(i < 3, 'soldier', 1, 0, i, 0, 20, 0, 0, 1, 2)).toBe(true);
+    for (let i = 0; i < 6; i++) expect(crowd.stamp(i < 3, 'soldier', 1, row, i, 0, 20, 0, 1, 2)).toBe(true);
     expect(crowd.counts()).toEqual({ stamps: 3, light: 3, pawns: 0 });
   });
 
@@ -137,7 +139,7 @@ describe('the far ranks, on a phone drawing as little as it can', () => {
     const frame = () => {
       crowd.begin();
       let any = false;
-      for (let i = 0; i < 40; i++) any = crowd.stamp(false, 'soldier', 1, 0, i, 0, 20, 0, 0, 1) || any;
+      for (let i = 0; i < 40; i++) any = crowd.stamp(false, 'soldier', 1, row, i, 0, 20, 0, 1) || any;
       return any;
     };
     for (let i = 0; i < 1200; i++) expect(frame()).toBe(false);
@@ -193,7 +195,7 @@ describe('a crowd with nobody in it yet', () => {
   it('already has its colours, so its shader never changes', () => {
     const scene = new THREE.Scene();
     const c = new THREE.Color('#ff0000');
-    const crowd = new Crowd(scene, [c, c, c], [c, c, c], () => null, () => ({ clip: '', at: 0 }), [c, c, c], 0);
+    const crowd = new Crowd(scene, [c, c, c], [c, c, c], () => null, () => ({ blows: [] }), [c, c, c], 0);
     const coloured = () => scene.children.map((o) => !!(o as THREE.InstancedMesh).instanceColor);
     const was = coloured();
     crowd.begin();

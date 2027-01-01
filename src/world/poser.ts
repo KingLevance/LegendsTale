@@ -1073,6 +1073,12 @@ export class Poser {
       }
     }
   }
+  /** Put somewhere else, or somebody else: how his arms were going, and how far he'd got down, was all where he was before. */
+  forget() {
+    for (const arm of this.went) for (const w of arm) w.rate = -1;
+    this.lets = 1;
+    this.sunk = 0;
+  }
   /** Somebody else says how he stands (a scene of his own): he's to be put wherever it has him, there and then. */
   scripted = false;
   /** How far he's let go of it with that one (1: altogether). */

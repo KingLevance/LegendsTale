@@ -15,7 +15,7 @@ import { apart, between, blank, FORWARD, laidOver, REST, toward, type Stance, ty
 import { reading, type Tome } from './tome';
 import { cocked, CUTS, cutAt, type CutName, LETTING_GO, roundAt } from './cuts';
 import { Footwork, type Going, LEAVES } from './footwork';
-import { GAITS, groundOf, isGait, paced, strideOf, topOf } from './gait';
+import { type Aside, GAITS, type GaitName, goesIn, groundOf, isGait, paced, paceOf, SIDELONG, strideOf, topOf } from './gait';
 import { closeIn, type Lower, measure, refit, SOLES } from './refit';
 import { gownOn } from './gown';
 import { tint } from './blocks';
@@ -300,11 +300,26 @@ function clipsFor(scene: THREE.Group, made: Lower | undefined, moved: Map<string
     for (let i = 0; i < c.values.length; i++) c.values[i] = own.getComponent(i % 3) + (c.values[i] - was.getComponent(i % 3)) * big;
     return c;
   };
+  // (And what a clip has nothing to say about, others do, is held where it is at rest. Left out, it's let go of by three.js when the last
+  // clip to move it stops, and put back to how it was when that one started: as some blow had him then, bent double, and there he stayed
+  // for as long as he only stood about.)
+  const moving = new Set<string>();
+  for (const clip of byName.values()) for (const t of clip.tracks) if (names.has(boneOf(t)) && !t.name.endsWith('.scale') && !boneOf(t).startsWith('toes')) moving.add(t.name);
+  const whole = (clip: THREE.AnimationClip, top: boolean) => {
+    const has = new Set(clip.tracks.map((t) => t.name));
+    for (const name of moving) {
+      const bone = name.slice(0, name.lastIndexOf('.'));
+      if (has.has(name) || above.has(bone) !== top) continue;
+      const o = scene.getObjectByName(bone)!;
+      clip.tracks.push(name.endsWith('.position') ? new THREE.VectorKeyframeTrack(name, [0], o.position.toArray()) : new THREE.QuaternionKeyframeTrack(name, [0], o.quaternion.toArray()));
+    }
+    return clip;
+  };
   const upper: Clips = new Clips(new Set([...byName.keys(), ...Object.keys(GAITS)]), (name) => {
     const clip = byName.get(isGait(name) ? topOf(name) : name)!;
     const top = closeIn(new THREE.AnimationClip(`${name}#up`, clip.duration, clip.tracks.filter((t) => above.has(boneOf(t))).map(shifted)), scene, Math.max(0.8, slim));
     const made = isGait(name) ? paced(top, GAITS[name].time) : top;
-    return (swings(name) && swingArms(scene, name, made, lower.get(name)!)) || made;
+    return whole((swings(name) && swingArms(scene, name, made, lower.get(name)!)) || made, true);
   });
   for (const clip of byName.values()) for (const t of clip.tracks) if (names.has(boneOf(t))) upper.moves.add(boneOf(t));
   const lower: Clips = new Clips(new Set([...byName.keys(), ...Object.keys(GAITS)]), (name) => {
@@ -316,7 +331,7 @@ function clipsFor(scene: THREE.Group, made: Lower | undefined, moved: Map<string
     // (Which way the whole of him's turned to go sideways is in the clip it's made from.)
     const from = clip ?? (isGait(name) && SIDEWAYS.test(name) ? paced(byName.get(topOf(name))!, time) : undefined);
     const rest = from?.tracks.filter((t) => !above.has(boneOf(t)) && names.has(boneOf(t)) && kept(t)) ?? [];
-    return new THREE.AnimationClip(`${name}#low`, time, [...(legs ?? []), ...rest]);
+    return whole(new THREE.AnimationClip(`${name}#low`, time, [...(legs ?? []), ...rest]), false);
   });
   const out = { upper, lower, soon: ['Running_A', 'Jogging', 'Walking_A', 'Jump_Idle'] };
   fitted.set(key, out);
@@ -667,6 +682,13 @@ class Layer {
     return this.cur?.time ?? 0;
   }
 
+  /** Straight to a clip, this far through it (0..1), with nothing left of whatever there was. */
+  cut(name: string, u: number) {
+    this.over = 1;
+    this.weigh();
+    this.play(name, { loop: true, fade: 0, at: u * this.length(name) });
+    this.seek(u * this.length(name));
+  }
   /** Put it there. */
   seek(t: number) {
     if (this.cur) this.cur.time = t;
@@ -707,7 +729,7 @@ export interface Character {
   /** Feet: standing, walking, running or in the air (speed in units a second). */
   /** The legs' gait for this speed. `how.dir`: going backwards or sideways while facing ahead; `how.idle`: the clip to
       stand in when still (on guard, say) in place of the usual one. */
-  locomote(speed: number, airborne: boolean, how?: { dir?: 'back' | 'left' | 'right'; idle?: string }): void;
+  locomote(speed: number, airborne: boolean, how?: { dir?: Aside; idle?: string }): void;
   /** The arms only: a cast or a swing, over this many seconds. `from`: joined part-way through (that share of the
       clip already gone, the rest played over the time given); `then`: another to follow it at once. */
   gesture(clip: string, duration: number, opts?: { at?: number; fade?: number; from?: number; then?: { clip: string; time: number }; easy?: boolean }): void;
@@ -737,6 +759,13 @@ export interface Character {
   push(windup: number, k?: number, turn?: number): void;
   /** True while a gesture or whole-body move is playing. */
   busy(): boolean;
+  /** What its legs are in the middle of, and how far through it (0..1); and put there, with no easing into it: somebody who's been drawn
+      some other way till this moment (see drill.ts). */
+  where(): { clip: string; u: number };
+  take(clip: string, u: number, cut?: { name: CutName; t: number; /** Seconds more he's to hold it, and then till it lands. */ wait: number; left: number }): void;
+  /** How fast it goes over the ground in a way of going, played as made; and how long its legs are, to most people's. */
+  covers(gait: GaitName): number;
+  readonly reach: number;
   /** Nothing to do but stand there (not in a cinematic, nor falling out of the sky): what's held may be carried at rest. */
   ease: boolean;
   /** What's held has been put away (see `drawArms` in scene.ts): he stands and goes about as if there were nothing in his hands. */
@@ -935,14 +964,7 @@ const sprinting = (k: number) => (k < 0.45 ? between(JOG, DROP, k / 0.45) : betw
  *  the smaller skeleton's own terms, and what the foot at the end of it adds to a stride.) */
 const CLIP_LEG = 0.376;
 const FOOT = 0.2;
-/** Above these it's a jog, and a run. Between a stroll and a sprint there was nothing: whoever closed in on you at a trot was
- *  sprinting in slow motion, or sliding along at a walk. (Whoever's at one keeps to it a little past where they'd have taken it up.) */
-const JOGS = 1.9;
-const RUNS = 4.1;
-/** ...and where one gives way to the other for anybody who's facing one way and going another: how he goes under it, and over. */
-const SHUFFLES = 3.1;
 const SIDEWAYS = /^(Left|Right)_/;
-const SIDELONG = { back: ['Backpedal', 'Back_Run'], left: ['Running_Strafe_Left', 'Left_Run'], right: ['Running_Strafe_Right', 'Right_Run'] };
 /** The ways of going forward: from one to another, the legs go on from the same place in the stride. */
 const STRIDES = new Set(['Walking_A', 'Jogging', 'Running_A']);
 /** Those that are stood on two feet, with the weight on one and then the other. */
@@ -1326,7 +1348,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   let over: Handover | null = null;
   let base = '';
   /** Which way he's going, if it's not the way he's facing. */
-  let sidelong: keyof typeof SIDELONG | undefined;
+  let sidelong: Aside | undefined;
   let baseSpeed = 1;
   const stance = kind === 'mage' && opts.weapon ? STANCE[opts.weapon] : undefined;
   // The clips set the hips' height each frame (or leave it, if it's no different): take off our lift, let them, then put it back.
@@ -1343,7 +1365,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const leg = legs.length ? (legs[0][1].position.length() + legs[0][2].position.length()) * MODEL_SCALE * fit : 0;
   const reach = (opts.scale ?? 1) * (leg ? (leg + FOOT * MODEL_SCALE) / ((CLIP_LEG * 1.5 + FOOT) * MODEL_SCALE) : proportions().legs / 1.5);
   /** How fast it goes over the ground in each way of going, played as made: its feet stay where they're put (see gait.ts). */
-  const covers = (g: keyof typeof GAITS) => groundOf(GAITS[g], leg || 0.5) * (opts.scale ?? 1);
+  const covers = (g: GaitName) => groundOf(GAITS[g], leg || 0.5) * (opts.scale ?? 1);
   // (Standing about, no two quite in step nor at quite the same pace; on the move, the pace is the ground's.)
   const pace = 0.94 + 0.12 * (((((opts.seed ?? 0) * 0.618) % 1) + 1) % 1);
   const tick = (dt: number) => {
@@ -1495,27 +1517,17 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       let clip = how?.idle && upper.has(how.idle) ? how.idle : (!ch.empty && stance?.idle) || 'Idle';
       let rate = pace;
       if (airborne) clip = 'Jump_Idle';
-      else if ((sidelong = speed > 0.4 ? how?.dir ?? (speed < 1.2 ? sidelong : undefined) : undefined)) {
+      else {
         // (And so to a stand: he doesn't turn to walk the last foot of it.)
-        // (Facing one way and going another: at a shuffle, or at a run.)
-        const [slow, fast] = SIDELONG[sidelong];
-        clip = speed > SHUFFLES * Math.sqrt(reach) + (base === fast ? -0.3 : 0.1) ? fast : slow;
-        rate = Math.min(1.9, Math.max(0.4, speed / covers(clip as keyof typeof GAITS)));
-      } else if (speed > RUNS * Math.sqrt(reach) + (base === 'Running_A' ? -0.3 : 0.1)) {
-        clip = 'Running_A';
-        rate = Math.min(1.9, Math.max(0.5, speed / covers('Running_A')));
-      } else if (speed > JOGS * Math.sqrt(reach) + (base === 'Jogging' ? -0.2 : 0.1)) {
-        clip = 'Jogging';
-        rate = Math.min(1.9, Math.max(0.5, speed / covers('Jogging')));
-      } else if (speed > 0.4) {
-        clip = 'Walking_A';
-        rate = Math.min(2.2, Math.max(0.4, speed / covers('Walking_A')));
+        sidelong = speed > 0.4 ? how?.dir ?? (speed < 1.2 ? sidelong : undefined) : undefined;
+        const gait = goesIn(speed, sidelong, base, reach);
+        if (gait) [clip, rate] = [gait, paceOf(gait, speed, covers(gait))];
       }
       // (There's no running in it, for the arms either.)
       if (opts.floats) [clip, rate] = [how?.idle && upper.has(how.idle) ? how.idle : stance?.idle || 'Idle', pace];
       base = clip;
       baseSpeed = rate;
-      if (lower.busy <= 0 && !lower.held) lower.play(clip, { loop: true, speed: rate, fade: STRIDES.has(lower.curName) && !STRIDES.has(clip) ? SETTLES : 0.26, at: (STRIDES.has(clip) && STRIDES.has(lower.curName)) || (sidelong && SIDELONG[sidelong].includes(lower.curName)) ? inStep(lower.curName, lower.time(), clip) : undefined });
+      if (lower.busy <= 0 && !lower.held) lower.play(clip, { loop: true, speed: rate, fade: STRIDES.has(lower.curName) && !STRIDES.has(clip) ? SETTLES : 0.26, at: (STRIDES.has(clip) && STRIDES.has(lower.curName)) || (sidelong && (SIDELONG[sidelong] as string[]).includes(lower.curName)) ? inStep(lower.curName, lower.time(), clip) : undefined });
       if (upper.busy <= 0 && !upper.held) {
         // A long weapon is carried in both hands while the legs run under it; anything else swings with the stride.
         const both = ch.empty ? undefined : airborne ? stance?.air && stance.idle : travels ? stance?.carry : undefined;
@@ -1608,6 +1620,56 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     busy() {
       return upper.busy > 0 || lower.busy > 0 || lower.held || !!cutting;
     },
+    where() {
+      if (cutting) {
+        const c = CUTS[cutting.name];
+        return { clip: cutting.name, u: Math.min(1, cutting.t / ((c.off ?? c.line[c.line.length - 1][0]) + (c.ease ?? LETTING_GO))) };
+      }
+      const u = lower.time() / Math.max(0.01, lower.length(lower.curName));
+      return { clip: lower.curName, u: lower.busy > 0 || lower.held ? Math.min(1, u) : u - Math.floor(u) };
+    },
+    take(clip, u, cut) {
+      if (!lower.has(clip)) return;
+      breakOff();
+      broken = 0;
+      next = null;
+      // (Nothing of whoever had this figure last is left in it: not what it was playing, nor how it was leaning.)
+      stabFor = 0;
+      if (lance) lance.position.y = 0;
+      wrists.undo();
+      poser?.undo();
+      rest?.undo();
+      loose.undo();
+      if (stretch) stretch.hips.position.y -= lifted;
+      lifted = 0;
+      over?.drop();
+      for (const l of [upper, lower]) {
+        l.held = false;
+        l.busy = 0;
+        l.cut(clip, u);
+      }
+      base = clip;
+      going = travels = isGait(clip);
+      stride = going ? 1 : 0;
+      hurry = clip === 'Running_A' ? 1 : clip === 'Jogging' ? 0.6 : 0;
+      wore = null;
+      scripted = false;
+      entering = into = 0;
+      planted.it.forget();
+      wrists.forget();
+      poser?.forget();
+      lunged = false;
+      loose.settle();
+      ch.feet?.settle();
+      if (!cut) return;
+      // (His legs were in it with the rest of him: he goes off into a run again as he comes to it, and not all at once.)
+      hurry = stride = 0;
+      // (Well into it, as far as how he came to be there goes: and so long yet to hold it.)
+      const { hit, off } = CUTS[cut.name];
+      cutting = { name: cut.name, t: cut.t, slow: cut.t < hit && cut.left > 0 ? (hit - cut.t) / cut.left : 1, pace: 1, off, from: null, age: 1, lead: 1 + cut.wait, into: TAKEN_UP };
+    },
+    covers,
+    reach,
     update(dt) {
       if (prep.soon.length) prep.upper.get(prep.soon.pop()!);
       wrists.undo();

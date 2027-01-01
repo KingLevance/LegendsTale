@@ -73,6 +73,8 @@ export class Loose {
   private last = new THREE.Vector3();
   private lastYaw = 0;
   private known = false;
+  /** Whether it's known how it was going, too. */
+  private going = true;
   /** How far round his head's gone ahead of him, into a turn. */
   private leads = 0;
   private vx = 0;
@@ -159,9 +161,13 @@ export class Loose {
     this.due.push({ at: windup, k: 1.3 * k, turn });
   }
 
-  /** As if it had always stood here (after a jump across the field: no lean from it). */
+  /** As if it had always been here, and been going as it's going (after a jump across the field, or it's somebody else: no lean from it). */
   settle() {
     this.known = false;
+    this.going = false;
+    this.pitch = this.roll = this.fwdAcc = this.vy = this.leads = 0;
+    for (const s of [this.bend, this.sway, this.twist, this.ahead, this.across, this.rise, this.round, this.after, this.afterRound]) s.x = s.v = 0;
+    this.due.length = 0;
   }
 
   /** Before the clips next run: back as they left it. */
@@ -183,7 +189,8 @@ export class Loose {
     const scale = root.scale.y / this.spun.size || 1;
     // How it's moving.
     const yaw = root.rotation.y - this.spun.by;
-    if (!this.known) {
+    const { known } = this;
+    if (!known) {
       this.last.copy(root.position);
       this.lastYaw = yaw;
       this.known = true;
@@ -199,6 +206,8 @@ export class Loose {
     // (A jump to somewhere else altogether, or a snap round, isn't movement.)
     const jumped = dx * dx + dz * dz > 4 || Math.abs(dyaw) > 1.2;
     const k = 1 - Math.exp(-10 * dt);
+    if (!this.going) [this.vx, this.vz, this.turn] = jumped ? [0, 0, 0] : [dx / dt, dz / dt, dyaw / dt];
+    this.going ||= known;
     if (!jumped) {
       const nvx = dx / dt;
       const nvz = dz / dt;
