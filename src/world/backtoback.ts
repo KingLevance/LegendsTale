@@ -244,7 +244,7 @@ function backtoback() {
     const turns = sm(seg(BB.clink - 0.3, BB.clink - 0.08)) * (1 - sm(seg(BB.clink + 0.12, BB.clink + 0.34)));
     const looks = late ? sm(seg(BB.late + 0.06, BB.late + 0.26)) : 0;
     you.d = E;
-    you.e = 0.95 * s;
+    you.e = (kind === 'grimoire' ? 1.35 : 0.95) * s;
     // (Less far round with a book: it'd come between you and being seen.)
     const far1 = kind === 'grimoire' ? 0.3 : 1;
     you.a = Math.PI + 0.25 * s + (0.95 * turns + 0.6 * looks) * s * far1;
