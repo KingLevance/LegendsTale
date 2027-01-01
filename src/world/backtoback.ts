@@ -75,11 +75,11 @@ const REELS: Partial<Stance> = { drop: 0.18, lean: -0.3, twist: 0.3, r: [-0.8, 0
 const SQUARES: Partial<Stance> = { drop: 0.16, lean: 0.12, r: [-0.5, -0.2, 0.55], l: [0.5, -0.25, 0.5], rf: [-0.4, 0, -0.2], lf: [0.4, 0, 0.25], nod: 0.1 };
 const KNEELS: Partial<Stance> = { drop: 0.6, lean: 0.5, r: [-0.5, -0.65, 0.4], l: [0.45, -0.6, 0.5], rf: [-0.35, 0, -0.5], lf: [0.4, 0, 0.35], nod: 0.35 };
 const FLOORED: Partial<Stance> = { drop: 0.85, lean: 0.85, r: [-0.6, -0.55, 0.55], l: [0.6, -0.55, 0.5], rf: [-0.5, 0, 0.35], lf: [0.5, 0, -0.55], nod: 0.5 };
-/** (With a great long axe, or whatever it is: up out of the way; and then out to the side, or it's all you'd see.) */
+/** (With a great long axe, or whatever it is: up out of the way; and then back behind him, or it's all you'd see.) */
 const LOOMS: Partial<Stance> = { ...SQUARES, r: [-0.75, 0, 0.3], rt: [-0.45, 0.88, -0.1] };
 const ROCKS: Partial<Stance> = { ...REELS, rt: [-0.6, 0.75, -0.3] };
-const SAGS: Partial<Stance> = { ...KNEELS, r: [-0.75, -0.6, 0.05], rt: [-0.9, 0.12, -0.42] };
-const PINNED: Partial<Stance> = { ...FLOORED, rt: [-0.92, 0.05, -0.4] };
+const SAGS: Partial<Stance> = { ...KNEELS, r: [-0.75, -0.6, 0.05], rt: [-0.28, 0.14, -0.95] };
+const PINNED: Partial<Stance> = { ...FLOORED, rt: [-0.3, 0.04, -0.95] };
 const FLAILS: Partial<Stance> = { lean: -0.25, r: [-0.9, 0.35, 0.1], l: [0.9, 0.2, 0.3], rf: [-0.4, -0.7, 0.35], lf: [0.4, -0.75, -0.1], hang: 1 };
 
 /** How you fight: with an edge, with weight, from a distance, or at the end of something long. */
@@ -578,7 +578,6 @@ function backtoback() {
     hitFx(vx(them), y, vz(them), 3 + size, YOURS);
     chip(them, 0.1);
     them.u.flash = 0.12;
-    frame(0.05, c.core);
     punch(0.8);
     shake(1);
     lines(0.6);
