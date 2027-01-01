@@ -17,12 +17,14 @@ export interface Hold {
   l?: Arm;
   /** Kept up on the move too, and not only standing. */
   moving?: boolean;
-  /** How far what's in the right hand is slid along its own length while it's held so. */
+  /** How far what's in the right hand is slid along its own length while it's held so (if it's `planted`, while it's up for a blow). */
   slip?: number;
+  /** Stood on its foot, on the ground beside him: gripped across the hand, wherever along it that comes to. */
+  planted?: boolean;
 }
 
-/** A staff stood at your side, a little out, so it goes up past a hat's brim and not through it. */
-const STAFF: Hold = { r: { at: [-0.64, -0.6, 0.3], thumb: [0.25, 0.05, 0.96], fist: [0.16, -0.98, 0] }, slip: -0.2 };
+/** A tall staff, with its weight on the ground and not on the arm: a little out, so it goes up past a hat's brim and not through it. */
+const STAFF: Hold = { r: { at: [-0.72, -0.46, 0.4], thumb: [0.05, 0.99, -0.14], fist: [0.35, 0, 0.94] }, planted: true, slip: -0.2 };
 
 export const HOLDS: Record<string, Hold> = {
   oakstaff: STAFF,
@@ -41,9 +43,9 @@ export const HOLDS: Record<string, Hold> = {
   // Held by the rim at your side, stood on its edge, the rest of it out ahead.
   ring: { r: { at: [-0.62, -0.66, 0.34], thumb: [-0.16, 0.96, -0.2], fist: [-0.26, 0.1, 0.96] }, moving: true },
   // Its foot on the ground, its head above yours (and leaning out from it).
-  spear: { r: { at: [-0.66, -0.48, 0.34], thumb: [-0.15, 0.98, 0.02], fist: [0.35, 0, 0.94] }, slip: 0.2 },
+  spear: { r: { at: [-0.66, -0.48, 0.34], thumb: [-0.15, 0.98, 0.02], fist: [0.35, 0, 0.94] }, planted: true, slip: 0.2 },
   // (Heavier, and stood further out, clear of the widest brim.)
-  tenthstep: { r: { at: [-0.76, -0.46, 0.36], thumb: [-0.22, 0.97, 0.03], fist: [0.35, 0.05, 0.94] }, slip: 0.2 },
+  tenthstep: { r: { at: [-0.76, -0.46, 0.36], thumb: [-0.22, 0.97, 0.03], fist: [0.35, 0.05, 0.94] }, planted: true, slip: 0.2 },
   // Upright in the left hand; the right at rest near the string.
   bow: { l: { at: [0.34, -0.62, 0.5], thumb: [0.12, 0.96, 0.24], fist: [-0.15, -0.24, 0.96] } },
   // One blade forward, one low and back.
@@ -93,6 +95,22 @@ function aim(bone: THREE.Object3D, from: THREE.Vector3, was: THREE.Vector3, want
 }
 const way = (w: Three, out: THREE.Vector3) => out.set(0, 0, 0).addScaledVector(L, w[0]).addScaledVector(U, w[1]).addScaledVector(F, w[2]);
 
+/** The lowest of what's held, along itself, as it's hung there. */
+function footOf(held: THREE.Object3D) {
+  let low = 0;
+  const at = new THREE.Matrix4();
+  const box = new THREE.Box3();
+  held.traverse((o) => {
+    const { geometry } = o as THREE.Mesh;
+    if (!geometry) return;
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
+    at.identity();
+    for (let n: THREE.Object3D | null = o; n && n !== held; n = n.parent) at.premultiply((n.updateMatrix(), n.matrix));
+    low = Math.min(low, box.copy(geometry.boundingBox!).applyMatrix4(at).min.y);
+  });
+  return low * held.scale.y;
+}
+
 export function holder(root: THREE.Object3D, body: THREE.Object3D, hold: Hold, held?: THREE.Object3D) {
   const arms = (['r', 'l'] as const).flatMap((s) => {
     const want = hold[s];
@@ -100,7 +118,13 @@ export function holder(root: THREE.Object3D, body: THREE.Object3D, hold: Hold, h
     if (!want || !top || !mid || !end || !slot) return [];
     return [{ want, top, mid, end, slot, side: s === 'r' ? -1 : 1, bones: [top, mid, end], was: [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()] }];
   });
+  // (How it's hung in the hand, and how far its foot is from where it's held: what's planted is turned to lie across the fist.)
+  const hung = held?.rotation.z ?? 0;
+  const foot = held && hold.planted ? footOf(held) : 0;
+  const slot = arms.find((l) => l.side < 0)?.slot;
   let on = 1;
+  /** How far what's planted is down: it's up off the ground at once for a blow, whatever the arm goes on doing. */
+  let down = 1;
   let calm = 1;
   let laid = false;
   return {
@@ -111,12 +135,17 @@ export function holder(root: THREE.Object3D, body: THREE.Object3D, hold: Hold, h
     },
     /** `free`: nothing else has a claim on the arms (a blow hasn't: it puts them where it wants them over the top of this, and it's
         this they come back to when it lets go, and not to hanging at his sides with whatever's in them through his legs); `going`: on the move; `easy`: whatever has a claim on them is in no hurry. */
-    update(dt: number, free: boolean, going: boolean, easy = false) {
+    update(dt: number, free: boolean, going: boolean, easy = false, striking = false) {
       calm = free ? calm + dt : 0;
       const want = calm > 0.25 && (hold.moving || !going) ? 1 : 0;
       on += (want - on) * Math.min(1, dt * (want ? 7 : free || easy ? 9 : 30));
       const k = on * on * (3 - 2 * on);
       if (held && hold.slip) held.position.y = hold.slip * k;
+      if (held && hold.planted) {
+        down += ((striking ? 0 : 1) - down) * Math.min(1, dt * (striking ? 26 : 6));
+        held.position.y *= 1 - down;
+        held.rotation.z = hung * (1 - k * down);
+      }
       if (on < 0.004) return;
       root.updateWorldMatrix(true, true); // (all of him: see cloak.ts)
       const m = root.matrixWorld;
@@ -164,6 +193,16 @@ export function holder(root: THREE.Object3D, body: THREE.Object3D, hold: Hold, h
           });
         l.top.updateWorldMatrix(false, true);
       }
+    },
+    /** What's planted goes down through the hand till its foot's on the ground he's stood on: once everything else that moves the hand has. */
+    settle() {
+      if (!held || !slot || !hold.planted || on < 0.004) return;
+      slot.updateWorldMatrix(true, false);
+      p.setFromMatrixColumn(slot.matrixWorld, 1);
+      const unit = p.length();
+      const up = p.y / unit;
+      const k = down * on * on * (3 - 2 * on) * Math.min(1, Math.max(0, (up - 0.35) / 0.35));
+      if (k > 0) held.position.y += k * ((root.matrixWorld.elements[13] - slot.matrixWorld.elements[13]) / up / unit - foot);
     },
   };
 }

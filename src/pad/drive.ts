@@ -1,5 +1,6 @@
 /* What each part of a controller does, out in the world. (In a window it moves about the window instead: see focus.ts.) */
-import { CAMERA_DISTANCE, type Input } from '../world/input';
+import type { Input } from '../world/input';
+import { steps } from '../world/zoom';
 import { B, type Pad } from './buttons';
 
 /** The sticks: nothing in the middle this far out, and everything by this far. */
@@ -15,8 +16,6 @@ const PASSED = 0.35;
 const PASS = 0.8;
 const ACROSS = 1.7;
 const FLICK = 0.16;
-/** The camera's three distances, one after another. */
-const ZOOM = [CAMERA_DISTANCE, 12.5, 5.6];
 
 /** A stick with the slack taken out of the middle of it (all of it together, so it's as easy to go any way). */
 export function stick(x: number, y: number) {
@@ -140,7 +139,7 @@ export function drive(pad: Pad, was: Was, w: World, dt: number) {
     if (hit(B.r1) && !w.noDash) i.blink = true;
   }
   if (hit(B.down)) w.hurry();
-  if (hit(B.r3)) i.camDistance = ZOOM[(was.zoom = (was.zoom + 1) % ZOOM.length)];
+  if (hit(B.r3)) i.camDistance = steps()[(was.zoom = (was.zoom + 1) % 3)];
   was.held = pad.held;
 }
 

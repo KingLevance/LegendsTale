@@ -63,7 +63,6 @@ import { Book, BLADE_LENGTH, makeBook, PAGE_GEOMETRY, pageMaterial, SwingTrail }
 import { Downhill } from './plant';
 import { Portal, type Vista } from './portals';
 import { isComing } from './arrivals';
-import { CAMERA_DISTANCE } from './input';
 import { WING_LIGHT, WINGS_OF } from './formwings';
 import { Aura, AURA_SIZE, dreaded, enchantBurst, type Enchantment, enchantPaint, hasAura, Shade, shedGlow, starlit, STARS_TIME } from './aura';
 import { floats, MANNERS } from './manners';
@@ -1268,7 +1267,8 @@ export class WorldScene {
   private upFor = 1e9;
   private wary = 20;
   private clock = 0;
-  private camDistance = CAMERA_DISTANCE;
+  /** (0: it's not been stood anywhere yet.) */
+  private camDistance = 0;
   private lanternAt = 0;
   private size: [number, number] = [1, 1];
   private shift = 0;
@@ -2884,6 +2884,7 @@ export class WorldScene {
     const cy = Math.cos(camYaw);
     // Pull the camera in (smoothly) rather than let a tree or a house come between it and you.
     const want = this.clearDistance(sim, sy * Math.cos(input.camPitch), cy * Math.cos(input.camPitch), input.camDistance + 3 * this.wing.fast);
+    this.camDistance ||= want;
     this.camDistance += (want - this.camDistance) * Math.min(1, (want < this.camDistance ? 14 : 4) * Math.max(dt, 0.016));
     // Falling in from the sky, the camera hangs back and above, looking down on where you'll land.
     this.dropView += ((p.travel?.kind === 'drop' ? 1 : 0) - this.dropView) * Math.min(1, 2.5 * dt);

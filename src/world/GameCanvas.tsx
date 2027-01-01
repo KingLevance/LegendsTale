@@ -9,6 +9,7 @@ import { colors, type } from '../ui/theme';
 import { warmFxQuietly } from './fxkit';
 import { makePet, petModel } from './petlook';
 import { loadNewLook } from '../ui/newlook';
+import { loadZoom } from '../ui/zoom';
 import { CAST_SUITS, CHARACTER_MODELS, rosterModels, TOWN_MODELS, YARD_MODELS } from './characters';
 import { stairModels } from './climb';
 import { duetsIn } from './duets';
@@ -84,7 +85,8 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
     const born = (globalThis as { performance?: { now?: () => number } }).performance?.now?.() ?? Date.now();
     setMade(true); // (There to stay, now, whichever way the phone's turned.)
     if (!backdrop) mark('3d-opened');
-    await loadNewLook();
+    await Promise.all([loadNewLook(), loadZoom()]);
+    if (!backdrop) runtime.stand();
     if (!alive.current) return;
     // The characters load first (quickly after the first time); if they take too long, the simple figures stand in.
     // (With them, the soldiers of whichever nations are fighting this battle, and the dead of wherever a raid is.)

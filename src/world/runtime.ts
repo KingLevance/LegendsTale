@@ -49,6 +49,7 @@ import { huntLabel, huntTalk, huntView, hurryHunt, lastWords } from './hunt';
 import type { Marked } from './plate';
 import { dealWays } from './arrivals';
 import { bringPet, canPay, closeTo, fedPet, fuss, setWaiting, aimTarget, TICKETS, dashesLeft, depart, deploy, duelFoe, type Pop, inYard, lieDown, lockedUnit, makeBattleSim, makeExamSim, makeHubSim, makeLodgeSim, makePetroomSim, makeRoomSim, makeSchoolSim, makeStudySim, makeTowerSim, makeCellarSim, makeCellsSim, unseal, rookLeaves, seatPets, setLock, Sim, specialFor, step, Unit } from './sim';
+import { choose, standsAt, tilts } from './zoom';
 
 /** (`from`: just come out of that school.) */
 /** What's marked, on the way to your desk, or Perrin's door, or Mrs. Tansy: Lantern House itself, and then whatever's in it. */
@@ -840,6 +841,16 @@ export class WorldRuntime {
     } else if (this.facing && now - this.facedAt > 1.2) this.facing = null;
   }
 
+  /** Stand the camera as far off as it's to be (see zoom.ts): once it's known who you are and where you last had it. */
+  stand() {
+    if (this.savedCamera) return;
+    const fight = !!this.sim.battle;
+    this.input.camDistance = this.stood = standsAt(fight);
+    this.input.camPitch = tilts(fight) ?? this.input.camPitch;
+  }
+  /** (Null: nobody's stood it, as on the title screen, which has a view of its own.) */
+  private stood: number | null = null;
+
   /** The camera's turning: what your finger has asked for, paid out smoothly; and, when it's not asking, some help. */
   private steerCamera(dt: number) {
     const i = this.input;
@@ -850,6 +861,8 @@ export class WorldRuntime {
     i.lookYaw *= 1 - pay;
     i.lookPitch *= 1 - pay;
     clampCamera(i);
+    // (You've pinched it in or out: that's where you like it.)
+    if (!this.savedCamera && this.stood !== null && i.camDistance !== this.stood) choose((this.stood = i.camDistance));
     // Your own hand on the camera comes first: while you're turning it (and for a moment after) nothing pulls against
     // you, and then the help comes back in gently, not with a jerk.
     i.lookAge += dt;

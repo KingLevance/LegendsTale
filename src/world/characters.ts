@@ -2056,7 +2056,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       }
       const free = ch.ease && !cutting && !ch.stance && !lower.held && upper.busy <= 0 && lower.busy <= 0;
       // (A bow's kept upright off the ground too: let go with the arm, it lies across his middle.)
-      rest?.update(dt, (free || (!!cutting && !ch.stance)) && !ch.empty, going && !(opts.weapon === 'bow' && base === 'Jump_Idle'), leisurely);
+      rest?.update(dt, (free || (!!cutting && !ch.stance)) && !ch.empty, going && !(opts.weapon === 'bow' && base === 'Jump_Idle'), leisurely, !!cutting);
       for (const s of spin) {
         s.t += dt;
         s.o.rotation.y = s.t * s.rate;
@@ -2300,6 +2300,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         keeps: { l: !plainly && !now.left, r: (!plainly || (!opts.weapon && !!held.right)) && !ch.empty }, armed: !plainly || opts.weapon === 'sword',
       }, MODEL_SCALE * fit * (opts.scale ?? 1));
       yoke?.update({ l: !held.left || ch.empty, r: !held.right || ch.empty });
+      rest?.settle();
       if (!ch.far) {
         tails?.update(dt);
         drape?.update(dt);
