@@ -1,18 +1,42 @@
 /* The long skirts of a coat on somebody who runs, lunges and spins in it. (For a body made whole: see MADE_WHOLE. What the rest wear
-   is tied to their legs, in skirts.ts.) They hang from his belt on a ring of strings, open at the front, three lengths to a string;
-   the model's tied to those. Each falls, is dragged at by the air, keeps something of the way it was cut, can't get far from the ones
-   beside it, and is always on the outside of whatever leg's there: not pushed off it whichever way's shortest, which is how a knee
-   comes through a coat, but out the way that string faces. */
+   is tied to their legs, in skirts.ts.) The model comes with a dozen strings round his belt, three lengths to a string, and hung
+   from those alone it was a cone with hinges in it: it swung, and never once rippled. So it's strung again here, twice as close
+   and twice as often down, as a net: each place on it falls, has the air push on its flat and run down it in waves, folds sooner
+   than it stretches, and is hardly told at all how it was cut, but by the belt. And it's always on the outside of whatever leg's
+   there: not pushed off it whichever way's shortest, which is how a knee comes through a coat, but out the way that string faces. */
 import * as THREE from 'three';
 
 const DOWN = 3;
+const ROWS = 6;
 const STEP = 1 / 60;
 const MOST = 3;
 const TURNS = 4;
-const WEIGHT = 11;
-/** How hard the air drags at it, and how soon it's as it was cut again, at the top and at the hem. */
-const DRAG = 1.5;
-const CUT = [26, 11, 6.5];
+const WEIGHT = 12;
+/** How hard the air pushes on the flat of it, and how hard it drags along it. */
+const FLAT = 1.5;
+const ALONG = 0.35;
+/** How soon it's as it was cut again, from the belt to the hem. */
+const CUT = [0, 16, 6, 2.6, 1.3, 0.8, 0.6];
+/** How far it is on round him from one string to the next, at the least, and how far apart they get, to how they were made: it gathers,
+ * and doesn't go back over itself; and it doesn't stretch. */
+const GATHERS = 0.45;
+/** And how much each goes the way those either side of it do, so a fold's a fold and not a crumple. */
+const EVENS = 0.12;
+const GIVES = 1.05;
+/** The fastest it's ever going, past how fast he is; and the most of a wind he ever makes for it. */
+const QUICK = 7;
+const WIND = 9;
+/** How far off a leg it lies, and off a foot; how much of a thigh there is at the very top, where it's his belt that holds it out; and how far round him it ever lags, at the belt and for each length of it below. */
+const OFF = 0.06;
+const FOOT = 0.08;
+const HIP = 0.75;
+const OVER = 0.35;
+const OVERFOOT = 0.2;
+const LAGS = 0.035;
+/** And the most any length of it's ever lifted (the up of the way it lies), while he's the right way up. */
+const LIFTS = -0.1;
+/** And by a shin or a foot: kicked out, and not turned up over it. */
+const KICKS = 0;
 /** Each part of a leg: from one bone to the next, and how thick it is at either end (of a figure of his height). */
 const LEGS: [string, string, number, number][] = [
   ['upperlegl', 'lowerlegl', 0.125, 0.1],
@@ -30,15 +54,6 @@ interface Knot {
   rest: THREE.Vector3;
   long: number;
 }
-interface Strand {
-  bones: THREE.Object3D[];
-  /** Which way each of its bones runs, in the one above's. */
-  ways: THREE.Vector3[];
-  knots: Knot[];
-  out: THREE.Vector3;
-  /** How far it is to the next, at each knot (none: it's the last before the opening). */
-  beside: number[];
-}
 /** How thick each part of a leg is with what he has on it, at either end: greaves, a knee plate, a boot's cuff. Measured, off whoever it is, once. */
 const thick = new Map<string, [number, number][]>();
 function legsOf(name: string, body: THREE.Object3D): [number, number][] {
@@ -48,7 +63,9 @@ function legsOf(name: string, body: THREE.Object3D): [number, number][] {
   const v = new THREE.Vector3();
   body.traverse((o) => {
     const m = o as THREE.SkinnedMesh;
-    if (!m.isSkinnedMesh || !/_Body$/.test(m.name)) return;
+    // (His body's been made one with his head by now, and isn't called that any more: looked for by that name, his legs were never
+    // measured at all, and his boots were thicker than his coat had been told.)
+    if (!m.isSkinnedMesh || !/_(Body|Merged)$/.test(m.name)) return;
     const [P, J, W] = [m.geometry.attributes.position, m.geometry.attributes.skinIndex, m.geometry.attributes.skinWeight];
     const which = m.skeleton.bones.map((x) => LEGS.findIndex(([n]) => n === x.name));
     for (let i = 0; i < P.count; i++)
@@ -75,7 +92,6 @@ function legsOf(name: string, body: THREE.Object3D): [number, number][] {
 const a = new THREE.Vector3();
 const b = new THREE.Vector3();
 const c = new THREE.Vector3();
-const d = new THREE.Vector3();
 const n = new THREE.Vector3();
 const side = new THREE.Vector3();
 const at = new THREE.Vector3();
@@ -85,189 +101,641 @@ const q = new THREE.Quaternion();
 const on = new THREE.Quaternion();
 const from = new THREE.Vector3();
 
+interface Net {
+  strings: number;
+  /** Every place on it as it was made, from his hips: string by string, belt to hem. */
+  rest: Float32Array;
+  /** The way each string faces, level. */
+  out: Float32Array;
+  /** How far to the one above, and to the same place on the next string (none: it's the last before the opening). */
+  down: Float32Array;
+  beside: Float32Array;
+  /** And on round him only, by the way between the two of them (from his hips, level). */
+  round: Float32Array;
+  along: Float32Array;
+  /** How it lay there: across, down and out, nine to a place. */
+  lay: Float32Array;
+  index: THREE.BufferAttribute;
+  weight: THREE.BufferAttribute;
+}
+const nets = new WeakMap<THREE.BufferGeometry, Net>();
+
+/** Which way it lies at each place: across, down, and out. */
+function lie(p: ArrayLike<number>, strings: number, shut: boolean, to: Float32Array) {
+  const R = ROWS + 1;
+  for (let s = 0; s < strings; s++) {
+    const l = s > 0 ? s - 1 : shut ? strings - 1 : 0;
+    const r = s < strings - 1 ? s + 1 : shut ? 0 : s;
+    for (let j = 0; j < R; j++) {
+      const x = (l * R + j) * 3;
+      const y = (r * R + j) * 3;
+      const u = (s * R + Math.max(0, j - 1)) * 3;
+      const v = (s * R + Math.min(ROWS, j + 1)) * 3;
+      let ax = p[y] - p[x];
+      let ay = p[y + 1] - p[x + 1];
+      let az = p[y + 2] - p[x + 2];
+      let dx = p[v] - p[u];
+      let dy = p[v + 1] - p[u + 1];
+      let dz = p[v + 2] - p[u + 2];
+      const dl = 1 / Math.max(1e-6, Math.sqrt(dx * dx + dy * dy + dz * dz));
+      dx *= dl;
+      dy *= dl;
+      dz *= dl;
+      let nx = dy * az - dz * ay;
+      let ny = dz * ax - dx * az;
+      let nz = dx * ay - dy * ax;
+      const nl = 1 / Math.max(1e-6, Math.sqrt(nx * nx + ny * ny + nz * nz));
+      nx *= nl;
+      ny *= nl;
+      nz *= nl;
+      ax = ny * dz - nz * dy;
+      ay = nz * dx - nx * dz;
+      az = nx * dy - ny * dx;
+      const k = (s * R + j) * 9;
+      to[k] = ax;
+      to[k + 1] = ay;
+      to[k + 2] = az;
+      to[k + 3] = dx;
+      to[k + 4] = dy;
+      to[k + 5] = dz;
+      to[k + 6] = nx;
+      to[k + 7] = ny;
+      to[k + 8] = nz;
+    }
+  }
+}
+
+/** The net for a coat, off the strings it came with: and what of it each corner of the coat goes with. */
+function netOf(m: THREE.SkinnedMesh, body: THREE.Object3D, shut: boolean, close: number): Net {
+  const had = nets.get(m.geometry);
+  if (had) return had;
+  const was: THREE.Vector3[][] = [];
+  for (let i = 0; body.getObjectByName(`tail${i}0`); i++) {
+    const line: THREE.Vector3[] = [];
+    const v = new THREE.Vector3();
+    for (let k = 0; k <= DOWN; k++) line.push(v.add(body.getObjectByName(`tail${i}${k}`)!.position).clone());
+    was.push(line);
+  }
+  const old = was.length;
+  // (Each of them in as many equal lengths as there are to be.)
+  const even = was.map((line) => {
+    const far = line.map((_, k) => line.slice(1, k + 1).reduce((x, v, i) => x + v.distanceTo(line[i]), 0));
+    return Array.from({ length: ROWS + 1 }, (_, j) => {
+      const d = (far[DOWN] * j) / ROWS;
+      const k = Math.min(DOWN - 1, Math.max(0, far.findIndex((x) => x > d + 1e-6) - 1 + (d >= far[DOWN] - 1e-6 ? DOWN + 1 : 0)));
+      return line[k].clone().lerp(line[k + 1], (d - far[k]) / Math.max(1e-6, far[k + 1] - far[k]));
+    });
+  });
+  const mid = Array.from({ length: ROWS + 1 }, (_, j) => even.reduce((v, l) => v.add(l[j]), new THREE.Vector3()).multiplyScalar(1 / old));
+  const strings = shut ? old * close : (old - 1) * close + 1;
+  const R = ROWS + 1;
+  const rest = new Float32Array(strings * R * 3);
+  for (let s = 0; s < strings; s++) {
+    const [i, f] = [Math.floor(s / close), (s % close) / close];
+    for (let j = 0; j < R; j++) {
+      const [x, y] = [even[i][j], even[(i + 1) % old][j]];
+      const v = x.clone().lerp(y, f);
+      if (f) {
+        // (Round him, and not straight across from one to the next.)
+        const far = THREE.MathUtils.lerp(Math.hypot(x.x - mid[j].x, x.z - mid[j].z), Math.hypot(y.x - mid[j].x, y.z - mid[j].z), f);
+        const now = Math.max(1e-6, Math.hypot(v.x - mid[j].x, v.z - mid[j].z));
+        v.x = mid[j].x + ((v.x - mid[j].x) * far) / now;
+        v.z = mid[j].z + ((v.z - mid[j].z) * far) / now;
+      }
+      v.toArray(rest, (s * R + j) * 3);
+    }
+  }
+  const gap = (x: number, y: number) => Math.hypot(rest[x] - rest[y], rest[x + 1] - rest[y + 1], rest[x + 2] - rest[y + 2]);
+  const out = new Float32Array(strings * 2);
+  const [down, beside] = [new Float32Array(strings * R), new Float32Array(strings * R)];
+  for (let s = 0; s < strings; s++) {
+    const o = s * R * 3;
+    const l = Math.max(1e-6, Math.hypot(rest[o] - mid[0].x, rest[o + 2] - mid[0].z));
+    out[s * 2] = (rest[o] - mid[0].x) / l;
+    out[s * 2 + 1] = (rest[o + 2] - mid[0].z) / l;
+    for (let j = 0; j < R; j++) {
+      if (j) down[s * R + j] = gap((s * R + j) * 3, (s * R + j - 1) * 3);
+      if (s + 1 < strings || shut) beside[s * R + j] = gap((s * R + j) * 3, (((s + 1) % strings) * R + j) * 3);
+    }
+  }
+  const [round, along] = [new Float32Array(strings * R), new Float32Array(strings * 2)];
+  for (let s = 0; s < strings && (s + 1 < strings || shut); s++) {
+    const o = ((s + 1) % strings) * 2;
+    const l = Math.max(1e-6, Math.hypot(out[s * 2] + out[o], out[s * 2 + 1] + out[o + 1]));
+    const hem = (i: number, e: number) => rest[(i * R + ROWS) * 3 + e];
+    const [x, z] = [(out[s * 2 + 1] + out[o + 1]) / l, -(out[s * 2] + out[o]) / l];
+    const way = Math.sign((hem(o / 2, 0) - hem(s, 0)) * x + (hem(o / 2, 2) - hem(s, 2)) * z) || 1;
+    along[s * 2] = x * way;
+    along[s * 2 + 1] = z * way;
+    for (let j = 0; j < R; j++) round[s * R + j] = Math.max(0, (rest[((o / 2) * R + j) * 3] - rest[(s * R + j) * 3]) * along[s * 2] + (rest[((o / 2) * R + j) * 3 + 2] - rest[(s * R + j) * 3 + 2]) * along[s * 2 + 1]);
+  }
+  const lay = new Float32Array(strings * R * 9);
+  lie(rest, strings, shut, lay);
+
+  // And the coat on it. (The strings it came with aren't wanted after this: the net's bones go where they were.)
+  const { geometry: g, skeleton } = m;
+  const [P, J, W] = [g.attributes.position, g.attributes.skinIndex, g.attributes.skinWeight];
+  const tail = skeleton.bones.map((x) => /^tail(\d+)[0-3]$/.exec(x.name)).map((x) => (x ? Number(x[1]) : -1));
+  const moved: number[] = [];
+  let kept = 0;
+  tail.forEach((s, i) => (moved[i] = s < 0 ? kept++ : -1));
+  const hips = skeleton.bones.findIndex((x) => x.name === 'hips');
+  const into = skeleton.boneInverses[hips].clone().multiply(m.bindMatrix);
+  const index = new THREE.BufferAttribute(new Uint16Array(P.count * 4), 4);
+  const weight = new THREE.BufferAttribute(new Float32Array(P.count * 4), 4);
+  const v = new THREE.Vector3();
+  const has: [number, number][] = [];
+  const add = (bone: number, w: number) => {
+    if (w <= 1e-4) return;
+    const x = has.find((y) => y[0] === bone);
+    if (x) x[1] += w;
+    else has.push([bone, w]);
+  };
+  for (let i = 0; i < P.count; i++) {
+    has.length = 0;
+    let [held, most, first] = [0, 0, 0];
+    for (let w = 0; w < 4; w++) {
+      const [bone, k] = [J.getComponent(i, w), W.getComponent(i, w)];
+      if (k <= 0) continue;
+      if (tail[bone] < 0) add(moved[bone], k);
+      else {
+        held += k;
+        if (k > most) [most, first] = [k, tail[bone]];
+      }
+    }
+    if (held > 0) {
+      // Which string it's by, from which it was by before; and how far down, from where it is.
+      let s = 0;
+      for (let w = 0; w < 4; w++) {
+        const t = tail[J.getComponent(i, w)];
+        if (t < 0) continue;
+        let d = t - first;
+        if (shut && d > old / 2) d -= old;
+        if (shut && d < -old / 2) d += old;
+        s += (d * W.getComponent(i, w)) / held;
+      }
+      s = (first + s) * close;
+      if (shut) s = (s + strings) % strings;
+      else s = Math.min(strings - 1, Math.max(0, s));
+      const s0 = shut ? Math.floor(s) % strings : Math.min(strings - 2, Math.floor(s));
+      const s1 = (s0 + 1) % strings;
+      const fs = s - Math.floor(s) + (!shut && Math.floor(s) > s0 ? 1 : 0);
+      v.fromBufferAttribute(P, i).applyMatrix4(into);
+      const high = (j: number) => rest[(s0 * R + j) * 3 + 1] * (1 - fs) + rest[(s1 * R + j) * 3 + 1] * fs;
+      let t = 0;
+      while (t < ROWS - 1 && v.y < high(t + 1)) t++;
+      const ft = Math.min(1, Math.max(0, (high(t) - v.y) / Math.max(1e-6, high(t) - high(t + 1))));
+      for (const [x, j, k] of [[s0, t, (1 - fs) * (1 - ft)], [s1, t, fs * (1 - ft)], [s0, t + 1, (1 - fs) * ft], [s1, t + 1, fs * ft]]) add(j ? kept + x * ROWS + j - 1 : moved[hips], k * held);
+      if (has.length > 4) has.sort((x, y) => y[1] - x[1]).length = 4;
+    }
+    const all = has.reduce((x, y) => x + y[1], 0) || 1;
+    has.forEach(([bone, k], w) => {
+      index.setComponent(i, w, bone);
+      weight.setComponent(i, w, k / all);
+    });
+  }
+  const net: Net = { strings, rest, out, down, beside, round, along, lay, index, weight };
+  nets.set(g, net);
+  return net;
+}
+
 export class Tails {
-  private strands: Strand[] = [];
   private hips: THREE.Object3D;
-  private legs: { from: THREE.Object3D; to: THREE.Object3D; r: [number, number]; a: THREE.Vector3; way: THREE.Vector3; long: number }[] = [];
+  private legs: { from: THREE.Object3D; to: THREE.Object3D; r: [number, number]; foot: boolean; thigh: boolean }[] = [];
+  /** Where each part of a leg starts, the way it goes, how long it is, and how thick at either end. */
+  private limbs: Float64Array;
+  /** And for each, for each string: out from it the way that string faces, and across. */
+  private ways: Float64Array;
+  private net: Net;
+  private bones: THREE.Bone[] = [];
+  private p: Float64Array;
+  private was: Float64Array;
+  private cut: Float64Array;
+  private local: Float64Array;
+  private lay: Float32Array;
+  private hit: Uint8Array;
   private left = 0;
+  private time = 0;
   private fresh = true;
   private last = new THREE.Vector3();
+  private then = new THREE.Vector3();
   /** `shut`: it goes all the way round (a skirt, or a gown closed at the front), and isn't open there like a coat. */
   static of(name: string, body: THREE.Object3D, shut = false) {
-    return body.getObjectByName('tail00') ? new Tails(name, body, shut) : null;
+    let coat: THREE.SkinnedMesh | null = null;
+    if (body.getObjectByName('tail00')) body.traverse((o) => {
+      const m = o as THREE.SkinnedMesh;
+      if (m.isSkinnedMesh && /_(Body|Merged)$/.test(m.name)) coat = m;
+    });
+    return coat ? new Tails(name, body, coat, shut) : null;
   }
   constructor(
     name: string,
     private body: THREE.Object3D,
+    coat: THREE.SkinnedMesh,
     private shut: boolean,
   ) {
     this.hips = body.getObjectByName('hips')!;
-    for (let i = 0; body.getObjectByName(`tail${i}0`); i++) {
-      const bones = [0, 1, 2, 3].map((k) => body.getObjectByName(`tail${i}${k}`)!);
-      const knots: Knot[] = [];
-      const rest = new THREE.Vector3();
-      for (let k = 0; k <= DOWN; k++) {
-        rest.add(bones[k].position);
-        knots.push({ p: new THREE.Vector3(), was: new THREE.Vector3(), rest: rest.clone(), long: k ? bones[k].position.length() : 0 });
-      }
-      this.strands.push({ bones, ways: [1, 2, 3].map((k) => bones[k].position.clone().normalize()), knots, out: new THREE.Vector3(rest.x, 0, rest.z).normalize(), beside: [] });
-    }
-    this.strands.forEach((s, i) => {
-      const next = this.after(i);
-      if (next) s.beside = s.knots.map((k, j) => k.rest.distanceTo(next.knots[j].rest));
-    });
     const wide = legsOf(name, body);
+    // (Those there are a crowd of have half as many strings.)
+    const net = (this.net = netOf(coat, body, shut, /lite/i.test(name) ? 1 : 2));
+    const { skeleton } = coat;
+    const own = skeleton.bones.findIndex((x) => x.name === 'hips');
+    const [bones, inverses]: [THREE.Bone[], THREE.Matrix4[]] = [[], []];
+    skeleton.bones.forEach((x, i) => {
+      if (/^tail\d+[0-3]$/.test(x.name)) return;
+      bones.push(x);
+      inverses.push(skeleton.boneInverses[i]);
+    });
+    for (let s = 0; s < net.strings; s++)
+      for (let j = 1; j <= ROWS; j++) {
+        const o = new THREE.Bone();
+        const i = (s * (ROWS + 1) + j) * 3;
+        o.name = 'cloth';
+        o.matrixAutoUpdate = false;
+        o.matrix.makeTranslation(net.rest[i], net.rest[i + 1], net.rest[i + 2]);
+        this.hips.add(o);
+        this.bones.push(o);
+        bones.push(o);
+        inverses.push(new THREE.Matrix4().makeTranslation(-net.rest[i], -net.rest[i + 1], -net.rest[i + 2]).multiply(skeleton.boneInverses[own]));
+      }
+    const g = new THREE.BufferGeometry();
+    const as = coat.geometry;
+    g.setIndex(as.index);
+    for (const [k, x] of Object.entries(as.attributes)) g.setAttribute(k, x);
+    g.setAttribute('skinIndex', net.index);
+    g.setAttribute('skinWeight', net.weight);
+    for (const x of as.groups) g.addGroup(x.start, x.count, x.materialIndex);
+    g.boundingBox = as.boundingBox;
+    g.boundingSphere = as.boundingSphere;
+    g.userData = as.userData;
+    coat.geometry = g;
+    coat.bind(new THREE.Skeleton(bones, inverses), coat.bindMatrix);
+    for (let i = 0; ; i++) {
+      const o = body.getObjectByName(`tail${i}0`);
+      if (!o) break;
+      o.removeFromParent();
+    }
     for (const [i, [f, t]] of LEGS.entries()) {
-      const [o, to] = [body.getObjectByName(f), body.getObjectByName(t)];
-      if (o && to) this.legs.push({ from: o, to, r: wide[i], a: new THREE.Vector3(), way: new THREE.Vector3(), long: 1 });
+      const o = body.getObjectByName(f);
+      const to = body.getObjectByName(t);
+      if (o && to) this.legs.push({ from: o, to, r: wide[i], foot: /^foot/.test(f), thigh: /^upper/.test(f) });
+    }
+    const all = net.strings * (ROWS + 1);
+    this.p = new Float64Array(all * 3);
+    this.was = new Float64Array(all * 3);
+    this.cut = new Float64Array(all * 3);
+    this.local = new Float64Array(all * 3);
+    this.lay = new Float32Array(all * 9);
+    this.hit = new Uint8Array(all);
+    this.limbs = new Float64Array(this.legs.length * 9);
+    this.ways = new Float64Array(this.legs.length * net.strings * 6);
+  }
+  /** Where it would be, if it were as it was cut and he'd got as far as this: and the same of his legs. */
+  private stand(m: ArrayLike<number>, x: number, y: number, z: number) {
+    const { cut, net: { rest, out, strings }, limbs, ways } = this;
+    for (let i = 0; i < cut.length; i += 3) {
+      const u = rest[i];
+      const v = rest[i + 1];
+      const w = rest[i + 2];
+      cut[i] = m[0] * u + m[4] * v + m[8] * w + m[12] + x;
+      cut[i + 1] = m[1] * u + m[5] * v + m[9] * w + m[13] + y;
+      cut[i + 2] = m[2] * u + m[6] * v + m[10] * w + m[14] + z;
+    }
+    const k = 1 / size.x;
+    for (let l = 0; l < this.legs.length; l++) {
+      const L = l * 9;
+      const leg = this.legs[l];
+      a.setFromMatrixPosition(leg.from.matrixWorld);
+      b.setFromMatrixPosition(leg.to.matrixWorld).sub(a);
+      const long = Math.max(1e-4, b.length());
+      b.multiplyScalar(1 / long);
+      limbs[L] = a.x + x;
+      limbs[L + 1] = a.y + y;
+      limbs[L + 2] = a.z + z;
+      limbs[L + 3] = b.x;
+      limbs[L + 4] = b.y;
+      limbs[L + 5] = b.z;
+      limbs[L + 6] = long;
+      limbs[L + 7] = (leg.r[0] + (leg.foot ? FOOT : OFF)) * size.x;
+      limbs[L + 8] = (leg.r[1] + (leg.foot ? FOOT : OFF)) * size.x;
+      for (let s = 0; s < strings; s++) {
+        // (Out the way this part of it faces, square to the leg; and over the top of a thigh that's up.)
+        const ox = out[s * 2] * k;
+        const oz = out[s * 2 + 1] * k;
+        let nx = m[0] * ox + m[8] * oz;
+        let ny = m[1] * ox + m[9] * oz + (leg.foot ? OVERFOOT : OVER);
+        let nz = m[2] * ox + m[10] * oz;
+        const d = nx * b.x + ny * b.y + nz * b.z;
+        nx -= d * b.x;
+        ny -= d * b.y;
+        nz -= d * b.z;
+        const w = (l * strings + s) * 6;
+        // (A thigh that's going straight away from it isn't in its way.)
+        const flat = nx * nx + ny * ny + nz * nz;
+        if (flat < 0.3 && ox * k * k * (m[0] * b.x + m[1] * b.y + m[2] * b.z) + oz * k * k * (m[8] * b.x + m[9] * b.y + m[10] * b.z) < 0) {
+          ways[w] = 9;
+          continue;
+        }
+        const f = 1 / Math.max(1e-6, Math.sqrt(flat));
+        nx *= f;
+        ny *= f;
+        nz *= f;
+        ways[w] = nx;
+        ways[w + 1] = ny;
+        ways[w + 2] = nz;
+        ways[w + 3] = b.y * nz - b.z * ny;
+        ways[w + 4] = b.z * nx - b.x * nz;
+        ways[w + 5] = b.x * ny - b.y * nx;
+      }
     }
   }
-  private after(i: number): Strand | undefined {
-    return this.strands[i + 1] ?? (this.shut ? this.strands[0] : undefined);
-  }
-  /** One place on the cloth, kept outside his legs: how far it's to go, written into `d`. */
-  private clear(p: THREE.Vector3, out: THREE.Vector3, k: number): boolean {
-    let hit = false;
-    d.set(0, 0, 0);
-    for (const l of this.legs) {
-      a.copy(p).sub(l.a);
-      const t = a.dot(l.way) / l.long;
-      if (t < -0.15 || t > 1.1) continue;
-      const u = Math.min(1, Math.max(0, t));
-      const r = (l.r[0] + (l.r[1] - l.r[0]) * u) * k;
-      a.addScaledVector(l.way, -u * l.long);
-      // (Out the way this part of it faces, square to the leg; and over the top of a thigh that's up.)
-      n.copy(out);
-      n.y += 0.35;
-      n.addScaledVector(l.way, -n.dot(l.way)).normalize();
-      side.crossVectors(l.way, n);
-      const wide = a.dot(side);
-      if (Math.abs(wide) >= r) continue;
-      const short = Math.sqrt(r * r - wide * wide) - a.dot(n);
-      if (short <= 0 || short > r * 3.2) continue;
-      d.addScaledVector(n, short);
-      hit = true;
+  /** Kept to its own side of him: it can lie against him, and not go through him; and lag as he turns, and not wind itself round him. */
+  private keep(m: ArrayLike<number>, x: number, y: number, z: number) {
+    const { p, net: { strings, out, rest } } = this;
+    const k = 1 / size.x;
+    const R = ROWS + 1;
+    for (let s = 0; s < strings; s++) {
+      const ox = out[s * 2] * k;
+      const oz = out[s * 2 + 1] * k;
+      const nx = m[0] * ox + m[8] * oz;
+      const ny = m[1] * ox + m[9] * oz;
+      const nz = m[2] * ox + m[10] * oz;
+      const tx = m[0] * oz - m[8] * ox;
+      const ty = m[1] * oz - m[9] * ox;
+      const tz = m[2] * oz - m[10] * ox;
+      for (let j = 1; j < R; j++) {
+        const i = (s * R + j) * 3;
+        const vx = p[i] - m[12] - x;
+        const vy = p[i + 1] - m[13] - y;
+        const vz = p[i + 2] - m[14] - z;
+        const near = 0.06 * size.x - (vx * nx + vy * ny + vz * nz);
+        const by = vx * tx + vy * ty + vz * tz - (rest[i] * out[s * 2 + 1] - rest[i + 2] * out[s * 2]) * size.x;
+        const most = LAGS * (1 + j) * size.x;
+        const over = by > most ? by - most : by < -most ? by + most : 0;
+        const d = near > 0 ? near : 0;
+        if (!d && !over) continue;
+        p[i] += nx * d - tx * over;
+        p[i + 1] += ny * d - ty * over;
+        p[i + 2] += nz * d - tz * over;
+      }
     }
-    return hit;
+  }
+  /** Kept outside his legs, all of it. */
+  private clear(floor: number) {
+    const { p, limbs, ways, hit, net: { strings }, legs } = this;
+    const R = ROWS + 1;
+    for (let s = 0; s < strings; s++)
+      for (let j = 1; j < R; j++) {
+        const i = (s * R + j) * 3;
+        for (let l = 0; l < legs.length; l++) {
+          const L = l * 9;
+          const long = limbs[L + 6];
+          let x = p[i] - limbs[L];
+          let y = p[i + 1] - limbs[L + 1];
+          let z = p[i + 2] - limbs[L + 2];
+          const t = (x * limbs[L + 3] + y * limbs[L + 4] + z * limbs[L + 5]) / long;
+          if (t < -0.15 || t > 1.15) continue;
+          const u = t < 0 ? 0 : t > 1 ? 1 : t;
+          let r = limbs[L + 7] + (limbs[L + 8] - limbs[L + 7]) * u;
+          if (legs[l].thigh && u < 0.35) r *= HIP + ((1 - HIP) * u) / 0.35;
+          x -= u * long * limbs[L + 3];
+          y -= u * long * limbs[L + 4];
+          z -= u * long * limbs[L + 5];
+          const w = (l * strings + s) * 6;
+          if (ways[w] === 9) continue;
+          const wide = x * ways[w + 3] + y * ways[w + 4] + z * ways[w + 5];
+          if (wide >= r || wide <= -r) continue;
+          const short = Math.sqrt(r * r - wide * wide) - (x * ways[w] + y * ways[w + 1] + z * ways[w + 2]);
+          if (short <= 0) continue;
+          p[i] += ways[w] * short;
+          p[i + 1] += ways[w + 1] * short;
+          p[i + 2] += ways[w + 2] * short;
+          // (Laid over a thigh that's up, it comes down to that from his belt: it isn't stood on end beside it.)
+          if (legs[l].thigh && ways[w + 1] > 0.3) {
+            const top = Math.max(p[s * R * 3 + 1], limbs[L + 1] + u * long * limbs[L + 4] + r * 0.7);
+            if (p[i + 1] > top) p[i + 1] = top;
+          }
+          if (legs[l].thigh) hit[s * R + j] = 2;
+          else if (!hit[s * R + j]) hit[s * R + j] = 1;
+        }
+        if (p[i + 1] < floor) p[i + 1] = floor;
+      }
   }
   update(dt: number) {
-    const { hips } = this;
+    const { hips, p, was, cut, local, lay, hit, net: { strings, down, beside, round, along, lay: laid }, shut } = this;
+    const R = ROWS + 1;
     hips.updateWorldMatrix(true, false);
     hips.matrixWorld.decompose(at, turn, size);
+    const m = hips.matrixWorld.elements;
     const k = size.x;
+    const upright = m[5] > 0.5 * k;
     for (const l of this.legs) {
       l.from.updateWorldMatrix(true, false);
       l.to.updateWorldMatrix(true, false);
-      l.a.setFromMatrixPosition(l.from.matrixWorld);
-      l.way.setFromMatrixPosition(l.to.matrixWorld).sub(l.a);
-      l.long = Math.max(1e-4, l.way.length());
-      l.way.multiplyScalar(1 / l.long);
     }
-    // (Put somewhere else altogether: it comes with him.)
-    if (!this.fresh && at.distanceTo(this.last) > 1.2) {
-      c.copy(at).sub(this.last);
-      for (const s of this.strands) for (const o of s.knots) {
-        o.p.add(c);
-        o.was.add(c);
-      }
-    }
-    this.last.copy(at);
     const floor = this.body.getWorldPosition(c).y + 0.03;
     if (this.fresh) {
-      for (const s of this.strands) for (const o of s.knots) o.was.copy(o.p.copy(o.rest).applyMatrix4(hips.matrixWorld));
+      this.stand(m, 0, 0, 0);
+      p.set(cut);
+      was.set(cut);
+      this.last.copy(at);
+      this.then.copy(at);
       this.fresh = false;
     }
+    // (Put somewhere else altogether: it comes with him.)
+    if (at.distanceTo(this.last) > 1.2) {
+      c.copy(at).sub(this.last);
+      for (let i = 0; i < p.length; i += 3) {
+        p[i] += c.x;
+        p[i + 1] += c.y;
+        p[i + 2] += c.z;
+        was[i] += c.x;
+        was[i + 1] += c.y;
+        was[i + 2] += c.z;
+      }
+      this.then.add(c);
+    }
+    this.last.copy(at);
     this.left = Math.min(this.left + dt, STEP * MOST);
-    while (this.left >= STEP) {
-      this.left -= STEP;
-      const slow = Math.exp(-DRAG * STEP);
-      for (const s of this.strands) {
-        for (let j = 1; j <= DOWN; j++) {
-          const o = s.knots[j];
-          b.copy(o.p).sub(o.was).multiplyScalar(slow);
-          const fast = b.length() / STEP;
-          if (fast > 14) b.multiplyScalar(14 / fast);
-          o.was.copy(o.p);
-          o.p.add(b);
-          o.p.y -= WEIGHT * STEP * STEP;
-          // (As it was cut, and hanging as that would from him as he stands now.)
-          c.copy(o.rest).applyMatrix4(hips.matrixWorld);
-          o.p.addScaledVector(c.sub(o.p), 1 - Math.exp(-CUT[j - 1] * STEP));
+    const steps = Math.floor(this.left / STEP + 1e-6);
+    this.left = Math.max(0, this.left - steps * STEP);
+    // (He's as far on at each of them as he'd have got: not all the way at the first, and stood still for the rest.)
+    const fx = (at.x - this.then.x) / Math.max(1, steps);
+    const fy = (at.y - this.then.y) / Math.max(1, steps);
+    const fz = (at.z - this.then.z) / Math.max(1, steps);
+    for (let n = 1; n <= steps; n++) {
+      this.time += STEP;
+      const behind = n - steps;
+      this.stand(m, fx * behind, fy * behind, fz * behind);
+      const hx = fx / STEP;
+      const hy = fy / STEP;
+      const hz = fz / STEP;
+      const going = Math.sqrt(hx * hx + hy * hy + hz * hz);
+      // (Past a good run it's as if some of the air went with him.)
+      const carried = going > WIND ? 1 - WIND / going : 0;
+      const gust = Math.min(WIND, going);
+      const T = this.time;
+      lie(p, strings, shut, lay);
+      for (let s = 0; s < strings; s++)
+        for (let j = 1; j < R; j++) {
+          const o = s * R + j;
+          const i = o * 3;
+          const f = o * 9 + 6;
+          const nx = lay[f];
+          const ny = lay[f + 1];
+          const nz = lay[f + 2];
+          let vx = (p[i] - was[i]) / STEP;
+          let vy = (p[i + 1] - was[i + 1]) / STEP;
+          let vz = (p[i + 2] - was[i + 2]) / STEP;
+          const rx = vx - hx * carried;
+          const ry = vy - hy * carried;
+          const rz = vz - hz * carried;
+          const u = j / ROWS;
+          // What runs down it: long waves, and short ones that are never the same from one string to the next but one.
+          const wave = (Math.sin(T * 7.5 - j * 0.9 + s * 0.52) + 0.8 * Math.sin(T * 11.7 - j * 1.25 - s * 1.35) + 0.5 * Math.sin(T * 4.1 + s * 2.2)) * u * (0.5 + gust * 1.5);
+          const push = wave - FLAT * (rx * nx + ry * ny + rz * nz);
+          vx += (push * nx - ALONG * rx) * STEP;
+          vy += (push * ny - ALONG * ry - WEIGHT) * STEP;
+          vz += (push * nz - ALONG * rz) * STEP;
+          const qx = vx - hx;
+          const qy = vy - hy;
+          const qz = vz - hz;
+          const fast = Math.sqrt(qx * qx + qy * qy + qz * qz);
+          if (fast > QUICK) {
+            const d = QUICK / fast;
+            vx = hx + qx * d;
+            vy = hy + qy * d;
+            vz = hz + qz * d;
+          }
+          was[i] = p[i];
+          was[i + 1] = p[i + 1];
+          was[i + 2] = p[i + 2];
+          const back = CUT[j] * STEP;
+          p[i] += vx * STEP;
+          p[i + 1] += vy * STEP;
+          p[i + 2] += vz * STEP;
+          p[i] += (cut[i] - p[i]) * back;
+          p[i + 1] += (cut[i + 1] - p[i + 1]) * back;
+          p[i + 2] += (cut[i + 2] - p[i + 2]) * back;
+          hit[o] = 0;
         }
+      for (let s = 0; s < strings; s++) {
+        const i = s * R * 3;
+        for (let e = 0; e < 3; e++) was[i + e] = p[i + e] = cut[i + e];
       }
-      for (let r = 0; r < TURNS; r++) this.settle(k, floor);
-    }
-    // And the model's bones along it.
-    for (const s of this.strands) {
-      s.knots[0].p.copy(s.knots[0].rest).applyMatrix4(hips.matrixWorld);
-      on.copy(turn);
-      from.copy(s.knots[0].p);
-      for (let j = 0; j < DOWN; j++) {
-        a.copy(s.ways[j]).applyQuaternion(on);
-        b.copy(s.knots[j + 1].p).sub(from);
-        if (b.lengthSq() < 1e-8) b.copy(a);
-        b.normalize();
-        q.setFromUnitVectors(a, b);
-        turnBy.copy(on).invert();
-        on.premultiply(q);
-        s.bones[j].quaternion.copy(turnBy.multiply(on));
-        from.addScaledVector(b, s.knots[j + 1].long * k);
-      }
-    }
-  }
-  private settle(k: number, floor: number) {
-    for (const s of this.strands) s.knots[0].p.copy(s.knots[0].rest).applyMatrix4(this.hips.matrixWorld);
-    this.strands.forEach((s, i) => {
-      const next = this.after(i);
-      if (!next) return;
-      for (let j = 1; j <= DOWN; j++) {
-        const [x, y] = [s.knots[j].p, next.knots[j].p];
-        c.copy(y).sub(x);
-        const [far, want] = [Math.max(1e-5, c.length()), s.beside[j] * k];
-        // (It folds, and hardly stretches.)
-        const off = far > want * 1.12 ? far - want * 1.12 : far < want * 0.55 ? far - want * 0.55 : 0;
-        if (off) {
-          c.multiplyScalar((off / far) * 0.5);
-          x.add(c);
-          y.sub(c);
-        }
-      }
-    });
-    this.strands.forEach((s, i) => {
-      const out = o1.copy(s.out).applyQuaternion(turn);
-      const next = this.after(i);
-      for (let j = 1; j <= DOWN; j++) {
-        const o = s.knots[j];
-        if (this.clear(o.p, out, this.heft)) o.p.addScaledVector(d, 0.7);
-        // Between this knot and the one over it, and between it and the next string's: a knee's narrower than the gap.
-        c.copy(o.p).add(s.knots[j - 1].p).multiplyScalar(0.5);
-        if (this.clear(c, out, this.heft)) {
-          o.p.addScaledVector(d, 0.6);
-          if (j > 1) s.knots[j - 1].p.addScaledVector(d, 0.6);
-        }
-        if (next) {
-          o2.copy(next.out).applyQuaternion(turn).add(out).normalize();
-          for (const up of [0, 0.5]) {
-            c.copy(o.p).add(next.knots[j].p).multiplyScalar(0.5);
-            if (up) c.lerp(b.copy(s.knots[j - 1].p).add(next.knots[j - 1].p).multiplyScalar(0.5), up);
-            if (this.clear(c, o2, this.heft)) {
-              o.p.addScaledVector(d, 0.6);
-              next.knots[j].p.addScaledVector(d, 0.6);
+      for (let r = 0; r < TURNS; r++) {
+        for (let s = 0; s < strings; s++) {
+          const next = s + 1 < strings ? s + 1 : shut ? 0 : -1;
+          const ax = along[s * 2] / k;
+          const az = along[s * 2 + 1] / k;
+          const tx = m[0] * ax + m[8] * az;
+          const ty = m[1] * ax + m[9] * az;
+          const tz = m[2] * ax + m[10] * az;
+          for (let j = 1; j < R; j++) {
+            const i = (s * R + j) * 3;
+            if (next >= 0) {
+              const o = (next * R + j) * 3;
+              const x = p[o] - p[i];
+              const y = p[o + 1] - p[i + 1];
+              const z = p[o + 2] - p[i + 2];
+              const far = Math.max(1e-5, Math.sqrt(x * x + y * y + z * z));
+              const want = beside[s * R + j] * k;
+              const short = round[s * R + j] * k * GATHERS - (x * tx + y * ty + z * tz);
+              if (short > 0) {
+                const d = short * 0.5;
+                p[i] -= tx * d;
+                p[i + 1] -= ty * d;
+                p[i + 2] -= tz * d;
+                p[o] += tx * d;
+                p[o + 1] += ty * d;
+                p[o + 2] += tz * d;
+              }
+              const ex = (p[o] - cut[o] - p[i] + cut[i]) * (0.5 * EVENS);
+              const ey = (p[o + 1] - cut[o + 1] - p[i + 1] + cut[i + 1]) * (0.5 * EVENS);
+              const ez = (p[o + 2] - cut[o + 2] - p[i + 2] + cut[i + 2]) * (0.5 * EVENS);
+              p[i] += ex;
+              p[i + 1] += ey;
+              p[i + 2] += ez;
+              p[o] -= ex;
+              p[o + 1] -= ey;
+              p[o + 2] -= ez;
+              const off = far > want * GIVES ? far - want * GIVES : 0;
+              if (off) {
+                const d = (off / far) * 0.5;
+                p[i] += x * d;
+                p[i + 1] += y * d;
+                p[i + 2] += z * d;
+                p[o] -= x * d;
+                p[o + 1] -= y * d;
+                p[o + 2] -= z * d;
+              }
+            }
+            // (Cloth doesn't crease at every seam: each place is a bit nearer the middle of those above and below it.)
+            if (j < ROWS) {
+              p[i] += ((p[i - 3] + p[i + 3]) * 0.5 - p[i]) * 0.1;
+              p[i + 1] += ((p[i - 2] + p[i + 4]) * 0.5 - p[i + 1]) * 0.1;
+              p[i + 2] += ((p[i - 1] + p[i + 5]) * 0.5 - p[i + 2]) * 0.1;
             }
           }
         }
-        if (o.p.y < floor) o.p.y = floor;
+        this.keep(m, fx * behind, fy * behind, fz * behind);
+        this.clear(floor);
+        // (No longer than it is.)
+        for (let s = 0; s < strings; s++)
+          for (let j = 1; j < R; j++) {
+            const i = (s * R + j) * 3;
+            const x = p[i] - p[i - 3];
+            const z = p[i + 2] - p[i - 1];
+            let y = p[i + 1] - p[i - 2];
+            // (Up over a thigh as far as it's pushed, and no further for having been flung.)
+            if (upright && hit[s * R + j] < 2 && y > 0) {
+              const most = (hit[s * R + j] ? KICKS : LIFTS) * Math.sqrt(x * x + z * z);
+              if (y > most) y = most;
+            }
+            const d = (down[s * R + j] * k) / Math.max(1e-5, Math.sqrt(x * x + y * y + z * z));
+            p[i] = p[i - 3] + x * d;
+            p[i + 1] = p[i - 2] + y * d;
+            p[i + 2] = p[i - 1] + z * d;
+          }
       }
-      // (No longer than it is.)
-      for (let j = 1; j <= DOWN; j++) {
-        const [x, o] = [s.knots[j - 1].p, s.knots[j]];
-        c.copy(o.p).sub(x);
-        const far = Math.max(1e-5, c.length());
-        o.p.copy(x).addScaledVector(c, (o.long * k) / far);
+      this.clear(floor);
+      // (Shoved by a leg, it isn't thrown by it.)
+      for (let o = 0; o < hit.length; o++) if (hit[o]) for (let e = o * 3; e < o * 3 + 3; e++) was[e] += (p[e] - was[e] - (e % 3 === 0 ? fx : e % 3 === 1 ? fy : fz)) * 0.5;
+    }
+    if (steps) this.then.copy(at);
+    // And the coat's bones, where it is from his hips. (Between one step and the next, it's gone as far as he has.)
+    const gx = at.x - this.then.x - m[12];
+    const gy = at.y - this.then.y - m[13];
+    const gz = at.z - this.then.z - m[14];
+    const d = 1 / (k * k);
+    for (let i = 0; i < p.length; i += 3) {
+      const x = p[i] + gx;
+      const y = p[i + 1] + gy;
+      const z = p[i + 2] + gz;
+      local[i] = (m[0] * x + m[1] * y + m[2] * z) * d;
+      local[i + 1] = (m[4] * x + m[5] * y + m[6] * z) * d;
+      local[i + 2] = (m[8] * x + m[9] * y + m[10] * z) * d;
+    }
+    lie(local, strings, shut, lay);
+    for (let s = 0, o = 0; s < strings; s++)
+      for (let j = 1; j < R; j++, o++) {
+        const i = (s * R + j) * 3;
+        const f = (s * R + j) * 9;
+        const e = this.bones[o].matrix.elements;
+        for (let x = 0; x < 3; x++) {
+          const a0 = laid[f + x];
+          const d0 = laid[f + 3 + x];
+          const n0 = laid[f + 6 + x];
+          e[x * 4] = lay[f] * a0 + lay[f + 3] * d0 + lay[f + 6] * n0;
+          e[x * 4 + 1] = lay[f + 1] * a0 + lay[f + 4] * d0 + lay[f + 7] * n0;
+          e[x * 4 + 2] = lay[f + 2] * a0 + lay[f + 5] * d0 + lay[f + 8] * n0;
+        }
+        e[12] = local[i];
+        e[13] = local[i + 1];
+        e[14] = local[i + 2];
+        this.bones[o].matrixWorldNeedsUpdate = true;
       }
-    });
   }
-  private heft = 1;
 }
 const turnBy = new THREE.Quaternion();
 const o1 = new THREE.Vector3();
