@@ -134,6 +134,8 @@ const BRAWN: Partial<Record<ModelName, number>> = {
   rogueHooded: 0.45, rogue: 0.4, ranger: 0.5, ninja: 0.55, cleric: 0.5, druid: 0.5, plantWarrior: 0.5, galerunner: 0.35, highwayman: 0.5, sandblade: 0.5, thicket: 0.5, whitebishop: 0.5, tiefling: 0.55, corsair: 0.6, avian: 0.6, toySoldier: 0.55,
   roseknight: 0.6, seraph: 0.6, paleking: 0.6, knight: 0.75, paladin: 0.75, thunderguard: 0.75, hartknight: 0.7, cinderhelm: 0.9, frostwolf: 0.85, forgehand: 0.95, barbarian: 1, stormskald: 1,
 };
+/** Whose arms are in armour, from a guard on the shoulder to a glove (and go straight from the one to the other). */
+const ARMOURED: ReadonlySet<ModelName> = new Set<ModelName>(['knight', 'paladin', 'thunderguard', 'seraph', 'paleking', 'roseknight', 'hartknight', 'cinderhelm']);
 // Tests and previews can try other proportions without a rebuild.
 const proportions = (): Proportions => (globalThis as { __PROPORTIONS?: Proportions }).__PROPORTIONS ?? PROPORTIONS;
 
@@ -398,7 +400,7 @@ function prepare(name: ModelName, hero = false, worn: Worn | null = null, child 
     const girth = girthOf(scene);
     // (A child's as straight up and down as they come.)
     const brawn = BRAWN[name];
-    roomUnder(scene, brawn === undefined || child ? 1 : shapely(scene, brawn, hero));
+    roomUnder(scene, brawn === undefined || child ? 1 : shapely(scene, brawn, hero, ARMOURED.has(name)));
     const tip = tipOf(scene);
     // (What carries how high the clips have its feet: see `legLift`.)
     const soles = new THREE.Object3D();

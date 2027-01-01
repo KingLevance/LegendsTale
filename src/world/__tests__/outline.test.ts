@@ -197,6 +197,33 @@ describe.each([0, 0.5, 1])('an outline, %s of the way to the strongest there is'
   });
 });
 
+it('an arm in armour goes straight from the guard to the glove, inside of them both; a bare one has an elbow', () => {
+  // (As those are made: wide as far as over the elbow, a thin tube, and wide again from below it.)
+  const arm = (armoured: boolean) => {
+    const me = figure();
+    const { position } = me.skin.geometry.attributes;
+    const parts = me.skin.geometry.userData.parts as { name: string; count: number }[];
+    const at = parts.findIndex((q) => q.name === 'Arml');
+    const from = parts.slice(0, at).reduce((n, q) => n + q.count, 0);
+    // (0.08 across, in the toy, and its leg's 0.92: the tube's 0.13 of a leg, and the ends of it 0.18.)
+    for (let i = from; i < from + parts[at].count; i++) {
+      const r = (position.getX(i) < 0.45 || position.getX(i) > 0.62 ? 0.18 : 0.13) * (0.92 / 0.08);
+      position.setXYZ(i, position.getX(i), 1.66 + (position.getY(i) - 1.66) * r, position.getZ(i) * r);
+    }
+    shapely(me.root, 0.75, false, armoured);
+    const all = corners(me.skin, 'Arml');
+    return [0.4375, 0.5, 0.5625, 0.625].map((x) => Math.max(...all.filter((v) => Math.abs(v.x - x) < 0.005).map((v) => Math.hypot(v.y - 1.66, v.z))));
+  };
+  const [guard, elbow, below, glove] = arm(true);
+  const ends = Math.min(guard, glove);
+  for (const r of [elbow, below]) {
+    expect(r).toBeGreaterThan(ends * 0.88);
+    expect(r).toBeLessThan(ends);
+  }
+  const bare = arm(false);
+  expect(bare[1]).toBeLessThan(Math.min(bare[0], bare[3]) * 0.8);
+});
+
 it('a soldier’s is the same outline, in fewer pieces', () => {
   const [hero, soldier] = [shaped(0.75).skin.geometry, shaped(0.75, false).skin.geometry];
   expect(soldier.attributes.position.count).toBeLessThan(hero.attributes.position.count);

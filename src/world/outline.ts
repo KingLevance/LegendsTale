@@ -101,6 +101,21 @@ const STRONG: Outline = {
   ],
 };
 
+/** An arm in armour: there's no elbow to be seen in that, only what's between the guard on his shoulder and his glove. */
+const ARMOURED: Row[] = [
+  [-0.35, 1.03, 1.02, 1.02, 1],
+  [0, 1.2, 1.14, 1.1, 1],
+  [0.25, 1.3, 1.24, 1.16, 1.02],
+  [0.5, 1.2, 1.2, 1.12, 1],
+  [0.95, 1.06, 1.08, 1.06, 1.02],
+  [1.3, 1.08, 1.08, 1.06, 1.02],
+  [1.7, 1, 1, 1, 1],
+  [2, 0.95, 0.95, 0.95, 0.95],
+];
+/** ...and that was a thin tube between a wide guard and a wide glove: filled out by this, from under the one to under the other. All of it
+    for whatever's as thin as the tube is, and less the further out a thing is already, so it stays inside of them both. (Legs.) */
+const FILL = { by: 0.032, tube: 0.13, gone: 0.195 };
+
 /** An outline as it's asked for: so many places from its first row to its last, four numbers to each. */
 const PLACES = 48;
 interface Told {
@@ -156,10 +171,10 @@ const PLATE = 0.2;
 const BENT = 0.005;
 
 /** A figure (as `rebuild` has left it, and its joints eased) given an outline: `brawn`, how strong a one (0..1). `round`: and its edges
-    rounded, where there's enough of a corner to be seen. How many times as thick a thigh is for it, all round. */
-export function shapely(scene: THREE.Object3D, brawn: number, round = true): number {
+    rounded, where there's enough of a corner to be seen. `armoured`: his arms are in it. How many times as thick a thigh is for it, all round. */
+export function shapely(scene: THREE.Object3D, brawn: number, round = true, armoured = false): number {
   scene.updateMatrixWorld(true);
-  const outline = { leg: told(SLIGHT.leg, STRONG.leg, brawn), arm: told(SLIGHT.arm, STRONG.arm, brawn), trunk: told(SLIGHT.trunk, STRONG.trunk, brawn) };
+  const outline = { leg: told(SLIGHT.leg, STRONG.leg, brawn), arm: armoured ? told(ARMOURED, ARMOURED, 0) : told(SLIGHT.arm, STRONG.arm, brawn), trunk: told(SLIGHT.trunk, STRONG.trunk, brawn) };
   const done = new Set<THREE.BufferGeometry>();
   const capes: THREE.Mesh[] = [];
   scene.traverse((o) => {
@@ -169,7 +184,7 @@ export function shapely(scene: THREE.Object3D, brawn: number, round = true): num
     const mesh = o as THREE.SkinnedMesh;
     if (!mesh.isSkinnedMesh || mesh.geometry.index || done.has(mesh.geometry)) return;
     done.add(mesh.geometry);
-    const field = fieldOf(mesh, outline);
+    const field = fieldOf(mesh, outline, armoured);
     if (!field) return;
     for (const cape of capes.splice(0)) over(cape, mesh, field);
     // (Twice, for the sake of a leg that's drawn in one long piece from the hip to the knee: what's near enough after the first go is let be.)
@@ -249,7 +264,7 @@ interface Field {
   /** The middle of him, side to side and front to back. */
   middle: [number, number];
 }
-function fieldOf(mesh: THREE.SkinnedMesh, of: { leg: Told; arm: Told; trunk: Told }): Field | null {
+function fieldOf(mesh: THREE.SkinnedMesh, of: { leg: Told; arm: Told; trunk: Told }, armoured: boolean): Field | null {
   const { bones, boneInverses } = mesh.skeleton;
   const m = new THREE.Matrix4();
   const place = (n: string) => {
@@ -313,6 +328,12 @@ function fieldOf(mesh: THREE.SkinnedMesh, of: { leg: Told; arm: Told; trunk: Tol
     const over = !arm && off * side < 0 ? (s4[3] - 1) * Math.min(1, (DEEP.leg * long) / r) * share : by;
     d[1 - axis] += off * Math.min(by, over);
     d[2] += (z - cz) * by;
+    if (!arm || !armoured || r < 1e-6) return;
+    const at = upper ? u : 1 + u;
+    const far = r / long;
+    const fill = FILL.by * smooth(at, 0.3, 0.75) * (1 - smooth(at, 1.5, 1.9)) * (far < FILL.tube ? far / FILL.tube : Math.max(0, 1 - (far - FILL.tube) / (FILL.gone - FILL.tube)));
+    d[1 - axis] += (off / far) * fill * share;
+    d[2] += ((z - cz) / far) * fill * share;
   };
   const high: Field['high'] = (y) => smooth((y - low) / (chest[1] - low), 0.55, 0.95);
   const plate: Field['plate'] = (who, y, z) => (who === 3 || who === 4) && Math.hypot(y - limbs[who - 1][0][1], z - limbs[who - 1][0][2]) > PLATE * long;
