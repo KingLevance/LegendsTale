@@ -658,7 +658,7 @@ export class Scenery implements Cover {
         }
         continue;
       }
-      const herd = new Herd(tufted ? leafy(made.geo) : made.geo, this.mats[tufted ? 2 : great ? 1 : 0], list.length, reachOf(tall), tall > 1.1);
+      const herd = new Herd(tufted ? leafy(made.geo, /^(fir|pine)/.test(name), !!p.snow) : made.geo, this.mats[tufted ? 2 : great ? 1 : 0], list.length, reachOf(tall), tall > 1.1);
       const leaf = name.endsWith('.leaf');
       list.forEach((w, i) => {
         const part: CoverPart = { mesh: herd, index: i, base: w.m };

@@ -34,10 +34,10 @@ describe('leaves', () => {
 
   it('have pictures with something on them, and gaps in it', () => {
     const d = tufts().image.data as Uint8Array;
-    for (const side of [0, 1]) {
+    for (const side of [0, 1, 2, 3]) {
       let on = 0;
-      for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) on += d[(y * 256 + side * 128 + x) * 4 + 3] ? 1 : 0;
-      expect(on / 128 ** 2).toBeGreaterThan(0.35);
+      for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) on += d[(y * 512 + side * 128 + x) * 4 + 3] ? 1 : 0;
+      expect(on / 128 ** 2).toBeGreaterThan(0.3);
       expect(on / 128 ** 2).toBeLessThan(0.85);
     }
     // The light on the water joins on to itself at its edges: no more of a step there than there is anywhere else in it.

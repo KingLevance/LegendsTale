@@ -10,16 +10,18 @@ import * as THREE from 'three';
 /** The clock everything that stirs by itself goes by: leaves, falling petals, and the fountain (the scene moves it on). */
 export const BREEZE = { value: 0 };
 
-/** How many dots across a picture is: two of them side by side, leaves and then blossom. */
+/** How many dots across a picture is: four of them side by side, leaves, blossom, needles, and snow lying. */
 const N = 128;
+const KINDS = { leaf: 1, blossom: 2, needle: 3, snow: 4 };
+const PICTURES = 4;
 let made: THREE.DataTexture | null = null;
-/** The two pictures. Red: how light it is there; green: how near the heart of a blossom; alpha: whether there's any of it. */
+/** The pictures. Red: how light it is there; green: how near the heart of a blossom; alpha: whether there's any of it. */
 export function tufts(): THREE.DataTexture {
   if (made) return made;
-  const data = new Uint8Array(N * 2 * N * 4);
+  const data = new Uint8Array(N * PICTURES * N * 4);
   const rnd = dice(7);
   const put = (x: number, y: number, side: number, light: number, heart: number) => {
-    const i = (Math.round(y) * N * 2 + Math.round(x) + side * N) * 4;
+    const i = (Math.round(y) * N * PICTURES + Math.round(x) + side * N) * 4;
     if (x < 2 || y < 2 || x > N - 3 || y > N - 3) return;
     data[i] = Math.min(255, light * 255);
     data[i + 1] = heart * 255;
@@ -57,7 +59,32 @@ export function tufts(): THREE.DataTexture {
         put(cx + x, cy + y, 1, light * (0.86 + 0.14 * r), Math.max(0, 1 - r * 2.4));
       }
   }
-  made = new THREE.DataTexture(data, N * 2, N, THREE.RGBAFormat);
+  // Needles: sprigs of them, each a stalk with a row down either side, lying out from the middle.
+  for (let n = 0; n < 13; n++) {
+    const a = n * 2.4 + rnd() * 0.4;
+    const from = n < 8 ? 0.12 : 0;
+    const long = n < 8 ? 0.34 : 0.3;
+    const light = (n < 8 ? 0.62 : 0.8) + 0.22 * rnd();
+    for (let k = 0; k <= 1; k += 0.05)
+      for (const side of [-1, 1]) {
+        const at = N * (from + long * k);
+        const b = a + side * (0.75 - 0.35 * k);
+        for (let r = 0; r < N * (0.13 - 0.07 * k); r += 0.5)
+          for (const w of [0, 0.7, 1.4]) put(N / 2 + Math.cos(a) * at + Math.cos(b) * r - Math.sin(b) * w, N / 2 + Math.sin(a) * at + Math.sin(b) * r + Math.cos(b) * w, 2, light * (0.8 + (1.6 * r) / N), 0);
+      }
+  }
+  // Snow: a soft heap of lumps.
+  for (let n = 0; n < 12; n++) {
+    const a = n * 2.4;
+    const out = n < 7 ? 0.26 : n < 11 ? 0.13 : 0;
+    const R = N * (0.15 + 0.05 * rnd());
+    for (let y = -R; y <= R; y += 0.5)
+      for (let x = -R; x <= R; x += 0.5) {
+        const r = Math.hypot(x, y) / R;
+        if (r < 1) put(N / 2 + Math.cos(a) * out * N + x, N / 2 + Math.sin(a) * out * N + y, 3, 0.97 - 0.1 * r ** 4, 0);
+      }
+  }
+  made = new THREE.DataTexture(data, N * PICTURES, N, THREE.RGBAFormat);
   made.magFilter = THREE.LinearFilter;
   made.minFilter = THREE.LinearMipmapLinearFilter;
   made.generateMipmaps = true;
@@ -76,9 +103,9 @@ export const LEAFY = /\.leaf$|^bush/;
 /** The most tufts on any one thing. */
 const MOST = 300;
 
-/** A round crown, covered in tufts. `aLeaf`: where on its picture each corner is (x, y), a number of the tuft's own, and 1
-    (0 for what's beneath, which has no picture). */
-export function leafy(from: THREE.BufferGeometry): THREE.BufferGeometry {
+/** A round crown, covered in tufts. `aLeaf`: where on its picture each corner is (x, y), a number of the tuft's own, and which
+    picture (0 for what's beneath, which has none). `needles`: it's a fir or a pine; `snowed`: and what's white on it is snow. */
+export function leafy(from: THREE.BufferGeometry, needles = false, snowed = false): THREE.BufferGeometry {
   const pos = from.getAttribute('position');
   const nor = from.getAttribute('normal');
   const col = from.getAttribute('color');
@@ -111,7 +138,8 @@ export function leafy(from: THREE.BufferGeometry): THREE.BufferGeometry {
     n.fromBufferAttribute(nor, i);
     a.fromBufferAttribute(pos, i).addScaledVector(n, -size * 0.42).toArray(P, i * 3);
     n.toArray(Nn, i * 3);
-    C.set([col.getX(i) * 0.6, col.getY(i) * 0.6, col.getZ(i) * 0.62], i * 3);
+    const dim = snowed && col.getX(i) > 0.45 ? 0.92 : 0.6;
+    C.set([col.getX(i) * dim, col.getY(i) * dim, col.getZ(i) * (dim + 0.02)], i * 3);
     F.set([foot.getX(i), 0], i * 2);
   }
   for (let i = 0; i < corners; i++) I.push(at(i));
@@ -141,7 +169,9 @@ export function leafy(from: THREE.BufferGeometry): THREE.BufferGeometry {
     t.set(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).cross(b).normalize();
     s.crossVectors(b, t);
     const big = size * (0.8 + 0.45 * rnd());
-    const light = 0.84 + 0.3 * lift + 0.1 * rnd();
+    const white = snowed && tint.x > 0.45;
+    const kind = white ? KINDS.snow : needles ? KINDS.needle : KINDS.leaf;
+    const light = white ? 0.96 + 0.06 * lift : 0.84 + 0.3 * lift + 0.1 * rnd();
     const own = rnd();
     const first = shell + k * 4;
     [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([x, y], j) => {
@@ -150,7 +180,7 @@ export function leafy(from: THREE.BufferGeometry): THREE.BufferGeometry {
       n.toArray(Nn, i * 3);
       C.set([tint.x * light, tint.y * light, tint.z * light], i * 3);
       F.set([foot.getX(of[0]), 0], i * 2);
-      L.set([x * 0.5 + 0.5, y * 0.5 + 0.5, own, 1], i * 4);
+      L.set([x * 0.5 + 0.5, y * 0.5 + 0.5, own, kind], i * 4);
     });
     I.push(first, first + 1, first + 2, first, first + 2, first + 3);
   }
@@ -177,23 +207,23 @@ vLeaf = aLeaf;
   vec3 at = instanceMatrix[3].xyz;
   float gust = sin(uBreeze * 1.3 + at.x * 0.21 + at.z * 0.13) * 0.6 + sin(uBreeze * 2.3 + at.x * 0.7) * 0.4;
   transformed.xz += vec2(0.016, 0.009) * (0.6 + gust) * max(0.0, position.y);
-  transformed += aLeaf.w * 0.035 * sin(uBreeze * vec3(2.1, 2.9, 2.5) + aLeaf.z * 40.0 + position.yzx * 2.0);
+  transformed += min(aLeaf.w, 1.0) * 0.035 * sin(uBreeze * vec3(2.1, 2.9, 2.5) + aLeaf.z * 40.0 + position.yzx * 2.0);
 }
 #endif
 #ifdef USE_INSTANCING_COLOR
 // (Pink, and it's blossom.)
-if (aLeaf.w > 0.5) vLeaf.w = instanceColor.b > instanceColor.g && instanceColor.r > instanceColor.b ? 2.0 : 1.0;
+if (aLeaf.w > 0.5 && aLeaf.w < 1.5 && instanceColor.b > instanceColor.g && instanceColor.r > instanceColor.b) vLeaf.w = 2.0;
 #endif`);
   shader.fragmentShader = 'uniform sampler2D uTufts;\nvarying vec4 vLeaf;\n' + shader.fragmentShader
     .replace('#include <color_fragment>', `#include <color_fragment>
 if (vLeaf.w > 0.5) {
-  vec4 tuft = texture2D(uTufts, vec2((vLeaf.x + (vLeaf.w > 1.5 ? 1.0 : 0.0)) * 0.5, vLeaf.y));
+  vec4 tuft = texture2D(uTufts, vec2((vLeaf.x + floor(vLeaf.w - 0.5)) * 0.25, vLeaf.y));
   // (Far off, the picture blurs, and there'd be less and less of it.)
   if (tuft.a < 0.5 - 0.22 * smoothstep(14.0, 50.0, length(vViewPosition))) discard;
   diffuseColor.rgb *= 0.34 + 0.86 * tuft.r / max(tuft.a, 0.3);
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.0, 0.6, 0.78), tuft.g);
   // (Blossom's nearly white, close to: and its own shade is pink, not brown.)
-  if (vLeaf.w > 1.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95, 0.72, 0.86), 0.2);
+  if (vLeaf.w > 1.5 && vLeaf.w < 2.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95, 0.72, 0.86), 0.2);
 }`)
     // (Both faces of a leaf take the light alike.)
     .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);')
@@ -202,7 +232,7 @@ if (vLeaf.w > 0.5) {
   // The sun, through them.
   float through = pow(max(0.0, dot(directionalLights[0].direction, -normalize(vViewPosition))), 3.0);
   // (And some of it gets about among them, so that what's in the shade is never black: petals, the most.)
-  outgoingLight += material.diffuseColor * directionalLights[0].color * (through * 0.34 + (vLeaf.w > 1.5 ? 0.13 : 0.035));
+  outgoingLight += material.diffuseColor * directionalLights[0].color * (through * 0.34 + (vLeaf.w > 1.5 && vLeaf.w < 2.5 ? 0.13 : 0.035));
 }
 #endif
 #include <opaque_fragment>`);
