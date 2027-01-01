@@ -43,7 +43,7 @@ import { tipOf, toesOf } from './toes';
 import { DUSK_AT, longShadow, tenthStep } from './stairarms';
 import { makeStaff } from './staffs';
 import { Wrists } from './wrists';
-import { Human } from './human';
+import { acts, Human } from './human';
 import { Tails } from './tails';
 import { Yoke } from './yoke';
 import type { HairId, OutfitId, StaffId, WeaponKind } from '../engine/types';
@@ -2065,11 +2065,14 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       gun?.update(dt, free && !ch.empty);
       if (ch.far) wrists.forget();
       else wrists.update(!ch.empty, dt, !!cutting);
+      // (What's cast is cast with the hand that's got nothing in it: not the one with a book open over it, nor the one with the staff.)
+      const spareHand = ch.tome ? 'r' as const : 'l' as const;
       human?.update(dt, {
         speed: travels ? fast : 0, air: base === 'Jump_Idle', cut: cutting && !ch.stance ? { name: cutting.name, t: cutting.t, hit: CUTS[cutting.name].hit } : null,
-        free: !ch.far && !ch.stance && !cutting && !lower.held && upper.busy <= 0 && lower.busy <= 0 && !ch.gait && !ch.dash && !sidelong && !afloat && !fly,
+        free: !ch.far && !ch.stance && !cutting && !lower.held && lower.busy <= 0 && !ch.gait && !ch.dash && !sidelong && !afloat && !fly,
+        act: ch.far || ch.stance ? null : lower.held || lower.busy > 0 ? { name: lower.curName, u: lower.time() / Math.max(0.01, lower.length(lower.curName)), hand: spareHand } : upper.busy > 0 && acts(upper.curName) ? { name: upper.curName, u: upper.time() / Math.max(0.01, upper.length(upper.curName)), hand: spareHand } : null, top: upper.busy > 0 || upper.held,
         turning: ch.motion?.turning ?? 0, land: ch.land,
-        keeps: { l: !plainly && !now.left, r: !plainly && !ch.empty }, armed: !plainly || opts.weapon === 'sword',
+        keeps: { l: !plainly && !now.left, r: (!plainly || (!opts.weapon && !!held.right)) && !ch.empty }, armed: !plainly || opts.weapon === 'sword',
       }, MODEL_SCALE * fit * (opts.scale ?? 1));
       yoke?.update({ l: !held.left || ch.empty, r: !held.right || ch.empty });
       if (!ch.far) tails?.update(dt);

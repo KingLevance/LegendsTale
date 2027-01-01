@@ -12,6 +12,25 @@ const TRUNK = ['hips', 'spine', 'chest', 'head', 'upperlegl', 'lowerlegl', 'foot
 const GAIT = { Walk: { time: 1.333, pace: 1.28 }, Jog: { time: 0.933, pace: 7.8 }, Sprint: { time: 0.667, pace: 11.8 } };
 /** Which performance each blow is, and when in it that lands. */
 const BLOWS: Record<string, [string, number]> = { sword0: ['SwordA', 0.23], sword1: ['SwordB', 0.25], sword2: ['SwordC', 0.63] };
+/** What's done in place of a clip that was made for somebody else, and which moment of it goes with which of the clip's (how far through the
+    clip, and seconds into this). `down`: he's off his feet in it. `big`: how much more is made of it than was acted, to be seen from
+    where the camera is. `hand`: which it's done with, if it could as well be the other. */
+const ACTS: Record<string, { take: string; at: [u: number, t: number][]; down?: boolean; big?: number; hand?: 'l' }> = {
+  Hit_A: { take: 'HitChest', at: [[0, 0], [1, 0.33]], big: 2 },
+  Hit_B: { take: 'HitHead', at: [[0, 0], [1, 0.43]], big: 2.6 },
+  Spellcast_Raise: { take: 'Cast', at: [[0, 0], [0.45, 0.53], [0.6, 0.62], [1, 1.467]], hand: 'l' },
+  Spellcast_Long: { take: 'Cast', at: [[0, 0], [0.3, 0.53], [0.6, 0.62], [1, 1.467]], hand: 'l' },
+  Spellcast_Shoot: { take: 'Cast', at: [[0, 0.3], [0.35, 0.62], [1, 1.467]], hand: 'l' },
+  Spellcasting: { take: 'Cast', at: [[0, 0.53], [1, 0.53]], hand: 'l' },
+  Dodge_Forward: { take: 'Roll', at: [[0, 0.16], [1, 1.12]], down: true },
+  Lie_Down: { take: 'Fall', at: [[0, 0.5], [1, 2.4]], down: true },
+  Lie_Idle: { take: 'Fall', at: [[0, 2.4], [1, 2.4]], down: true },
+  Death_A: { take: 'Fall', at: [[0, 0.3], [1, 2.4]], down: true },
+  Death_B: { take: 'Knock', at: [[0, 0], [1, 0.83]], down: true },
+  Lie_StandUp: { take: 'Rise', at: [[0, 0.05], [1, 1.5]], down: true },
+};
+/** Whether there's one of these for a clip. */
+export const acts = (clip: string) => clip in ACTS;
 /** Where somebody who acted one held still at the end of it, for the look of it: he's straight on through it. */
 const HELD: Record<string, [from: number, to: number]> = { SwordB: [0.4, 0.72] };
 /** How long he stays on his guard after one. */
@@ -28,6 +47,10 @@ export interface Doing {
   cut: { name: string; t: number; hit: number } | null;
   /** Nothing else has hold of him: not a cast, a fall, a cutscene, or going sideways. */
   free: boolean;
+  /** Something he's doing with all of him, so far through (0 to 1). */
+  act: { name: string; u: number; hand?: 'l' | 'r' } | null;
+  /** ...or from the waist up, and his legs have nothing to do with it. */
+  top: boolean;
   /** What he's got hold of is held its own way, in this hand. */
   keeps: { l: boolean; r: boolean };
   armed: boolean;
@@ -54,6 +77,8 @@ interface Bone {
   o: THREE.Object3D;
   was: THREE.Quaternion;
   now: THREE.Quaternion;
+  /** As it was before a blow landed on him, for how much is made of it. */
+  from: THREE.Quaternion;
   out: THREE.Quaternion;
   arm?: 'l' | 'r';
   /** What it's at; how far off that it still is, how fast that's closing, and how soon it's to be closed. */
@@ -104,6 +129,11 @@ const ofTurn = (v: THREE.Vector3, q: THREE.Quaternion) => {
   const long = v.length();
   const k = long < 1e-6 ? 0.5 : Math.sin(long / 2) / long;
   return q.set(v.x * k, v.y * k, v.z * k, Math.cos(long / 2));
+};
+/** As fast as it was going, but for what'd take it further from where it's to end up: with that, he'd give a hop before he settled. */
+const onward = (pace: THREE.Vector3, off: THREE.Vector3) => {
+  const k = pace.dot(off);
+  return k > 0 ? pace.addScaledVector(off, (-0.85 * k) / Math.max(1e-9, off.lengthSq())) : pace;
 };
 /** What's left of it brought down to nothing, from however fast it was going, with no jerk in it anywhere. */
 const settle = (x: THREE.Vector3, v: THREE.Vector3, soon: number, dt: number) => {
@@ -181,7 +211,7 @@ export class Human {
     }
     const add = (n: string, arm?: 'l' | 'r') => {
       const o = body.getObjectByName(n);
-      if (o) this.bones.push({ o, was: o.quaternion.clone(), now: o.quaternion.clone(), out: o.quaternion.clone(), arm, doing: '', off: new THREE.Vector3(), pace: new THREE.Vector3(), going: new THREE.Vector3(), soon: 0.1, late: LATE.find(([of]) => of.test(n))?.[1] ?? 1 });
+      if (o) this.bones.push({ o, was: o.quaternion.clone(), now: o.quaternion.clone(), from: new THREE.Quaternion(), out: o.quaternion.clone(), arm, doing: '', off: new THREE.Vector3(), pace: new THREE.Vector3(), going: new THREE.Vector3(), soon: 0.1, late: LATE.find(([of]) => of.test(n))?.[1] ?? 1 });
     };
     TRUNK.forEach((n) => add(n));
     for (const s of ['l', 'r'] as const) {
@@ -222,6 +252,16 @@ export class Human {
     }
     if (sum > 0) this.hipsNow.multiplyScalar(1 / sum);
   }
+  /** As it'd be in a glass: what the one hand did, done with the other. */
+  private about() {
+    const was = new Map(this.bones.map((x) => [x.o.name, x.now.clone()]));
+    for (const x of this.bones) {
+      const n = x.o.name;
+      const q = was.get(/[lr]$/.test(n) && !/spine/.test(n) ? n.slice(0, -1) + (n.endsWith('l') ? 'r' : 'l') : n) ?? was.get(n)!;
+      x.now.set(q.x, -q.y, -q.z, q.w);
+    }
+    this.hipsNow.x *= -1;
+  }
   /** His legs going on under a blow, and the blow from the waist up: as it has him turned, whichever way the hips go under it. */
   private over(go: () => void) {
     const top = this.bones.map((x) => x.now.clone());
@@ -250,8 +290,11 @@ export class Human {
   /** Walking, jogging, running, and anything between. */
   private go(dt: number) {
     const v = this.speed;
-    const jog = smooth((v - 2.5) / 2.2);
-    const run = smooth((v - 7.4) / 2.2);
+    // (From the one into the next no faster than legs change their minds, however hard he's pulled up. Setting off, he's as he'd be at that speed.)
+    const fresh = this.key !== 'go';
+    const toward = (is: number, to: number) => (fresh ? to : is + Math.max(-dt * 6, Math.min(dt * 8, to - is)));
+    const jog = (this.jogs = toward(this.jogs, smooth((v - 2.5) / 2.2)));
+    const run = (this.runs = toward(this.runs, smooth((v - 7.4) / 2.2)));
     const of = (g: { time: number; pace: number }) => g.time * g.pace;
     const long = (of(GAIT.Walk) * (1 - jog) + of(GAIT.Jog) * jog) * (1 - run) + of(GAIT.Sprint) * run;
     const time = (GAIT.Walk.time * (1 - jog) + GAIT.Jog.time * jog) * (1 - run) + GAIT.Sprint.time * run;
@@ -268,8 +311,13 @@ export class Human {
     if (this.wasUp && !d.air) this.landed = 0;
     this.wasUp = d.air;
     const blow = d.cut ? BLOWS[d.cut.name] : undefined;
-    const has = blow ? true : d.free;
+    const act = !blow && d.act ? ACTS[d.act.name] : undefined;
+    const top = !blow && !act && d.top;
+    const has = blow || act ? true : d.free;
     this.shown += Math.max(-dt * 9, Math.min(dt * 7, (has ? 1 : 0) - this.shown));
+    // (Told to stop, he's stopping: gone by how fast he'd seemed to be going, he was still running with the ground no longer going by, and that's
+    // somebody running on the spot, whose feet go wherever the clip has them.)
+    const goes = (this.goes = this.speed > 0.35 && d.speed > 0);
     let key = 'stand';
     let fade = 0.28;
     const v = this.speed;
@@ -281,11 +329,29 @@ export class Human {
       const t = d.cut.t < d.cut.hit ? (d.cut.t / Math.max(0.01, d.cut.hit)) * blow[1] : through(blow[0], blow[1] + d.cut.t - d.cut.hit);
       this.mix([[blow[0], Math.min(take?.long ?? 0, t), 1]]);
       if (v > 0.6) this.over(() => this.go(dt));
+    } else if (act && d.act) {
+      key = act.take;
+      fade = act.down ? 0.12 : 0.07;
+      const { u } = d.act;
+      const i = Math.max(1, act.at.findIndex(([k]) => k >= u));
+      const [[u0, t0], [u1, t1]] = [act.at[i - 1], act.at[i]];
+      if (act.big) {
+        this.mix([[act.take, t0, 1]]);
+        for (const x of this.bones) x.from.copy(x.now);
+        b3.copy(this.hipsNow);
+      }
+      this.mix([[act.take, t0 + (t1 - t0) * Math.min(1, Math.max(0, (u - u0) / (u1 - u0))), 1]]);
+      if (act.big) {
+        for (const x of this.bones) x.now.copy(x.from.slerp(x.now, act.big));
+        this.hipsNow.sub(b3).multiplyScalar(act.big).add(b3);
+      }
+      if (act.hand && d.act.hand && d.act.hand !== act.hand) this.about();
+      if (!act.down && v > 0.6) this.over(() => this.go(dt));
     } else if (d.air) {
       key = 'air';
       fade = 0.16;
       this.mix([['Aloft', this.clock % 2.5, 1]]);
-    } else if (v > 0.35) {
+    } else if (goes) {
       key = 'go';
       fade = this.landed < 0.1 ? 0.12 : 0.24;
       // (Before he's asked where his legs are in it: or it's a jump, the frame after.)
@@ -305,16 +371,20 @@ export class Human {
     this.on = true;
     this.hipsWas.copy(this.hips.position);
     const ran = Math.max(dt, 1e-4);
+    // (The arms at something of their own: they, and his back from the waist, are as they'd be over the hips they were made for.)
+    const [hips, spine] = [this.bones.find((x) => x.o.name === 'hips'), this.bones.find((x) => x.o.name === 'spine')];
+    const turned = top && hips && spine ? hips.now.clone().invert().multiply(hips.o.quaternion).multiply(spine.o.quaternion) : null;
     for (const x of this.bones) {
       x.was.copy(x.o.quaternion);
-      const mine = has && !(x.arm && d.keeps[x.arm] && !blow);
-      const at = mine ? x.now : x.was;
-      const doing = mine ? key : blow || d.cut ? 'cut' : 'else';
+      const over = top && (!!x.arm || x === spine || x.o.name === 'chest' || x.o.name === 'head');
+      const mine = has && !over && !(x.arm && d.keeps[x.arm] && !blow && !act);
+      const at = mine ? x.now : x === spine && turned && has ? turned : x.was;
+      const doing = mine ? key : blow || d.cut ? 'cut' : over ? 'top' : 'else';
       if (doing !== x.doing && x.doing && dt > 0) {
         // (On from wherever he'd got to, and as fast as it was going.)
         a.copy(at).invert().premultiply(x.out);
         asTurn(a, x.off);
-        x.pace.copy(x.going).clampLength(0, SWING);
+        onward(x.pace.copy(x.going).clampLength(0, SWING), x.off);
       }
       // (How soon it's gone: quickest in the legs, and a hand's the last to hear of it.)
       if (doing !== x.doing) x.soon = (mine ? fade : doing === 'cut' ? 0.08 : 0.2) * (blow ? 0.45 : x.late);
@@ -331,14 +401,14 @@ export class Human {
     }
     for (const x of this.slots) {
       x.was.copy(x.o.quaternion);
-      if (!d.keeps[x.arm] || blow) x.o.quaternion.slerp(x.rest, smooth(this.shown));
+      if ((!d.keeps[x.arm] && !top) || blow || act) x.o.quaternion.slerp(x.rest, smooth(this.shown));
     }
     const w = smooth(this.shown);
     const sits = has ? this.hipsNow : this.hipsWas;
     const now = has ? key : 'else';
     if (now !== this.sat && this.sat && dt > 0) {
       this.hipsOff.copy(this.hipsOut).sub(sits);
-      this.hipsPace.copy(this.hipsGoing).clampLength(0, 2.5);
+      onward(this.hipsPace.copy(this.hipsGoing).clampLength(0, 2.5), this.hipsOff);
     }
     if (now !== this.sat) this.hipsSoon = (has ? fade : 0.16) * (blow ? 0.45 : 0.9);
     this.sat = now;
@@ -348,10 +418,13 @@ export class Human {
     this.hipsOut.copy(p);
     this.hips.position.copy(p);
     this.into += (Math.max(-0.26, Math.min(0.26, d.turning * v * 0.012)) - this.into) * Math.min(1, dt * 7);
-    if (w > 0.01) this.alive(dt, blow ? 0.6 : key === 'go' ? 0.3 : 0.15, key === 'stand' || key === 'guard' ? 1 : 0, w);
-    this.weigh(dt, d, scale, has && !d.air, w, !!blow);
+    if (w > 0.01 && !act) this.alive(dt, blow ? 0.6 : key === 'go' ? 0.3 : 0.15, key === 'stand' || key === 'guard' ? 1 : 0, w);
+    this.weigh(dt, d, scale, has && !d.air && !act?.down, w, !!blow || !!act);
   }
   private sat = '';
+  private jogs = 0;
+  private runs = 0;
+  private goes = false;
   private hipsOff = new THREE.Vector3();
   private hipsPace = new THREE.Vector3();
   private hipsOut = new THREE.Vector3();
@@ -444,7 +517,7 @@ export class Human {
       f.down = f.high < 0.05;
     });
     const m = this.mood;
-    m.going = this.speed > 0.35;
+    m.going = this.goes;
     m.runs = this.speed > 5;
     m.quick = quick;
     m.off = !on;

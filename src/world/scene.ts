@@ -3345,7 +3345,8 @@ export class WorldScene {
       if (this.out < 0.5) void 0; // (put away)
       else if (this.book) glows.push({ x: this.bookPos.x, y: this.bookPos.y, z: this.bookPos.z, color: this.bookGlow, power: 3 + hs.castGlow * 10, reach: 5 });
       else if (this.weapon === 'sword') {
-        if (hs.blade > 0.05) glows.push({ x: p.x + Math.sin(p.yaw) * 0.6, y: p.y + 1.4, z: p.z + Math.cos(p.yaw) * 0.6, color: this.bladeColor, power: (5 + hs.swing * 8) * hs.blade, reach: 6 });
+        // (Out where the blade is: nearer, it was his own face it lit, and bleached it to a blank.)
+        if (hs.blade > 0.05) glows.push({ x: p.x + Math.sin(p.yaw) * 1.4, y: p.y + 1.2, z: p.z + Math.cos(p.yaw) * 1.4, color: this.bladeColor, power: (5 + hs.swing * 8) * hs.blade, reach: 6 });
       } else if (!yourCut(sim)?.bare && !p.bed) glows.push({ x: p.x, y: p.y + 2.1, z: p.z, color: this.tipColor, power: 2.5 + hs.castGlow * 9, reach: 5 });
     }
     if (this.beamGlow > 0.02) glows.push({ x: p.x, y: p.y + 2, z: p.z, color: '#c9a8ff', power: 30 * this.beamGlow, reach: 10 });
