@@ -391,6 +391,12 @@ that it no longer fits, update the script; don't just delete it.
 - The Aether Cannon is not in a hand: it lies on the right shoulder (`shoulderGun` in characters.ts, parented to the
   figure's root and following the shoulder joint), level and pointing the way he faces, with the right arm bent to its
   grip every frame. Its mouth, for effects and shots, is at `GUN_SIDE`/`GUN_UP` (cutaway.ts).
+- New models go through `node scripts/squeeze-models.mjs` last of all, whatever made them: it keeps their numbers small (a fifth
+  off the file), checks its own work and leaves alone what's done already. `src/world/widen.ts` puts the numbers back in
+  full as each is loaded, so nothing that works on a body need know. Where a corner is and how a joint turns stay in full:
+  rounded by next to nothing, hair and coats came out another shape, and a staff shrank in the hand. (Not meshopt's own
+  compression: the phone's engine has no WebAssembly, and the plain JavaScript decoder costs a tenth to a third of a second
+  for every model.)
 - The wardrobe's outfits are whole figures from `assets/models` (`OUTFIT_MODEL` in scene.ts); a hat (`Appearance.headwear`,
   `HATS` in content.ts) is the rigid hat mesh off another figure's head, or one of two made in characters.ts (crown,
   straw hat), set on the same `head` bone. Only outfits marked `hats` in `OUTFITS` take one (the others' headgear is
