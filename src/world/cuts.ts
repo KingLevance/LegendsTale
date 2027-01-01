@@ -26,6 +26,8 @@ export interface Cut {
   strain?: number;
   /** Something long, driven forward through the hands: from when, all the way out by when, and drawn back from when till when. */
   thrust?: [number, number, number, number];
+  /** ...and the places anybody made whole goes through, if not those (with longer arms, and both hands to keep on it). */
+  made?: [at: number, pose: Partial<Stance>][];
 }
 
 // (x: to the left; y: up; z: ahead. The hands in arm's lengths from their shoulders; `rt`, the way the blade points.)
@@ -140,17 +142,21 @@ export function timesOf(c: Cut): number[] {
   return at;
 }
 /** The places of each, whole, and when: made once. */
-const whole = new Map<Cut, { at: number[]; places: Stance[] }>();
-function placesOf(c: Cut) {
-  let w = whole.get(c);
-  if (!w) whole.set(c, (w = { at: timesOf(c), places: c.line.map(([, p]) => blank(p)) }));
+const whole = [new Map<Cut, { at: number[]; places: Stance[] }>(), new Map<Cut, { at: number[]; places: Stance[] }>()];
+function placesOf(c: Cut, made = false) {
+  const had = whole[made ? 1 : 0];
+  let w = had.get(c);
+  if (!w) {
+    const all = made && c.made ? { ...c, line: c.made } : c;
+    had.set(c, (w = { at: timesOf(all), places: all.line.map(([, p]) => blank(p)) }));
+  }
   return w;
 }
 /** Where a cut has the body at time `t`. (Straight on through each place without stopping at it: a blow that eases into
  *  and out of every pose on its way is no blow.) Written into `o`, if there's one to be written into: there may be a dozen
  *  people striking at once, and it's every frame. */
-export function cutAt(c: Cut, t: number, o: Stance = blank()): Stance {
-  const { at: L, places: S } = placesOf(c);
+export function cutAt(c: Cut, t: number, o: Stance = blank(), made = false): Stance {
+  const { at: L, places: S } = placesOf(c, made);
   let i = 0;
   while (i < L.length - 2 && t >= L[i + 1]) i++;
   const [t0, t1] = [L[i], L[i + 1]];

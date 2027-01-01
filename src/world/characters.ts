@@ -63,7 +63,7 @@ const MODEL_OF: Record<CharacterKind, ModelName> = {
 };
 
 /** Clothes of their own, for those on the bodies made whole. */
-const SUITS: ModelName[] = ['suitRook', 'suitKing', 'suitLorne', 'suitVale', 'suitLoom', 'suitTowns', 'suitSelwyn', 'suitRime', 'suitKrane', 'suitKeeper', 'suitTeacher'];
+const SUITS: ModelName[] = ['suitRook', 'suitKing', 'suitLorne', 'suitVale', 'suitLoom', 'suitTowns', 'suitSelwyn', 'suitRime', 'suitKrane', 'suitKeeper', 'suitTeacher', 'suitVenn', 'suitTuck', 'suitReed'];
 /** Everything a battle draws its figures from: the characters, the clips they all share, and the weapons. */
 export const CHARACTER_MODELS: ModelName[] = ['anims', 'weapons', 'heads', 'mannequin', 'manHair', 'mannequinF', 'herHair', 'mannequinLite', 'mannequinFLite', ...SUITS, ...new Set(Object.values(MODEL_OF))];
 /** What Magacia and its rooms are drawn from: everybody there's a mage, but for Perrin, in a hood. (Anybody new who lives
@@ -239,6 +239,9 @@ const SKIN_AREAS: Partial<Record<ModelName, [number, number, number, number][]>>
   suitVale: [[0, 0, 0.5, 0.6666]],
   suitLoom: [[0, 0, 0.5, 0.6666]],
   suitTowns: [[0, 0, 0.5, 0.6666]],
+  suitVenn: [[0, 0, 0.5, 0.6666]],
+  suitTuck: [[0, 0, 0.5, 0.6666]],
+  suitReed: [[0, 0, 0.5, 0.6666]],
   suitSelwyn: [[0, 0, 0.5, 0.6666]],
   suitRime: [[0, 0, 0.5, 0.6666]],
   suitKrane: [[0, 0, 0.5, 0.6666]],
@@ -259,6 +262,9 @@ const MADE_WHOLE: Partial<Record<ModelName, { eyes: [number, number, number]; ha
   suitVale: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', shut: true },
   suitLoom: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin' },
   suitTowns: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin' },
+  suitVenn: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin' },
+  suitTuck: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin' },
+  suitReed: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin' },
   suitSelwyn: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF', shut: true },
   suitRime: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF', shut: true },
   suitKrane: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF' },
@@ -1122,6 +1128,24 @@ function headwear(from: ModelName | MadeHat, hatDye: string | undefined, dye: st
   return hat;
 }
 
+/** A pair of round glasses, for a head made whole: wire rims before the eyes, and an arm back over either ear. */
+const pairs = new Map<string, THREE.BufferGeometry>();
+function spectacles([x, y, z]: [number, number, number]): THREE.BufferGeometry {
+  const key = `${x}:${y}:${z}`;
+  const had = pairs.get(key);
+  if (had) return had;
+  const wire = (a: [number, number, number], b: [number, number, number]) => new THREE.TubeGeometry(new THREE.LineCurve3(new THREE.Vector3(...a), new THREE.Vector3(...b)), 1, 0.004, 5);
+  const [r, out] = [0.05, z + 0.022];
+  const parts: THREE.BufferGeometry[] = [wire([-x + r, y + 0.006, out], [x - r, y + 0.006, out])];
+  for (const s of [-1, 1]) {
+    parts.push(new THREE.TorusGeometry(r, 0.0045, 5, 20).rotateY(s * 0.16).translate(s * x, y - 0.006, out - 0.004));
+    parts.push(wire([s * (x + r - 0.002), y + 0.004, out - 0.012], [s * 0.158, y + 0.012, z - 0.17]));
+  }
+  const made = mergeGeometries(parts);
+  pairs.set(key, made);
+  return made;
+}
+
 /** Fingers closed round what's in a hand, or hanging a little curled with nothing in it (radians, from the knuckle on). */
 const CLOSED = { finger: [1.15, 1.45, 0.9], thumb: [0.2, 0.6, 0.6] };
 const LOOSELY = { finger: [0.28, 0.34, 0.22], thumb: [0.05, 0.12, 0.1] };
@@ -1261,6 +1285,14 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       casters.push(worn);
       flash.push(worn.material as THREE.MeshPhongMaterial);
     }
+  }
+
+  if (whole && opts.glasses && head) {
+    const specs = new THREE.Mesh(spectacles(whole.eyes), paint('#3a2c20', { shininess: 90 }));
+    specs.name = 'Made_Specs';
+    specs.frustumCulled = false;
+    head.add(specs);
+    flash.push(specs.material as THREE.MeshPhongMaterial);
   }
 
   if (opts.starlit) for (const m of flash) opts.starlit(m);
@@ -1632,7 +1664,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       const lead = tell && windup ? Math.max(0, windup - (c.hit - back)) : 0;
       cutting = { name, t: back, slow: windup ? (c.hit - back) / (windup - lead) : 1, pace, off: c.off, from, age: 0, lead, into: TAKEN_UP };
       // (The further his hands are from where it begins, the longer they're about it: but he's in it well before it lands.)
-      if (from) cutting.into = Math.max(TAKEN_UP, Math.min((c.hit - back) * pace * 0.8, TAKEN_UP + 0.06 * apart(from, cutAt(c, back, (atCut ??= blank())))));
+      if (from) cutting.into = Math.max(TAKEN_UP, Math.min((c.hit - back) * pace * 0.8, TAKEN_UP + 0.06 * apart(from, cutAt(c, back, (atCut ??= blank()), made))));
       broken = 0;
       loose.swing(windup ?? c.hit, 0.5, 0);
     },
@@ -1995,7 +2027,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       if (cutting) {
         const c = CUTS[cutting.name];
         const t = cutting.t;
-        const pose = cutAt(c, t, (atCut ??= blank()));
+        const pose = cutAt(c, t, (atCut ??= blank()), made);
         // (On the move the legs go on running, bent as low as he was going to be, and the rest of him is in the blow.)
         pose.walk = stride;
         pose.sink = Math.max(0, pose.drop) * 0.55;
@@ -2080,6 +2112,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       if (under || feet) {
         poser ??= new Poser(root, body);
         poser.raised = ch.raised;
+        poser.limber = made;
         poser.scripted = !!ch.stance;
         poser.apply(under ?? JOG, ch.stance || cutting ? undefined : loose.flung, feet);
       }

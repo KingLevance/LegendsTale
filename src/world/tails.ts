@@ -19,6 +19,9 @@ const LEGS: [string, string, number, number][] = [
   ['upperlegr', 'lowerlegr', 0.125, 0.1],
   ['lowerlegl', 'footl', 0.105, 0.085],
   ['lowerlegr', 'footr', 0.105, 0.085],
+  // (A heel kicked up behind him's as much in the way of it as a knee is before.)
+  ['footl', 'toesl', 0.085, 0.07],
+  ['footr', 'toesr', 0.085, 0.07],
 ];
 
 interface Knot {

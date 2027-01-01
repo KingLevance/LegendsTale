@@ -148,7 +148,9 @@ const L_IN: P = { ...L, ...bent(0.36, 0.02, 0, 0.2, LEFT_DEEP), ...hold([-0.42, 
 const L_WIND: P = { ...L, grip: 0.5, ...bent(0.34, -0.42, -1, 0.12, BACK), ...hold([-0.78, -0.1, -0.12], [-0.86, 0.02, -0.5]) };
 const L_ARC1: P = { ...L, grip: -0.5, ...bent(0.4, 0.05, -0.2, 0.2, WIDE), ...hold([-0.55, -0.04, 0.8], [-0.72, 0, 0.7]) };
 const L_ARC2: P = { ...L, grip: -0.5, ...bent(0.4, 0.3, 0.45, 0.16, RIGHT), ...hold([0.2, 0, 0.94], [0.5, 0.02, 0.86]) };
-const L_ARC3: P = { ...L, grip: -0.4, ...bent(0.34, 0.45, 0.78, 0.06, RIGHT), ...hold([0.64, 0.14, -0.1], [-0.1, 0.34, -0.94]) };
+const L_ARC3: P = { ...L, grip: -0.5, ...bent(0.34, 0.45, 1.08, 0.06, RIGHT), ...hold([0.74, 0.04, 0.4], [0.94, 0.12, -0.3]) };
+/** (Arms as long as some have, it goes on by and out behind him, and both hands with it.) */
+const L_ARC4: P = { ...L, grip: -0.4, ...bent(0.34, 0.45, 0.78, 0.06, RIGHT), ...hold([0.64, 0.14, -0.1], [-0.1, 0.34, -0.94]) };
 const L_RAISED: P = { ...L, ...bent(0.02, -0.1, -0.4, -0.2, {}), rf: [-0.28, -0.62, -0.36], lf: [0.24, -0.42, 0.16], hang: 1, ...hold([-0.4, 0.78, -0.1], [0.12, -0.72, 0.68]) };
 const L_PINNED: P = { ...L, grip: 0.36, ...bent(0.52, 0.12, 0.2, 0.28, { rf: [-0.42, 0, -0.46], lf: [0.4, 0, 0.4], rb: 0.7 }), ...hold([0.02, 0.42, 0.84], [0.02, -0.82, 0.57]) };
 
@@ -348,13 +350,13 @@ export const SWINGS: Record<Swing, Cut> = {
   'air.flail': { line: [[0, F0], [0.1, { ...F_UP, ...feet(H_HANG) }], [0.14, { ...F_UP, ...feet(H_HANG) }], [0.2, F_SLAM], [0.4, F_SLAM], [0.56, F_HAUL0], [0.72, F_HAUL1], [0.9, F_HAUL1]], hit: 0.2, off: 0.8, ease: 0.34 },
   'dash.flail': { line: [[0, past(F0)], [0.03, past(F0)], [0.09, past(F1)], [0.13, past(F2)], [0.22, F3], [0.5, F3]], hit: 0.13, off: 0.44, ease: 0.3 },
 
-  spear0: { line: [[0, L_SET], [0.05, L_SET], [0.12, L_OUT], [0.2, L_OUT], [0.26, L_IN], [0.32, L_BACK], [0.45, L_BACK]], hit: 0.12, off: 0.36, thrust: [0.05, 0.13, 0.2, 0.34] },
-  spear1: { line: [[0, L_SET2], [0.05, L_SET2], [0.12, L_OUT2], [0.2, L_OUT2], [0.26, L_IN], [0.32, L_BACK], [0.45, L_BACK]], hit: 0.12, off: 0.36, thrust: [0.05, 0.13, 0.2, 0.34] },
-  spear2: { line: keen([[0, L_WIND], [0.09, L_WIND], [0.15, L_ARC1], [0.2, L_ARC2], [0.29, L_ARC3], [0.6, L_ARC3]]), hit: 0.2, off: 0.48, ease: 0.26 },
+  spear0: { line: [[0, L_SET], [0.05, L_SET], [0.12, L_OUT], [0.2, L_OUT], [0.32, L_BACK], [0.45, L_BACK]], made: [[0, L_SET], [0.05, L_SET], [0.12, L_OUT], [0.2, L_OUT], [0.26, L_IN], [0.32, L_BACK], [0.45, L_BACK]], hit: 0.12, off: 0.36, thrust: [0.05, 0.13, 0.2, 0.34] },
+  spear1: { line: [[0, L_SET2], [0.05, L_SET2], [0.12, L_OUT2], [0.2, L_OUT2], [0.32, L_BACK], [0.45, L_BACK]], made: [[0, L_SET2], [0.05, L_SET2], [0.12, L_OUT2], [0.2, L_OUT2], [0.26, L_IN], [0.32, L_BACK], [0.45, L_BACK]], hit: 0.12, off: 0.36, thrust: [0.05, 0.13, 0.2, 0.34] },
+  spear2: { line: keen([[0, L_WIND], [0.09, L_WIND], [0.15, L_ARC1], [0.2, L_ARC2], [0.29, L_ARC3], [0.6, L_ARC3]]), made: keen([[0, L_WIND], [0.09, L_WIND], [0.15, L_ARC1], [0.2, L_ARC2], [0.29, L_ARC4], [0.6, L_ARC4]]), hit: 0.2, off: 0.48, ease: 0.26 },
   'charge.spear': { line: [[0, L_BACK], [0.32, past(L_SET, 0.44)]], hit: 0.32 },
-  'heavy.spear': { line: [[0, past(L_SET, 0.44)], [0.03, past(L_SET, 0.44)], [0.1, past(L_OUT, 0.54)], [0.3, past(L_OUT, 0.54)], [0.39, L_IN], [0.48, L_BACK], [0.7, L_BACK]], hit: 0.1, off: 0.54, ease: 0.28, thrust: [0.03, 0.11, 0.3, 0.5] },
+  'heavy.spear': { line: [[0, past(L_SET, 0.44)], [0.03, past(L_SET, 0.44)], [0.1, past(L_OUT, 0.54)], [0.3, past(L_OUT, 0.54)], [0.48, L_BACK], [0.7, L_BACK]], made: [[0, past(L_SET, 0.44)], [0.03, past(L_SET, 0.44)], [0.1, past(L_OUT, 0.54)], [0.3, past(L_OUT, 0.54)], [0.39, L_IN], [0.48, L_BACK], [0.7, L_BACK]], hit: 0.1, off: 0.54, ease: 0.28, thrust: [0.03, 0.11, 0.3, 0.5] },
   'air.spear': { line: [[0, L_RAISED], [0.13, L_RAISED], [0.2, L_PINNED], [0.42, L_PINNED], [0.7, L_PINNED]], hit: 0.2, off: 0.54, ease: 0.3 },
-  'dash.spear': { line: [[0, past(L_SET, 0.4)], [0.03, past(L_SET, 0.4)], [0.1, past(L_OUT, 0.5)], [0.26, past(L_OUT, 0.5)], [0.33, L_IN], [0.4, L_BACK], [0.5, L_BACK]], hit: 0.1, off: 0.4, ease: 0.24, thrust: [0.02, 0.1, 0.24, 0.4] },
+  'dash.spear': { line: [[0, past(L_SET, 0.4)], [0.03, past(L_SET, 0.4)], [0.1, past(L_OUT, 0.5)], [0.26, past(L_OUT, 0.5)], [0.4, L_BACK], [0.5, L_BACK]], made: [[0, past(L_SET, 0.4)], [0.03, past(L_SET, 0.4)], [0.1, past(L_OUT, 0.5)], [0.26, past(L_OUT, 0.5)], [0.33, L_IN], [0.4, L_BACK], [0.5, L_BACK]], hit: 0.1, off: 0.4, ease: 0.24, thrust: [0.02, 0.1, 0.24, 0.4] },
 
   daggers0: { line: [[0, D_OPEN], [0.03, D_OPEN], [0.07, D_CROSS], [0.12, D_APART], [0.3, D_APART]], hit: 0.07, off: 0.22, ease: 0.16 },
   daggers1: { line: [[0, D_COCK], [0.02, D_COCK], [0.07, D_FANGS], [0.13, D_FANGS], [0.22, D_COCK], [0.3, D_COCK]], hit: 0.07, off: 0.22, ease: 0.16 },

@@ -1109,6 +1109,8 @@ export class Poser {
   /** To be clear of himself with it: his elbow lifted out to the side (radians), and his hand that much nearer the other (arm's lengths). */
   private lift = 0;
   private slid = 0;
+  /** One made whole, who can: with arms as short as the others have, lifting it only takes it through the cape. */
+  limber = false;
   /** The other hand on what the first is holding, `far` along it (or as near to that as it can reach: it slides, as a hand
       does), its thumb the way the head is; `k` of the way there. `hint`: where that elbow goes. */
   private grasp(l: Limb & { slot: Joint; side: number }, far: number, k: number, arm: number, hint: THREE.Vector3, dt: number, girth?: Girth | null) {
@@ -1159,7 +1161,7 @@ export class Poser {
       }
       // (Before that, he'd lift his elbow out from his side, and have his hand further up it: the least of either that does.)
       let [lift, slid] = [0, 0];
-      if (short > 0.02 && past <= 0) {
+      if (this.limber && short > 0.02 && past <= 0) {
         const held = G7.copy(at(l.end, b)).sub(at(l.slot, a));
         let least = Infinity;
         for (let up = 0; up <= 3 && least > 0.01; up++)

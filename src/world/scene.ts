@@ -319,7 +319,7 @@ const COUNCIL: Record<string, NonNullable<Parameters<typeof makeCharacter>[1]>> 
     teacher is the same outside its door as in.) */
 type Person = Pick<NonNullable<Parameters<typeof makeCharacter>[1]>, 'woman' | 'suit' | 'hair' | 'hairColor' | 'skin' | 'glasses' | 'hat' | 'headwear' | 'hatDye'>;
 const PEOPLE: Record<string, Person> = {
-  contracts: { hat: false, hair: 'tied', hairColor: '#aeb4c0', skin: '#a2683f', glasses: true },
+  contracts: { suit: 'suitVenn', hat: false, hair: 'tied', hairColor: '#aeb4c0', skin: '#a2683f', glasses: true },
   staffs: { woman: true, suit: 'suitKeeper', hat: false, hair: 'high', hairColor: '#8f3b22', skin: '#7f4d2f' },
   robes: { woman: true, suit: 'suitKeeper', hat: false, hair: 'buns', hairColor: '#ec7fa6', skin: '#f8d8c4' },
   tansy: { woman: true, suit: 'suitKeeper', hat: false, hair: 'loose', hairColor: '#aeb4c0', skin: '#c2855a', glasses: true },
@@ -363,14 +363,14 @@ const FISHY: Record<string, [SfxId, number][]> = {
 const WORN = /^(?!Paladin_Helmet$).*_(Hat|Helmet|Hood|Crown|Cape|Cloak)$/;
 const UNKEPT = new Set(['meet', 'school', 'leave', 'tower', 'lodge', 'mine', 'neighbor', 'desk', 'bed', 'study', 'petroom', 'fish', 'cellar', 'seal', 'cells', 'inmate']);
 /** Mr. Tuck, who's dressed as he always was, and has never been seen with a hair out of place. */
-export const TUCK_LOOK = { outfit: 'vampire' as const, weapon: 'none' as const, dye: '#2f7a62', hair: 'goatee' as const, hairColor: '#aeb4c0', skin: '#dda36c', cape: false, seed: 0.3 };
+export const TUCK_LOOK = { suit: 'suitTuck' as const, outfit: 'vampire' as const, weapon: 'none' as const, dye: '#2f7a62', hair: 'goatee' as const, hairColor: '#aeb4c0', skin: '#dda36c', cape: false, seed: 0.3 };
 /** So far out along the dock, to the right of it, and up off its planks. */
 function onDock(along: number, side: number, up: number): [number, number, number] {
   const [x, z] = dockAt(along, side);
   return [x, DOCK.y + up, z];
 }
 /** Reed, of the Sky Dock: whatever was nearest the bed, and a hat that's been rained on (see dock.ts). */
-export const REED_LOOK = { outfit: 'ranger' as const, weapon: 'none' as const, dye: '#e0a24a', capeDye: '#e0a24a', cape: false, headwear: 'floppy' as const, hair: 'waves' as const, hairColor: '#7a5a48', skin: '#c2855a', seed: 0.62 };
+export const REED_LOOK = { suit: 'suitReed' as const, outfit: 'ranger' as const, weapon: 'none' as const, dye: '#e0a24a', capeDye: '#e0a24a', cape: false, headwear: 'floppy' as const, hair: 'waves' as const, hairColor: '#7a5a48', skin: '#c2855a', seed: 0.62 };
 /** Where Selwyn stands, and where she stands to pick something up off the chair. */
 const SELWYN_AT = [2.7, -8] as const;
 const FETCH = [1.35, -8.7] as const;
@@ -441,7 +441,7 @@ const KIDS = [
 const MANY = { friend: FRIENDS, kid: KIDS };
 const lookOf = (u: Unit) => (u.look === 'friend' || u.look === 'kid' ? MANY[u.look][u.who! % MANY[u.look].length] : LOOKS[u.look as Exclude<Unit['look'], 'kid' | 'you' | undefined>]);
 /** Grandmaster Venn, out of the city for once (see embers.ts). */
-const VENN_LOOK = { dye: '#e9c46a', tip: '#ffe27a', weapon: 'none' as const, staff: undefined, blade: '#ffe27a', trim: '#e0b13c', capeDye: '#8a6a44', hat: false, hair: 'tied' as const, hairColor: '#aeb4c0', skin: '#a2683f', glasses: true, seed: 0 };
+const VENN_LOOK = { suit: 'suitVenn' as const, dye: '#e9c46a', tip: '#ffe27a', weapon: 'none' as const, staff: undefined, blade: '#ffe27a', trim: '#e0b13c', capeDye: '#8a6a44', hat: false, hair: 'tied' as const, hairColor: '#aeb4c0', skin: '#a2683f', glasses: true, seed: 0 };
 const LOOKS = { venn: VENN_LOOK, rime: RIME_LOOK, friend: FRIEND_LOOK, faded: FADED_LOOK, husk: HUSK_LOOK, blank: BLANK_LOOK };
 const MIDNIGHT = new THREE.Color('#141848');
 const LOOK_GLOW = { venn: '#c09a60', rime: '#5f8fb8', friend: '#c09a60', kid: '#c09a60', faded: '#cfd4e4', husk: '#6a38c8', blank: '#ece6ff', you: '#8a6cff' };
