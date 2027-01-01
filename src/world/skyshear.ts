@@ -1,7 +1,7 @@
 /* Skyshear: what Stillwind turns into when Heavenbreak is carried with it, and you say so in time (see duets.ts). Everyone's been
    cut, and nothing's come of it; the caster's on the far side, with their back to them, and breathes out. And there's still no wind.
    (stillwind.ts has the cuts, and where they were made; props33.ts the sky.) */
-import { act, apart, camAt, card, chip, crater, crush, dark, drain, each, easeIn, easeOut, finish, flash, fling, frame, grip, ground, hold, impact, key, lerp, light, lines, midY, on, pose, prop, propTo, punch, ribbon, rnd, seg, shake, showAll, slow, sm, sound, sparks, st, stand, up, vx, vz } from './cutaway';
+import { act, apart, camAt, card, chip, crater, crush, dark, drain, each, easeIn, easeOut, finish, flash, fling, frame, grip, ground, hold, impact, key, lerp, light, lines, midY, mouth, on, pose, prop, propTo, punch, ribbon, rnd, seg, shake, showAll, slow, sm, sound, sparks, st, stand, up, vx, vz } from './cutaway';
 import { defineMove, hitFx, setBlast, shock } from './moves';
 import { stage } from './moves8';
 import { type Beat, flow, type Stance } from './stance';
@@ -124,7 +124,7 @@ function skyshear() {
   }
   if (on(0.12)) {
     // The breath; and that's all there is.
-    for (let i = 0; i < 3; i++) card({ tile: 'smoke', smoke: true, x: p.x + sx * (0.5 + 0.1 * i), y: up(0.6), z: p.z + cz * (0.5 + 0.1 * i), size: 0.24 + 0.1 * i, grow: 2.6, life: 0.7, alpha: 0.5, color: '#ffffff', vx: sx * 0.6, vy: 0.1, vz: cz * 0.6 });
+    for (let i = 0; i < 3; i++) card({ tile: 'smoke', smoke: true, x: p.x + sx * (0.5 + 0.1 * i), y: mouth().y, z: p.z + cz * (0.5 + 0.1 * i), size: 0.24 + 0.1 * i, grow: 2.6, life: 0.7, alpha: 0.5, color: '#ffffff', vx: sx * 0.6, vy: 0.1, vz: cz * 0.6 });
     sound('cast_wind', p.x, p.z, 60, 0.4);
   }
   if (on(K.finger + 0.12)) {

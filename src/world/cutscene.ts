@@ -56,6 +56,7 @@ uniform float uAxial;
 uniform float uTime;
 uniform float uFlow;
 uniform float uGrain;
+uniform float uBody;
 varying vec3 vN;
 varying vec3 vV;
 varying vec3 vA;
@@ -82,18 +83,22 @@ void main() {
   float vein = 1.0 - smoothstep(0.0, 0.07, abs(n - 0.5));
   a *= mix(1.0, 0.45 + 1.1 * n + 0.9 * vein, uFlow);
   vec3 col = mix(uColor * 1.5, vec3(1.6), vein * 0.55 * uFlow);
-  gl_FragColor = vec4(col, a * uAlpha);
+  // (uBody: it stands in front of what's behind it, in its own colour, and isn't only added on: by day that's white, whatever colour it is.)
+  if (uBody > 0.5) {
+    a = min(a, 1.0) * uAlpha;
+    gl_FragColor = vec4(mix(uColor, vec3(1.0), vein * 0.3 * uFlow) * a, a * 0.85);
+  } else gl_FragColor = vec4(col, a * uAlpha);
 }`;
 /** The clock every soft shell's flow runs on (shared: set once a frame, wherever one is coloured). */
 const SOFT_TIME = { value: 0 };
-function softMat(rim: number, pow = 1.4, axial = 0) {
+function softMat(rim: number, pow = 1.4, axial = 0, body = 0) {
   return new THREE.ShaderMaterial({
-    uniforms: { uColor: { value: new THREE.Color() }, uAlpha: { value: 1 }, uPow: { value: pow }, uRim: { value: rim }, uAxial: { value: axial }, uTime: SOFT_TIME, uFlow: { value: 1 }, uGrain: { value: 2.6 }, uPush: { value: 0 } },
+    uniforms: { uColor: { value: new THREE.Color() }, uAlpha: { value: 1 }, uPow: { value: pow }, uRim: { value: rim }, uAxial: { value: axial }, uBody: { value: body }, uTime: SOFT_TIME, uFlow: { value: 1 }, uGrain: { value: 2.6 }, uPush: { value: 0 } },
     vertexShader: SOFT_VERT,
     fragmentShader: SOFT_FRAG,
     transparent: true,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    ...(body ? { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } : { blending: THREE.AdditiveBlending }),
     side: rim > 0.5 ? THREE.DoubleSide : THREE.FrontSide,
     fog: false,
   });
@@ -170,9 +175,9 @@ void main() {
   float x = fract(vUv.x + sway);
   float n = noise(vec2(x * 7.0, run * 0.55), 7.0) * 0.45 + noise(vec2(x * 19.0, run * 0.9 + 5.0), 19.0) * 0.33 + noise(vec2(x * 47.0, run * 1.7 + 2.0), 47.0) * 0.22;
   float tongue = smoothstep(0.28, 0.78, n);
-  // The core faces you white-hot; the edges are the colour, ragged where the tongues thin out.
+  // The core faces you white-hot, in threads; the rest is the colour, ragged at the edges where the tongues thin out.
   float face = pow(vEdge, 1.6);
-  vec3 col = mix(uColor, vec3(1.0), clamp(face * uCore + tongue * 0.3, 0.0, 1.0));
+  vec3 col = mix(uColor, vec3(1.0), clamp(pow(vEdge, 3.0) * uCore * (0.2 + 0.8 * tongue), 0.0, 0.9));
   float a = (0.42 + 0.58 * tongue) * mix(0.55, 1.0, face) * uAlpha;
   gl_FragColor = vec4(col * a, a);
 }`;
@@ -301,7 +306,7 @@ export class CutStage {
       this.group.add(m);
     }
     for (let i = 0; i < 24; i++) {
-      const outer = new THREE.Mesh(STREAK_TUBE, softMat(0, 0.8));
+      const outer = new THREE.Mesh(STREAK_TUBE, softMat(0, 0.8, 0, 1));
       const inner = new THREE.Mesh(STREAK_TUBE, new THREE.MeshBasicMaterial({ color: '#ffffff', vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
       outer.visible = inner.visible = false;
       outer.renderOrder = inner.renderOrder = 6;
@@ -535,9 +540,10 @@ export class CutStage {
       // (Never finer than can be drawn, or it breaks up into dots.)
       const least = (camera.position.distanceTo(this.tmp.set((q.x + x2) / 2, (q.y + y2) / 2, (q.z + z2) / 2)) * Math.tan((camera.fov * Math.PI) / 360)) / 300;
       span(s.outer, q.x, q.y, q.z, x2, y2, z2, Math.max(w * 2.4, least * 2));
-      span(s.inner, q.x, q.y, q.z, x2, y2, z2, Math.max(w * 0.7, least));
+      span(s.inner, q.x, q.y, q.z, x2, y2, z2, Math.max(w * 0.32, least));
       setSoft(s.outer.material as THREE.ShaderMaterial, q.color, 1 - k);
-      (s.inner.material as THREE.MeshBasicMaterial).opacity = 1 - k * k;
+      (s.inner.material as THREE.MeshBasicMaterial).opacity = 0.8 * (1 - k * k);
+      (s.inner.material as THREE.MeshBasicMaterial).color.set(q.color).lerp(WHITE, 0.6);
     }
     this.cards.update(dt, camera);
     return glows;
@@ -735,8 +741,8 @@ function orb(): Look {
     obj: g,
     pose(pr, t, camera) {
       core.position.set(pr.x, pr.y, pr.z);
-      core.scale.setScalar(pr.r * 0.55);
-      setSoft(coreMat, c.set(pr.color).lerp(WHITE, 0.7), pr.a);
+      core.scale.setScalar(pr.r * 0.45);
+      setSoft(coreMat, c.set(pr.color).lerp(WHITE, 0.45), pr.a * 0.9);
       halo.position.copy(core.position);
       halo.scale.setScalar(pr.r);
       setSoft(haloMat, pr.color, pr.a);
@@ -792,14 +798,14 @@ function beam(): Look {
     obj: g,
     pose(pr, t, camera) {
       span(outer, pr.x, pr.y, pr.z, pr.tx, pr.ty, pr.tz, pr.r);
-      span(inner, pr.x, pr.y, pr.z, pr.tx, pr.ty, pr.tz, pr.r * 0.4);
+      span(inner, pr.x, pr.y, pr.z, pr.tx, pr.ty, pr.tz, pr.r * 0.3);
       const len = outer.scale.y / Math.max(0.05, pr.r);
       setFlow(outerMat, pr.color, pr.a * 0.9, len);
-      setFlow(innerMat, '#ffffff', pr.a, len * 2.5);
+      setFlow(innerMat, pr.color, pr.a, len * 2.5);
       // Each end is somewhere: a burst of light where it starts and where it lands. (`m` 1: one of many from the same
       // place, so only where it lands; 2: a plain thread, with neither.)
-      end.show('light', pr.tx, pr.ty, pr.tz, pr.r * 6 + 1, pr.color, pr.a * Math.min(1, 2 - pr.m), camera, { hot: 1 });
-      start.show('light', pr.x, pr.y, pr.z, pr.r * 4 + 0.6, pr.color, pr.a * 0.8 * Math.max(0, 1 - pr.m), camera, { hot: 0.9 });
+      end.show('light', pr.tx, pr.ty, pr.tz, pr.r * 6 + 1, pr.color, pr.a * 0.8 * Math.min(1, 2 - pr.m), camera, { hot: 0.6 });
+      start.show('light', pr.x, pr.y, pr.z, pr.r * 4 + 0.6, pr.color, pr.a * 0.65 * Math.max(0, 1 - pr.m), camera, { hot: 0.5 });
     },
   };
 }
@@ -888,6 +894,7 @@ function pillar(): Look {
   const fires = [new CardSprite(), new CardSprite(), new CardSprite()];
   const base = new CardSprite(false, 4);
   const ring = new CardSprite(false, 4);
+  const hot = new THREE.Color();
   g.add(outer, inner, base.mesh, ring.mesh, ...fires.map((f) => f.mesh));
   return {
     obj: g,
@@ -897,7 +904,7 @@ function pillar(): Look {
       span(inner, pr.x, pr.y, pr.z, pr.x, pr.y + h, pr.z, pr.r * 0.42);
       // (It thins away into the air at the top rather than ending in a flat lid.)
       setFlow(outerMat, pr.color, pr.a * 0.75, h / Math.max(0.05, pr.r));
-      setFlow(innerMat, '#fff6d8', pr.a * 0.8, (h / Math.max(0.05, pr.r)) * 2);
+      setFlow(innerMat, hot.set(pr.color).lerp(WHITE, 0.5), pr.a * 0.8, (h / Math.max(0.05, pr.r)) * 2);
       // Flames up its length, turned to the camera.
       const yaw = Math.atan2(camera.position.x - pr.x, camera.position.z - pr.z);
       const foot = pr.r * 3.6;

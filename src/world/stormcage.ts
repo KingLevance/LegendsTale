@@ -199,9 +199,10 @@ function stormcage() {
     });
     // (Lit when it's struck, one after another; and all of them more and more.)
     const hit = leg >= 0 && (leg + i) % 3 === 0 ? struck : 0;
-    const col = white > 0.5 ? STORM_PALE : fury > 0.35 || hit > 0.4 ? STORM : VOLT;
-    vein(pts, near * (0.26 + 0.3 * hit + 0.32 * fury * fury + 0.25 * white), col, { closed: true, seed: i + 10 * Math.floor(t * (5 + 8 * fury)), rough: 0.07, forks: 0.14 + 0.2 * fury, fade: 0.7 + 0.3 * Math.max(hit, fury) });
-    vein(pts, near * (0.1 + 0.08 * fury), white > 0.5 ? '#ffffff' : i % 2 ? VOLT_PALE : STORM_PALE, { closed: true, seed: 100 + i + 10 * Math.floor(t * 20), rough: 0.15, forks: 0.05, fade: 0.7 });
+    // (Never so broad, for all that, that the glow of one runs into the next's: they'd be a white ball, and no cage.)
+    const col = fury > 0.35 || hit > 0.4 ? STORM : VOLT;
+    vein(pts, near * (0.26 + 0.3 * hit * (1 - 0.7 * fury) + 0.04 * white), col, { closed: true, seed: i + 10 * Math.floor(t * (5 + 8 * fury)), rough: 0.07, forks: 0.14 + 0.2 * fury, fade: 0.7 + 0.3 * hit - 0.25 * fury });
+    vein(pts, near * (0.1 + 0.05 * fury), i % 2 ? VOLT_PALE : STORM_PALE, { closed: true, seed: 100 + i + 10 * Math.floor(t * 20), rough: 0.15, forks: 0.05, fade: 0.7 });
   });
   if (going) {
     // It, and the way it's just come: it's gone round before it's been seen to turn.
@@ -221,8 +222,8 @@ function stormcage() {
   if (t > SC.round && t < SC.blow) {
     // All that's in it, filling up.
     const k = fury * fury + 1.1 * sm(seg(SC.full - 0.3, SC.full + 0.1));
-    prop(1, 'orb', PX(0), my, PZ(0), R * tight * (0.25 + 0.42 * Math.min(1, k)), Math.min(0.92, 0.75 * k), k > 0.9 ? '#ffffff' : STORM);
-    if (tick(30)) card({ tile: 'light', x: PX(0), y: my, z: PZ(0), size: R * (2.2 + 1 * k), life: 0.08, hot: 0.15 + 0.25 * k, alpha: 0.25 + 0.15 * Math.min(1, k), color: STORM });
+    prop(1, 'orb', PX(0), my, PZ(0), R * tight * (0.25 + 0.42 * Math.min(1, k)), 0.55 * Math.min(1, k), STORM);
+    if (tick(30)) card({ tile: 'light', x: PX(0), y: my, z: PZ(0), size: R * (2.2 + 1 * k), life: 0.08, hot: 0.1 + 0.1 * k, alpha: 0.2 + 0.05 * Math.min(1, k), color: STORM });
     light(PX(0), my - 3, PZ(0), 4 + 22 * k, 40, 0.08, STORM_PALE);
     if (t > SC.round + 1.2 && tick(16)) {
       // Feelers off it, down to the land.

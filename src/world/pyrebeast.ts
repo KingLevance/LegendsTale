@@ -3,7 +3,7 @@
    moves.ts for how a cut reads; phoenixway.ts for when each thing happens and how the bird goes; phoenix.ts and props25.ts for
    what's seen.) */
 import {
-  act, apart, aside, bareHands, beats, bonus, camAt, card, chip, crater, crush, type CutVictim, dark, each, easeIn, easeOut, fell, finish, flash, fling, frame, grip, ground, hold, impact, key, lerp, light, lines, midY, on, pose, prop, propTo,
+  act, apart, aside, bareHands, beats, bonus, camAt, card, chip, crater, crush, type CutVictim, dark, each, easeIn, easeOut, fell, finish, flash, fling, frame, grip, ground, hold, impact, key, lerp, light, lines, midY, mouth, on, pose, prop, propTo,
   punch, rnd, scorch, seg, seize, shake, showAll, slow, sm, sound, sparks, st, stand, tumble, vx, vz,
 } from './cutaway';
 import { defineMove, hitFx, setBlast, shock } from './moves';
@@ -211,7 +211,7 @@ function pyrebeast() {
     sound('shimmer', c.px, c.pz, 120, 1);
     sound('cast_light', c.px, c.pz, 120, 0.7);
   }
-  if (t > PB.whistle && t < PB.whistle + 0.36 && tick(8)) card({ tile: 'ring', x: c.px + sx * 0.4, y: p.y + c.ph * 0.8, z: c.pz + cz * 0.4, size: 0.2, grow: 16, life: 0.8, alpha: 0.07, hot: 0.3, color: PALE });
+  if (t > PB.whistle && t < PB.whistle + 0.36 && tick(8)) card({ tile: 'ring', x: c.px + sx * 0.4, y: mouth().y, z: c.pz + cz * 0.4, size: 0.2, grow: 16, life: 0.8, alpha: 0.07, hot: 0.3, color: PALE });
   if (on(PB.answer)) {
     sound('cast_fire', c.px, c.pz, 120, 0.8);
     sound('rumble', c.px, c.pz, 120, 0.6);

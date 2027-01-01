@@ -300,7 +300,7 @@ function thunderdeep() {
   s.burst(4, D.blow + 0.05, 1.5, 30, 40);
   if (t > D.blow && t < D.blow + 1.25) {
     const k = seg(D.blow, D.blow + 1.25);
-    const b = propTo(8, 'beam', fx, L - 2, fz, fx, over - 2, fz, 6.5 * (1 - 0.75 * k) * (0.85 + 0.3 * rnd(n, 2)), 1 - easeIn(k), CORE);
+    const b = propTo(8, 'beam', fx, L - 2, fz, fx, over - 2, fz, 6.5 * (1 - 0.75 * k) * (0.85 + 0.3 * rnd(n, 2)), 1 - easeIn(k), '#9fdcff');
     b.h = 1;
     if (tick(28)) for (let i = 0; i < 4; i++) {
       const a = rnd(n, i) * 6.283;

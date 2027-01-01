@@ -3,7 +3,7 @@
    comes of it. You stop on the far side with your back to them. You breathe out; and it all happens at once.
 
    (Its props are in props27.ts. When it's quiet, and for how long, is `still` in audio/voices.ts.) */
-import { act, actOn, apart, blaze, camAt, card, chip, crater, crush, type CutVictim, dark, drain, each, easeIn, easeOut, fell, finish, flash, fling, ground, hold, impact, key, lerp, light, lines, midY, on, pose, prop, propTo, punch, ribbon, rnd, seg, seize, shake, showAll, slow, sm, solo, sound, sparks, st, stand, streak, up, vanish, vx, vz } from './cutaway';
+import { act, actOn, apart, blaze, camAt, card, chip, crater, crush, type CutVictim, dark, drain, each, easeIn, easeOut, fell, finish, flash, fling, ground, hold, impact, key, lerp, light, lines, midY, mouth, on, pose, prop, propTo, punch, ribbon, rnd, seg, seize, shake, showAll, slow, sm, solo, sound, sparks, st, stand, streak, up, vanish, vx, vz } from './cutaway';
 import { SEA_LEVEL } from './arena';
 import { defineMove, hitFx, setBlast, shock } from './moves';
 import { HUNG, stage, WARY } from './moves8';
@@ -216,7 +216,7 @@ function stillwind() {
 
   // ---- The breath out.
   if (on(S.out + 0.12)) {
-    for (let i = 0; i < 3; i++) card({ tile: 'smoke', smoke: true, x: p.x + sx * (0.5 + 0.1 * i), y: up(0.6), z: p.z + cz * (0.5 + 0.1 * i), size: 0.24 + 0.1 * i, grow: 2.6, life: 0.7, alpha: 0.5, color: '#ffffff', vx: sx * (0.7 + 0.5 * i), vy: 0.1, vz: cz * (0.7 + 0.5 * i) });
+    for (let i = 0; i < 3; i++) card({ tile: 'smoke', smoke: true, x: p.x + sx * (0.5 + 0.1 * i), y: mouth().y, z: p.z + cz * (0.5 + 0.1 * i), size: 0.24 + 0.1 * i, grow: 2.6, life: 0.7, alpha: 0.5, color: '#ffffff', vx: sx * (0.7 + 0.5 * i), vy: 0.1, vz: cz * (0.7 + 0.5 * i) });
   }
 
   // ---- It all comes at once.

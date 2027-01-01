@@ -5,7 +5,7 @@
    It does no harm, so nothing about it is worked out in damage. How strong somebody is, is how much of your power it'd take
    to put them down (their whole health, over your power: being hurt already makes no odds). This has who that comes to
    what, and what it looks like; sim.ts (`subdue`) does it to them. */
-import { act, aside, blaze, camAt, card, clamp01, type Cut, dark, drain, easeOut, ground, impact, key, lerp, light, lines, on, pose, prop, propTo, punch, rnd, seg, shake, showAll, slow, sm, sound, sparks, st, subdue, up } from './cutaway';
+import { act, aside, blaze, camAt, card, clamp01, type Cut, dark, drain, easeOut, eyes, ground, impact, key, lerp, light, lines, on, pose, prop, propTo, punch, rnd, seg, shake, showAll, slow, sm, sound, sparks, st, subdue, up } from './cutaway';
 import { defineMove, setBlast, shock } from './moves';
 import type { Unit } from './sim';
 import { smoke } from './spells';
@@ -55,9 +55,6 @@ const SOOT = '#0a0508';
 const DUST = '#6f5f58';
 /** (For the camera's `star`: it's on nobody but you, so whoever's up against it is left out, whichever side they're on.) */
 const NOBODY = 1e9;
-/** How far up you your eyes are. */
-const EYES = 0.69;
-
 const BOWED: Partial<Stance> = { drop: 0.06, lean: 0.1, nod: 0.5, r: [-0.36, -0.88, 0.06], l: [0.36, -0.88, 0.06], rf: [-0.34, 0, 0], lf: [0.34, 0, 0.05] };
 const RAISED: Partial<Stance> = { drop: 0.06, lean: -0.06, nod: -0.12, r: [-0.42, -0.84, 0.02], l: [0.42, -0.84, 0.02], rf: [-0.36, 0, 0], lf: [0.36, 0, 0.08] };
 const LOOSED: Partial<Stance> = { drop: 0.14, lean: -0.1, nod: -0.08, r: [-0.72, -0.58, -0.12], l: [0.72, -0.58, -0.12], rf: [-0.42, 0, -0.1], lf: [0.42, 0, 0.16] };
@@ -127,6 +124,9 @@ defineMove(
     const tick = n !== Math.floor((t - st.dt) * 24);
     const s = SWEEPS.get(c);
     const gone = seg(S.left, S.end);
+    /** Your eyes, and how high they are. */
+    const lit = eyes();
+    const brow = (lit[0].y + lit[1].y) / 2;
 
     slow(pace(t));
     dark(t < S.go ? 0.72 * sm(seg(0, S.eyes)) : 0.62 * (1 - sm(gone)), SOOT);
@@ -159,16 +159,13 @@ defineMove(
       });
     if (on(S.eyes)) {
       sound('clang_big', p.x, p.z, 120, 0.4);
-      for (const e of [-1, 1]) {
-        const [x, z] = [c.px + fx * 0.36 + fz * 0.13 * e, c.pz + fz * 0.36 - fx * 0.13 * e];
-        card({ tile: 'glint', x, y: up(EYES), z, size: 0.66, grow: 1.5, life: 0.4, hot: 0.8, color: RED });
-      }
-      light(c.px + fx, up(EYES), c.pz + fz, 4, 6, 0.6, RED);
+      for (const { x, y, z } of lit) card({ tile: 'glint', x: x + fx * 0.06, y, z: z + fz * 0.06, size: 0.5, grow: 1.5, life: 0.4, hot: 0.7, color: RED });
+      light(c.px + fx, brow, c.pz + fz, 4, 6, 0.6, RED);
     }
 
     // (And they stay lit.)
     if (t > S.eyes && t < S.wide && tick)
-      for (const e of [-1, 1]) card({ tile: 'flare', x: c.px + fx * 0.35 + fz * 0.13 * e, y: up(EYES), z: c.pz + fz * 0.35 - fx * 0.13 * e, size: 0.2 + 0.05 * rnd(n, e + 4), life: 0.14, hot: 0.75, color: RED });
+      for (const [i, { x, y, z }] of lit.entries()) card({ tile: 'flare', x: x + fx * 0.05, y, z: z + fz * 0.05, size: 0.2 + 0.05 * rnd(n, i + 3), life: 0.14, hot: 0.75, color: RED });
 
     // --- The whole army, stopped in front of you: it climbing off you, the clouds drawing back.
     const build = seg(S.wide, S.go);
@@ -281,7 +278,7 @@ defineMove(
       aside();
       const k = seg(S.eyes, S.wide);
       const e = eye(lerp(1.62, 1.4, k), 0.12, 1.35, 0.35);
-      camAt(e.x, e.y, e.z, c.px, up(EYES), c.pz, -8, -0.03);
+      camAt(e.x, e.y, e.z, c.px, brow, c.pz, -8, -0.03);
       key(2.6, '#ffd8d0', 8);
     } else if (t < S.go) {
       c.star = NOBODY;

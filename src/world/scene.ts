@@ -3803,6 +3803,7 @@ export class WorldScene {
           other.getWorldPosition(this.tmp).sub(h.root.position).add(off);
           cut.left = { x: this.tmp.x, y: this.tmp.y, z: this.tmp.z };
         }
+        cut.eyes = this.eyesOf(h.root, (v) => v.sub(h.root.position).add(off));
       }
       if (cut && ch.flail) {
         this.tmp.copy(ch.flail.top).sub(h.root.position).add(off);
@@ -4936,6 +4937,12 @@ export class WorldScene {
     cut.hand = at(root.getObjectByName('handslotr'));
     cut.left = at(root.getObjectByName('handslotl'));
     cut.tip = ch.tip ? at(ch.tip) : cut.hand;
+    cut.eyes = this.eyesOf(root, (v) => v.sub(f.by as unknown as THREE.Vector3));
+  }
+  /** Where the eyes of whoever this is are, the right and the left, told from wherever `from` tells it. */
+  private eyesOf(root: THREE.Object3D, from: (v: THREE.Vector3) => THREE.Vector3): Cut['eyes'] {
+    const [r, l] = [root.getObjectByName('eyer'), root.getObjectByName('eyel')];
+    return r && l ? [r, l].map((o) => { const { x, y, z } = from(o.getWorldPosition(this.tmp)); return { x, y, z }; }) : undefined;
   }
 
   /** Struck in a move: one flat hot red all over, by `k` (see CutVictim); and his own paint back after it. */

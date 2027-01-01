@@ -79,8 +79,11 @@ void main() {
   float ends = smoothstep(0.0, 0.015, x) * (1.0 - smoothstep(0.985, 1.0, x));
   float edge = (1.0 - smoothstep(0.7, 1.0, abs(y))) * mix(ends, 1.0, uHead * step(0.5, x));
   float hot = clamp(core + body * 1.3, 0.0, 1.0);
+  // (Only the strands are white. What's filled in round them is its colour, deepest at the edge: white from side to side, it's a hole in the picture.)
+  float white = clamp(0.8 * core + 0.4 * body * smoothstep(0.55, 0.0, abs(y)), 0.0, 1.0);
+  vec3 tint = mix(uC * uC, uC, clamp(0.25 + 0.75 * body + core, 0.0, 1.0));
   float a = clamp(hot + glow * 0.55 + uFill * 0.25 * (1.0 - smoothstep(0.2, 1.0, abs(y))), 0.0, 1.0) * edge * uA;
-  gl_FragColor = vec4(mix(uC, vec3(1.0), hot * mix(0.94, 0.3, uOwn)) * a, a * mix(0.8, 1.0, uOwn));
+  gl_FragColor = vec4(mix(mix(tint, uC, uOwn), vec3(1.0), mix(0.9 * white, 0.3 * hot, uOwn)) * a, a * mix(0.9, 1.0, uOwn));
 }`,
   });
   const mesh = new THREE.Mesh(QUAD, mat);

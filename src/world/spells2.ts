@@ -1602,7 +1602,7 @@ defineAct('nightpiercer', 1.7, () => {
       card({ book: 'hit', x: u.x, y: chest(u), z: u.z, size: 3.4, life: 0.3, hot: 1, rot: i });
     });
     streak(lx(0.5), y, lz(0.5), lx(REACH), y, lz(REACH), 0.9, 0.35);
-    streak(lx(0.5), y, lz(0.5), lx(REACH), y, lz(REACH), 0.3, T1 - T0, '#ffffff');
+    streak(lx(0.5), y, lz(0.5), lx(REACH), y, lz(REACH), 0.3, T1 - T0, '#e6c2ff');
     // The tear: dark hanging along the line, edged with light.
     for (let i = 0; i < 9; i++) {
       const d = 2 + i * 3;

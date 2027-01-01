@@ -760,6 +760,8 @@ export interface Cut {
   hand?: { x: number; y: number; z: number };
   /** The left, the same. */
   left?: { x: number; y: number; z: number };
+  /** Each of their eyes, the same (see `eyes`): the right, and the left. */
+  eyes?: { x: number; y: number; z: number }[];
   /** The point of the blade in it (a sword that's lit), the same way (see `bladeTip`). */
   tip?: { x: number; y: number; z: number };
   /** The caster tipped forward (`tilt`, radians: a whole turn is a somersault) and over to the side (`roll`), about
@@ -1294,6 +1296,18 @@ export const gripL = () => {
   const s = Math.sin(p.yaw);
   const c = Math.cos(p.yaw);
   return { x: p.x + s * 0.3 + c * 0.4, y: up(0.45), z: p.z + c * 0.3 - s * 0.4 };
+};
+/** Their eyes, the right and the left, on the face they have on (until it's first drawn, about where most have them). */
+export const eyes = () => {
+  const p = S.player;
+  if (C.eyes) return C.eyes.map((e) => ({ x: p.x + e.x, y: p.y + C.lift + e.y, z: p.z + e.z }));
+  const [s, c] = [Math.sin(p.yaw), Math.cos(p.yaw)];
+  return [-1, 1].map((e) => ({ x: p.x + s * 0.22 + c * 0.104 * e, y: up(0.737), z: p.z + c * 0.22 - s * 0.104 * e }));
+};
+/** ...and their mouth. */
+export const mouth = () => {
+  const [a, b] = eyes();
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - 0.53 * Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z), z: (a.z + b.z) / 2 };
 };
 /** The point of the caster's sword, wherever the animation has it. */
 export const bladeTip = () => {

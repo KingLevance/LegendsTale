@@ -370,7 +370,16 @@ function prepare(name: ModelName, hero = false, worn: Worn | null = null): Prepa
     });
     // Taller and leaner, made into the model's own rest pose (no bone is scaled, so nothing shears as it moves).
     const made = measure(scene) ?? undefined;
-    const moved = rebuild(scene, (hero && HERO_BUILD[name]) || OWN_BUILD[name] || proportions());
+    const build = (hero && HERO_BUILD[name]) || OWN_BUILD[name] || proportions();
+    const moved = rebuild(scene, build);
+    // (Where the eyes are, for whatever's to light in them: on the head, so they're there whatever size it's made. See `eyes` in cutaway.ts.)
+    const [ex, ey, ez] = big > 1 ? [0.18, 0.3, 0.63] : [0.21, 0.355, 0.43];
+    for (const s of [-1, 1]) {
+      const at = new THREE.Object3D();
+      at.name = s < 0 ? 'eyer' : 'eyel';
+      at.position.set(s * ex, ey, ez).multiplyScalar(build.head);
+      scene.getObjectByName('head')?.add(at);
+    }
     hangSkirts(scene);
     hangCapes(scene);
     easeJoints(scene);
