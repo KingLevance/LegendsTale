@@ -2015,7 +2015,8 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       else wrists.update(!ch.empty, dt, !!cutting);
       human?.update(dt, {
         speed: travels ? fast : 0, air: base === 'Jump_Idle', cut: cutting && !ch.stance ? { name: cutting.name, t: cutting.t, hit: CUTS[cutting.name].hit } : null,
-        free: !ch.far && !ch.stance && !cutting && !lower.held && upper.busy <= 0 && lower.busy <= 0 && !ch.motion && !ch.dash && !sidelong && !afloat && !fly,
+        free: !ch.far && !ch.stance && !cutting && !lower.held && upper.busy <= 0 && lower.busy <= 0 && !ch.gait && !ch.dash && !sidelong && !afloat && !fly,
+        turning: ch.motion?.turning ?? 0,
         keeps: { l: !plainly && !now.left, r: !plainly && !ch.empty }, armed: !plainly || opts.weapon === 'sword',
       }, MODEL_SCALE * fit * (opts.scale ?? 1));
       yoke?.update({ l: !held.left || ch.empty, r: !held.right || ch.empty });

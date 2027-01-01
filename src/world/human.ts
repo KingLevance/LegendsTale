@@ -29,6 +29,8 @@ export interface Doing {
   /** What he's got hold of is held its own way, in this hand. */
   keeps: { l: boolean; r: boolean };
   armed: boolean;
+  /** Radians a second, to his left. */
+  turning: number;
 }
 
 const smooth = (k: number) => {
@@ -136,13 +138,13 @@ export class Human {
   /** Walking, jogging, running, and anything between. */
   private go(dt: number) {
     const v = this.speed;
-    const jog = smooth((v - 1.7) / 2);
+    const jog = smooth((v - 2.5) / 2.2);
     const run = smooth((v - 7.4) / 2.2);
     const of = (g: { time: number; pace: number }) => g.time * g.pace;
     const long = (of(GAIT.Walk) * (1 - jog) + of(GAIT.Jog) * jog) * (1 - run) + of(GAIT.Sprint) * run;
     const time = (GAIT.Walk.time * (1 - jog) + GAIT.Jog.time * jog) * (1 - run) + GAIT.Sprint.time * run;
     // (As much quicker or slower as the ground wants, and no more than legs will stand.)
-    this.step = (this.step + Math.min(1.5, Math.max(0.6, (v / long) * time)) * (dt / time)) % 1;
+    this.step = (this.step + Math.min(1.6, Math.max(0.6, (v / long) * time)) * (dt / time)) % 1;
     this.mix([['Walk', this.step * GAIT.Walk.time, (1 - jog) * (1 - run)], ['Jog', this.step * GAIT.Jog.time, jog * (1 - run)], ['Sprint', this.step * GAIT.Sprint.time, run]]);
   }
   /** `scale`: how big he's made, for how much ground there is in a stride. */
@@ -175,10 +177,11 @@ export class Human {
       key = 'go';
       fade = this.landed < 0.1 ? 0.12 : 0.24;
       this.go(dt);
-    } else if (this.landed < 0.9) {
+    } else if (this.landed < 0.5) {
       key = 'land';
       fade = 0.08;
-      this.mix([['Land', 0.05 + this.landed, 1]]);
+      // (Down into his knees and up again: no more than the one beat.)
+      this.mix([['Land', 0.08 + this.landed * 1.9, 0.65], ['Idle', this.clock % 2.5, 0.35]]);
     } else if (d.armed && this.guard > 0) {
       key = 'guard';
       fade = 0.35;
@@ -216,9 +219,12 @@ export class Human {
     }
     this.last.copy(this.hipsFrom).lerp(this.hipsNow, in_);
     this.hips.position.lerp(this.last, w);
+    this.into += (Math.max(-0.26, Math.min(0.26, d.turning * v * 0.012)) - this.into) * Math.min(1, dt * 7);
     if (w > 0.01) this.alive(dt, blow ? 0.6 : key === 'go' ? 0.3 : 0.15, key === 'stand' || key === 'guard' ? 1 : 0, w);
   }
   private still = 0;
+  /** Over into a turn. */
+  private into = 0;
   private eyes = 0;
   /** What's never acted twice the same: breath, his weight going from one leg to the other, a look about him. And he's his eyes on
    *  what he's fighting, however far down a blow takes the rest of him (`up`: how much of the way back up to it). */
@@ -230,6 +236,7 @@ export class Human {
     const sway = Math.sin(t * 0.83) * 0.6 + Math.sin(t * 0.37 + 1) * 0.4;
     const breath = Math.sin(t * 1.9);
     turn(this.spine, 0.012 * breath, 0.03 * sway, 0.03 * sway);
+    this.spine?.quaternion.multiply(b.setFromEuler(e.set(0, 0, -this.into * w)));
     turn(this.chest, -0.03 * breath, 0.02 * sway, -0.02 * sway);
     const look = smooth(Math.sin(t * 0.61) * 1.6 + 0.5) + smooth(Math.sin(t * 0.43 + 2) * 1.6 + 0.5) - 1;
     turn(this.head, 0.03 * Math.sin(t * 0.7), 0.2 * look, 0.03 * sway);
