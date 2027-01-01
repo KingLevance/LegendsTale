@@ -22,7 +22,7 @@ export function atYourSide(sim: Sim): Unit | null {
 
 /** How far short of what they're fighting the two of them stand, for something this big; and how far back they come out of it. */
 export const standsOff = (size: number) => 2.5 + 0.6 * size;
-export const endsAt = (size: number) => standsOff(size) + 5.7;
+export const endsAt = (size: number) => standsOff(size) + 7.4;
 
 /** In the way: too tall to see over, and not about to be knocked down. */
 const blocks = (o: Obstacle, r: number) => !o.broken && o.h > 1 && o.r > 0 && r < 60;

@@ -150,12 +150,14 @@ function backtoback() {
   c.lasts = BB.end + 0.5;
   slow(t < BB.blow ? 0.05 : 0.8);
   dark(0.24 * sm(seg(0, 0.3)) * (1 - sm(seg(BB.blow + 0.15, BB.after + 0.3))), NIGHT);
-  if (t < BB.end - 0.3) apart();
+  if (t < BB.end - 0.05) apart();
   if (on(0)) {
     act('Idle', 0.1);
     crush(PX(M), PZ(M), 7);
     crush(c.ax, c.az, 6);
     crush(PX(E), PZ(E), 3.5);
+    // (And nothing stood up in front of the lens, when it's all seen from a long way off.)
+    for (let j = 0; j < 4; j++) crush(PX(-1.5, s * (8 + 4 * j)), PZ(-1.5, s * (8 + 4 * j)), 2.6);
     c.mem[1] = 0;
   }
 
@@ -364,7 +366,7 @@ function backtoback() {
       fell(v, BB.blow, 6, 1);
       if (v === late && c.total) {
         // One more.
-        const [x, z] = [PX(E + 2.7, -0.55 * s), PZ(E + 2.7, -0.55 * s)];
+        const [x, z] = [PX(E + 2, -0.45 * s), PZ(E + 2, -0.45 * s)];
         const k = seg(BB.late - 0.4, BB.late);
         v.keeps = true;
         if (t < BB.end - 0.05) {
@@ -638,7 +640,7 @@ function backtoback() {
     const gone = seg(BB.blow, BB.blow + 0.12);
     const L = lerp(3, 10.5, k);
     // (Its point well down ahead of him, and his own spear somewhere in the heart of it.)
-    propTo(1, 'spear', hx, hy + 1.6, hz, hx, hy - 6, hz, L, (1 - gone) * k, VIOLET);
+    propTo(1, 'spear', hx, hy - 1.2, hz, hx, hy - 9, hz, L, 0.9 * (1 - gone) * k, VIOLET);
     if (tick(20)) {
       const a = rnd(n, 51) * TAU;
       streak(hx + Math.sin(a) * 2.4, hy + 3 + 3 * rnd(n, 52), hz + Math.cos(a) * 2.4, hx, hy + 1.8, hz, 0.05, 0.12, PALE);
@@ -730,14 +732,16 @@ function backtoback() {
   else if (t > BB.sky) showAll();
   if (t < BB.coil) {
     // Close on the two of them; out and round to the side as it starts; down by the spear; and up after you.
+    // (From further round behind the two of them, if there's somebody that size to have in it.)
     const S = 0.55 * size;
+    const B = great ? 0.5 : 0;
     const [a, r, h, ld, ly, fov] = through(t, [
       [0, 0.72, 4.5, 1.5, 0, 1.25, 0],
-      [BB.turn, 0.86, 3.9, 1.5, 0, 1.25, 0],
-      [BB.one, 1.2, 5, 1.7, 0.3, 1.25, 2],
-      [BB.swap, 1.45, 5.9 + S, 2.2, 0.4, 1.25, 2],
-      [BB.five, 1.62, 6 + S, 2, 0, 1.3, 2],
-      [BB.knee, 1.72, 5.4, 1.5, -0.8, 1.25, 0],
+      [BB.turn, 0.86 + 0.6 * B, 3.9, 1.5, 0, 1.25, 0],
+      [BB.one, 1.2 + B, 5, 1.7, 0.3, 1.25, 2],
+      [BB.swap, 1.45 + B, 5.9 + S, 2.2, 0.4, 1.25, 2],
+      [BB.five, 1.62 + 0.7 * B, 6 + S, 2, 0, 1.3, 2],
+      [BB.knee, 1.72 + 0.4 * B, 5.4, 1.5, -0.8, 1.25, 0],
       [BB.up, 1.7, 5.3 + 0.4 * S, 1.35, -0.1, 1.5, 0],
       [BB.up + 0.4, 1.58, 6.6 + S, 1.9, 0.9, 3 + 0.3 * S, 4],
       [BB.down, 1.5, 6.9 + S, 2.1, 1.6, 2.5 + 0.3 * S, 3],
@@ -747,21 +751,21 @@ function backtoback() {
   } else if (t < BB.sky) {
     // You, and what you've got coming.
     const k = sm(seg(BB.coil, BB.sky));
-    const o = { d: W + lerp(2.1, 2.9, k), e: s * lerp(2.5, 3.4, k) };
+    const o = great ? { d: W + lerp(0.4, 1, k), e: s * lerp(3.1, 4, k) } : { d: W + lerp(2.1, 2.9, k), e: s * lerp(2.5, 3.4, k) };
     see(o.d, o.e, lerp(0.9, 1.1, k) + ground(p.x, p.z) - g0, [W + 0.35, 0], up(0.52), 2, -0.03 * s);
-  } else if (t < BB.dive + 0.02) {
+  } else if (t < BB.dive - 0.08) {
     // Him, a long way up.
     const k = seg(BB.sky, BB.dive);
-    const o = { d: his.d - lerp(2.6, 2.2, k), e: s * lerp(3.7, 3.2, k) };
-    camAt(PX(o.d, o.e), hy + lerp(2.5, 2.1, k), PZ(o.d, o.e), hx, hy + 0.7, hz, 6, 0.06 * s);
+    const o = { d: his.d + lerp(2.9, 2.5, k), e: s * lerp(3.2, 2.8, k) };
+    camAt(PX(o.d, o.e), hy + lerp(2.7, 2.3, k), PZ(o.d, o.e), hx, hy + 0.7, hz, 6, 0.06 * s);
     key(2.2, PALE, 8);
   } else if (t < BB.after) {
     // All of it.
-    const k = easeOut(seg(BB.dive, BB.after));
+    const k = easeOut(seg(BB.dive - 0.08, BB.after));
     see(-3 - 3 * k, s * (19 + 1.2 * size + 5 * k), 4 + 1.5 * k, [-0.5 + M * 0.15, 0], g0 + lerp(5.5, 3.6, k) + 0.3 * size, 12, 0.02 * s);
   } else {
     const k = sm(seg(BB.after, BB.end));
-    see(E - lerp(4.7, 3.7, k), s * lerp(1.3, 0.8, k), lerp(1.5, 1.35, k) + ground(p.x, p.z) - g0, [E, 0], ground(p.x, p.z) + lerp(1.25, 1.35, k), 0, 0);
+    see(E - lerp(4.6, 3.7, k), s * lerp(1.3, 0.8, k), lerp(2.1, 1.9, k) + ground(p.x, p.z) - g0, [E, 0], ground(p.x, p.z) + lerp(1.05, 1.2, k), 0, 0);
   }
 }
 defineMove('backtoback', 'Back to Back', backtoback, BB.end, 20, 9);
