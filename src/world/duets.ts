@@ -18,6 +18,8 @@ export interface Duet {
   turns: number;
   /** What the second's worth in it, over what it is on its own. */
   more: number;
+  /** It isn't a spell that comes in on it, but Perrin. */
+  friend?: boolean;
 }
 export const DUETS: readonly (Duet & { first: SpellId })[] = [
   { first: 'blackpyre', second: 'nestofnight', cut: 'nightmother', name: 'Nightmother', asks: 0.6, till: 7.15, turns: 7.4, more: 1.5 },
@@ -47,8 +49,14 @@ export const ARM_DUETS: readonly (Duet & { arm: StaffId })[] = [
 ];
 const ALL: readonly Duet[] = [...DUETS, ...ARM_DUETS];
 
+/** And one that's nobody's spell: Perrin, if he's on the job with you (see together.ts). It comes in on any great blow of yours, as soon as
+    you say so. What it costs and what it's worth are what the other storm among those with a weapon's are. */
+export const TOGETHER: Duet = { first: '', second: 'eyeofstorm', cut: 'backtoback', name: 'Back to Back', asks: 0.6, till: 0, turns: Infinity, more: 1.5, friend: true };
+/** How long after you've said so. */
+export const JOINS = 0.3;
+
 /** All those this one could turn into, with what's being carried (Tidewyrm has two). */
 export const duetsOf = (first: string, spells: readonly (SpellId | null)[]) => ALL.filter((d) => d.first === first && spells.includes(d.second));
-export const duetBy = (cut: string) => ALL.find((d) => d.cut === cut) ?? null;
+export const duetBy = (cut: string) => (cut === TOGETHER.cut ? TOGETHER : (ALL.find((d) => d.cut === cut) ?? null));
 /** The scenes any of these, and what's in your hand, might turn into. */
 export const duetsIn = (spells: readonly (SpellId | null)[], arm: StaffId) => ALL.filter((d) => (d.arm ? d.arm === arm : spells.includes(d.first as SpellId)) && spells.includes(d.second)).map((d) => d.cut);

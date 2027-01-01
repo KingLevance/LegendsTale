@@ -669,6 +669,15 @@ export interface CutVictim {
   keeps?: boolean;
 }
 
+/** Whoever's in it beside you (see backtoback.ts): where the script has him, just as it has those caught; only, nothing's done to him. */
+export interface CutFriend extends CutVictim {
+  /** Out of sight (high up, or too fast to see); and on the move, as the caster's `gait` is. */
+  hidden: boolean;
+  gait: { clip: string; metres: number } | null;
+  /** Which side of the line there's room to see it from (1: the caster's left). */
+  side: 1 | -1;
+}
+
 /** Things for the scene to show, queued by scripts and taken by the scene each frame. */
 export type Cue =
   | { type: 'card'; card: Card }
@@ -783,10 +792,13 @@ export interface Cut {
   /** Where it has blown its widest crater (or tried to): the heart of its blast. */
   pit?: { x: number; z: number; r: number };
   /** Any others that can come in on this one (see duets.ts): what it costs, how long till it's ready again, what it's worth, which
-   *  button it's on (-1: it's round the wheel); whether you're being asked just now, and whether you've said so. */
-  duet?: { of: Duet; cost: number; cool: number; pow: number; slot: number; open: boolean; taken: boolean; said?: boolean }[] | null;
+   *  button it's on (-1: it's round the wheel); whether you're being asked just now, and whether you've said so. (`press`: which button
+   *  says so, for one that isn't a spell.) */
+  duet?: { of: Duet; cost: number; cool: number; pow: number; slot: number; open: boolean; taken: boolean; said?: boolean; press?: number }[] | null;
   /** It's not yours: a boss's, and you're who it's thrown at (see foecut.ts). */
   foe?: FoeSide;
+  /** There are two of you in it. */
+  friend?: CutFriend;
   /** Scratch for scripts. */
   mem: number[];
   /** A spell (see Act): what it's worth in damage, how wide it reaches, and how many it leaps to or looses. */
@@ -1021,6 +1033,7 @@ export function runCut(sim: Sim, kit: MoveKit, cues: Cue[], feel: Feel, def: Cut
     v.stance = null;
     v.bare = false;
   }
+  if (c.friend) Object.assign(c.friend, { held: true, hidden: false, gait: null, stance: null, look: 0, roll: 0, spin: 0 });
   def.run();
   makeRoom();
   spread();

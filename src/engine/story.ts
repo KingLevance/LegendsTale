@@ -107,6 +107,8 @@ export const FELL = { foe: ['Oh no. Sorry! Are you coming back?', 'That looked l
 /** They've taken one hit too many. */
 /** You're going under, and they're coming for whoever's doing it. */
 export const RESCUE = ['Hang on, I’m coming!', 'Get off them! GET OFF!', 'Behind you! No, stay there, I’ve got it!'];
+/** The two of you have just done something rather good (see backtoback.ts in world). */
+export const TEAMWORK = ['That last one was mine, by the way.', 'You stood on my spear. On purpose!', 'Nobody saw that? NOBODY saw that?', 'We should practise that. No, we shouldn’t. It was perfect.', 'I had it under control. Mostly. Thanks.'];
 export const KNEE = ['Ow. Give me a second, I’m fine.', 'I’m all right! I’m all right. Mostly.'];
 
 /** Back in Magacia, once you've found all six. */

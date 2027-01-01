@@ -37,7 +37,7 @@ import { pullFrom } from '../engine/feather';
 import { type FeatherPost, makePost, stepPost } from './featherpost';
 import { BROKEN, FIRST_JOBS, guardHunt, LAIR_NEAR, makeHunt, say, shielders, stepHunt, strikeHunt, talkHunt, fierce, tough, type Hunt } from './hunt';
 import { calmSiege, floorOf, makeSiege, RING, SECOND_WINDS, Siege, SiegeKit, stepSiege, takeBag, warnSiege } from './siege';
-import { lastStand, lastWord, makeRival, owed, Rival, RivalKit, stepRival, warnRival } from './rival';
+import { lastStand, lastWord, makeRival, owed, Rival, RivalKit, stepRival, warnRival, wellDone } from './rival';
 import { findFeet, makeMind, RookKit, RookMind, stepRook, strikeRook } from './rook';
 import { Input, makeInput } from './input';
 import { ARRIVED, comingBy, isComing, ROOM, SHORT, type Way } from './arrivals';
@@ -104,7 +104,10 @@ import './bottomless';
 import './stormwaltz';
 import './littlesnow';
 import './happilynever';
-import { type Duet, duetsOf } from './duets';
+import { type Duet, duetsOf, JOINS, TOGETHER } from './duets';
+import { atYourSide, holdsHim, joinsIn, standsOff, wayIn } from './together';
+import './backtoback';
+import { VOICED } from '../audio/voices';
 import './heavenbreak';
 import './eclipse';
 import './rend';
@@ -8398,25 +8401,38 @@ function dropDown(sim: Sim, input: Input, stats: BattleStats, loadout: Loadout, 
 /** The spells you're carrying that this one could turn into something else with (see duets.ts), on a button or round the wheel. */
 function pairing(sim: Sim, first: string, loadout: Loadout, stats: BattleStats): Cut['duet'] {
   const all = duetsOf(first, [...loadout.spells, ...(Object.keys(sim.aside ?? {}) as SpellId[])]).filter((of) => cutDef(of.cut));
-  if (!all.length) return null;
+  const mate = rookToo(sim, first);
+  if (!all.length && !mate) return null;
   const pair = (of: Duet) => {
     const s = SPELLS[of.second];
     return { of, cost: s.mana * (1 - stats.thrift), cool: s.cooldown * (1 - stats.ease), pow: stats.power * s.potency * steep(sim.player, s.element) * of.more, slot: loadout.spells.indexOf(of.second), open: false, taken: false };
   };
-  return all.map(pair);
+  const on = all.map(pair);
+  if (!mate) return on;
+  // (His is on the first button that isn't one of theirs; or, with none left, only to be tapped.)
+  const press = [0, 1, 2].find((i) => !on.some((d) => d.slot === i) && (i > 0 || !on.some((d) => d.slot < 0))) ?? -1;
+  return [...on, { ...pair(mate), cool: 0, slot: -1, press }];
+}
+/** Perrin, if he's there to come in on it, and it's a blow. Right up till it lands. */
+function rookToo(sim: Sim, first: string): Duet | null {
+  const c = sim.cut;
+  if (!c || c.id.startsWith('blood.') || isComing(c.id) || !c.victims.some((v) => v.full > 0) || !atYourSide(sim)) return null;
+  const lands = VOICED[c.voice ?? first]?.blow ?? c.dur * 0.55;
+  return { ...TOGETHER, first, till: Math.max(TOGETHER.asks + 1, lands - 0.5) };
 }
 /** While there's still time to say so, and it's ready, and you can pay for it: its button (or, if it's not on one, any that isn't
     another's), and it's coming. Then, when the time comes, the scene's its own. */
-function askAfter(sim: Sim, c: Cut, input: Input) {
+function askAfter(sim: Sim, c: Cut, input: Input, stats: BattleStats) {
   const all = c.duet!;
   const p = sim.player;
   const said = all.some((d) => d.taken);
   for (const d of all) {
     const ready = d.slot >= 0 ? p.spellCd[d.slot] === 0 : (sim.aside?.[d.of.second] ?? 0) <= sim.time;
-    d.open = !said && c.t >= d.of.asks && c.t < d.of.till && ready && p.mana >= d.cost && c.victims.some((v) => v.u.state !== 'dead');
+    d.open = !said && c.t >= d.of.asks && c.t < d.of.till && (d.of.friend ? !c.total && !!atYourSide(sim) : ready) && p.mana >= d.cost && c.victims.some((v) => v.u.state !== 'dead');
   }
   const open = all.filter((d) => d.open);
-  const pick = open.find((d) => d.said || (d.slot >= 0 && input.spells[d.slot])) ?? (input.spells.some((on, i) => on && !all.some((d) => d.slot === i)) || (open.length === all.length && input.spells.some(Boolean)) ? open.find((d) => d.slot < 0) : undefined);
+  const on = (d: (typeof all)[number]) => (d.press ?? d.slot) >= 0 && input.spells[d.press ?? d.slot];
+  const pick = open.find((d) => d.said || on(d)) ?? (input.spells.some((down, i) => down && !all.some((d) => (d.press ?? d.slot) === i)) || (open.length === all.length && input.spells.some(Boolean)) ? open.find((d) => d.slot < 0 && (all.length === 1 || d.press === undefined)) : undefined);
   const d = pick ?? all.find((o) => o.taken);
   if (!d) return;
   const { of } = d;
@@ -8424,16 +8440,58 @@ function askAfter(sim: Sim, c: Cut, input: Input) {
     d.taken = true;
     for (const o of all) o.open = false;
     p.mana -= d.cost;
-    if (d.slot >= 0) p.spellCd[d.slot] = d.cool;
+    if (of.friend) of.turns = c.t + JOINS;
+    else if (d.slot >= 0) p.spellCd[d.slot] = d.cool;
     else sim.aside![of.second] = sim.time + d.cool;
     sim.used = of.name;
   }
   if (c.t < of.turns) return;
   const def = cutDef(of.cut)!;
+  const one = of.friend ? worthOf(sim, c, cutDef(c.id)!, stats) : 0;
   Object.assign(c, { id: of.cut, name: def.name, key: sim.nextId++, t: 0, prev: 0, dur: def.dur, mem: [], duet: null, voice: undefined, blast: undefined, pace: undefined, lasts: undefined, note: undefined });
+  if (of.friend) return teamUp(sim, c, def, one, d.pow * (c.swell ?? 1));
   // (What's made the first of them worth more makes them both.)
   for (const v of c.victims) v.full += d.pow * (c.swell ?? 1) * worthOn(sim, v.u, c.element, c.id);
   if (sim.battle) feed(sim.battle, `${def.name}!`);
+}
+
+/** The two of you: whatever was under way is let go of where it stood, and everybody near is in this instead. It's worth all the first was
+    (`one`) and his as well (`two`), less what they've had already. */
+function teamUp(sim: Sim, c: Cut, def: CutDef, one: number, two: number) {
+  const p = sim.player;
+  const mate = atYourSide(sim) ?? sim.battle!.rival!.rook!;
+  const had = new Map<Unit, number>();
+  for (const v of c.victims) {
+    had.set(v.u, v.dealt);
+    Object.assign(v.u, { x: v.hx, z: v.hz, y: sim.arena.heightAt(v.hx, v.hz), air: 0, vy: 0, kvx: 0, kvz: 0, hang: 0 });
+  }
+  for (const [u, r] of c.rest ?? []) had.set(u, r.dealt);
+  const foes = sim.units.filter((u) => u.team === 1 && u.state !== 'dead' && !beyond(sim, u));
+  const off = (u: Unit) => Math.hypot(u.x - c.ax, u.z - c.az);
+  const first = c.victims.find((v) => v.u.state !== 'dead')?.u;
+  // (It's for whoever's greatest, if there's anyone great about.)
+  const mark = foes.filter((u) => lord(u) && off(u) < def.area).sort((a, b) => off(a) - off(b))[0] ?? first ?? foes.sort((a, b) => off(a) - off(b))[0];
+  const near = mark && off(mark) < 30 ? mark : null;
+  if (near) [c.ax, c.az] = [near.x, near.z];
+  const size = near?.def.scale ?? 1;
+  const way = wayIn(sim, c.ax, c.az, size, Math.hypot(c.ax - c.px, c.az - c.pz) > 1 ? Math.atan2(c.ax - c.px, c.az - c.pz) : c.yaw);
+  const [x, z] = [c.ax - Math.sin(way.yaw) * standsOff(size), c.az - Math.cos(way.yaw) * standsOff(size)];
+  const worth = (u: Unit) => (one * (lord(u) ? (c.grudge ?? 1) : 1) + two) * worthOn(sim, u, c.element, c.id);
+  const caught = foes.filter((u) => u === near || off(u) <= def.area + 0.45 * u.def.scale).sort((a, b) => (a === near ? -1 : b === near ? 1 : off(a) - off(b)));
+  Object.assign(c, { yaw: way.yaw, ay: sim.arena.heightAt(c.ax, c.az), px: x, py: sim.arena.heightAt(x, z), pz: z, dist: standsOff(size), color: ELEMENT_COLOR_OF[c.element], core: CORE_OF[c.element], lift: 0, blaze: 0, dark: 0, pit: undefined, total: false, swept: undefined, sweptAt: undefined, said: undefined, after: undefined, lasts: def.dur, voice: 'stormcage', friend: joinsIn(sim, mate, way.side) });
+  c.victims = caught.map((u) => ({ u, full: worth(u), fits: worthOn(sim, u, c.element, c.id), dealt: had.get(u) ?? 0, hx: u.x, hy: u.y, hz: u.z, big: u.def.kind === 'boss', held: false, x: u.x, y: u.y, z: u.z, spin: 0, flat: false, scale: 1, iced: false }));
+  takeIn(sim, c, def, one + two, c.ax, c.az);
+  for (const [u, r] of c.rest ?? []) r.dealt = had.get(u) ?? 0;
+  Object.assign(p, { x, z, y: c.py, yaw: way.yaw });
+  if (sim.battle) feed(sim.battle, `${def.name}!`);
+}
+/** ...and it's over: he's let go again somewhere there's ground to stand on, with something to say about it. */
+function partWays(sim: Sim, c: Cut) {
+  const { u } = c.friend!;
+  Object.assign(u, freeSpot(sim.arena, u.x, u.z, 0.6));
+  u.y = sim.arena.heightAt(u.x, u.z);
+  const r = sim.battle?.rival;
+  if (r) wellDone(r, sim.player.surge);
 }
 
 function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEvent[] {
@@ -8444,7 +8502,7 @@ function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEve
     input.moveX = input.moveY = 0;
     return stepTheirs(sim, stats, dt);
   }
-  if (c.duet) askAfter(sim, c, input);
+  if (c.duet) askAfter(sim, c, input, stats);
   const def = cutDef(c.id)!;
   const p = sim.player;
   input.cast = input.heavy = input.jump = input.blink = input.special = false;
@@ -8572,7 +8630,12 @@ function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEve
     v.u.air = 0;
     v.u.vy = 0;
   }
-  runOn(sim, stats, w, new Set(c.victims.filter((v) => v.held).map((v) => v.u)));
+  const held = new Set(c.victims.filter((v) => v.held).map((v) => v.u));
+  const mate = c.friend;
+  const hp = mate?.u.hp ?? 0;
+  if (mate) held.add(mate.u);
+  runOn(sim, stats, w, held);
+  if (mate) holdsHim(c, hp);
   if (c.t < c.dur) return [];
   // Over: the world takes up where it was, and you're given a moment.
   sim.cut = null;
@@ -8585,6 +8648,10 @@ function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEve
   if (coming) {
     Object.assign(p, freeSpot(sim.arena, p.x, p.z, PLAYER_RADIUS));
     p.travel = null;
+  }
+  if (c.friend) {
+    Object.assign(p, freeSpot(sim.arena, p.x, p.z, PLAYER_RADIUS));
+    partWays(sim, c);
   }
   p.y = sim.arena.heightAt(p.x, p.z);
   p.safe = Math.max(p.safe, 0.8);

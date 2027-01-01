@@ -5,7 +5,7 @@ import React, { memo, useEffect, useMemo, useState } from 'react';
 import { Animated, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { loadSoundSettings, playSfx, preloadSfx, readyVoices, setMusic } from '../audio/sound';
 import { voicesOf } from '../audio/voices';
-import { duetsIn } from '../world/duets';
+import { duetsIn, TOGETHER } from '../world/duets';
 import { BattleHud, ExamHud, HubHud, MyDraw } from '../components/Hud';
 import { DuetPrompt } from '../components/Duet';
 import { MoveBanner } from '../components/MoveBanner';
@@ -270,7 +270,7 @@ function Game({ state, dispatch }: { state: GameState; dispatch: (a: Action) => 
   const song = telling ? 'after' : hud.mood ? hud.mood : contract?.id === LANTERN_ID || hud.sneaking ? null : contract ? (isKing(contract.id) ? 'king' : contract.id === SUNDERING ? 'sundering' : bossFight || rivalry ? 'boss' : 'battle') : bout === 'duel' ? 'boss' : bout === 'trial' ? 'battle' : 'town';
   useEffect(() => setMusic(song), [song]);
   // (What you're carrying, ready to be heard: each great move has sounds of its own.)
-  const heard = voicesOf([specialFor(state.hero.loadout), ...state.hero.loadout.spells, ...duetsIn(state.hero.loadout.spells, state.hero.loadout.staff)]).join();
+  const heard = voicesOf([specialFor(state.hero.loadout), ...state.hero.loadout.spells, ...duetsIn(state.hero.loadout.spells, state.hero.loadout.staff), hud.beside ? TOGETHER.cut : null]).join();
   useEffect(() => readyVoices(heard ? heard.split(',') : []), [heard]);
   const loot = hud.loot;
   useEffect(() => {

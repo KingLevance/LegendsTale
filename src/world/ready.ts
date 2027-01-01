@@ -50,13 +50,14 @@ const BY_DUET: Record<string, Needs> = {
   shadowplay: { shadowscreen: 1 },
   runninghills: { kettle: 1, herd: 2 },
   bottomless: { newstar: 2, void: 1, well: 2, beam: 4, nova: 1 },
+  backtoback: { twister: 1, spear: 2, ribbon: 6, gale: 2 },
   stormwaltz: { bloom: 1, ballroom: 1, pyrespire: 1, gale: 1 },
   littlesnow: { grimoire: 1, stillwater: 1, silvermoon: 1, snowstar: 1, snowglobe: 1, snowburst: 2, drift: 9 },
   happilynever: { grimoire: 2, popup: 17, paperdragon: 1, paperfire: 1, cardletter: 6 },
 };
 
-/** The props to have ready for a hero carrying these, and how many of each. */
-export function propsOf(staff: StaffId, spells: SpellId[], first = false): [PropKind, number][] {
-  const needs = { ...spells.reduce<Needs>((all, id) => ({ ...all, ...BY_SPELL[id] }), { ...BY_STAFF[staff] }), ...(first && FIRST) };
+/** The props to have ready for a hero carrying these, and how many of each. (`perrin`: and if he's with them.) */
+export function propsOf(staff: StaffId, spells: SpellId[], first = false, perrin = false): [PropKind, number][] {
+  const needs = { ...spells.reduce<Needs>((all, id) => ({ ...all, ...BY_SPELL[id] }), { ...BY_STAFF[staff] }), ...(first && FIRST), ...(perrin && BY_DUET.backtoback) };
   return Object.entries(duetsIn(spells, staff).reduce<Needs>((all, id) => ({ ...all, ...BY_DUET[id] }), needs)) as [PropKind, number][];
 }
