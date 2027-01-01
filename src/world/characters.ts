@@ -64,7 +64,7 @@ const MODEL_OF: Record<CharacterKind, ModelName> = {
 
 /** Clothes of their own, for those on the bodies made whole. */
 /** What one or another of them has on, and nobody else. (Only fetched for where they are: see `suitsFor` in scene.ts.) */
-export const SUITS: ModelName[] = ['suitRook', 'suitKing', 'suitLorne', 'suitVale', 'suitLoom', 'suitTowns', 'suitSelwyn', 'suitRime', 'suitKrane', 'suitKeeper', 'suitTeacher', 'suitVenn', 'suitTuck', 'suitReed', 'suitHob', 'suitKeeperOld', 'suitTeacherOld', 'suitMaster', 'suitRanger', 'suitKnight', 'suitDuelist', 'suitWitch', 'suitWayfarer', 'suitNinja', 'suitCorsair', 'suitHighwayman', 'suitSandblade', 'suitStormWitch', 'suitCleric', 'suitMagpie', 'suitTidecaller', 'suitMoondancer'];
+export const SUITS: ModelName[] = ['suitRook', 'suitKing', 'suitLorne', 'suitVale', 'suitLoom', 'suitTowns', 'suitSelwyn', 'suitRime', 'suitKrane', 'suitKeeper', 'suitTeacher', 'suitVenn', 'suitTuck', 'suitReed', 'suitHob', 'suitKeeperOld', 'suitTeacherOld', 'suitMaster', 'suitRanger', 'suitKnight', 'suitDuelist', 'suitWitch', 'suitWayfarer', 'suitNinja', 'suitCorsair', 'suitHighwayman', 'suitSandblade', 'suitStormWitch', 'suitCleric', 'suitMagpie', 'suitTidecaller', 'suitMoondancer', 'suitThicket', 'suitLorekeeper', 'suitRoseKnight', 'suitDruid', 'suitGalerunner', 'suitSeraph'];
 /** ...and those of them that the story can send along at any moment. (The rest are only anybody's who's wearing them.) */
 export const CAST_SUITS = SUITS.slice(0, SUITS.indexOf('suitMaster') + 1);
 /** Everything a battle draws its figures from: the characters, the clips they all share, and the weapons. */
@@ -261,6 +261,12 @@ const SKIN_AREAS: Partial<Record<ModelName, [number, number, number, number][]>>
   suitMagpie: [[0, 0, 0.5, 0.6666]],
   suitTidecaller: [[0, 0, 0.5, 0.6666]],
   suitMoondancer: [[0, 0, 0.5, 0.6666]],
+  suitThicket: [[0, 0, 0.5, 0.6666]],
+  suitLorekeeper: [[0, 0, 0.5, 0.6666]],
+  suitRoseKnight: [[0, 0, 0.5, 0.6666]],
+  suitDruid: [[0, 0, 0.5, 0.6666]],
+  suitGalerunner: [[0, 0, 0.5, 0.6666]],
+  suitSeraph: [[0, 0, 0.5, 0.6666]],
   suitSelwyn: [[0, 0, 0.5, 0.6666]],
   suitRime: [[0, 0, 0.5, 0.6666]],
   suitKrane: [[0, 0, 0.5, 0.6666]],
@@ -302,6 +308,12 @@ const MADE_WHOLE: Partial<Record<ModelName, { eyes: [number, number, number]; ha
   suitMagpie: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF' },
   suitTidecaller: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF', shut: true },
   suitMoondancer: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF', shut: true },
+  suitThicket: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF' },
+  suitLorekeeper: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF', shut: true },
+  suitRoseKnight: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF' },
+  suitDruid: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF', shut: true },
+  suitGalerunner: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF', shut: true },
+  suitSeraph: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF', shut: true },
   suitSelwyn: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF', shut: true },
   suitRime: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF', shut: true },
   suitKrane: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF' },
@@ -1383,7 +1395,8 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     root.getWorldScale(rs);
     const f = rs.x / (ws.x || 1);
     w.group.scale.setScalar(f * size);
-    w.group.position.set(0, 0.02 * f, -0.24 * f);
+    // (Nearer, on a back there's less of.)
+    w.group.position.set(0, (made ? -0.02 : 0.02) * f, (made ? -0.13 : -0.24) * f);
     chest!.add(w.group);
     return f * size;
   };
@@ -1392,7 +1405,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const worn: FormWings | null = opts.wings && chest ? formWings(opts.wings) : null;
   if (worn) {
     wings = worn;
-    wide = hang(worn, mine.size);
+    wide = hang(worn, mine.size * (made ? 0.84 : 1));
     tips.push(...worn.tips);
     worn.group.traverse((o) => (o as THREE.Mesh).isMesh && casters.push(o as THREE.Mesh));
   }
@@ -1429,7 +1442,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     wings = worn ?? crystal;
     if (worn) {
       worn.group.visible = true;
-      wide = hang(worn, mine.size);
+      wide = hang(worn, mine.size * (made ? 0.84 : 1));
     }
     if (crystal) {
       crystal.group.visible = true;
@@ -2013,6 +2026,8 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         const droop = 0.22 * spread * swift + (folds && opts.wings !== 'gauze' ? 0.95 * (1 - spread) : 0);
         wings.left.rotation.set(0, sweep, -droop);
         wings.right.rotation.set(0, -sweep, droop);
+        // (And stood as straight as they do now, hung lower: they stuck out behind like a shelf.)
+        if (made && folds && opts.wings !== 'gauze') wings.group.rotation.x = -0.55 * (1 - spread);
         wings.group.scale.setScalar(wide * (1 + (folds ? 0.3 : 0.45) * spread));
         // (They're the sword's: put away with it, unless he's up on them.)
         if (crystal && wings === crystal) crystal.group.visible = !ch.empty || up || spread > 0.05;
