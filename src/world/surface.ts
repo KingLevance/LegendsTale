@@ -390,6 +390,10 @@ const FINISH = /* glsl */ `if ( ! sfEye ) {
 	if ( sfEdge > 0.4 ) {
 	outgoingLight += sfCloth * sfEdge * sfEdge * ( sfEdge - 0.4 ) * 1.4 * ( 0.675 + 0.325 * up ) * ( 0.08 + 0.92 * sfOwn ) * dot( sfSky, vec3( 0.0333 ) );
 	float rim = ( 1.0 + 0.8 * sfFar ) * smoothstep( mix( 0.66, 0.5, sfFar ), 0.95, sfEdge ) * clamp( 0.35 + 0.5 * up + 0.45 * dot( sfN, sfSunAt ), 0.0, 1.2 ) * smoothstep( 0.1, 0.9, vShut.x );
+	#ifdef SF_MADE
+	// (There's so much more of them to have an edge, and all of it so much finer, that this came out as a bright hair round every one.)
+	rim *= mix( 0.25, 1.0, sfMetal );
+	#endif
 	outgoingLight += rim * ( sfSky * 0.16 + sfSun * 0.045 + uRim ) * mix( vec3( 1.0 ), ( 0.12 + 0.88 * sfOwn ) * mix( 0.55, 0.9, sfFar ), min( sfCloth + sfHair, 1.0 ) );
 	}
 }

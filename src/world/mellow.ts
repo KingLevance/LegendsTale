@@ -9,9 +9,9 @@ import * as THREE from 'three';
 const EASE = 0.5;
 const TIMES = 3;
 /** ...and how much is put on every lock, to how wide the head of it is. */
-const FILL = 0.011;
+const FILL = 0.016;
 /** How much of it's lit as the one round thing. */
-const ROUND = 0.6;
+const ROUND = 0.86;
 /** Clothes: two faces that meet at less than this are one. */
 const MEETS = Math.cos((100 * Math.PI) / 180);
 
