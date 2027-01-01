@@ -92,6 +92,8 @@ export interface Crater {
   /** (Of those: which way they went in there. They'll be walking back out the other way, so no rubble's left lying in it.) */
   way?: number;
   flat?: boolean;
+  /** (Of a flat one: and no heaps left stood this near it, either.) */
+  clear?: number;
 }
 
 /** How much each kind of cover can take before it breaks (times its size). */

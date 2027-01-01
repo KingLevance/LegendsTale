@@ -3237,7 +3237,7 @@ export class WorldScene {
       for (const d of dug) {
         if (d.tiers) this.layTiers(sim.arena, d);
         if (!d.flat) this.redig(sim.arena, d);
-        else if (d.way !== undefined) this.rubble?.sweep(d.x, d.z, d.r, d.way);
+        else if (d.way !== undefined) this.rubble?.sweep(d.x, d.z, d.r, d.way, d.clear);
       }
       dug.length = 0;
     }

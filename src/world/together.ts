@@ -73,7 +73,7 @@ export function joinsIn(sim: Sim, u: Unit, side: 1 | -1): CutFriend {
 /** He's where it has him, whatever else is going on; and there's nothing can touch him (nor is he on fire, or any of that). */
 export function holdsHim(sim: Sim, c: Cut, hp: number) {
   const f = c.friend!;
-  if (f.tidy) (sim.arena.dug ??= []).push({ ...f.tidy, r: 2, flat: true, way: c.yaw });
+  if (f.tidy) (sim.arena.dug ??= []).push({ ...f.tidy, r: 2, flat: true, way: c.yaw, clear: 9 });
   f.tidy = undefined;
   Object.assign(f.u, { x: f.x, y: f.y, z: f.z, air: 0, vy: 0, kvx: 0, kvz: 0, down: 0, stun: 0, flash: 0, slow: 0, burn: 0, frozen: 0, shocked: 0 });
   f.u.hp = Math.max(f.u.hp, hp);

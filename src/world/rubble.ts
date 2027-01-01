@@ -457,8 +457,15 @@ export class Rubble {
     if (this.chunkMesh.instanceColor) this.chunkMesh.instanceColor.needsUpdate = true;
   }
 
-  /** Somebody's about to walk out of there, `r` and a bit from (x,z), with their back to `way`: nothing's to be left lying in it. */
-  sweep(x: number, z: number, r: number, way: number) {
+  /** Somebody's about to walk out of there, `r` and a bit from (x,z), with their back to `way`: nothing's to be left lying in it.
+      `clear`: nor any heap of what's come down, as near as that. (Gone altogether: it's done in a flash of light.) */
+  sweep(x: number, z: number, r: number, way: number, clear = 0) {
+    if (clear) for (const st of this.states) {
+      if (st.gone || !st.o.broken || Math.hypot(st.o.x - x, st.o.z - z) > clear + st.o.r) continue;
+      this.hide(st.o);
+      this.wreck(st.o, 0);
+      Object.assign(st, { gone: true, settled: true, brokeAt: Math.max(0, st.brokeAt) });
+    }
     this.lane = { x, z, r: r + 6.5, nx: Math.sin(way), nz: Math.cos(way) };
     for (const c of this.chunks) if (this.inLane(c)) c.still = false;
   }
