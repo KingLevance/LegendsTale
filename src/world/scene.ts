@@ -339,11 +339,29 @@ const WOMENS = new Set<(typeof HAIR_KINDS)[number]>(['loose', 'waves', 'high', '
 /** Everybody in the plain robe there was, or near enough to it, on the new bodies (tried out, and not for playing yet). */
 const PLAINLY = new Set<string | undefined>([undefined, 'mage', 'rogueHooded', 'vampire', 'ranger']);
 const madeOver = (o: Parameters<typeof makeCharacter>[1]): Parameters<typeof makeCharacter>[1] =>
-  (globalThis as { __MAN?: boolean | string }).__MAN && !(o && 'form' in o) && PLAINLY.has(o?.outfit) ? { ...o, outfit: o?.suit ?? (o?.woman ? 'mannequinFLite' : 'mannequinLite'), gown: undefined, headwear: o?.headwear === 'crown' ? 'crown' : undefined } : o;
+  (globalThis as { __MAN?: boolean | string }).__MAN && !(o && 'form' in o) && PLAINLY.has(o?.outfit) ? { ...o, outfit: (o?.suit && modelNow(o.suit) ? o.suit : undefined) ?? (o?.woman ? 'mannequinFLite' : 'mannequinLite'), gown: undefined, headwear: o?.headwear === 'crown' ? 'crown' : undefined } : o;
+/** The clothes of whoever's here, that have to be here with them. (Anybody else who turns up is in a plain robe, if theirs haven't come in yet.) */
+export function suitsFor(sim: Sim): ModelName[] {
+  const tried = (globalThis as { __MAN?: boolean | string }).__MAN;
+  const on: (ModelName | undefined)[] = typeof tried === 'string' && tried.startsWith('suit') ? [tried as ModelName] : [];
+  const b = sim.battle;
+  if (b) {
+    if (b.rival || b.climb || b.hunt) on.push('suitRook', 'suitSelwyn', 'suitKing', 'suitLorne', 'suitRime', 'suitTowns', 'suitKeeper', 'suitVenn');
+    return on as ModelName[];
+  }
+  const { stations, tower, cells, lodge, school, cellar } = sim.arena;
+  for (const s of stations) if (!s.away) on.push(s.id === 'rook' ? 'suitRook' : s.id === 'arbiter' ? 'suitSelwyn' : s.id === 'tuck' ? 'suitTuck' : s.id === 'reed' ? 'suitReed' : PEOPLE[s.school ?? (s.id === 'venn' ? 'contracts' : s.id)]?.suit);
+  for (const who of [...(tower ?? []), ...(cells?.inside ?? [])]) on.push(COUNCIL[who]?.suit);
+  if (cells?.asking) on.push('suitVenn', 'suitRook');
+  if (lodge?.caller) on.push('suitSelwyn');
+  if (lodge?.perrin) on.push('suitRook');
+  if (!school && !tower && !cells && !cellar && !lodge) on.push('suitTowns', 'suitKeeper', 'suitTeacher', 'suitLoom');
+  return [...new Set(on.filter((n) => !!n))] as ModelName[];
+}
 /** What somebody in the town has on: robes, or what they work in. */
 const townWear = (n: number, woman: boolean): ModelName | undefined => (woman ? (['suitKeeper', undefined, 'suitTeacher', 'suitKeeper'] as const)[n % 4] : (['suitTowns', undefined, 'suitTowns', 'suitLoom'] as const)[n % 4]);
-const SEAT_HIGH = 0.14;
-const REED_UP = 0.1;
+const SEAT_HIGH = (globalThis as { __MAN?: boolean | string }).__MAN ? 0.2 : 0.14;
+const REED_UP = (globalThis as { __MAN?: boolean | string }).__MAN ? -0.06 : 0.1;
 /** What each thing on the end of a line sounds like. */
 const FISHY: Record<string, [SfxId, number][]> = {
   whoosh: [['cast_whoosh', 0.8]],

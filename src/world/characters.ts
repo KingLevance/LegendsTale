@@ -63,12 +63,13 @@ const MODEL_OF: Record<CharacterKind, ModelName> = {
 };
 
 /** Clothes of their own, for those on the bodies made whole. */
-const SUITS: ModelName[] = ['suitRook', 'suitKing', 'suitLorne', 'suitVale', 'suitLoom', 'suitTowns', 'suitSelwyn', 'suitRime', 'suitKrane', 'suitKeeper', 'suitTeacher', 'suitVenn', 'suitTuck', 'suitReed'];
+/** What one or another of them has on, and nobody else. (Only fetched for where they are: see `suitsFor` in scene.ts.) */
+export const SUITS: ModelName[] = ['suitRook', 'suitKing', 'suitLorne', 'suitVale', 'suitLoom', 'suitTowns', 'suitSelwyn', 'suitRime', 'suitKrane', 'suitKeeper', 'suitTeacher', 'suitVenn', 'suitTuck', 'suitReed'];
 /** Everything a battle draws its figures from: the characters, the clips they all share, and the weapons. */
-export const CHARACTER_MODELS: ModelName[] = ['anims', 'weapons', 'heads', 'mannequin', 'manHair', 'mannequinF', 'herHair', 'mannequinLite', 'mannequinFLite', ...SUITS, ...new Set(Object.values(MODEL_OF))];
+export const CHARACTER_MODELS: ModelName[] = ['anims', 'weapons', 'heads', 'mannequin', 'manHair', 'mannequinF', 'herHair', 'mannequinLite', 'mannequinFLite', ...new Set(Object.values(MODEL_OF))];
 /** What Magacia and its rooms are drawn from: everybody there's a mage, but for Perrin, in a hood. (Anybody new who lives
     there in something else goes here, or they'll be stood in for by a plain shape.) And the training yard's dummies. */
-export const TOWN_MODELS: ModelName[] = ['anims', 'weapons', 'heads', 'mannequin', 'manHair', 'mannequinF', 'herHair', 'mannequinLite', 'mannequinFLite', ...SUITS, 'mage', 'rogueHooded'];
+export const TOWN_MODELS: ModelName[] = ['anims', 'weapons', 'heads', 'mannequin', 'manHair', 'mannequinF', 'herHair', 'mannequinLite', 'mannequinFLite', 'mage', 'rogueHooded'];
 export const YARD_MODELS: ModelName[] = ['knight', 'barbarian'];
 
 /** Each nation fields soldiers of its own, and each haunt its own dead: the model for a kind of figure there, where it
@@ -2135,7 +2136,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       human?.update(dt, {
         speed: travels ? fast : 0,
         aside: !travels ? 0 : ch.motion && Math.hypot(ch.motion.ahead, ch.motion.left) > 0.8 ? Math.atan2(ch.motion.left, ch.motion.ahead) : sidelong ? { back: Math.PI, left: Math.PI / 2, right: -Math.PI / 2 }[sidelong] : 0,
-        air: base === 'Jump_Idle', cut: cutting && !ch.stance ? { name: cutting.name, t: cutting.t, hit: CUTS[cutting.name].hit } : null,
+        air: base === 'Jump_Idle', sits: base === 'Sit_Chair_Idle', cut: cutting && !ch.stance ? { name: cutting.name, t: cutting.t, hit: CUTS[cutting.name].hit } : null,
         free: !ch.far && !ch.stance && !cutting && !lower.held && lower.busy <= 0 && !ch.gait && !ch.dash && !afloat && !fly,
         act: ch.far || ch.stance ? null : lower.held || lower.busy > 0 ? { name: lower.curName, u: lower.time() / Math.max(0.01, lower.length(lower.curName)), hand: spareHand } : upper.busy > 0 && acts(upper.curName) ? { name: upper.curName, u: upper.time() / Math.max(0.01, upper.length(upper.curName)), hand: spareHand } : null, top: upper.busy > 0 || upper.held,
         turning: ch.motion?.turning ?? 0, land: ch.land,

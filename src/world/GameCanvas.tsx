@@ -8,7 +8,7 @@ import { mark, marksBetween } from '../ui/marks';
 import { colors, type } from '../ui/theme';
 import { warmFxQuietly } from './fxkit';
 import { makePet, petModel } from './petlook';
-import { CHARACTER_MODELS, rosterModels, TOWN_MODELS, YARD_MODELS } from './characters';
+import { CHARACTER_MODELS, rosterModels, SUITS, TOWN_MODELS, YARD_MODELS } from './characters';
 import { stairModels } from './climb';
 import { duetsIn } from './duets';
 import { type ModelName, modelNow, preloadModels, SUMMONED } from './models';
@@ -16,7 +16,7 @@ import { type Box, pixelsOf, shrunk, TURNING, upright } from './picture';
 import { hurry } from './quick';
 import { createRenderer } from './renderer';
 import { perfOn, type WorldRuntime } from './runtime';
-import { heroModels, Look, REED_LOOK, WorldScene } from './scene';
+import { heroModels, Look, REED_LOOK, suitsFor, WorldScene } from './scene';
 import { specialFor } from './sim';
 
 hurry();
@@ -106,10 +106,10 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
     // (And in the Pet Room, whoever's in there, and who looks after them.)
     if (runtime.sim.arena.dock) wanted.push(REED_LOOK.outfit);
     if (runtime.sim.den) wanted.push('vampire', ...runtime.sim.den.guests.map((g) => petModel(g.m.kind, g.m.age)));
-    const models = preloadModels(['places', ...wanted, ...heroModels(runtime.look ?? look)], (n, of) => alive.current && onLoad?.(0.05 + (0.5 * n) / of, quiet));
+    const models = preloadModels(['places', ...wanted, ...suitsFor(runtime.sim), ...heroModels(runtime.look ?? look)], (n, of) => alive.current && onLoad?.(0.05 + (0.5 * n) / of, quiet));
     await Promise.race([models, new Promise((r) => setTimeout(r, 20000))]);
     // (The rest come in behind the game: what's about in the town first, then what's likeliest to be wanted next.)
-    void models.then(warmFxQuietly).then(() => preloadModels([...(climb ? stairModels(climb.at + 3, 2) : []), 'mAnimals', ...YARD_MODELS, ...summons, ...CHARACTER_MODELS, 'paladin', ...Object.values(SUMMONED).flat()], undefined, true));
+    void models.then(warmFxQuietly).then(() => preloadModels([...(climb ? stairModels(climb.at + 3, 2) : []), 'mAnimals', ...YARD_MODELS, ...summons, ...CHARACTER_MODELS, ...SUITS, 'paladin', ...Object.values(SUMMONED).flat()], undefined, true));
     if (!alive.current) return;
     await step(0.72, c ? 'Raising the battlefield…' : runtime.sim.den ? 'Making eight beds…' : runtime.sim.arena.school || runtime.sim.arena.tower || runtime.sim.arena.cellar || runtime.sim.arena.cells ? 'Lighting the candles…' : 'Raising Magacia…');
     if (!alive.current) return;

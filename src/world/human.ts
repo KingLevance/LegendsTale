@@ -70,6 +70,8 @@ export interface Doing {
   speed: number;
   /** Which way that is, round to the left from the way he's facing. */
   aside: number;
+  /** Sat down on something. */
+  sits?: boolean;
   air: boolean;
   /** In the middle of this blow, so far into it, and this long to where it lands. */
   cut: { name: string; t: number; hit: number } | null;
@@ -432,6 +434,13 @@ export class Human {
         this.hipsNow.applyAxisAngle(UP, y);
       }
       if (!act.down && v > 0.6) this.over(() => this.go(dt, d.aside));
+    } else if (d.sits && this.takes.has('Sit')) {
+      key = 'sit';
+      fade = 0.35;
+      this.mix([['Sit', this.clock % this.takes.get('Sit')!.long, 1]]);
+      // (Looking across at somebody, and not into his lap.)
+      this.bend('chest', -0.08, 0, 0);
+      this.bend('head', -0.26, 0, 0);
     } else if (d.air) {
       key = 'air';
       fade = 0.16;
@@ -452,7 +461,7 @@ export class Human {
       fade = 0.35;
       this.mix([['Armed', this.clock % 1.667, 0.55], ['Idle', this.clock % 2.5, 0.45]]);
     } else this.mix([['Idle', this.clock % 2.5, 1]]);
-    if (this.her && !blow && !act && !d.air) this.poise(key);
+    if (this.her && !blow && !act && !d.air && key !== 'sit') this.poise(key);
     this.key = key;
     this.on = true;
     this.hipsWas.copy(this.hips.position);
