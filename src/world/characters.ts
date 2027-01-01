@@ -43,7 +43,7 @@ import { tipOf, toesOf } from './toes';
 import { DUSK_AT, longShadow, tenthStep } from './stairarms';
 import { makeStaff } from './staffs';
 import { Wrists } from './wrists';
-import { acts, Human, performs } from './human';
+import { acts, Human } from './human';
 import { Tails } from './tails';
 import { Yoke } from './yoke';
 import type { HairId, OutfitId, StaffId, WeaponKind } from '../engine/types';
@@ -1610,7 +1610,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     },
     get round() {
       // (One he turns round in as it was acted isn't turned round again on top of that.)
-      return cutting && !(human && performs(cutting.name)) ? roundAt(CUTS[cutting.name], cutting.t) : 0;
+      return cutting && !human?.performs(cutting.name) ? roundAt(CUTS[cutting.name], cutting.t) : 0;
     },
     get landing() {
       if (!cutting) return null;

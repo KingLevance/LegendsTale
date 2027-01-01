@@ -10,10 +10,22 @@ const ARMS = { l: ['upperarml', 'lowerarml', 'wristl', 'handl'], r: ['upperarmr'
 const TRUNK = ['root', 'hips', 'spine', 'chest', 'head', 'upperlegl', 'lowerlegl', 'footl', 'toesl', 'upperlegr', 'lowerlegr', 'footr', 'toesr'];
 /** How far one stride goes (his own measure, hips and all), and how fast it's gone at as it was acted. */
 const GAIT = { Walk: { time: 1.333, pace: 1.28 }, Jog: { time: 0.933, pace: 7.8 }, Sprint: { time: 0.667, pace: 11.8 } };
-/** Which performance each blow is, and when in it that lands. */
-const BLOWS: Record<string, [string, number]> = { sword0: ['SwordA', 0.23], sword1: ['SwordB', 0.25], sword2: ['SwordC', 0.63] };
-/** Whether a blow's one of those: whatever turning round there is in it is in the acting of it. */
-export const performs = (cut: string) => cut in BLOWS;
+/** Which performance each blow is, when in it that lands, and when in it he begins. One that's being saved up is gone into as far as it
+    says, and held there. */
+const BLOWS: Record<string, [take: string, lands: number, from?: number]> = {
+  sword0: ['SwordA', 0.23],
+  sword1: ['SwordB', 0.25],
+  sword2: ['SwordC', 0.63],
+  'charge.sword': ['SwordA', 0.15, 0.05],
+  'heavy.sword': ['SwordA', 0.23, 0.13],
+  'air.sword': ['Chop', 0.43, 0.18],
+  'dash.sword': ['SwordDash', 0.3, 0.16],
+  gauntlets1: ['Jab', 0.18, 0.05],
+  gauntlets2: ['Hook', 0.26, 0.08],
+  'heavy.gauntlets': ['Hook', 0.26, 0.08],
+  talismans2: ['Throw', 0.38, 0.2],
+  'heavy.talismans': ['Throw', 0.38, 0.2],
+};
 /** What's done in place of a clip that was made for somebody else, and which moment of it goes with which of the clip's (how far through the
     clip, and seconds into this). `down`: he's off his feet in it. `big`: how much more is made of it than was acted, to be seen from
     where the camera is. `hand`: which it's done with, if it could as well be the other.
@@ -240,6 +252,10 @@ export class Human {
     this.root = body;
     [this.spine, this.chest, this.head] = ['spine', 'chest', 'head'].map((n) => body.getObjectByName(n));
   }
+  /** Whether a blow's one of those: whatever turning round there is in it is in the acting of it. */
+  performs(cut: string) {
+    return cut in BLOWS && this.takes.has(BLOWS[cut][0]);
+  }
   undo() {
     if (!this.on) return;
     this.on = false;
@@ -372,7 +388,7 @@ export class Human {
     this.speed += (d.speed / scale - this.speed) * Math.min(1, dt * 12);
     if (this.wasUp && !d.air) this.landed = 0;
     this.wasUp = d.air;
-    const blow = d.cut ? BLOWS[d.cut.name] : undefined;
+    const blow = d.cut && this.performs(d.cut.name) ? BLOWS[d.cut.name] : undefined;
     const act = !blow && d.act ? ACTS[d.act.name] : undefined;
     const top = !blow && !act && d.top;
     const has = blow || act ? true : d.free;
@@ -388,7 +404,9 @@ export class Human {
       fade = 0.07;
       this.guard = GUARD;
       const take = this.takes.get(blow[0]);
-      const t = d.cut.t < d.cut.hit ? (d.cut.t / Math.max(0.01, d.cut.hit)) * blow[1] : through(blow[0], blow[1] + d.cut.t - d.cut.hit);
+      const [name, lands, from = 0] = blow;
+      const held = d.cut.name.startsWith('charge.');
+      const t = d.cut.t < d.cut.hit ? from + (d.cut.t / Math.max(0.01, d.cut.hit)) * (lands - from) : held ? lands : through(name, lands + d.cut.t - d.cut.hit);
       this.mix([[blow[0], Math.min(take?.long ?? 0, t), 1]]);
       if (v > 0.6) this.over(() => this.go(dt, d.aside));
     } else if (act && d.act) {

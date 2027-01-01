@@ -28,7 +28,7 @@ const qp = new THREE.Quaternion();
 const TA = new THREE.Vector3();
 const TU = new THREE.Vector3();
 const TF = new THREE.Vector3();
-const [G1, G2, G3, G4, G5, G6, S0, ELBOW, WAY] = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(() => new THREE.Vector3());
+const [G1, G2, G3, G4, G5, G6, G7, G8, G9, S0, ELBOW, WAY] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(() => new THREE.Vector3());
 /** A turn's own four numbers. (Asked for by the front door each is a call, and so's each one put back, and then another to tell
     anybody who's listening; and nobody's listening to these. The two sums done with them here are done hundreds of times a
     frame, on a phone that runs all this a step at a time.) */
@@ -223,6 +223,29 @@ function roomy(girth: Girth, l: Limb & { side: number }, to: THREE.Vector3, hint
   const by = Math.min(1.2, (1.3 * short * arm) / out) * Math.min(1, (out / l1 - 0.08) * 2.5) * sure;
   hint.multiplyScalar(Math.cos(by)).addScaledVector(over, Math.sin(by));
   return true;
+}
+/** As far as he'd lift an elbow for the sake of it, and as near as the one hand goes to the other. */
+const ELBOWS = 0.96;
+const NEXT = -0.14;
+/** How far into him that arm'd be, with its hand there and its elbow that way. */
+function into(girth: Girth, l: Limb & { side: number }, to: THREE.Vector3, hint: THREE.Vector3): number {
+  const s0 = at(l.top, a);
+  const m0 = at(l.mid, b);
+  const l1 = s0.distanceTo(m0);
+  const l2 = m0.distanceTo(at(l.end, c));
+  const way = d.subVectors(to, s0);
+  const far = Math.max(1e-4, way.length());
+  way.divideScalar(far);
+  const dist = Math.min(l1 + l2 - 1e-3, Math.max(0.27 * (l1 + l2), far));
+  const along = (l1 * l1 - l2 * l2 + dist * dist) / (2 * dist);
+  e.copy(hint).multiplyScalar(Math.sqrt(Math.max(0, l1 * l1 - along * along))).addScaledVector(way, along);
+  const arm = l1 + l2;
+  let short = 0;
+  for (let n = 0; n < 4; n++) {
+    p.copy(e).lerp(G2.copy(way).multiplyScalar(dist), n / 3);
+    short = Math.max(short, shortOf(girth, (p.dot(TA) * l.side) / arm, -p.dot(TU) / arm, p.dot(TF) / arm, 0));
+  }
+  return short;
 }
 /** Shift one, and all that hangs from it. */
 function shift(bone: Joint, by: THREE.Vector3) {
@@ -866,7 +889,7 @@ export class Poser {
       TF.crossVectors(TA, TU);
     }
     this.haft.on = false;
-    if (s.both <= 0.01) this.lets = 1;
+    if (s.both <= 0.01) [this.lets, this.lift, this.slid] = [1, 0, 0];
     for (const l of this.arms) {
       const w = l.side < 0 ? s.r : s.l;
       const open = l.side < 0 ? s.rp : s.lp;
@@ -1076,13 +1099,16 @@ export class Poser {
   /** Put somewhere else, or somebody else: how his arms were going, and how far he'd got down, was all where he was before. */
   forget() {
     for (const arm of this.went) for (const w of arm) w.rate = -1;
-    this.lets = 1;
+    [this.lets, this.lift, this.slid] = [1, 0, 0];
     this.sunk = 0;
   }
   /** Somebody else says how he stands (a scene of his own): he's to be put wherever it has him, there and then. */
   scripted = false;
   /** How far he's let go of it with that one (1: altogether). */
   private lets = 1;
+  /** To be clear of himself with it: his elbow lifted out to the side (radians), and his hand that much nearer the other (arm's lengths). */
+  private lift = 0;
+  private slid = 0;
   /** The other hand on what the first is holding, `far` along it (or as near to that as it can reach: it slides, as a hand
       does), its thumb the way the head is; `k` of the way there. `hint`: where that elbow goes. */
   private grasp(l: Limb & { slot: Joint; side: number }, far: number, k: number, arm: number, hint: THREE.Vector3, dt: number, girth?: Girth | null) {
@@ -1093,7 +1119,17 @@ export class Poser {
     const near = G3.subVectors(from, hold).dot(way);
     const off = Math.sqrt(Math.max(0, G3.lengthSq() - near * near));
     const room = Math.sqrt(Math.max(0, (REACH * arm) ** 2 - off * off));
-    const spot = G4.copy(hold).addScaledVector(way, Math.min(near + room, Math.max(near - room, far)));
+    const along = (by: number) => Math.min(near + room, Math.max(near - room, by > 0 && far < 0 ? Math.max(far, Math.min(far + by * arm, NEXT * arm)) : far));
+    const spot = G4.copy(hold).addScaledVector(way, along(this.slid));
+    // (`lift`: how much further out to his side his elbow's put than it would be.)
+    const bent = (to: THREE.Vector3, lift: number, by: THREE.Vector3) => {
+      elbowTo(e.subVectors(to, from).normalize(), l.side, this.chest?.lies ?? this.hips!.lies, by);
+      by.lerp(hint, 1 - k);
+      if (girth) roomy(girth, l, to, by);
+      if (lift <= 0) return by;
+      const line = G8.subVectors(to, from).normalize();
+      return by.addScaledVector(line, -by.dot(line)).normalize().applyAxisAngle(line, lift * l.side);
+    };
     const was = at(l.end, G5);
     for (let i = 0; i < 2; i++) {
       // (The hand first turned to it, then the arm brought so that the grip of it, and not the wrist, is where it's to be.)
@@ -1105,9 +1141,7 @@ export class Poser {
       const to = G3.copy(spot).sub(at(l.slot, a)).add(at(l.end, b)).lerp(was, 1 - k);
       // (Its elbow goes as it would for a hand that's there, and not for where the hand would have been with nothing to hold: that had it
       // up by his ear, and down again, half a dozen times a thrust.)
-      elbowTo(e.subVectors(to, from).normalize(), l.side, this.chest?.lies ?? this.hips!.lies, out).lerp(hint, 1 - k);
-      if (girth) roomy(girth, l, to, out);
-      this.bend(l, to, out);
+      this.bend(l, to, bent(to, this.lift * k, out));
       if (i) continue;
       if (!girth) {
         this.lets = 0;
@@ -1123,6 +1157,22 @@ export class Poser {
         const [x, down, z] = [(p.dot(TA) * l.side) / arm, -p.dot(TU) / arm, p.dot(TF) / arm];
         short = Math.max(short, shortOf(girth, x, down, z, 0), past > 0 && down > -0.2 ? past * shortOf(girth, x, Math.max(0.25, down), z, 0) : 0);
       }
+      // (Before that, he'd lift his elbow out from his side, and have his hand further up it: the least of either that does.)
+      let [lift, slid] = [0, 0];
+      if (short > 0.02 && past <= 0) {
+        const held = G7.copy(at(l.end, b)).sub(at(l.slot, a));
+        let least = Infinity;
+        for (let up = 0; up <= 3 && least > 0.01; up++)
+          for (let by = 0; by <= ELBOWS && least > 0.01; by += ELBOWS / 8) {
+            const there = G3.copy(hold).addScaledVector(way, along(up * 0.12)).add(held);
+            const left = into(girth, l, there, bent(there, by, G9));
+            if (left < least - 0.005) [least, lift, slid] = [left, by, up * 0.12];
+          }
+        short = Math.min(short, least);
+      }
+      this.lift += Math.max(-4 * dt, Math.min(12 * dt, lift - this.lift));
+      this.slid += Math.max(-1 * dt, Math.min(4 * dt, slid - this.slid));
+      spot.copy(hold).addScaledVector(way, along(this.slid));
       // (Neither let go of nor caught hold of between one frame and the next.)
       const lets = Math.min(1, Math.max(0, short - 0.02) * 9);
       this.lets += Math.max(-9 * dt, Math.min(12 * dt, lets - this.lets));
