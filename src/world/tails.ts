@@ -293,6 +293,9 @@ const BACKS: [string, string, number, number][] = [
 const BENDS = 0.6;
 /** How near level each length of it is ever lifted, from the collar down (the up of the way it lies). */
 const HIGH = [-0.45, -0.28, -0.14, -0.04, 0.04, 0.1];
+/** How far forward of him it's ever swung, and how far out to a side: he can whip right round under it, but it's on his back. */
+const ROUND = 0.1;
+const OUT = 0.5;
 interface Cut {
   /** Each string's places, as it was made (the model's own measure). */
   at: THREE.Vector3[][];
@@ -470,7 +473,9 @@ export class Cape {
     this.gust += (going - this.gust) * Math.min(1, dt * 6);
     this.last.copy(at);
     // Straight back from him, level.
-    o1.set(0, 0, -1).applyQuaternion(turn).setY(0);
+    // (And as he bends over, that's more and more the way his waist is from his shoulders.)
+    o1.set(0, 0, -1).applyQuaternion(turn);
+    o1.addScaledVector(o2.set(0, -1, 0).applyQuaternion(turn), Math.max(0, o1.y) * 1.5).setY(0);
     if (o1.lengthSq() < 0.05) o1.set(0, 1, 0).applyQuaternion(turn).setY(0).multiplyScalar(-1);
     o1.normalize();
     this.left = Math.min(this.left + dt, STEP * MOST);
@@ -571,6 +576,18 @@ export class Cape {
         if (c.y > high && c.y < 0.999) {
           const flat = Math.sqrt((1 - high * high) / (1 - c.y * c.y));
           c.set(c.x * flat, high, c.z * flat);
+        }
+        // (Nor does it come round in front of him, or stand out to one side, however fast he's turned: it drops there instead.)
+        if (hung < 0.3) {
+          side.set(o1.z, 0, -o1.x);
+          const [front, by] = [-c.dot(o1) - ROUND, c.dot(side)];
+          const over = Math.abs(by) - OUT;
+          if (front > 0) c.addScaledVector(o1, front);
+          if (over > 0) c.addScaledVector(side, -Math.sign(by) * over);
+          if (front > 0 || over > 0) {
+            c.y -= 0.6 * (Math.max(0, front) + Math.max(0, over));
+            c.normalize();
+          }
         }
         o.p.copy(x).addScaledVector(c, o.long * k);
         b.copy(c);

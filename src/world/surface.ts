@@ -25,6 +25,8 @@ export interface Seat {
   plate: { value: THREE.Vector4 };
   /** And up to three that are cloth or fur, for all that they're grey or yellow. */
   soft: { value: THREE.Vector4[] };
+  /** Skin, whatever colour it's painted: where that's known. */
+  flesh: { value: THREE.Vector4 };
   /** How much bluer than a figure's its steel is painted (the weapons pack's is). */
   arms: { value: number };
 }
@@ -34,11 +36,14 @@ export const seatOf = (name: string): Seat => ({
   cell: { value: new THREE.Vector4(0, 0, 0.125, 0.25) },
   plate: { value: new THREE.Vector4(...(PLATE[name] ?? NONE)) },
   soft: { value: [0, 1, 2].map((i) => new THREE.Vector4(...(SOFT[name]?.[i] ?? NONE))) },
+  flesh: { value: new THREE.Vector4(...(FLESH[name] ?? NONE)) },
   arms: { value: name === 'weapons' ? 0.27 : 0 },
 });
 
 /** Armour painted some other colour than steel, by the name of the model's own paint. */
 const NONE: Rect = [-1, -1, -1, -1];
+/** Bodies whose skin's all in one place in the picture. (By its colour alone, an old face was too grey for skin, and was lit as cloth.) */
+const FLESH: Record<string, Rect> = { mannequin: [0, 0, 0.5, 0.6666] };
 const PLATE: Record<string, Rect> = { BlackKnight: [0, 0, 0.125, 0.25], witch: [0.295, 0.215, 0.305, 0.225] };
 /** Glass that came with no paint of its own, only a stripe of everybody else's: where in the picture it's put instead (and it's `PLATE`). */
 const GLASS: Record<string, readonly [number, number]> = { witch: [0.3, 0.22] };
@@ -204,7 +209,7 @@ float sfYellow( vec3 c ) {
 const TOOLS = /* glsl */ `${ROOM}
 varying vec3 vRest;
 varying vec2 vShut;
-uniform vec4 uEyes, uCell, uPlate, uSoft[ 3 ];
+uniform vec4 uEyes, uCell, uPlate, uFlesh, uSoft[ 3 ];
 uniform float uFine, uArms;
 // (Whether it's in that corner of the picture.)
 float sfIn( vec2 p, vec4 r ) {
@@ -302,6 +307,14 @@ bool sfEye = false;
 		sfBlond *= 1.0 - dyed;
 		if ( at.x > 1.0 || at.y > 1.0 ) sfSkin *= 1.0 - dyed;
 	}
+	float flesh = sfIn( vMapUv, uFlesh );
+	sfSkin = max( sfSkin, flesh );
+	flesh = 1.0 - flesh;
+	sfSteel *= flesh;
+	sfGold *= flesh;
+	sfHide *= flesh;
+	sfPale *= flesh;
+	sfBlond *= flesh;
 	if ( head && at.x > 2.0 && at.x < 3.0 && sfRaw.g < 0.15 ) {
 		vec2 p = ( vec2( abs( vRest.x ), vRest.y ) - uEyes.xy ) / uEyes.zw;
 		if ( abs( p.x ) < 1.15 && abs( p.y ) < 1.15 ) {
@@ -383,6 +396,7 @@ export function surface(shader: Shader, seat: Seat) {
   shader.uniforms.uEyes = seat.eyes;
   shader.uniforms.uCell = seat.cell;
   shader.uniforms.uPlate = seat.plate;
+  shader.uniforms.uFlesh = seat.flesh;
   shader.uniforms.uSoft = seat.soft;
   shader.uniforms.uFine = FINE;
   shader.vertexShader = 'uniform vec3 uStand;\nvarying vec3 vRest;\nvarying vec2 vShut;\n' + shader.vertexShader.replace('#include <project_vertex>', WHERE);
