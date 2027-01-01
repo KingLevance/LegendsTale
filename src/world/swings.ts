@@ -194,6 +194,8 @@ const G_UP: P = { r: [-0.3, -0.12, 0.52], l: [0.22, -0.06, 0.62] };
 const G0A: P = { ...bent(0.24, -0.3, -0.62, 0.12, LEFT), r: [-0.46, -0.24, 0.06], l: [0.1, -0.02, 0.7] };
 const G0B: P = { ...bent(0.34, 0.32, 0.72, 0.34, LEFT_DEEP), r: [0.08, 0.04, 0.99], l: [0.34, -0.24, 0.3] };
 const G1B: P = { ...bent(0.32, -0.3, -0.6, 0.3, RIGHT), r: [-0.4, -0.2, 0.26], l: [-0.06, 0.04, 0.99] };
+/** (With legs as long as some have, he'd be stepping through himself: it's the same foot ahead, and he drives off the back one.) */
+const G1M: P = { ...bent(0.38, -0.24, -0.5, 0.36, LEFT_DEEP), r: [-0.42, -0.14, 0.24], l: [-0.06, 0.04, 0.99] };
 const G2A: P = { ...bent(0.38, -0.42, -0.85, 0.12, WIDE), r: [-0.86, -0.12, 0.1], l: [0.16, 0, 0.6] };
 const G2B: P = { ...bent(0.38, 0.36, 0.6, 0.18, { ...LEFT, rb: 0.9 }), r: [-0.1, 0.08, 0.86], l: [0.3, -0.12, 0.42] };
 const G2C: P = { ...bent(0.32, 0.45, 1, 0.14, { ...LEFT, rb: 0.9 }), r: [0.62, 0.04, 0.56], l: [0.32, -0.2, 0.36] };
@@ -375,7 +377,7 @@ export const SWINGS: Record<Swing, Cut> = {
   'dash.fans': { line: [[0, N_LOW], [0.02, N_LOW], [0.08, past(N_WIDE, 0.36)], [0.24, past(N_WIDE, 0.36)], [0.34, N2], [0.46, N2]], hit: 0.08, off: 0.38, ease: 0.24, round: [0.01, 0.3] },
 
   gauntlets0: { line: [[0, G0A], [0.03, G0A], [0.08, G0B], [0.13, G0B], [0.24, { ...G0B, ...G_UP, twist: 0.4 }], [0.3, { ...G0B, ...G_UP, twist: 0.4 }]], hit: 0.08, off: 0.24, ease: 0.18 },
-  gauntlets1: { line: [[0, G0B], [0.025, { ...G0B, ...G_UP }], [0.08, G1B], [0.13, G1B], [0.24, { ...G1B, ...G_UP, twist: -0.4 }], [0.3, { ...G1B, ...G_UP, twist: -0.4 }]], hit: 0.08, off: 0.24, ease: 0.18 },
+  gauntlets1: { line: [[0, G0B], [0.025, { ...G0B, ...G_UP }], [0.08, G1B], [0.13, G1B], [0.24, { ...G1B, ...G_UP, twist: -0.4 }], [0.3, { ...G1B, ...G_UP, twist: -0.4 }]], made: [[0, G0B], [0.025, { ...G0B, ...G_UP }], [0.08, G1M], [0.13, G1M], [0.24, { ...G1M, ...G_UP, twist: -0.3 }], [0.3, { ...G1M, ...G_UP, twist: -0.3 }]], hit: 0.08, off: 0.24, ease: 0.18 },
   gauntlets2: { line: [[0, G2A], [0.045, G2A], [0.1, G2B], [0.16, G2C], [0.3, G2C]], hit: 0.1, off: 0.26, ease: 0.2 },
   gauntlets3: { line: [[0, G2C], [0.07, G3A], [0.14, G3B], [0.24, G3B], [0.36, G3C], [0.5, G3C]], hit: 0.14, off: 0.42, ease: 0.22 },
   'charge.gauntlets': { line: [[0, G0A], [0.32, G_WIND]], hit: 0.32 },

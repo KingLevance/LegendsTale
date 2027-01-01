@@ -113,6 +113,8 @@ const MORPH = [0.42, 1.15] as const;
 
 /** Which figure each outfit puts on the hero. */
 const OUTFIT_MODEL: Record<OutfitId, ModelName> = { wizard: 'mage', knight: 'knight', ranger: 'rogueHooded', wildheart: 'barbarian', lich: 'skeletonMage', dread: 'skeletonWarrior', duelist: 'rogue', wayfarer: 'ranger', paladin: 'paladin', blackiron: 'blackKnight', gravecrown: 'necromancer', warchief: 'orcBrute', regalia: 'mage', witch: 'witch', ninja: 'ninja', cleric: 'cleric', toysoldier: 'toySoldier', druid: 'druid', vampire: 'vampire', thornling: 'plantWarrior', skywarden: 'avian', hellkin: 'tiefling', forgehand: 'forgehand', lorekeeper: 'lorekeeper', stitched: 'stitched', firstfire: 'firstfire', thicket: 'thicket', magpie: 'magpie', morningstar: 'morningstar', thunderguard: 'thunderguard', galerunner: 'galerunner', bearlord: 'bearlord', frostwolf: 'frostwolf', seraph: 'seraph', pixie: 'pixie', hartknight: 'hartknight', cinderhelm: 'cinderhelm', tidecaller: 'tidecaller', stormwitch: 'stormwitch', sandblade: 'sandblade', whitebishop: 'whitebishop', corsair: 'corsair', moondancer: 'moondancer', roseknight: 'roseknight', paleking: 'paleking', highwayman: 'highwayman', starhorn: 'starhorn', stormskald: 'stormskald', snowchief: 'snowchief', coldwarden: 'frostGolem', karrow: 'karrow', oldking: 'mage', starself: 'mage', kingsfear: 'mage' };
+/** ...and on the new bodies (those that are done). */
+const MADE_OF: Partial<Record<OutfitId, ModelName>> = { ranger: 'suitRanger', knight: 'suitKnight', duelist: 'suitDuelist', witch: 'suitWitch' };
 /** Whose head each hat comes off (or which is made in characters.ts); none for the outfit's own. */
 const HAT_FROM: Record<HatId, ModelName | 'crown' | 'straw' | undefined> = { own: undefined, wizard: 'mage', helm: 'knight', furs: 'barbarian', hood: 'skeletonRogue', ragged: 'skeletonMage', horned: 'skeletonWarrior', crown: 'crown', straw: 'straw' };
 /** The hat an appearance puts on, if not its outfit's own (only on an outfit whose head is bare under its hat). */
@@ -120,7 +122,8 @@ const hatOf = (app: Appearance | undefined) => (app && OUTFITS[app.outfit ?? 'wi
 /** The models a look's hero is made from, beyond the usual ones: to be loaded before the hero is built. */
 export function heroModels(look: Look | null | undefined): ModelName[] {
   const hat = hatOf(look?.appearance);
-  return [OUTFIT_MODEL[look?.appearance?.outfit ?? 'wizard'] ?? 'mage', ...(hat && hat !== 'crown' && hat !== 'straw' ? [hat] : [])];
+  const made = (globalThis as { __MAN?: boolean | string }).__MAN === true ? MADE_OF[look?.appearance?.outfit ?? 'wizard'] : undefined;
+  return [OUTFIT_MODEL[look?.appearance?.outfit ?? 'wizard'] ?? 'mage', ...(made ? [made] : []), ...(hat && hat !== 'crown' && hat !== 'straw' ? [hat] : [])];
 }
 
 /** Each battlefield is an island: the colour of its beach, and of the sea round it. */
@@ -324,13 +327,13 @@ const PEOPLE: Record<string, Person> = {
   robes: { woman: true, suit: 'suitKeeper', hat: false, hair: 'buns', hairColor: '#ec7fa6', skin: '#f8d8c4' },
   tansy: { woman: true, suit: 'suitKeeper', hat: false, hair: 'loose', hairColor: '#aeb4c0', skin: '#c2855a', glasses: true },
   fire: { woman: true, suit: 'suitTeacher', hair: 'loose', hairColor: '#d0672a', skin: '#f4b993' },
-  frost: { hair: 'goatee', hairColor: '#f0e6cf', skin: '#f8d8c4' },
-  storm: { hat: false, hair: 'waves', hairColor: '#ecc46a', skin: '#a2683f' },
+  frost: { suit: 'suitMaster', hair: 'goatee', hairColor: '#f0e6cf', skin: '#f8d8c4' },
+  storm: { suit: 'suitMaster', hat: false, hair: 'waves', hairColor: '#ecc46a', skin: '#a2683f' },
   earth: { woman: true, suit: 'suitTeacher', headwear: 'straw', hair: 'loose', hairColor: '#f3f4f8', skin: '#7f4d2f' },
-  wind: { hair: 'curls', hairColor: '#b98443', skin: '#dda36c' },
-  shadow: { hair: 'mane', hairColor: '#1d1a20', skin: '#f8d8c4' },
+  wind: { suit: 'suitMaster', hair: 'curls', hairColor: '#b98443', skin: '#dda36c' },
+  shadow: { suit: 'suitMaster', hair: 'mane', hairColor: '#1d1a20', skin: '#f8d8c4' },
   light: { woman: true, suit: 'suitTeacher', hat: false, hair: 'curls', hairColor: '#3f2a20', skin: '#5f3722' },
-  arcane: { hair: 'beard', hairColor: '#8a5be0', skin: '#c2855a', glasses: true },
+  arcane: { suit: 'suitMaster', hair: 'beard', hairColor: '#8a5be0', skin: '#c2855a', glasses: true },
   hob: { suit: 'suitTowns', headwear: 'straw', hair: 'beard', hairColor: '#f3f4f8', skin: '#dda36c' },
 };
 const HAIR_KINDS = ['curls', 'tied', 'loose', 'short', 'waves', 'high', 'goatee', 'buns', 'beard'] as const;
@@ -355,7 +358,7 @@ export function suitsFor(sim: Sim): ModelName[] {
   if (cells?.asking) on.push('suitVenn', 'suitRook');
   if (lodge?.caller) on.push('suitSelwyn');
   if (lodge?.perrin) on.push('suitRook');
-  if (!school && !tower && !cells && !cellar && !lodge) on.push('suitTowns', 'suitKeeper', 'suitTeacher', 'suitLoom');
+  if (!school && !tower && !cells && !cellar && !lodge) on.push('suitTowns', 'suitKeeper', 'suitTeacher', 'suitMaster', 'suitLoom');
   return [...new Set(on.filter((n) => !!n))] as ModelName[];
 }
 /** What somebody in the town has on: robes, or what they work in. */
@@ -1525,7 +1528,7 @@ export class WorldScene {
     WEARER.hat = pointed(this.heroDress);
     // (The new bodies, to try: a man, a woman, or either in somebody's clothes.)
     const trial = globalThis as { __MAN?: boolean | string; __AS?: object };
-    const suit = typeof trial.__MAN === 'string' && trial.__MAN.startsWith('suit') ? (trial.__MAN as ModelName) : trial.__MAN === 'her' ? 'mannequinF' : 'mannequin';
+    const suit = typeof trial.__MAN === 'string' && trial.__MAN.startsWith('suit') ? (trial.__MAN as ModelName) : trial.__MAN === 'her' ? 'mannequinF' : (MADE_OF[own ?? 'wizard'] ?? 'mannequin');
     this.hero = this.makeBody('mage', trial.__MAN ? { ...this.heroDress, outfit: suit, headwear: undefined, ...trial.__AS } : this.heroDress, () => wizardRig(this.geo, look.robe ?? '#5b6fd8', look.orb, app?.skin ?? undefined));
     this.dashes.dress(own ?? 'wizard', this.hero.ch);
     if (this.aura?.form === own) this.aura?.moved();

@@ -20,7 +20,6 @@ const BLOWS: Record<string, [take: string, lands: number, from?: number]> = {
   'heavy.sword': ['SwordA', 0.23, 0.13],
   'air.sword': ['Chop', 0.43, 0.18],
   'dash.sword': ['SwordDash', 0.3, 0.16],
-  gauntlets1: ['Jab', 0.18, 0.05],
   gauntlets2: ['Hook', 0.26, 0.08],
   'heavy.gauntlets': ['Hook', 0.26, 0.08],
   talismans2: ['Throw', 0.38, 0.2],
@@ -51,7 +50,7 @@ const ACTS: Record<string, { take: string; at: [u: number, t: number][]; down?: 
 /** Whether there's one of these for a clip. */
 export const acts = (clip: string) => clip in ACTS;
 /** Where somebody who acted one held still at the end of it, for the look of it: he's straight on through it. */
-const HELD: Record<string, [from: number, to: number]> = { SwordB: [0.4, 0.72] };
+const HELD: Record<string, [from: number, to: number]> = { SwordB: [0.4, 0.72], SwordC: [0.8, 1.16], Throw: [0.45, 0.84] };
 /** As far round as a neck goes (radians); and turned further from them than these, he's less and less his eyes on them, and then not at all:
     they're behind him. */
 const NECK = 1.15;
