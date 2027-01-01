@@ -149,6 +149,8 @@ const WHOLE = /Head|Hat$|Helmet|Hood$|Crown|Eyes|Jaw|Skull|Glasses|Goggles|Mask|
 const FLAT = 0.0045;
 const MOST = 0.022;
 const MOST_TRUNK = 0.009;
+/** As far out from the middle of an arm as this (legs), it's armour: that's as round as it was made to be, and stays in its rim. */
+const PLATE = 0.2;
 /** ...or the two ends are to be let out, and the middle of it drawn in, or the other way about, by this much: a coat of six long triangles
     has nothing to make a waist of, and whatever's sewn to the middle of one went in without it. */
 const BENT = 0.005;
@@ -240,6 +242,8 @@ interface Field {
   other: number[];
   /** How far a place is moved, for so much of it being each of theirs. (`d`, three numbers, added to.) */
   move(whose: number, share: number, x: number, y: number, z: number, d: Float64Array): void;
+  /** Whether it's a plate on his shoulder (so far out from the arm, it's no sleeve). */
+  plate(whose: number, y: number, z: number): boolean;
   /** Whether anything that high lies on his shoulders (1), or hangs from them (0). */
   high(y: number): number;
   /** The middle of him, side to side and front to back. */
@@ -311,7 +315,8 @@ function fieldOf(mesh: THREE.SkinnedMesh, of: { leg: Told; arm: Told; trunk: Tol
     d[2] += (z - cz) * by;
   };
   const high: Field['high'] = (y) => smooth((y - low) / (chest[1] - low), 0.55, 0.95);
-  return { long, whose, high, middle: [mid, hips[2]], other: [0, ...legs.map((l) => (l[0]![0] > mid ? -1 : 1)), 0, 0, 0], move };
+  const plate: Field['plate'] = (who, y, z) => (who === 3 || who === 4) && Math.hypot(y - limbs[who - 1][0][1], z - limbs[who - 1][0][2]) > PLATE * long;
+  return { long, whose, high, plate, middle: [mid, hips[2]], other: [0, ...legs.map((l) => (l[0]![0] > mid ? -1 : 1)), 0, 0, 0], move };
 }
 
 /** Every corner let out by as much as it's told, and which way the surface faces there turned to match. `like`: for each of them, the first
@@ -471,6 +476,7 @@ function finer(mesh: THREE.SkinnedMesh, field: Field, round: boolean): Int32Arra
     if (!round) return false;
     const [i, j] = [like[a] * 3, like[b] * 3];
     const [x, y, z] = [p[j] - p[i], p[j + 1] - p[i + 1], p[j + 2] - p[i + 2]];
+    for (const c of [i, j]) if (field.plate(field.whose[si[(c / 3) * 4]], e[1] * p[c] + e[5] * p[c + 1] + e[9] * p[c + 2] + e[13], e[2] * p[c] + e[6] * p[c + 1] + e[10] * p[c + 2] + e[14])) return false;
     // (Out, if it's round that way; in, if it's a hollow. One that's both, an S, has its middle where it was.)
     const u = (x * q[i] + y * q[i + 1] + z * q[i + 2]) / 8;
     const v = (x * q[j] + y * q[j + 1] + z * q[j + 2]) / 8;
