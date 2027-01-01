@@ -44,10 +44,10 @@ const SPUN1: Partial<Stance> = { drop: 0.36, hip: 0, twist: -0.2, lean: 0.2, loo
 const SPUN2: Partial<Stance> = { drop: 0.42, hip: 0.3, twist: 0.6, lean: 0.4, look: -0.6, r: [0.3, -0.36, 0.76], rt: [0.5, -0.28, 0.8], edge: 1, l: [0.66, -0.2, -0.45], rf: [-0.3, 0, 0.5], lf: [0.4, 0, -0.42] };
 const SPUN3: Partial<Stance> = { ...DOWN4, drop: 0.4, lean: 0.36 };
 /** Coiled right round, the blade out behind; and let go. */
-const COILED: Partial<Stance> = { drop: 0.42, hip: -0.45, twist: -1, lean: 0.22, look: 1.25, nod: -0.1, r: [-0.7, -0.16, -0.42], rt: [-0.12, 0.12, -0.98], edge: 1, l: [-0.05, -0.1, 0.78], rf: [-0.4, 0, -0.5], lf: [0.34, 0, 0.44] };
+const COILED: Partial<Stance> = { drop: 0.42, hip: -0.45, twist: -0.82, lean: 0.22, look: 1.25, nod: -0.1, r: [-0.7, -0.16, -0.42], rt: [-0.12, 0.12, -0.98], edge: 1, l: [-0.05, -0.1, 0.78], rf: [-0.4, 0, -0.5], lf: [0.34, 0, 0.44] };
 const LOOSED1: Partial<Stance> = { drop: 0.42, hip: 0, twist: -0.15, lean: 0.26, look: 0.2, r: [-0.5, -0.05, 0.82], rt: [-0.9, 0.06, 0.4], edge: 1, l: [0.5, -0.3, 0.3], rf: [-0.36, 0, -0.2], lf: [0.36, 0, 0.44] };
 const LOOSED2: Partial<Stance> = { drop: 0.46, hip: 0.35, twist: 0.65, lean: 0.34, look: -0.7, r: [0.4, -0.1, 0.8], rt: [0.66, 0, 0.75], edge: 1, l: [0.75, -0.2, -0.3], rf: [-0.36, 0, -0.5], lf: [0.36, 0, 0.46] };
-const LOOSED3: Partial<Stance> = { drop: 0.42, hip: 0.4, twist: 1.02, lean: 0.3, look: -1, r: [0.66, -0.06, 0.3], rt: [0.6, 0.1, -0.8], edge: 1, l: [0.6, -0.3, -0.5], rf: [-0.36, 0, -0.52], lf: [0.36, 0, 0.46] };
+const LOOSED3: Partial<Stance> = { drop: 0.42, hip: 0.4, twist: 0.84, lean: 0.3, look: -1, r: [0.66, -0.06, 0.3], rt: [0.6, 0.1, -0.8], edge: 1, l: [0.6, -0.3, -0.5], rf: [-0.36, 0, -0.52], lf: [0.36, 0, 0.46] };
 /** Over the head and down, both hands. */
 const RAISED: Partial<Stance> = { drop: 0.05, lean: -0.3, nod: 0.25, r: [-0.05, 0.86, -0.1], rt: [0, 0.45, -0.9], edge: 1, l: [-0.02, 0.8, 0.02], rf: [-0.3, -0.6, -0.3], lf: [0.26, -0.45, 0.2], hang: 1 };
 const OVER: Partial<Stance> = { drop: 0.25, lean: 0.1, nod: 0.1, r: [0.04, 0.7, 0.55], rt: [0, 0.93, 0.36], edge: 1, l: [-0.08, 0.62, 0.52], rf: [-0.34, -0.2, 0.05], lf: [0.3, -0.2, -0.1], hang: 0.5 };
@@ -76,7 +76,7 @@ const TOOK2: Partial<Stance> = { ...COIL, drop: 0.24, twist: -0.85, r: [-0.78, -
 const TURN0: Partial<Stance> = { drop: 0.34, hip: -0.3, twist: -0.7, lean: 0.16, look: 0.8, r: [-0.92, -0.06, -0.18], rt: [-0.2, 0.25, 0.94], rk: [-0.96, -0.05, -0.2], l: [0.5, -0.1, 0.55], rf: [-0.38, 0, -0.14], lf: [0.36, 0, 0.16] };
 const TURN1: Partial<Stance> = { drop: 0.4, hip: -0.1, twist: -0.35, lean: 0.22, look: 0.4, r: [-0.98, 0.02, 0.05], rt: [0, 0.25, 0.97], rk: [-0.99, 0, 0.05], l: [0.86, -0.1, 0.05], rf: [-0.4, 0, 0], lf: [0.4, 0, 0] };
 const HURLED: Partial<Stance> = { drop: 0.44, hip: 0.32, twist: 0.6, lean: 0.4, look: -0.62, r: [0.16, 0.1, 0.97], rt: [0.97, 0.15, -0.15], rk: [0.15, 0.1, 0.98], l: [0.72, -0.2, -0.45], rf: [-0.32, 0.12, -0.62], lf: [0.38, 0, 0.5] };
-const AFTER: Partial<Stance> = { drop: 0.42, hip: 0.4, twist: 1, lean: 0.36, look: -1, r: [0.66, 0.04, 0.4], rt: [0.35, 0.2, -0.9], rk: [0.9, 0, 0.4], l: [0.62, -0.3, -0.55], rf: [-0.3, 0.02, -0.4], lf: [0.38, 0, 0.52] };
+const AFTER: Partial<Stance> = { drop: 0.42, hip: 0.4, twist: 0.82, lean: 0.36, look: -1, r: [0.66, 0.04, 0.4], rt: [0.35, 0.2, -0.9], rk: [0.9, 0, 0.4], l: [0.62, -0.3, -0.55], rf: [-0.3, 0.02, -0.4], lf: [0.38, 0, 0.52] };
 const BRACED: Partial<Stance> = { drop: 0.24, hip: 0, twist: 0.05, lean: 0.1, look: 0, r: [-0.34, 0.24, 0.88], rt: [0.3, 0.94, 0.1], rk: [-0.3, 0.1, 0.95], l: [0.24, 0.05, 0.84], rf: [-0.36, 0, 0.34], lf: [0.36, 0, -0.36] };
 /** (It has some weight behind it now: he's driven back on his heels, and round.) */
 const HEAVED: Partial<Stance> = { drop: 0.46, hip: -0.3, twist: -0.75, lean: -0.06, look: 0.8, r: [-0.66, -0.05, 0.12], rt: [-0.3, 0.5, 0.8], rk: [-0.92, 0, -0.35], l: [0.1, -0.1, 0.8], rf: [-0.38, 0, -0.5], lf: [0.34, 0, 0.42] };
@@ -95,8 +95,8 @@ const HANGS: Partial<Stance> = { drop: 0.1, hip: 0.25, twist: 0.7, lean: 0.4, lo
 const MEET3: Partial<Stance> = { drop: 0.1, twist: -0.1, lean: 0.05, r: [-0.44, 0.35, 0.8], rt: [0.45, 0.8, 0.35], rk: [-0.45, 0.2, 0.88], l: [0.5, 0, 0.4], rf: [-0.28, -0.8, -0.1], lf: [0.28, -0.7, 0.1], hang: 0.4 };
 /** From under, out of the dash; and up over his head after it. */
 const SCOOP: Partial<Stance> = { drop: 0.52, hip: -0.1, twist: -0.4, lean: 0.55, look: 0.4, r: [-0.46, -0.72, 0.1], rt: [-0.75, 0.1, 0.65], rk: [-0.2, -0.85, 0.3], l: [0.62, -0.05, 0.1], rf: [-0.36, 0, 0.5], lf: [0.36, 0, -0.52] };
-const TOSSED: Partial<Stance> = { drop: 0.02, hip: 0.1, twist: 0.2, lean: -0.24, nod: -0.2, look: -0.15, r: [-0.16, 0.86, 0.45], rt: [-0.95, 0, -0.2], rk: [0, 0.9, 0.4], l: [0.56, -0.5, -0.25], rf: [-0.3, 0, 0.3], lf: [0.32, 0, -0.34] };
-const LOOKUP: Partial<Stance> = { drop: 0.1, lean: -0.2, nod: -0.25, r: [-0.4, 0.62, 0.42], rt: [-0.7, 0.35, 0.6], rk: [-0.4, 0.7, 0.5], l: [0.5, -0.35, 0.35], rf: [-0.34, 0, 0.28], lf: [0.34, 0, -0.32] };
+const TOSSED: Partial<Stance> = { drop: 0.02, hip: 0.1, twist: 0.2, lean: -0.24, nod: -0.2, look: -0.15, r: [-0.16, 0.86, 0.45], rt: [0.3, -0.36, 0.88], rk: [0, 0.9, 0.4], l: [0.56, -0.5, -0.25], rf: [-0.3, 0, 0.3], lf: [0.32, 0, -0.34] };
+const LOOKUP: Partial<Stance> = { drop: 0.1, lean: -0.2, nod: -0.25, r: [-0.4, 0.62, 0.42], rt: [0.12, -0.2, 0.97], rk: [-0.3, 0.84, 0.3], l: [0.5, -0.35, 0.35], rf: [-0.34, 0, 0.28], lf: [0.34, 0, -0.32] };
 const SNATCHED: Partial<Stance> = { drop: 0.44, hip: -0.2, twist: -0.6, lean: 0.24, look: 0.6, r: [-0.72, -0.3, 0.16], rt: [-0.2, 0.45, 0.85], rk: [-0.9, -0.2, -0.1], l: [0.3, -0.1, 0.72], rf: [-0.38, 0, -0.38], lf: [0.36, 0, 0.42] };
 
 const OWN: Record<Own, Cut> = {

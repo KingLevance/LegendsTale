@@ -12,6 +12,8 @@ const TRUNK = ['root', 'hips', 'spine', 'chest', 'head', 'upperlegl', 'lowerlegl
 const GAIT = { Walk: { time: 1.333, pace: 1.28 }, Jog: { time: 0.933, pace: 7.8 }, Sprint: { time: 0.667, pace: 11.8 } };
 /** Which performance each blow is, and when in it that lands. */
 const BLOWS: Record<string, [string, number]> = { sword0: ['SwordA', 0.23], sword1: ['SwordB', 0.25], sword2: ['SwordC', 0.63] };
+/** Whether a blow's one of those: whatever turning round there is in it is in the acting of it. */
+export const performs = (cut: string) => cut in BLOWS;
 /** What's done in place of a clip that was made for somebody else, and which moment of it goes with which of the clip's (how far through the
     clip, and seconds into this). `down`: he's off his feet in it. `big`: how much more is made of it than was acted, to be seen from
     where the camera is. `hand`: which it's done with, if it could as well be the other.
@@ -38,6 +40,13 @@ const ACTS: Record<string, { take: string; at: [u: number, t: number][]; down?: 
 export const acts = (clip: string) => clip in ACTS;
 /** Where somebody who acted one held still at the end of it, for the look of it: he's straight on through it. */
 const HELD: Record<string, [from: number, to: number]> = { SwordB: [0.4, 0.72] };
+/** As far round as a neck goes (radians); and turned further from them than these, he's less and less his eyes on them, and then not at all:
+    they're behind him. */
+const NECK = 1.15;
+const AWAY = [1.9, 2.8];
+/** As far round as he goes at the waist with his legs running on under him. Turned further than that by a blow, he's let back by degrees,
+    and is square over them again by the time he'd have his back to where he's going. */
+const WAIST = 1.1;
 /** How long he stays on his guard after one. */
 const GUARD = 3;
 
@@ -277,6 +286,9 @@ export class Human {
     go();
     const [hips, spine] = [at('hips'), at('spine')];
     const turned = a.copy(this.bones[hips].now).invert().multiply(top[hips]).multiply(top[spine]);
+    const way = 2 * Math.atan2(a.y, a.w);
+    const yaw = Math.atan2(Math.sin(way), Math.cos(way));
+    if (Math.abs(yaw) > WAIST) turned.premultiply(b.setFromEuler(e.set(0, (Math.sign(yaw) * WAIST * (Math.PI - Math.abs(yaw))) / (Math.PI - WAIST) - yaw, 0)));
     this.bones.forEach((x, i) => {
       if (i === spine) x.now.copy(turned);
       else if (x.arm || x.o.name === 'chest' || x.o.name === 'head') x.now.copy(top[i]);
@@ -647,6 +659,8 @@ export class Human {
     // (Level, and the way he's facing.)
     this.head.parent!.updateWorldMatrix(true, false);
     this.head.parent!.getWorldQuaternion(a).invert().multiply(this.root.getWorldQuaternion(c));
+    const far = 2 * Math.acos(Math.min(1, Math.abs(a.w)));
+    if (far > NECK) a.slerp(c.identity(), 1 - (NECK / far) * (1 - smooth((far - AWAY[0]) / (AWAY[1] - AWAY[0]))));
     this.head.quaternion.slerp(a, this.eyes * w);
   }
 }
