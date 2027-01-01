@@ -138,6 +138,38 @@ describe.each([0, 0.5, 1])('an outline, %s of the way to the strongest there is'
     for (let y = 0.95; y < 1.7; y += 0.1) expect(wide(coat, y)).toBeGreaterThan(wide(body, y));
   });
 
+  it('lets a plate on his shoulder out with the shoulder, and makes it no bigger', () => {
+    // (A dome over the top of his arm, twice as far out as the arm is.)
+    const plate = (r: number) => {
+      const me = figure();
+      const { position } = me.skin.geometry.attributes;
+      const arm = me.skin.geometry.userData.parts.findIndex((q: { name: string }) => q.name === 'Arml');
+      const from = me.skin.geometry.userData.parts.slice(0, arm).reduce((n: number, q: { count: number }) => n + q.count, 0);
+      const n = me.skin.geometry.userData.parts[arm].count;
+      for (let i = from; i < from + n; i++) position.setXYZ(i, position.getX(i), 1.66 + (position.getY(i) - 1.66) * r, position.getZ(i) * r);
+      const was = Math.max(...Array.from({ length: n }, (_, i) => position.getY(from + i)));
+      shapely(me.root, brawn);
+      return Math.max(...corners(me.skin, 'Arml').map((v) => v.y)) - was;
+    };
+    expect(plate(2)).toBeLessThan(plate(1) * 1.6);
+  });
+
+  it('lets a cape out with the shoulders it lies on, and leaves the hem of it alone', () => {
+    const me = figure();
+    const cape = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 1.1, 8, 12).translate(0, 1.2, -0.28), new THREE.MeshPhongMaterial());
+    cape.name = 'Somebody_Cape';
+    const made = cape.geometry;
+    me.root.add(cape);
+    shapely(me.root, brawn);
+    expect(cape.geometry).not.toBe(made);
+    const [was, now] = [made.attributes.position, cape.geometry.attributes.position];
+    for (let i = 0; i < was.count; i++) {
+      expect(now.getZ(i)).toBeLessThanOrEqual(was.getZ(i) + 1e-6);
+      if (was.getY(i) < 1.2) expect([now.getX(i), now.getY(i), now.getZ(i)]).toEqual([was.getX(i), was.getY(i), was.getZ(i)]);
+      else if (was.getY(i) > 1.6 && Math.abs(was.getX(i)) < 0.2) expect(now.getZ(i)).toBeLessThan(was.getZ(i) - 0.005);
+    }
+  });
+
   it('leaves no seam open: every edge has the same one on the other side of it', () => {
     for (const round of [true, false]) {
       const p = shaped(brawn, round).skin.geometry.attributes.position;

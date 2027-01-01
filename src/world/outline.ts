@@ -17,7 +17,7 @@ type Row = [at: number, out: number, ahead: number, behind: number, within: numb
 interface Outline {
   /** From the hip (0) to the knee (1) to the ankle (2). */
   leg: Row[];
-  /** From the shoulder (0) to the elbow (1) to the wrist (2). */
+  /** From inside of the shoulder, through it (0), to the elbow (1) to the wrist (2). */
   arm: Row[];
   /** From the hips (0) to the middle of the chest (1) to the neck (2). */
   trunk: Row[];
@@ -38,9 +38,10 @@ const SLIGHT: Outline = {
     [2.05, 0.88, 0.92, 0.9, 0.9],
   ],
   arm: [
-    [0, 1.08, 1.02, 1, 1],
-    [0.2, 1.32, 1.16, 1.08, 0.98],
-    [0.5, 1.1, 1.14, 1.04, 0.94],
+    [-0.35, 1, 1, 1, 1],
+    [0, 1.15, 1.07, 1.03, 1],
+    [0.25, 1.22, 1.13, 1.07, 0.98],
+    [0.5, 1.1, 1.12, 1.04, 0.94],
     [0.95, 0.78, 0.82, 0.8, 0.8],
     [1.3, 1, 1.02, 0.96, 0.96],
     [1.7, 0.8, 0.82, 0.8, 0.82],
@@ -75,11 +76,12 @@ const STRONG: Outline = {
     [2.05, 0.93, 0.95, 0.95, 0.94],
   ],
   arm: [
-    [0, 1.16, 1.1, 1.06, 1],
-    [0.2, 1.62, 1.42, 1.26, 1.02],
-    [0.5, 1.36, 1.42, 1.22, 1],
+    [-0.35, 1.04, 1.02, 1.02, 1],
+    [0, 1.26, 1.18, 1.12, 1],
+    [0.25, 1.42, 1.32, 1.2, 1.02],
+    [0.5, 1.32, 1.34, 1.18, 1],
     [0.95, 0.94, 1, 0.96, 0.94],
-    [1.3, 1.26, 1.28, 1.16, 1.08],
+    [1.3, 1.22, 1.24, 1.14, 1.06],
     [1.7, 0.96, 0.98, 0.96, 0.94],
     [2, 0.88, 0.9, 0.9, 0.9],
   ],
@@ -127,9 +129,14 @@ function told(a: Row[], b: Row[], k: number): Told {
   return { from, to, by };
 }
 
-/** How far out (in legs) there's any more of it to be let out: a pack on his back goes back by as much as his back does, and is no bigger. */
-const DEEP = { leg: 0.17, arm: 0.17, trunk: 0.34 };
+/** How far out (in legs) there's any more of it to be let out: a pack on his back goes back by as much as his back does, and is
+    no bigger; the plate on a shoulder by as much as the shoulder. */
+const DEEP = { leg: 0.17, arm: 0.1, trunk: 0.34 };
 
+const smooth = (x: number, from: number, to: number) => {
+  const k = Math.min(1, Math.max(0, (x - from) / (to - from)));
+  return k * k * (3 - 2 * k);
+};
 const LEG = /^(upper|lower)leg([lr])$/;
 const ARM = /^(upper|lower)arm([lr])$/;
 const TRUNK = /^(hips|spine|chest|skirt|hem|capelow)/;
@@ -152,12 +159,17 @@ export function shapely(scene: THREE.Object3D, brawn: number, round = true): num
   scene.updateMatrixWorld(true);
   const outline = { leg: told(SLIGHT.leg, STRONG.leg, brawn), arm: told(SLIGHT.arm, STRONG.arm, brawn), trunk: told(SLIGHT.trunk, STRONG.trunk, brawn) };
   const done = new Set<THREE.BufferGeometry>();
+  const capes: THREE.Mesh[] = [];
+  scene.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh && !(o as THREE.SkinnedMesh).isSkinnedMesh && CAPE.test(o.name)) capes.push(o as THREE.Mesh);
+  });
   scene.traverse((o) => {
     const mesh = o as THREE.SkinnedMesh;
     if (!mesh.isSkinnedMesh || mesh.geometry.index || done.has(mesh.geometry)) return;
     done.add(mesh.geometry);
     const field = fieldOf(mesh, outline);
     if (!field) return;
+    for (const cape of capes.splice(0)) over(cape, mesh, field);
     // (Twice, for the sake of a leg that's drawn in one long piece from the hip to the knee: what's near enough after the first go is let be.)
     finer(mesh, field, round);
     letOut(mesh, field, finer(mesh, field, false));
@@ -165,6 +177,57 @@ export function shapely(scene: THREE.Object3D, brawn: number, round = true): num
   const { by, from, to } = outline.leg;
   const p = Math.round(((THIGH - from) / (to - from)) * PLACES) * 4;
   return (by[p] + by[p + 1] + by[p + 2]) / 3;
+}
+const CAPE = /_(Cape|Cloak)$/;
+const CLEAR = 0.02;
+/** His cape's no part of him, and lies on his shoulders: each place on it's let out as what's under it is (and never in), and from there
+    down it hangs as it did. (Before any of him's moved: what's under it is found as he was made.) */
+function over(cape: THREE.Mesh, body: THREE.SkinnedMesh, field: Field) {
+  const { position, normal, skinIndex, skinWeight } = body.geometry.attributes;
+  const [p, q, si, sw] = [flat(position, 3), flat(normal, 3), flat(skinIndex, 4), flat(skinWeight, 4)];
+  const [v, w] = [new THREE.Vector3(), new THREE.Vector3()];
+  // Him, from the waist up: where each corner is, which way it faces, and how much of it's each of theirs.
+  const his: number[] = [];
+  for (let i = 0; i < position.count; i++) {
+    v.fromArray(p, i * 3).applyMatrix4(body.bindMatrix);
+    if (field.high(v.y) <= 0) continue;
+    const share = [0, 0, 0, 0, 0, 0];
+    for (let c = i * 4; c < i * 4 + 4; c++) share[field.whose[si[c]]] += sw[c];
+    w.fromArray(q, i * 3).transformDirection(body.bindMatrix);
+    if (share[0] < 0.5) his.push(v.x, v.y, v.z, share[3], share[4], share[5], w.x, w.y, w.z);
+  }
+  const g = (cape.geometry = cape.geometry.clone());
+  const at = new THREE.BufferAttribute(Float32Array.from(flat(g.attributes.position, 3)), 3);
+  const back = cape.matrixWorld.clone().invert();
+  const d = new Float64Array(3);
+  const near = (0.04 * field.long) ** 2;
+  for (let i = 0; i < at.count; i++) {
+    v.fromBufferAttribute(at, i).applyMatrix4(cape.matrixWorld);
+    const high = field.high(v.y);
+    if (high <= 0) continue;
+    // (The nearer, the more it's told by: the one nearest of all alone, and the edge of a strap had steps in it.)
+    const theirs = [0, 0, 0, 0, 0, 0];
+    let all = 0;
+    for (let k = 0; k < his.length; k += 9) {
+      const r2 = (his[k] - v.x) ** 2 + (his[k + 1] - v.y) ** 2 + (his[k + 2] - v.z) ** 2;
+      const by = 1 / (r2 + near) ** 3;
+      all += by;
+      for (let c = 0; c < 6; c++) theirs[c] += by * his[k + 3 + c];
+    }
+    if (!all) continue;
+    d.fill(0);
+    for (let c = 0; c < 3; c++) field.move(3 + c, (high * theirs[c]) / all, v.x, v.y, v.z, d);
+    const out = field.middle;
+    w.set(d[0] * (v.x - out[0]) > 0 ? d[0] : 0, Math.max(0, d[1]), d[2] * (v.z - out[1]) > 0 ? d[2] : 0);
+    // (And a hair off him besides, for where he's been rounded.)
+    const off = (CLEAR * field.long * high) / (Math.hypot(theirs[3], theirs[4], theirs[5]) || 1);
+    w.x += theirs[3] * off;
+    w.y += theirs[4] * off;
+    w.z += theirs[5] * off;
+    at.setXYZ(i, ...w.add(v).applyMatrix4(back).toArray());
+  }
+  g.setAttribute('position', at);
+  g.computeBoundingSphere();
 }
 /** Where a thigh's at its thickest. */
 const THIGH = 0.35;
@@ -177,6 +240,10 @@ interface Field {
   other: number[];
   /** How far a place is moved, for so much of it being each of theirs. (`d`, three numbers, added to.) */
   move(whose: number, share: number, x: number, y: number, z: number, d: Float64Array): void;
+  /** Whether anything that high lies on his shoulders (1), or hangs from them (0). */
+  high(y: number): number;
+  /** The middle of him, side to side and front to back. */
+  middle: [number, number];
 }
 function fieldOf(mesh: THREE.SkinnedMesh, of: { leg: Told; arm: Told; trunk: Told }): Field | null {
   const { bones, boneInverses } = mesh.skeleton;
@@ -243,7 +310,8 @@ function fieldOf(mesh: THREE.SkinnedMesh, of: { leg: Told; arm: Told; trunk: Tol
     d[1 - axis] += off * Math.min(by, over);
     d[2] += (z - cz) * by;
   };
-  return { long, whose, other: [0, ...legs.map((l) => (l[0]![0] > mid ? -1 : 1)), 0, 0, 0], move };
+  const high: Field['high'] = (y) => smooth((y - low) / (chest[1] - low), 0.55, 0.95);
+  return { long, whose, high, middle: [mid, hips[2]], other: [0, ...legs.map((l) => (l[0]![0] > mid ? -1 : 1)), 0, 0, 0], move };
 }
 
 /** Every corner let out by as much as it's told, and which way the surface faces there turned to match. `like`: for each of them, the first
