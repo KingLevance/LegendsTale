@@ -76,31 +76,33 @@ const HALL_LIGHT: Record<string, Partial<Palette>> = {
 
 /** Each battlefield's own light and air, where it isn't just what its country usually has. */
 const PLACE_LIGHT: Record<string, Partial<Palette>> = {
-  // A bright farming morning, clear enough to see the hills.
-  elderhay: { mist: { color: '#dfe9d0', near: 20, far: 76 }, groundA: '#5f9647', groundB: '#86ad52', banks: 0.3, shore: '#b9ad78', bank: '#7a6844', sun: '#ffe2ac', glow: 0.6 },
-  border: { mist: { color: '#dbe4e4', near: 20, far: 72 }, groundA: '#79a952', groundB: '#9bb95e', banks: 0.3, shore: '#cdb981', bank: '#8f7448', sun: '#ffe4b4', glow: 0.55 },
+  // The farms, early, with the sun still down among the trees.
+  elderhay: { mist: { color: '#ece6c4', near: 16, far: 74 }, groundA: '#5f9647', groundB: '#86ad52', banks: 0.3, shore: '#b9ad78', bank: '#7a6844', sun: '#ffdc96', glow: 0.95, sunPower: 4.3, sunAt: [40, 28], ambient: 1.1, skyTop: '#4a98d8', exposure: 1.03, skyLight: '#a4c4ec' },
+  border: { mist: { color: '#f0dfc0', near: 16, far: 70 }, groundA: '#79a952', groundB: '#9bb95e', banks: 0.3, shore: '#cdb981', bank: '#8f7448', sun: '#ffd596', glow: 1, sunPower: 4.3, sunAt: [40, 29], ambient: 1.05, skyTop: '#4a90e0', exposure: 1.02, skyLight: '#9cbcf4' },
+  // The old graves, in the last good light.
+  tombs: { skyTop: '#4a84d8', mist: { color: '#ecdfcc', near: 15, far: 62 }, sun: '#ffdba6', sunPower: 4.2, sunAt: [40, 30], ambient: 1.05, exposure: 1.02, glow: 0.9 },
   // Magacia: a clear golden afternoon, the towers standing up out of a little haze.
   magacia: { skyTop: '#4a84d8', horizon: '#ffe3c2', mist: { color: '#f7d4ae', near: 18, far: 98 }, groundA: '#86b552', groundB: '#a9c664', sun: '#ffc683', sunPower: 4.3, sunAt: [140, 32], skyLight: '#a9c0f4', groundLight: '#c3a374', ambient: 1.05, fill: '#dfe2f5', fillPower: 0.5, exposure: 1.03, clouds: 0.2, banks: 0.06, shore: '#ecd9a8', bank: '#b39a72', glow: 0.6 },
   ...HALL_LIGHT,
   // The Concord's ring, late on a golden afternoon, with the city round it.
-  exam: { skyTop: '#3f7fd8', horizon: '#ffdcae', mist: { color: '#f5d8b4', near: 22, far: 94 }, groundA: '#93b05c', groundB: '#b6bd6e', sun: '#ffdaa6', sunPower: 4, sunAt: [58, 32], skyLight: '#a8c0f0', groundLight: '#b99a6c', ambient: 1.05, fill: '#b0c4f5', fillPower: 0.42, exposure: 1, clouds: 0.25, banks: 0.12, shore: '#dcc794', bank: '#9a7c50', glow: 0.55 },
+  exam: { skyTop: '#3f7fd8', horizon: '#ffdcae', mist: { color: '#f5d8b4', near: 22, far: 94 }, groundA: '#93b05c', groundB: '#b6bd6e', sun: '#ffd096', sunPower: 4.2, sunAt: [58, 30], skyLight: '#a8c0f0', groundLight: '#b99a6c', ambient: 1.05, fill: '#b0c4f5', fillPower: 0.42, exposure: 1, clouds: 0.25, banks: 0.12, shore: '#dcc794', bank: '#9a7c50', glow: 0.75 },
   // Above the clouds, at the end of the day.
-  stair: { skyTop: '#33408f', horizon: '#ffcfa6', mist: { color: '#e6c6cf', near: 30, far: 84 }, groundA: '#b9b0a8', groundB: '#a59cac', sun: '#ffd6a2', sunPower: 3.9, sunAt: [48, 24], skyLight: '#b3b2ee', groundLight: '#a99a92', ambient: 1.35, fill: '#a9a6ff', fillPower: 0.5, rim: '#54467a', exposure: 1.04, clouds: 0.2, grade: 0, banks: 0.5, shore: '#c9b6c4', bank: '#8f8296', glow: 0.5 },
-  // Green gloom: a low sun behind marsh fog.
-  bog: { skyTop: '#4d6f6a', horizon: '#c3cfa0', mist: { color: '#b6c29a', near: 11, far: 58 }, groundA: '#6f8a48', groundB: '#5d7444', sun: '#f2e6a8', sunPower: 3.3, sunAt: [115, 24], skyLight: '#8fae9c', groundLight: '#6a7550', ambient: 1.2, fill: '#7fa8a0', rim: '#3a463a', exposure: 1.06, clouds: 0.5, banks: 0.9, shore: '#6a6442', bank: '#57503a', glow: 0.6 },
-  dunes: { mist: { color: '#f2d8b4', near: 24, far: 70 }, groundA: '#efca8c', groundB: '#dfa468', sunAt: [75, 34], banks: 0.22 },
+  stair: { skyTop: '#33408f', horizon: '#ffcfa6', mist: { color: '#e6c6cf', near: 30, far: 84 }, groundA: '#b9b0a8', groundB: '#a59cac', sun: '#ffc890', sunPower: 4.1, sunAt: [48, 24], skyLight: '#b3b2ee', groundLight: '#a99a92', ambient: 1.25, fill: '#a9a6ff', fillPower: 0.5, rim: '#54467a', exposure: 1.04, clouds: 0.2, grade: 0, banks: 0.5, shore: '#c9b6c4', bank: '#8f8296', glow: 0.85 },
+  // Green gloom: a low sun, and the marsh fog lit up by it.
+  bog: { skyTop: '#4d6f6a', horizon: '#c3cfa0', mist: { color: '#b4c298', near: 10, far: 55 }, groundA: '#6f8a48', groundB: '#5d7444', sun: '#f8eeae', sunPower: 3.7, sunAt: [115, 21], skyLight: '#8fae9c', groundLight: '#6a7550', ambient: 1.25, fill: '#7fa8a0', rim: '#3a463a', exposure: 1.06, clouds: 0.5, banks: 0.9, shore: '#6a6442', bank: '#57503a', glow: 0.75 },
+  dunes: { mist: { color: '#f8d4a0', near: 16, far: 66 }, groundA: '#efca8c', groundB: '#dfa468', sunAt: [75, 27], banks: 0.22, sun: '#ffcf90', sunPower: 4.6, ambient: 1.25, glow: 0.9, skyTop: '#5a8ccc', exposure: 1.1, skyLight: '#b4bcf0' },
   // Nowhere: what he can remember, and white where he can't.
   mind: { skyTop: '#a99cc8', horizon: '#f4e9e4', mist: { color: '#ddd2dc', near: 12, far: 50 }, groundA: '#a5ab8a', groundB: '#9a9a8c', sun: '#fff0d8', sunPower: 2.6, sunAt: [60, 34], skyLight: '#cfc6e4', groundLight: '#b0a59c', ambient: 1.2, clouds: 0.7, banks: 0.9, shore: '#b0a8b8', bank: '#8a8294' },
   // Dusk over the graves.
-  crypt: { mist: { color: '#b79ac6', near: 14, far: 58 }, groundA: '#8d9872', groundB: '#75806c', banks: 0.75, shore: '#8a8494', bank: '#5f5868' },
-  // A hard blue morning on the mountain.
-  pass: { mist: { color: '#cfdff4', near: 20, far: 62 }, groundA: '#eef4fb', groundB: '#cfe0f2', banks: 0.35 },
+  crypt: { mist: { color: '#cc9cbc', near: 11, far: 56 }, groundA: '#8d9872', groundB: '#75806c', banks: 0.75, shore: '#8a8494', bank: '#5f5868', sun: '#ffa468', sunPower: 4.2, sunAt: [100, 18], ambient: 1.3, glow: 0.9, exposure: 1.18 },
+  // First sun on the mountain, and the snow blue where it hasn't got to.
+  pass: { mist: { color: '#e6dcea', near: 15, far: 60 }, groundA: '#eef4fb', groundB: '#cfe0f2', banks: 0.35, sun: '#ffcba0', sunPower: 4.3, sunAt: [30, 19], ambient: 1.05, glow: 0.9, exposure: 1.02 },
   // The last of the light, and the ice giving some of it back.
-  nest: { skyTop: '#2c4a86', horizon: '#c9b6e2', mist: { color: '#b2c0e2', near: 14, far: 60 }, groundA: '#d6e2f4', groundB: '#aac0e0', sun: '#ffc9b4', sunPower: 3.3, sunAt: [140, 17], skyLight: '#6f92e0', groundLight: '#a8bce0', ambient: 1.15, fill: '#6f88e6', fillPower: 0.55, rim: '#41507a', exposure: 1.05, banks: 0.6, glow: 0.5 },
+  nest: { skyTop: '#2c4a86', horizon: '#c9b6e2', mist: { color: '#b8b4dc', near: 12, far: 58 }, groundA: '#d6e2f4', groundB: '#aac0e0', sun: '#ffb896', sunPower: 3.9, sunAt: [140, 15], skyLight: '#6f92e0', groundLight: '#a8bce0', ambient: 1.2, fill: '#6f88e6', fillPower: 0.55, rim: '#41507a', exposure: 1.08, banks: 0.6, glow: 0.9 },
   // Fire on the horizon and smoke over the wall.
-  gate: { skyTop: '#4a3350', horizon: '#ffb684', mist: { color: '#dcc0a8', near: 20, far: 74 }, groundA: '#b3a27c', groundB: '#9c8d72', sun: '#ffd0a4', sunPower: 4.2, sunAt: [118, 19], skyLight: '#b4b6dc', groundLight: '#b3a694', ambient: 1.9, fill: '#a99bd0', fillPower: 0.7, rim: '#5a3a34', exposure: 1.13, clouds: 0.35, grade: 2, banks: 0.4, bank: '#6a5240', glow: 0.5 },
+  gate: { skyTop: '#4a3350', horizon: '#ffb684', mist: { color: '#eab890', near: 16, far: 70 }, groundA: '#b3a27c', groundB: '#9c8d72', sun: '#ffbe78', sunPower: 4.8, sunAt: [118, 17], skyLight: '#b4b6dc', groundLight: '#b3a694', ambient: 2, fill: '#a99bd0', fillPower: 0.7, rim: '#5a3a34', exposure: 1.16, clouds: 0.35, grade: 2, banks: 0.4, bank: '#6a5240', glow: 0.9 },
   // Under a torn sky.
-  sundering: { skyTop: '#1f1a52', horizon: '#dcb0de', mist: { color: '#b7a9ce', near: 20, far: 74 }, groundA: '#aaa2b4', groundB: '#928aa2', sun: '#ffd4e0', sunPower: 3.8, sunAt: [60, 24], skyLight: '#b2b0dc', groundLight: '#a39ca6', ambient: 1.65, fill: '#7fb8ff', fillPower: 0.75, rim: '#54408a', exposure: 1.15, clouds: 0.55, grade: 0, banks: 0.45, shore: '#6f6088', bank: '#4c4066', glow: 0.45 },
+  sundering: { skyTop: '#1f1a52', horizon: '#dcb0de', mist: { color: '#c4a4d4', near: 16, far: 70 }, groundA: '#aaa2b4', groundB: '#928aa2', sun: '#ffc4d0', sunPower: 4.3, sunAt: [60, 20], skyLight: '#b2b0dc', groundLight: '#a39ca6', ambient: 1.75, fill: '#7fb8ff', fillPower: 0.75, rim: '#54408a', exposure: 1.18, clouds: 0.55, grade: 0, banks: 0.45, shore: '#6f6088', bank: '#4c4066', glow: 0.85 },
 };
 /** The small hours, up in the snow: dark enough for a fire to show, and light enough to fight by. */
 const NIGHT: Partial<Palette> = { skyTop: '#16204a', horizon: '#7a84b8', mist: { color: '#7382b4', near: 20, far: 66 }, groundA: '#dfe6f6', groundB: '#b9c6e4', sun: '#dbe4ff', sunPower: 2.6, sunAt: [140, 38], skyLight: '#8b9cd8', groundLight: '#8d96b8', ambient: 1.05, fill: '#8a9ae0', fillPower: 0.45, rim: '#3a4470', exposure: 1.02 };

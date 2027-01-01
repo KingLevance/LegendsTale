@@ -3,7 +3,7 @@
    are the ones it has there (see cuts.ts), and the rest of it goes round them. */
 import { ELEMENT_COLOR, STAFFS } from '../engine/content';
 import type { StaffId, WeaponKind } from '../engine/types';
-import { act, apart, aside, camAt, card, chip, crater, crush, type CutFriend, type CutVictim, dark, during, each, easeIn, easeOut, fell, finish, flash, fling, frame, ground, impact, key, lerp, light, lines, march, midY, on, pose, prop, propTo, punch, ribbon, rnd, seg, seize, shake, showAll, slow, sm, sound, sparks, st, stand, streak, tumble, up, actOn, vx, vz } from './cutaway';
+import { act, apart, aside, camAt, card, chip, crater, crush, type CutFriend, type CutVictim, dark, during, each, easeIn, easeOut, fell, finish, flash, fling, frame, ground, key, lerp, light, lines, march, midY, on, pose, prop, propTo, punch, ribbon, rnd, seg, seize, shake, showAll, slow, sm, sound, sparks, st, stand, streak, tumble, up, actOn, vx, vz } from './cutaway';
 import { CUTS, isCut } from './cuts';
 import { defineMove, hitFx, setBlast, shock } from './moves';
 import { HUNG, stage } from './moves8';
@@ -41,7 +41,7 @@ const BB = {
   end: 10.1,
 };
 /** The blows that hold for a moment as they land. */
-const HOLDS = [BB.one, BB.two, BB.three, BB.four, BB.five, BB.down, BB.wheel];
+const HOLDS = [BB.one, BB.two, BB.three, BB.four, BB.five, BB.down, BB.wheel, BB.blow];
 
 // ---- How he stands. (Spear in the right hand; `both`: the left's on it too.)
 const LANDS: Partial<Stance> = { drop: 0.6, lean: 0.5, r: [-0.6, -0.25, 0.35], rt: [-0.5, 0.15, -0.85], l: [0.35, -0.75, 0.5], rf: [-0.45, 0, -0.45], lf: [0.35, 0, 0.35], nod: -0.2 };
@@ -151,7 +151,9 @@ function backtoback() {
 
   // ---- Time. (A blow that lands holds everything as it is for a moment.)
   c.pace = 1;
-  for (const at of HOLDS) if (t >= at && t < at + 0.012) c.pace = at === BB.down || at === BB.wheel ? 0.1 : 0.14;
+  for (const at of HOLDS) if (t >= at && t < at + 0.012) c.pace = at === BB.blow ? 0.06 : at === BB.down || at === BB.wheel ? 0.1 : 0.14;
+  // (He's a long way to come down, and it's the best of it.)
+  if (t >= BB.dive && t < BB.blow) c.pace = 0.55;
   c.lasts = BB.end + 0.5;
   slow(t < BB.blow ? 0.05 : 0.8);
   dark(0.18 * sm(seg(0, 0.3)) * (1 - sm(seg(BB.blow + 0.15, BB.after + 0.3))), NIGHT);
@@ -663,8 +665,7 @@ function backtoback() {
     lines(0.8);
   }
   if (on(BB.blow)) {
-    impact(0.16);
-    flash(0.6);
+    flash(0.25);
     shake(2.2);
     punch(1.3);
     lines(1);
@@ -694,6 +695,8 @@ function backtoback() {
       fling(v, PX(-1), PZ(-1), 9 + 8 * rnd(i, 11), 9 + 9 * rnd(i, 12), 0.2);
     });
   }
+  // (Everybody it's landed on, for as long as it's held, and a moment after.)
+  if (t >= BB.blow && t < BB.blow + 0.12) each((v) => void (v.struck = 1 - 0.8 * seg(BB.blow + 0.03, BB.blow + 0.12)));
   if (t > BB.blow && t < BB.blow + 0.9) {
     // Two rings going out through the crowd, one after the other: his, and yours.
     for (let j = 0; j < 2; j++) {
@@ -770,10 +773,16 @@ function backtoback() {
     const o = { d: his.d + lerp(2.9, 2.5, k), e: s * lerp(3.2, 2.8, k) };
     camAt(PX(o.d, o.e), hy + lerp(2.7, 2.3, k), PZ(o.d, o.e), hx, hy + 0.7, hz, 6, 0.06 * s);
     key(2.2, PALE, 8);
+  } else if (t < BB.blow - 0.05) {
+    // Down with him: over his shoulder, and the whole wheel of them coming up.
+    const k = seg(BB.dive - 0.08, BB.blow - 0.05);
+    camAt(PX(his.d + 2.6, s * 2.3), hy + lerp(3, 4.2, k), PZ(his.d + 2.6, s * 2.3), PX(his.d - 0.6, 0), hy - 2.6, PZ(his.d - 0.6, 0), lerp(4, 14, k), 0.08 * s);
+    key(2, PALE, 8);
   } else if (t < BB.after) {
-    // All of it.
-    const k = easeOut(seg(BB.dive - 0.08, BB.after));
-    see(-3 - 3 * k, s * (19 + 1.2 * size + 5 * k), 4 + 1.5 * k, [-0.5 + M * 0.15, 0], g0 + lerp(5.5, 3.6, k) + 0.3 * size, 12, 0.02 * s);
+    // In close and low as it lands; and then away from it, as far as it goes.
+    const k = easeOut(seg(BB.blow + 0.07, BB.after));
+    see(lerp(-2.2, -6, k), s * (lerp(8.2, 23, k) + 1.1 * size), lerp(1.3, 5.6, k), [-0.3 * k, 0], g0 + lerp(2.3, 3.4, k) + 0.3 * size, lerp(4, 12, k), 0.03 * s);
+    if (k < 0.3) key(2, PALE, 9);
   } else {
     const k = sm(seg(BB.after, BB.end));
     see(E - lerp(4.6, 3.7, k), s * lerp(1.3, 0.8, k), lerp(2.1, 1.9, k) + ground(p.x, p.z) - g0, [E, 0], ground(p.x, p.z) + lerp(1.05, 1.2, k), 0, 0);
