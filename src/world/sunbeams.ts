@@ -43,7 +43,7 @@ export function beamsOf(arena: Arena, sunAt: [number, number]): Beam[] {
       const z = o.z - Math.sin(az) * aside - to[2] * back;
       const y = arena.heightAt(x, z);
       if (y < -0.3) continue;
-      out.push({ x, y: y - 0.2, z, to, long: Math.min(22, back * 1.45), wide: 0.5 + 0.75 * own, strength: 0.7 + 0.5 * at(n + i * 5.7) });
+      out.push({ x, y: y - 0.2, z, to, long: Math.min(24, Math.max(12, back * 2.3)), wide: 0.7 + 1.3 * own, strength: 0.7 + 0.5 * at(n + i * 5.7) });
     }
   });
   return out;
@@ -72,7 +72,11 @@ export class Sunbeams {
       uniforms: this.uniforms,
       transparent: true,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      // (Added to what's behind, but the brighter that is already, the less of it: nothing's ever burnt white by them.)
+      blending: THREE.CustomBlending,
+      blendEquation: THREE.AddEquation,
+      blendSrc: THREE.OneMinusDstColorFactor,
+      blendDst: THREE.OneFactor,
       side: THREE.DoubleSide,
       vertexShader: `attribute vec4 aFoot, aRay;
 uniform float uBreeze, uFar, uMuch;
@@ -90,7 +94,7 @@ void main() {
   p += side / max(flat3, 0.05) * position.x * aFoot.w * (1.0 - 0.35 * position.y);
   vAt = vec2(position.x, position.y);
   vOwn = fract(aFoot.x * 0.37 + aFoot.z * 0.73);
-  float toward = ${even ? '1.0' : '0.3 + 0.7 * smoothstep(-0.2, 0.9, dot(look, along))'};
+  float toward = ${even ? '1.0' : '0.42 + 0.58 * smoothstep(-0.2, 0.8, dot(look, along))'};
   float waver = 0.78 + 0.22 * sin(uBreeze * (0.35 + 0.3 * vOwn) + vOwn * 40.0);
   // None of it in your face, none past where the haze has everything, and none seen end on.
   vMuch = uMuch * aRay.w * toward * waver * smoothstep(1.5, 6.0, d) * smoothstep(uFar, uFar * 0.6, d) * smoothstep(0.1, 0.45, flat3);
@@ -105,7 +109,7 @@ void main() {
   float soft = 1.0 - x * x;
   // (Leaves, or the bars of a window, across some of it.)
   float bars = 0.66 + 0.34 * sin(x * (5.0 + 4.0 * vOwn) + vOwn * 20.0 + 0.5 * sin(uBreeze * 0.4 + vOwn * 9.0));
-  float k = soft * soft * bars * smoothstep(0.0, 0.22, vAt.y) * smoothstep(1.0, 0.55, vAt.y);
+  float k = soft * bars * smoothstep(0.0, 0.2, vAt.y) * smoothstep(1.0, 0.4, vAt.y);
   gl_FragColor = vec4(uSun * k * vMuch, 1.0);
 }`,
     });

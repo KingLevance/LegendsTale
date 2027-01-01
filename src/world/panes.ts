@@ -61,9 +61,9 @@ export function lampLight(shader: Shader, lit: { value: number }) {
   shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>
 // (A window's corners say where in it they are, and not what colour. No two buildings have the same ones lit.)
 if (aFoot.y < -0.5) {
-  vColor = color;
+  vColor.rgb = color.rgb;
   #ifdef USE_INSTANCING
-  vColor.z += fract(sin(instanceMatrix[3].x * 12.9898 + instanceMatrix[3].z * 78.233) * 437.5453);
+  vColor.b += fract(sin(instanceMatrix[3].x * 12.9898 + instanceMatrix[3].z * 78.233) * 437.5453);
   #endif
 }`);
   shader.fragmentShader = 'uniform float uLit, uBreeze;\n' + shader.fragmentShader.replace('#include <opaque_fragment>', `if (vFoot.y < -0.5) {
@@ -77,13 +77,13 @@ if (aFoot.y < -0.5) {
   vec2 from = (in2 - vec2(0.35 + 0.3 * own, 0.42)) * vec2(1.0, 0.8);
   float near = exp(-dot(from, from) * 5.0);
   float waver = 0.94 + 0.06 * sin(uBreeze * (2.0 + 3.0 * own) + own * 40.0) * sin(uBreeze * 1.3 + own * 17.0);
-  vec3 lamp = mix(vec3(1.0, 0.36, 0.06), vec3(1.0, 0.8, 0.4), near);
+  vec3 lamp = mix(vec3(1.0, 0.32, 0.04), vec3(1.0, 0.72, 0.3), near);
   if (vFoot.y < -1.5) lamp = mix(vec3(0.36, 0.1, 0.9), vec3(0.8, 0.55, 1.0), near);
   if (vFoot.y < -2.5) lamp = mix(vec3(0.08, 0.42, 0.9), vec3(0.6, 0.92, 1.0), near);
   float slant = pow(1.0 - clamp(dot(to, out3), 0.0, 1.0), 3.0);
   // (Nobody in: dark glass, with some of the sky on it.)
   vec3 glass = vec3(0.035, 0.05, 0.09) + uRim * (0.25 + slant);
-  outgoingLight = mix(glass, lamp * (0.72 + 0.7 * near) * (0.85 + 0.3 * own) * waver, on);
+  outgoingLight = mix(glass, lamp * (0.8 + 0.8 * near) * (0.85 + 0.3 * own) * waver, on);
 }
 #include <opaque_fragment>`);
 }

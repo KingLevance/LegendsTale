@@ -168,7 +168,7 @@ export class Hall {
     const still = new THREE.Mesh(mergeGeometries(lit)!, paint('#ffffff', { vertexColors: true }));
     still.receiveShadow = true;
     const bright = new THREE.Mesh(mergeGeometries(glows.map((g) => (g.getAttribute('uv') ? tint(g, color) : g)))!, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
-    this.group.add(still, bright, new Sunbeams(windowBeams(), R.pane, 0.34, 60, true).mesh);
+    this.group.add(still, bright, new Sunbeams(windowBeams(), R.pane, 0.8, 60, true).mesh);
   }
 
   /** What's going on in the middle of the floor (within 2.7 of it). */

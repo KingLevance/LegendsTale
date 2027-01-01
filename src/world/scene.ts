@@ -1391,7 +1391,7 @@ export class WorldScene {
       const falls = fallsOf(arena);
       if (falls) this.scene.add((this.falling = new Falling(falls, arena.kind === 'hub' ? 90 : 50)).mesh);
       const beams = beamsOf(arena, pal.sunAt);
-      if (beams.length) this.scene.add((this.beams = new Sunbeams(beams, pal.sun, 0.3)).mesh);
+      if (beams.length) this.scene.add((this.beams = new Sunbeams(beams, pal.sun, 1.35)).mesh);
       this.dressing = buildDressing(arena);
       this.scene.add(cover.group, this.rubble.group, this.dressing);
       for (const pt of sim.battle?.points ?? []) this.banners.push(this.buildBanner(pt.x, arena.heightAt(pt.x, pt.z), pt.z));
