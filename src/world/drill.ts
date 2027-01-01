@@ -665,6 +665,7 @@ export function rowAt(m: Move, t: number, out: { a: number; b: number; k: number
 const CARRIED = /* glsl */ `
 attribute vec4 aWho, aMuch;
 attribute vec3 aMove;
+varying float vStruck;
 uniform highp sampler2D uDrill;
 vec4 dX = vec4( 0.0 ), dY = vec4( 0.0 ), dZ = vec4( 0.0 );
 void carry( float who, float much ) {
@@ -686,9 +687,14 @@ void main() {
 	carry( aWho.x, aMuch.x );
 	carry( aWho.y, aMuch.y );
 	carry( aWho.z, aMuch.z );
-	carry( aWho.w, aMuch.w );`;
+	carry( aWho.w, aMuch.w );
+	vStruck = fract( aMove.y ) * 2.0;`;
 
-type Shader = { uniforms: Record<string, { value: unknown }>; vertexShader: string };
+/** How a soldier who's been struck lights up, from no light (0) to all of it: told by what's over from the number of his second row, which is
+    a whole one and is rounded to one (see above). So there's nothing more to send for it than there ever was. */
+export const lit = (row: number, k: number) => (k > 0 ? row + 0.45 * Math.min(1, k) : row);
+
+type Shader = { uniforms: Record<string, { value: unknown }>; vertexShader: string; fragmentShader: string };
 /** A paint made over for an army: the same one, on somebody who's wherever his row of the picture has him. (`position` is left as it is, at
     rest: what the paint does by where it is on him mustn't crawl about as he moves.) */
 export function drilled(mat: THREE.Material, picture: THREE.DataTexture) {
@@ -702,6 +708,10 @@ export function drilled(mat: THREE.Material, picture: THREE.DataTexture) {
       .replace('void main() {', CARRIED)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3( dot( dX.xyz, normal ), dot( dY.xyz, normal ), dot( dZ.xyz, normal ) );')
       .replace('#include <begin_vertex>', 'vec3 transformed = vec3( dot( dX, vec4( position, 1.0 ) ), dot( dY, vec4( position, 1.0 ) ), dot( dZ, vec4( position, 1.0 ) ) );');
+    // (As the near ones are, in scene.ts.)
+    s.fragmentShader = s.fragmentShader
+      .replace('void main() {', 'varying float vStruck;\nvoid main() {')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance = mix( totalEmissiveRadiance, vec3( 0.85 ), vStruck );');
   };
   mat.customProgramCacheKey = () => `${key}-drilled`;
 }

@@ -608,6 +608,8 @@ export interface Unit {
   roused?: number;
   /** A training dummy in Magacia's yard: where it stands (it walks back there, and gets up again there). */
   home?: { x: number; z: number };
+  /** Seconds he's to be left alone before he starts mending. */
+  rest?: number;
   /** When stuck on something, step sideways for a moment. */
   sidestep: number;
   sideDir: number;
@@ -881,7 +883,7 @@ export interface Sim {
   mendNext?: number;
   /** Playtesting: how many times you've drawn blood (see castSpell). */
   lots?: number;
-  /** Your power, while the scales are up (see scales.ts). */
+  /** Your power, while the scales are up (see scales.ts) and in Magacia. */
   power?: number;
   /** Your spells that are round the wheel just now and not on a button: when each is ready (by `time`). */
   aside?: Partial<Record<SpellId, number>>;
@@ -1167,8 +1169,17 @@ function climbOut(u: Unit, dt: number) {
   u.sunk = u.air > 0 ? 0 : Math.max(0, u.sunk - 2.2 * dt);
 }
 
+/** How much there is to one in Magacia's yard, in blows of yours (the Champion, more); and the seconds he's left alone before he mends. */
+const YARD_HEALTH = 20;
+const YARD_CHAMPION = 32;
+const YARD_LULL = 2.5;
 /** A training dummy: takes what it's given, goes flying, falls, gets up, walks back to its spot; never fights. */
 function stepDummy(sim: Sim, u: Unit, dt: number) {
+  // (In the yard he's as tough as whoever's come to hit him needs: there's nothing to be learnt from one who's gone at a touch.)
+  if (!sim.battle && sim.power) {
+    const most = Math.round(sim.power * (u.def.kind === 'brute' ? YARD_CHAMPION : YARD_HEALTH));
+    if (u.maxHp !== most) Object.assign(u, { hp: (u.hp / u.maxHp) * most, maxHp: most });
+  }
   climbOut(u, dt);
   u.flash = Math.max(0, u.flash - dt);
   u.slow = Math.max(0, u.slow - dt);
@@ -1209,7 +1220,9 @@ function stepDummy(sim: Sim, u: Unit, dt: number) {
     } else u.yaw = Math.atan2(sim.player.x - u.x, sim.player.z - u.z);
   }
   u.y = sim.arena.heightAt(u.x, u.z);
-  u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.08 * dt);
+  // (Left alone a while, he's himself again.)
+  if ((u.rest ?? 0) > 0) u.rest = u.rest! - dt;
+  else u.hp = Math.min(u.maxHp, u.hp + u.maxHp * (sim.battle ? 0.08 : 0.35) * dt);
 }
 
 /** The cover near a spot, looked up rather than searched for: with hundreds on the field, checking every soldier
@@ -2824,7 +2837,11 @@ export function damageUnit(sim: Sim, u: Unit, amount: number, fromPlayer: boolea
     }
     amount = strikeHunt(h, u, amount, fromPlayer);
   }
-  u.hp -= amount;
+  // (In the yard it's a share of him, more for a greater blow and never the whole of him: what it's really worth is the number over his head.)
+  if (u.home && !sim.battle) {
+    u.hp -= amount / (1 + amount / u.maxHp);
+    if (!tick) u.rest = YARD_LULL;
+  } else u.hp -= amount;
   // (Whoever's keeping a post gives up before it comes to that.)
   if (u.keeper && sim.battle?.sunder?.stage === 'posts' && sim.battle.sunder.posts.some((q) => q.by[0] === u)) u.hp = Math.max(1, u.hp);
   if (u.rook) u.hp = Math.max(leastOf(sim, u), u.hp); // (nobody dies in the ring)
@@ -7948,6 +7965,7 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
     input.spells.fill(false);
   }
   if (sim.mendAt !== undefined) mendYard(sim);
+  if (sim.arena.yard) sim.power = stats.power; // (what its soldiers are as tough as)
   if (inYard(sim)) {
     // The training yard: everything ready, always.
     p.surge = 1;
@@ -8039,7 +8057,8 @@ export function step(sim: Sim, input: Input, stats: BattleStats, loadout: Loadou
     }
   }
   if (sim.pet || sim.meet || sim.den) stepPets(sim, stats, dt);
-  // A lock lets go when its foe falls or gets too far away.
+  // A lock lets go when its foe falls or gets too far away (or, with no battle on, you leave the yard).
+  if (!sim.battle && sim.lock !== null && !inYard(sim)) sim.lock = null;
   if (sim.lock !== null && !lockedUnit(sim)) {
     // ...and when it falls, the lock passes straight on to the nearest foe beside it.
     const was = sim.units.find((o) => o.uid === sim.lock);

@@ -564,7 +564,7 @@ export class WorldRuntime {
       this.hurryExam();
       return null;
     }
-    if (!sim.battle || !project || sim.player.down > 0) return null;
+    if (!(sim.battle || inYard(sim)) || !project || sim.player.down > 0) return null;
     let best: Unit | null = null;
     let bs = Infinity;
     for (const u of sim.units) {
@@ -596,7 +596,7 @@ export class WorldRuntime {
       left). */
   private marks() {
     const { sim } = this;
-    if (!sim.battle || sim.player.down > 0 || sim.player.travel) return [];
+    if (!(sim.battle || inYard(sim)) || sim.player.down > 0 || sim.player.travel) return [];
     const p = sim.player;
     const yaw = this.input.camYaw;
     return sim.units
@@ -652,7 +652,7 @@ export class WorldRuntime {
       again, and it passes to the next one; with nobody else to pass to, it lets go. */
   cycleLock() {
     const { sim } = this;
-    if (!sim.battle || sim.player.down > 0 || sim.player.travel) return;
+    if (!(sim.battle || inYard(sim)) || sim.player.down > 0 || sim.player.travel) return;
     const p = sim.player;
     const yaw = this.input.camYaw;
     const all = sim.units
@@ -785,7 +785,7 @@ export class WorldRuntime {
       this.trying = false;
       this.dispatch({ type: 'lesson' });
     }
-    this.aim = this.sim.battle && this.sim.player.down === 0 && !this.sim.player.travel ? aimTarget(this.sim, i.camYaw) : null;
+    this.aim = (this.sim.battle || inYard(this.sim)) && this.sim.player.down === 0 && !this.sim.player.travel ? aimTarget(this.sim, i.camYaw) : null;
     this.sim.aimed = this.aim?.uid;
     this.face();
     this.mark();

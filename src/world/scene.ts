@@ -3054,7 +3054,7 @@ export class WorldScene {
       if (!dead) crowd.blob(r.x, r.y - u.air, r.z, 1.25 * s * Math.max(0.4, 1 - u.air * 0.15), sim.arena.slopeAt?.(r.x, r.z, this.slope));
       else if (r.dead >= GONE) continue;
       const y = r.y - (u.sunk ?? 0) - r.under;
-      if (!crowd.stamp(this.mid.has(u.uid), u.def.kind, sideOf(u), r.row, r.x, y, r.z, r.yaw, s, coatOf(u)) && !dead) crowd.pawn(coatOf(u), r.x, y, r.z, r.yaw, 0, s);
+      if (!crowd.stamp(this.mid.has(u.uid), u.def.kind, sideOf(u), r.row, r.x, y, r.z, r.yaw, s, coatOf(u), u.flash / 0.14) && !dead) crowd.pawn(coatOf(u), r.x, y, r.z, r.yaw, 0, s);
     }
     crowd.end();
     for (const [uid, v] of this.units) if (!seen.has(uid)) this.shelve(uid, v);
@@ -4566,6 +4566,14 @@ export class WorldScene {
         if (!caught && u.air <= 0 && v.deadFor > 1.4) body.root.userData.rest = true;
         else ch.update(dt);
         this.struck(body, caught?.struck ?? 0, true);
+        // (The blow that fells him lights him up as any other does, and goes out again: he's not to lie there white.)
+        if (!caught?.struck) for (const m of body.flash) {
+          if (u.flash > 0) m.emissive.set('#ffffff');
+          else if (m.userData.lit) m.emissive.copy(this.teamHue[coatOf(u)]);
+          else continue;
+          m.emissiveIntensity = u.flash > 0 ? 0.85 * Math.min(1, u.flash / 0.14) : TEAM_HUE;
+          m.userData.lit = u.flash > 0;
+        }
       }
       v.state = 'dead';
       return;

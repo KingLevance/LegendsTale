@@ -11,7 +11,7 @@ import { UNITS } from '../engine/content';
 import type { UnitKind } from '../engine/types';
 import type { Character } from './characters';
 import { fadeOf, sideOf } from './coats';
-import { type Body, bodyOf, type Drill, drilled, type Habits, learn, lent, limbsOf, thinned } from './drill';
+import { type Body, bodyOf, type Drill, drilled, type Habits, learn, lent, limbsOf, lit, thinned } from './drill';
 import { flat } from './quick';
 import type { Sim, Team } from './sim';
 
@@ -478,9 +478,10 @@ export class Crowd {
     return d.matrix;
   }
 
-  /** One of the middle ring, as a copy of its model (`near`), or one further off, as a lighter one; `row`: where he is in his drill.
+  /** One of the middle ring, as a copy of its model (`near`), or one further off, as a lighter one; `row`: where he is in his drill; `flash`: how
+      white he is from being struck, to 1.
       False if there's none to be had (draw a plain shape). */
-  stamp(near: boolean, kind: string, team: number, row: { a: number; b: number; k: number }, x: number, y: number, z: number, yaw: number, scale: number, coat = team): boolean {
+  stamp(near: boolean, kind: string, team: number, row: { a: number; b: number; k: number }, x: number, y: number, z: number, yaw: number, scale: number, coat = team, flash = 0): boolean {
     const full = near ? this.coated(true, kind, team, coat) : null;
     const s = full && full.n < full.max ? full : this.stampsOf(kind, team) && this.coated(false, kind, team, coat);
     if (!s || s.n >= s.max) return false;
@@ -489,7 +490,7 @@ export class Crowd {
     const rows = s.rows.array as Float32Array;
     const o = s.n++ * 3;
     rows[o] = row.a;
-    rows[o + 1] = row.b;
+    rows[o + 1] = lit(row.b, flash);
     rows[o + 2] = row.k;
     return true;
   }
