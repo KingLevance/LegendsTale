@@ -48,6 +48,7 @@ import { jolt, nope, quake, thump, tick, tremble } from '../ui/haptics';
 import { Backdrop } from './backdrop';
 import { Life } from './life';
 import { BREEZE, Falling } from './foliage';
+import { beamsOf, Sunbeams } from './sunbeams';
 import { fallsOf, Scenery } from './scenery';
 import { Contact, plainShade } from './contact';
 import { BUMPS, Grass, GROUNDS, GroundMap, groundPaint, cloudPaint, waterPaint } from './terrain';
@@ -1142,6 +1143,7 @@ export class WorldScene {
   private contact: Contact | null = null;
   private grass: Grass | null = null;
   private falling: Falling | null = null;
+  private beams: Sunbeams | null = null;
   private life: Life | null = null;
   private backdrop: Backdrop | null = null;
   private misty = MIST;
@@ -1386,6 +1388,8 @@ export class WorldScene {
       this.rubble = new Rubble(cover, arena, this.particles);
       const falls = fallsOf(arena);
       if (falls) this.scene.add((this.falling = new Falling(falls, arena.kind === 'hub' ? 90 : 50)).mesh);
+      const beams = beamsOf(arena, pal.sunAt);
+      if (beams.length) this.scene.add((this.beams = new Sunbeams(beams, pal.sun, 0.3)).mesh);
       this.dressing = buildDressing(arena);
       this.scene.add(cover.group, this.rubble.group, this.dressing);
       for (const pt of sim.battle?.points ?? []) this.banners.push(this.buildBanner(pt.x, arena.heightAt(pt.x, pt.z), pt.z));
@@ -3251,6 +3255,8 @@ export class WorldScene {
       this.falling.mesh.visible = this.quality < 3 && !cut;
       this.falling.update(cam.position);
     }
+    // (None once the light's gone out of the sky.)
+    this.beams?.set(this.quality < 3 && !cut ? 1 - Math.min(1, this.light.dark * 1.6) : 0);
     this.drawGates(sim, dt);
     this.particles.update(dt);
 
