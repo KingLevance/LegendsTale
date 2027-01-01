@@ -14,6 +14,11 @@ export const MODEL_FILES = {
   mage: require('../../assets/models/a_mage.glb'),
   // (A plain body, made whole with its own build and its own fingers, to dress: see MADE_WHOLE in characters.ts.)
   mannequin: require('../../assets/models/a_mannequin.glb'),
+  // (...and a woman's, which is hers all through: her own build, face and hands, and clothes cut to them.)
+  mannequinF: require('../../assets/models/a_mannequin_f.glb'),
+  // (...and both again with half as much to draw, for whoever's about: they've no performances in them, and use those of the others.)
+  mannequinLite: require('../../assets/models/a_mannequin_lite.glb'),
+  mannequinFLite: require('../../assets/models/a_mannequin_f_lite.glb'),
   knight: require('../../assets/models/a_knight.glb'),
   barbarian: require('../../assets/models/a_barbarian.glb'),
   rogueHooded: require('../../assets/models/a_rogue_hooded.glb'),
@@ -83,6 +88,9 @@ export const MODEL_FILES = {
   bKeeper: require('../../assets/models/b_keeper.glb'),
   // Every bare head there is, to be worn by any of them: hair, in other words (see hair.ts).
   heads: require('../../assets/models/h_heads.glb'),
+  // ...and hair by itself, for a body made whole: he's the one face, and it goes on over that.
+  manHair: require('../../assets/models/h_manhair.glb'),
+  herHair: require('../../assets/models/h_herhair.glb'),
   // Every character stands on the same skeleton, so their animation clips are kept once, here.
   anims: require('../../assets/models/anims.glb'),
   // The weapons the hero carries (KayKit Fantasy Weapons Bits): one named piece each.

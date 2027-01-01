@@ -63,10 +63,10 @@ const MODEL_OF: Record<CharacterKind, ModelName> = {
 };
 
 /** Everything a battle draws its figures from: the characters, the clips they all share, and the weapons. */
-export const CHARACTER_MODELS: ModelName[] = ['anims', 'weapons', 'heads', 'mannequin', ...new Set(Object.values(MODEL_OF))];
+export const CHARACTER_MODELS: ModelName[] = ['anims', 'weapons', 'heads', 'mannequin', 'manHair', 'mannequinF', 'herHair', 'mannequinLite', 'mannequinFLite', ...new Set(Object.values(MODEL_OF))];
 /** What Magacia and its rooms are drawn from: everybody there's a mage, but for Perrin, in a hood. (Anybody new who lives
     there in something else goes here, or they'll be stood in for by a plain shape.) And the training yard's dummies. */
-export const TOWN_MODELS: ModelName[] = ['anims', 'weapons', 'heads', 'mannequin', 'mage', 'rogueHooded'];
+export const TOWN_MODELS: ModelName[] = ['anims', 'weapons', 'heads', 'mannequin', 'manHair', 'mannequinF', 'herHair', 'mannequinLite', 'mannequinFLite', 'mage', 'rogueHooded'];
 export const YARD_MODELS: ModelName[] = ['knight', 'barbarian'];
 
 /** Each nation fields soldiers of its own, and each haunt its own dead: the model for a kind of figure there, where it
@@ -228,11 +228,22 @@ const SKIN_AREAS: Partial<Record<ModelName, [number, number, number, number][]>>
   highwayman: [[0, 0, 0.0625, 0.25], [0.5, 0, 0.5625, 0.25]],
   stormskald: [[0, 0, 0.0625, 0.125], [0.5, 0, 0.5625, 0.125]],
   mannequin: [[0, 0, 0.5, 0.6666]],
+  mannequinF: [[0, 0, 0.5, 0.6666]],
+  mannequinLite: [[0, 0, 0.5, 0.6666]],
+  mannequinFLite: [[0, 0, 0.5, 0.6666]],
 };
 
 /** Bodies made as they're to be seen, long legs, hands and all: nothing of theirs is drawn out or leaned down, and the clips are fitted
     to them as to anybody who has been. Where the eyes are, from the joint of the neck. */
-const MADE_WHOLE: Partial<Record<ModelName, { eyes: [number, number, number] }>> = { mannequin: { eyes: [0.07, 0.1, 0.149] } };
+const MADE_WHOLE: Partial<Record<ModelName, { eyes: [number, number, number]; hair: ModelName; comes?: HairId; moves?: ModelName }>> = {
+  mannequin: { eyes: [0.07, 0.1, 0.149], hair: 'manHair' },
+  mannequinF: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose' },
+  mannequinLite: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin' },
+  mannequinFLite: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF' },
+};
+
+/** ...and everything they hold was made for a figure with fists like hams: so much of its size in a hand like yours. */
+const SLIM: Partial<Record<NonNullable<CharacterOpts['weapon']>, number>> = { staff: 0.8, sword: 0.78, gauntlets: 0.56, hammer: 0.72, axe: 0.78, flail: 0.8, scythe: 0.82, spear: 0.86, bow: 0.84, daggers: 0.76, fans: 0.74, talismans: 0.8, mirror: 0.7, strings: 0.76, drum: 0.72, cannon: 0.64, ring: 0.8, chains: 0.72 };
 
 /** ...and the hair, in all of them. */
 const HAIR_AREA = [0.125, 0, 0.25, 0.25] as const;
@@ -240,6 +251,9 @@ const HAIR_AREA = [0.125, 0, 0.25, 0.25] as const;
     lining stay as they are). And its hair. */
 const MADE_CLOTH: [number, number, number, number][] = [[0, 0.6667, 0.5, 1]];
 const MADE_HAIR = [0.75, 0.5, 1, 0.5834] as const;
+/** ...as dark as it comes, if nobody's chosen; and where it is in the picture that comes with the other kinds: all of it. */
+const HAIR_COMES = '#1d1740';
+const ALL_HAIR = [0, 0, 1, 1] as const;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Getting a model ready, once: body parts merged into one mesh, clips split into upper and lower halves.
@@ -276,7 +290,7 @@ const WHOLE: [number, number, number, number][] = [[0, 0, 1, 1]];
 // (Not the paladin's helm: there's no head under it, it is the head.)
 const HEADGEAR = /^(?!Paladin_).*_(Hat|Helmet|Hood|Crown)$/;
 const CAPE = /_(Cape|Cloak)$/;
-const OWN_PIECE = /^(?!Paladin_Helmet$).*_(Hat|Helmet|Hood|Crown|Cape|Cloak|Quiver|Hair|Tucked)$/;
+const OWN_PIECE = /^(?!Paladin_Helmet$).*_(Hat|Helmet|Hood|Crown|Cape|Cloak|Quiver|Hair|Tucked|Shawl)$/;
 const prepared = new Map<string, Prepared | null>();
 
 /** The shared clips in two halves, for a figure that stands like this one: each fitted to its legs (see refit.ts), and the ways of
@@ -373,7 +387,7 @@ function prepare(name: ModelName, hero = false, worn: Worn | null = null): Prepa
     const whole = MADE_WHOLE[name];
     const big = !whole && clipHips > 0 && ownHips / clipHips > 1.15 ? ownHips / clipHips : 1;
     if (worn) behead(scene, headOf(worn.hair, worn.covered, worn.specs));
-    mergeSkinnedParts(scene, hero ? OWN_PIECE : null);
+    mergeSkinnedParts(scene, hero || whole ? OWN_PIECE : null);
     // Smooth shading: the low-poly facets blend into round, toy-like surfaces (only really sharp corners stay crisp).
     scene.traverse((o) => {
       const m = o as THREE.Mesh;
@@ -512,7 +526,7 @@ function mergeSkinnedParts(scene: THREE.Group, keep: RegExp | null) {
 // ---------------------------------------------------------------------------------------------------------------
 // Materials
 
-function plasticFrom(src: THREE.Material, dye?: string, areas?: [number, number, number, number][], skin?: string, bare?: [number, number, number, number][], hair?: string, made = false): THREE.MeshPhongMaterial {
+function plasticFrom(src: THREE.Material, dye?: string, areas?: [number, number, number, number][], skin?: string, bare?: [number, number, number, number][], hair?: string, made = false, locks: readonly [number, number, number, number] = made ? MADE_HAIR : HAIR_AREA): THREE.MeshPhongMaterial {
   const s = src as THREE.MeshStandardMaterial;
   const glowing = /glow/i.test(s.name);
   const mat = new THREE.MeshPhongMaterial({
@@ -545,7 +559,7 @@ function plasticFrom(src: THREE.Material, dye?: string, areas?: [number, number,
     const uBare = { value: rects(skin ? bare : undefined, 2) };
     // (Hair's in the same place in all of them; its own shading, from light at the top to dark, is put back.)
     const uHair = { value: new THREE.Color(hair ?? '#ffffff') };
-    const uLocks = { value: new THREE.Vector4(...(hair ? (made ? MADE_HAIR : HAIR_AREA) : ([-1, -1, -1, -1] as const))) };
+    const uLocks = { value: new THREE.Vector4(...(hair ? locks : ([-1, -1, -1, -1] as const))) };
     mat.onBeforeCompile = (shader, renderer) => {
       gloss.call(mat, shader, renderer);
       shader.uniforms.uDye = uDye;
@@ -841,6 +855,8 @@ export interface Aloft {
 }
 
 export interface CharacterOpts {
+  /** A woman: she's on a body of her own, and not a man's with other hair (see MADE_WHOLE). */
+  woman?: boolean;
   /** Hat and cape colour (or the tabard of a nation's soldier). */
   dye?: string;
   /** Staff tip colour, for those who hold staffs. */
@@ -1152,10 +1168,11 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     }
     // (A soldier's hat is about to be folded into his body, and stays in the body's own paint.)
     m.material = kind === 'mage' && !own && !(m as THREE.SkinnedMesh).isSkinnedMesh ? standIn(mat) : mat;
-    if ((hat && opts.hat === false) || (cape && opts.cape === false)) m.visible = false;
+    if ((hat && opts.hat === false) || ((cape || /_Shawl$/.test(m.name)) && opts.cape === false)) m.visible = false;
     // (Hair up inside the hat; or the hat's off, and it's all there.)
-    if (made && /_(Hair|Tucked)$/.test(m.name)) m.visible = /_Hair$/.test(m.name) === (opts.hat === false);
-    settle(m, SKIN_AREAS[name]);
+    if (made && /_(Hair|Tucked)$/.test(m.name)) m.visible = /_Hair$/.test(m.name) === (opts.hat === false || !meshes.some((x) => /_Tucked$/.test(x.name)));
+    // (Made in pieces that share their paint, it's the one that goes down to the ground that says how big they are.)
+    if (!made || !OWN_PIECE.test(m.name)) settle(m, SKIN_AREAS[name]);
     m.castShadow = true;
     m.receiveShadow = false;
     m.frustumCulled = false; // a skinned mesh's bounds are its rest pose: an arm swung out would wink out at the edge
@@ -1175,6 +1192,29 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     like.parent!.add(gown);
     flash.push(gown.material as THREE.MeshPhongMaterial);
     casters.push(gown);
+  }
+
+  // Hair of another kind on a body made whole: his own's put away, and this goes on his head as it was fitted to it.
+  const whole = MADE_WHOLE[name];
+  const skull = whole ? (meshes.find((m) => (m as THREE.SkinnedMesh).isSkinnedMesh && !OWN_PIECE.test(m.name)) as THREE.SkinnedMesh | undefined) : undefined;
+  const top = skull?.skeleton?.bones.findIndex((o) => o.name === 'head') ?? -1;
+  const style = opts.hair ?? whole?.comes;
+  if (whole && skull && top >= 0 && style) {
+    const kindOf = modelNow(whole.hair)?.scene.getObjectByName(`Hair_${style}`) as THREE.Mesh | undefined;
+    if (kindOf) {
+      for (const m of meshes) if (/_Hair$/.test(m.name)) m.visible = false;
+      const paint = plasticFrom(kindOf.material as THREE.Material, undefined, undefined, undefined, [[0, 0, 0, 0]], opts.hairColor ?? HAIR_COMES, true, ALL_HAIR);
+      paint.side = THREE.DoubleSide;
+      paint.defines = { ...paint.defines, SF_LOCKS: '' };
+      const locks = new THREE.Mesh(kindOf.geometry, paint);
+      locks.name = 'Made_Locks';
+      locks.applyMatrix4(skull.skeleton.boneInverses[top]);
+      locks.castShadow = true;
+      locks.frustumCulled = false;
+      skull.skeleton.bones[top].add(locks);
+      flash.push(paint);
+      casters.push(locks);
+    }
   }
 
   // A hat from another wardrobe: the outfit's own comes off, and the other is set on the same head (every figure stands
@@ -1315,7 +1355,9 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       if (held.leftAim) bowHold = holder;
     }
     if (slot === right && held.across) acrossHold = holder;
-    holder.scale.setScalar(1 / fit);
+    const slim = made ? SLIM[opts.weapon ?? 'staff'] ?? 1 : 1;
+    if (opts.weapon === 'sword') holder.scale.set(slim, 1, slim).multiplyScalar(1 / fit);
+    else holder.scale.setScalar(slim / fit);
     holder.add(w);
     slot.add(holder);
     if (cloak && slot === right && kind === 'mage' && opts.weapon === 'staff') {
@@ -1335,7 +1377,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   if (opts.gild) chains?.meshes.slice(1).forEach(opts.gild);
   const wrists = new Wrists(body);
   const yoke = MADE_WHOLE[name] ? new Yoke(body) : null;
-  const human = MADE_WHOLE[name] && !(globalThis as { __STIFF?: boolean }).__STIFF ? new Human(body, modelNow(name)?.animations ?? []) : null;
+  const human = MADE_WHOLE[name] && !(globalThis as { __STIFF?: boolean }).__STIFF ? new Human(body, modelNow(MADE_WHOLE[name]?.moves ?? name)?.animations ?? []) : null;
   const tails = MADE_WHOLE[name] ? Tails.of(body) : null;
   // (A sword swings at the end of an arm as it would of anybody's; the rest are held as they have to be.)
   const plainly = !opts.weapon || opts.weapon === 'none' || opts.weapon === 'sword';
@@ -1360,8 +1402,8 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   let hung: Stance | null = null;
   const strung = [...(chains?.meshes ?? []), ...(threads?.meshes ?? [])];
   const spin = (held.spin ?? []).map((s) => ({ ...s, y: s.o.position.y, t: 0 }));
-  const slung = held.slung ? slungDrum(root, body, held.slung) : null;
-  const gun = held.shoulder ? shoulderGun(root, body, held.shoulder.g, held.shoulder.grip) : null;
+  const slung = held.slung ? slungDrum(root, body, held.slung, made ? SLIM.drum : 1) : null;
+  const gun = held.shoulder ? shoulderGun(root, body, held.shoulder.g, held.shoulder.grip, made ? SLIM.cannon : 1) : null;
 
   // A soldier or a monster (one of a crowd): everything held or worn rigidly (sword, shield, helmet, cape) folded into
   // its skinned body, so the phone draws each figure in two or three goes rather than a dozen.
@@ -2026,7 +2068,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       human?.update(dt, {
         speed: travels ? fast : 0, air: base === 'Jump_Idle', cut: cutting && !ch.stance ? { name: cutting.name, t: cutting.t, hit: CUTS[cutting.name].hit } : null,
         free: !ch.far && !ch.stance && !cutting && !lower.held && upper.busy <= 0 && lower.busy <= 0 && !ch.gait && !ch.dash && !sidelong && !afloat && !fly,
-        turning: ch.motion?.turning ?? 0,
+        turning: ch.motion?.turning ?? 0, land: ch.land,
         keeps: { l: !plainly && !now.left, r: !plainly && !ch.empty }, armed: !plainly || opts.weapon === 'sword',
       }, MODEL_SCALE * fit * (opts.scale ?? 1));
       yoke?.update({ l: !held.left || ch.empty, r: !held.right || ch.empty });
@@ -2776,11 +2818,12 @@ function liveThreads(root: THREE.Group, crosses: THREE.Object3D[], color: string
 /** Where a slung drum hangs, from between the shoulders (up, forward), and how its top is tipped toward you. */
 const SLUNG = { up: -0.62, on: 0.46, tip: -0.22 };
 /** A drum slung before the waist: it rides with the trunk, jumps when it's struck, and settles. */
-function slungDrum(root: THREE.Group, body: THREE.Object3D, d: THREE.Group) {
+function slungDrum(root: THREE.Group, body: THREE.Object3D, d: THREE.Group, size = 1) {
   const r = body.getObjectByName('upperarmr');
   const l = body.getObjectByName('upperarml');
   if (!r || !l) return null;
   root.add(d);
+  d.scale.setScalar(size);
   let hit = 0;
   let v = 0;
   return {
@@ -2795,7 +2838,7 @@ function slungDrum(root: THREE.Group, body: THREE.Object3D, d: THREE.Group) {
       gS.setFromMatrixPosition(r.matrixWorld).add(gE.setFromMatrixPosition(l.matrixWorld)).multiplyScalar(0.5).applyMatrix4(gInv);
       v += (-hit * 420 - v * 16) * Math.min(dt, 0.04);
       hit += v * Math.min(dt, 0.04);
-      d.position.set(gS.x, gS.y + SLUNG.up + hit, gS.z + SLUNG.on);
+      d.position.set(gS.x, gS.y + SLUNG.up + hit, gS.z + SLUNG.on * (0.35 + 0.65 * size));
       d.rotation.x = SLUNG.tip + hit * 1.6;
     },
   };
@@ -2871,12 +2914,13 @@ const gInv = new THREE.Matrix4();
     it lies on the shoulder, wherever the body's movement takes that, always pointing the way you face, and the right
     arm is bent to bring its hand to the grip under the barrel whatever the rest of the body is doing. Fired, it kicks
     back and up. */
-function shoulderGun(root: THREE.Group, body: THREE.Object3D, gun: THREE.Group, grip: THREE.Object3D) {
+function shoulderGun(root: THREE.Group, body: THREE.Object3D, gun: THREE.Group, grip: THREE.Object3D, size = 1) {
   const upper = body.getObjectByName('upperarmr');
   const lower = body.getObjectByName('lowerarmr');
   const wrist = body.getObjectByName('wristr');
   if (!upper || !lower || !wrist) return null;
   root.add(gun);
+  gun.scale.setScalar(size);
   let kick = 0;
   let wait = -1;
   let up = 0;
@@ -2898,7 +2942,7 @@ function shoulderGun(root: THREE.Group, body: THREE.Object3D, gun: THREE.Group, 
       gInv.copy(root.matrixWorld).invert();
       upper.updateWorldMatrix(true, true);
       gS.setFromMatrixPosition(upper.matrixWorld);
-      gun.position.copy(gS).applyMatrix4(gInv).add(gE.lerpVectors(GUN_HIP, GUN_AT, k));
+      gun.position.copy(gS).applyMatrix4(gInv).add(gE.lerpVectors(GUN_HIP, GUN_AT, k).multiplyScalar(0.3 + 0.7 * size));
       gun.position.z -= 0.22 * kick;
       gun.rotation.x = -(GUN_LOW + (GUN_PITCH - GUN_LOW) * k + 0.16 * kick);
       gun.updateMatrix();

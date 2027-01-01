@@ -26,6 +26,8 @@ export interface Mood {
   off: boolean;
   /** Which way he's facing. */
   faces?: number;
+  /** A foot let go of is gone on with from where it was, and not from where it'd have been had he not just turned. */
+  eases?: boolean;
 }
 
 /** The ground, where it isn't flat: how high it is, and how it runs there (its rise per unit along x and along z). */
@@ -184,7 +186,14 @@ class Foot {
     // (Setting off: at a walk one's not picked up till the other's down, wherever in his stride he came in.)
     const waits = this.state === DOWN && !w.down && m.going && !m.runs && !m.quick && !other.holds && other.state === STEP;
     if (waits) this.sits = 1;
-    if (this.state !== FREE && !w.down && !this.kept && !waits && !(this.state === STEP && rests < FIRST)) this.state = FREE;
+    if (this.state !== FREE && !w.down && !this.kept && !waits && !(this.state === STEP && rests < FIRST)) {
+      if (m.eases && this.state === DOWN && Math.hypot(this.px - w.x, this.pz - w.z) < 1.4 * long) {
+        this.x = this.px - w.x;
+        this.z = this.pz - w.z;
+        this.yaw = round(this.pa - w.yaw);
+      }
+      this.state = FREE;
+    }
     if (this.state === FREE) {
       const k = Math.exp(-(m.quick ? 20 : 13) * dt);
       this.x *= k;

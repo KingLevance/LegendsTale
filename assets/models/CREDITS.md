@@ -74,4 +74,7 @@ clips (`scripts/rig-boss.py`, then `scripts/pack-snow.mjs`).
 
 On trial (`a_mannequin.glb`, not in the game yet): the base man and the hair of two **VRoid Studio sample models** by pixiv, CC0 1.0
 (https://opengameart.org/content/vroid-studio-cc0-models), fitted to the characters' skeleton here.
+- Also on trial: the base woman (`a_mannequin_f.glb`, CC0 1.0), lighter copies of both (`*_lite.glb`), and heads of hair (`h_manhair.glb`, `h_herhair.glb`) from the
+  VRoid Studio sample hair (CC0) and pixiv's sample characters Sakurada Fumiriya, Sendagaya Shino and AvatarSample E, F and G, whose own terms allow
+  anyone to use, change and pass them on, for money or not, with no credit needed.
 - The mannequin's standing, walking, running, jumping and sword performances (trial): Universal Animation Library 1 and 2 by Quaternius, CC0 (https://opengameart.org/content/universal-animation-library), fitted to his skeleton.

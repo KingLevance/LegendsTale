@@ -4,6 +4,8 @@
    its bones, and go on last of all over whatever the rest has made of him; whatever there's no performance of is left as it was. */
 import * as THREE from 'three';
 
+import { Footing, type Land, type Mood, type Want } from './plant';
+
 const ARMS = { l: ['upperarml', 'lowerarml', 'wristl', 'handl'], r: ['upperarmr', 'lowerarmr', 'wristr', 'handr'] };
 const TRUNK = ['hips', 'spine', 'chest', 'head', 'upperlegl', 'lowerlegl', 'footl', 'toesl', 'upperlegr', 'lowerlegr', 'footr', 'toesr'];
 /** How far one stride goes (his own measure, hips and all), and how fast it's gone at as it was acted. */
@@ -31,7 +33,46 @@ export interface Doing {
   armed: boolean;
   /** Radians a second, to his left. */
   turning: number;
+  /** The ground under him. */
+  land?: Land | null;
 }
+
+interface Limb {
+  upper: THREE.Object3D;
+  lower: THREE.Object3D;
+  foot: THREE.Object3D;
+  toes: THREE.Object3D;
+  hip: THREE.Vector3;
+  knee: THREE.Vector3;
+  heel: THREE.Vector3;
+  ball: THREE.Vector3;
+  to: THREE.Vector3;
+  lie: THREE.Quaternion;
+  up: number;
+}
+interface Bone {
+  o: THREE.Object3D;
+  was: THREE.Quaternion;
+  now: THREE.Quaternion;
+  out: THREE.Quaternion;
+  arm?: 'l' | 'r';
+  /** What it's at; how far off that it still is, how fast that's closing, and how soon it's to be closed. */
+  doing: string;
+  off: THREE.Vector3;
+  pace: THREE.Vector3;
+  going: THREE.Vector3;
+  soon: number;
+  late: number;
+}
+/** The ball of his foot, how far up it is when he's stood on it (his own measure). */
+const BALL = 0.045;
+/** How quickly he's over being carried on, and up again out of his knees (radians a second). */
+const LEAN = 8.5;
+const KNEES = 8;
+/** No part of him goes on into the next thing faster than this (radians a second). */
+const SWING = 9;
+/** How late each is to the next thing he does: nobody's hands stop when his feet do. */
+const LATE: [RegExp, number][] = [[/leg|foot|toes/, 0.8], [/hips/, 0.9], [/spine/, 1], [/chest/, 1.15], [/head/, 1.1], [/upperarm/, 1.35], [/lowerarm/, 1.65], [/wrist|hand/, 1.9]];
 
 const smooth = (k: number) => {
   const q = Math.min(1, Math.max(0, k));
@@ -47,10 +88,71 @@ const a = new THREE.Quaternion();
 const c = new THREE.Quaternion();
 const b = new THREE.Quaternion();
 const p = new THREE.Vector3();
+const p2 = new THREE.Vector3();
+const b3 = new THREE.Vector3();
+const out = new THREE.Quaternion();
+const UP = new THREE.Vector3(0, 1, 0);
+
+/** A turn as the axis it's about, as long as it is round. */
+const asTurn = (q: THREE.Quaternion, v: THREE.Vector3) => {
+  const s = q.w < 0 ? -1 : 1;
+  v.set(q.x * s, q.y * s, q.z * s);
+  const sin = v.length();
+  return v.multiplyScalar(sin < 1e-6 ? 2 : (2 * Math.atan2(sin, q.w * s)) / sin);
+};
+const ofTurn = (v: THREE.Vector3, q: THREE.Quaternion) => {
+  const long = v.length();
+  const k = long < 1e-6 ? 0.5 : Math.sin(long / 2) / long;
+  return q.set(v.x * k, v.y * k, v.z * k, Math.cos(long / 2));
+};
+/** What's left of it brought down to nothing, from however fast it was going, with no jerk in it anywhere. */
+const settle = (x: THREE.Vector3, v: THREE.Vector3, soon: number, dt: number) => {
+  if (dt <= 0 || (x.lengthSq() < 1e-9 && v.lengthSq() < 1e-7)) return;
+  const y = 4.2 / Math.max(0.02, soon);
+  const gone = Math.exp(-y * dt);
+  const jx = v.x + x.x * y;
+  const jy = v.y + x.y * y;
+  const jz = v.z + x.z * y;
+  x.set(gone * (x.x + jx * dt), gone * (x.y + jy * dt), gone * (x.z + jz * dt));
+  v.set(gone * (v.x - jx * y * dt), gone * (v.y - jy * y * dt), gone * (v.z - jz * y * dt));
+};
+
+const [rA, rB, rC, rD, rP] = Array.from({ length: 5 }, () => new THREE.Vector3());
+const [rQ, rR] = Array.from({ length: 2 }, () => new THREE.Quaternion());
+/** One bone swung so what was at `from` is at `to`, from where it's hung. */
+const swing = (o: THREE.Object3D, at: THREE.Vector3, from: THREE.Vector3, to: THREE.Vector3) => {
+  rQ.setFromUnitVectors(rC.copy(from).sub(at).normalize(), rD.copy(to).sub(at).normalize());
+  o.parent!.getWorldQuaternion(rR);
+  o.quaternion.premultiply(rR).premultiply(rQ).premultiply(rR.invert());
+  o.updateWorldMatrix(false, true);
+};
+/** A leg bent so the heel's where it's wanted, the knee the way it was facing, and the foot lying as it's to lie. */
+const reachTo = (l: Limb, root: THREE.Object3D) => {
+  const [one, two] = [l.hip.distanceTo(l.knee), l.knee.distanceTo(l.heel)];
+  rA.copy(l.to).sub(l.hip);
+  const far = Math.min((one + two) * 0.9985, Math.max(Math.abs(one - two) + 1e-3, rA.length()));
+  rA.normalize();
+  rB.copy(l.knee).sub(l.hip);
+  rB.addScaledVector(rA, -rB.dot(rA));
+  // (All but straight, there's hardly a way it's facing: the way he is, then.)
+  root.getWorldDirection(rP);
+  rP.addScaledVector(rA, -rP.dot(rA)).normalize();
+  rB.addScaledVector(rP, one * 0.06).normalize();
+  const along = (one * one - two * two + far * far) / (2 * far);
+  const out_ = Math.sqrt(Math.max(0, one * one - along * along));
+  const knee = l.ball.copy(l.hip).addScaledVector(rA, along).addScaledVector(rB, out_);
+  swing(l.upper, l.hip, l.knee, knee);
+  l.knee.setFromMatrixPosition(l.lower.matrixWorld);
+  l.heel.setFromMatrixPosition(l.foot.matrixWorld);
+  const heel = rP.copy(l.hip).addScaledVector(rA, far);
+  swing(l.lower, l.knee, l.heel, heel);
+  l.lower.getWorldQuaternion(rR);
+  l.foot.quaternion.copy(rR.invert().multiply(l.lie));
+};
 
 export class Human {
   private takes = new Map<string, Take>();
-  private bones: { o: THREE.Object3D; was: THREE.Quaternion; from: THREE.Quaternion; now: THREE.Quaternion; arm?: 'l' | 'r'; share: number }[] = [];
+  private bones: Bone[] = [];
   private slots: { o: THREE.Object3D; was: THREE.Quaternion; rest: THREE.Quaternion; arm: 'l' | 'r' }[] = [];
   private hips: THREE.Object3D;
   private root: THREE.Object3D;
@@ -58,13 +160,10 @@ export class Human {
   private chest?: THREE.Object3D;
   private head?: THREE.Object3D;
   private hipsWas = new THREE.Vector3();
-  private hipsFrom = new THREE.Vector3();
   private hipsNow = new THREE.Vector3();
   private on = false;
   private shown = 0;
   private key = '';
-  private age = 1;
-  private fade = 0.2;
   private step = 0;
   private clock = 0;
   private guard = 0;
@@ -82,7 +181,7 @@ export class Human {
     }
     const add = (n: string, arm?: 'l' | 'r') => {
       const o = body.getObjectByName(n);
-      if (o) this.bones.push({ o, was: o.quaternion.clone(), from: o.quaternion.clone(), now: o.quaternion.clone(), arm, share: 1 });
+      if (o) this.bones.push({ o, was: o.quaternion.clone(), now: o.quaternion.clone(), out: o.quaternion.clone(), arm, doing: '', off: new THREE.Vector3(), pace: new THREE.Vector3(), going: new THREE.Vector3(), soon: 0.1, late: LATE.find(([of]) => of.test(n))?.[1] ?? 1 });
     };
     TRUNK.forEach((n) => add(n));
     for (const s of ['l', 'r'] as const) {
@@ -135,6 +234,19 @@ export class Human {
       else if (x.arm || x.o.name === 'chest' || x.o.name === 'head') x.now.copy(top[i]);
     });
   }
+  /** Which foot he sets off on: whichever half of his stride his legs are nearer being in. */
+  private nearer() {
+    const off = [0, 0.5].map((at) => {
+      const take = this.takes.get('Walk');
+      let sum = 0;
+      for (const x of this.bones) {
+        const v = /upperleg|lowerleg/.test(x.o.name) ? take?.of.get(`${x.o.name}.quaternion`)?.(at * GAIT.Walk.time) : undefined;
+        if (v) sum += x.out.angleTo(b.set(v[0], v[1], v[2], v[3]));
+      }
+      return sum;
+    });
+    return off[1] < off[0] ? 0.5 : 0;
+  }
   /** Walking, jogging, running, and anything between. */
   private go(dt: number) {
     const v = this.speed;
@@ -176,6 +288,8 @@ export class Human {
     } else if (v > 0.35) {
       key = 'go';
       fade = this.landed < 0.1 ? 0.12 : 0.24;
+      // (Before he's asked where his legs are in it: or it's a jump, the frame after.)
+      if (this.key !== 'go') this.step = this.nearer();
       this.go(dt);
     } else if (this.landed < 0.5) {
       key = 'land';
@@ -187,42 +301,199 @@ export class Human {
       fade = 0.35;
       this.mix([['Armed', this.clock % 1.667, 0.55], ['Idle', this.clock % 2.5, 0.45]]);
     } else this.mix([['Idle', this.clock % 2.5, 1]]);
-    if (key !== this.key) {
-      if (this.key) {
-        // (On from wherever he'd got to.)
-        this.hipsFrom.copy(this.last);
-        for (const x of this.bones) x.from.copy(this.lay.get(x.o.name) ?? x.o.quaternion);
-      }
-      this.age = this.key ? 0 : 1;
-      this.fade = fade;
-      if (this.key !== 'go' && key === 'go') this.step = 0;
-      this.key = key;
-    }
-    this.age = Math.min(1, this.age + dt / this.fade);
-    const in_ = smooth(this.age);
-    const w = smooth(this.shown);
+    this.key = key;
     this.on = true;
     this.hipsWas.copy(this.hips.position);
+    const ran = Math.max(dt, 1e-4);
     for (const x of this.bones) {
       x.was.copy(x.o.quaternion);
-      const keep = x.arm && d.keeps[x.arm] && !blow;
-      x.share += Math.max(-dt * 6, Math.min(dt * 6, (keep ? 0 : 1) - x.share));
-      a.copy(x.from).slerp(x.now, in_);
-      const l = this.lay.get(x.o.name);
-      if (l) l.copy(a);
-      else this.lay.set(x.o.name, a.clone());
-      x.o.quaternion.slerp(a, w * smooth(x.share));
+      const mine = has && !(x.arm && d.keeps[x.arm] && !blow);
+      const at = mine ? x.now : x.was;
+      const doing = mine ? key : blow || d.cut ? 'cut' : 'else';
+      if (doing !== x.doing && x.doing && dt > 0) {
+        // (On from wherever he'd got to, and as fast as it was going.)
+        a.copy(at).invert().premultiply(x.out);
+        asTurn(a, x.off);
+        x.pace.copy(x.going).clampLength(0, SWING);
+      }
+      // (How soon it's gone: quickest in the legs, and a hand's the last to hear of it.)
+      if (doing !== x.doing) x.soon = (mine ? fade : doing === 'cut' ? 0.08 : 0.2) * (blow ? 0.45 : x.late);
+      x.doing = doing;
+      settle(x.off, x.pace, x.soon, dt);
+      out.copy(at);
+      if (x.off.lengthSq() > 1e-8) out.premultiply(ofTurn(x.off, a));
+      if (dt > 0) {
+        asTurn(a.copy(x.out).invert().premultiply(out), p).multiplyScalar(1 / ran);
+        x.going.lerp(p, 0.6);
+      }
+      x.out.copy(out);
+      x.o.quaternion.copy(out);
     }
     for (const x of this.slots) {
       x.was.copy(x.o.quaternion);
-      if (!d.keeps[x.arm] || blow) x.o.quaternion.slerp(x.rest, w);
+      if (!d.keeps[x.arm] || blow) x.o.quaternion.slerp(x.rest, smooth(this.shown));
     }
-    this.last.copy(this.hipsFrom).lerp(this.hipsNow, in_);
-    this.hips.position.lerp(this.last, w);
+    const w = smooth(this.shown);
+    const sits = has ? this.hipsNow : this.hipsWas;
+    const now = has ? key : 'else';
+    if (now !== this.sat && this.sat && dt > 0) {
+      this.hipsOff.copy(this.hipsOut).sub(sits);
+      this.hipsPace.copy(this.hipsGoing).clampLength(0, 2.5);
+    }
+    if (now !== this.sat) this.hipsSoon = (has ? fade : 0.16) * (blow ? 0.45 : 0.9);
+    this.sat = now;
+    settle(this.hipsOff, this.hipsPace, this.hipsSoon, dt);
+    p.copy(sits).add(this.hipsOff);
+    if (dt > 0) this.hipsGoing.lerp(b3.copy(p).sub(this.hipsOut).multiplyScalar(1 / ran), 0.6);
+    this.hipsOut.copy(p);
+    this.hips.position.copy(p);
     this.into += (Math.max(-0.26, Math.min(0.26, d.turning * v * 0.012)) - this.into) * Math.min(1, dt * 7);
     if (w > 0.01) this.alive(dt, blow ? 0.6 : key === 'go' ? 0.3 : 0.15, key === 'stand' || key === 'guard' ? 1 : 0, w);
+    this.weigh(dt, d, scale, has && !d.air, w, !!blow);
   }
+  private sat = '';
+  private hipsOff = new THREE.Vector3();
+  private hipsPace = new THREE.Vector3();
+  private hipsOut = new THREE.Vector3();
+  private hipsGoing = new THREE.Vector3();
+  private hipsSoon = 0.1;
+  /** What he weighs. All of him but his feet goes on the way it was going when they stop, and is behind them when they start: `carry` is
+   *  how far over the ground, `sink` how far down into his knees it has him. And his feet stay where they're put (see plant.ts). */
+  private carry = new THREE.Vector3();
+  private carries = new THREE.Vector3();
+  private sink = 0;
+  private sinks = 0;
+  private drop = 0;
+  private drops = 0;
+  private at = new THREE.Vector3();
+  private vel = new THREE.Vector3();
+  private fell = 0;
+  private known = false;
+  private footing = new Footing();
+  private wants: Want[] = [0, 1].map(() => ({ x: 0, z: 0, yaw: 0, down: true, high: 0 }));
+  private mood: Mood = { going: false, quick: false, off: false, eases: true };
+  private legs: Limb[] = [];
+  private limbs() {
+    if (!this.legs.length)
+      for (const s of ['r', 'l']) {
+        const [upper, lower, foot, toes] = ['upperleg', 'lowerleg', 'foot', 'toes'].map((n) => this.root.getObjectByName(n + s)!);
+        this.legs.push({ upper, lower, foot, toes, hip: new THREE.Vector3(), knee: new THREE.Vector3(), heel: new THREE.Vector3(), ball: new THREE.Vector3(), to: new THREE.Vector3(), lie: new THREE.Quaternion(), up: 0 });
+      }
+    return this.legs;
+  }
+  private weigh(dt: number, d: Doing, scale: number, on: boolean, w: number, quick: boolean) {
+    const { root } = this;
+    root.updateWorldMatrix(true, false);
+    p.setFromMatrixPosition(root.matrixWorld);
+    if (dt > 0) {
+      const v = b3.copy(p).sub(this.at).multiplyScalar(1 / dt);
+      const down = v.y;
+      v.y = 0;
+      // (Put somewhere, or thrown there: none of that's his own weight.)
+      if (!this.known || v.length() > 16) this.vel.copy(v).clampLength(0, 16);
+      this.known = true;
+      const change = v.clone().sub(this.vel).clampLength(0, 9);
+      const slows = v.lengthSq() < this.vel.lengthSq();
+      this.vel.copy(v);
+      if (on && !quick) {
+        this.carries.addScaledVector(change, slows ? -0.3 : -0.1);
+        if (slows) this.sinks += change.length() * 0.17;
+      }
+      if (on && this.fell < -2) this.sinks += Math.min(1.5, -this.fell * 0.13);
+      this.fell = d.air || !on ? Math.min(down, 0) : 0;
+      for (let left = Math.min(dt, 0.1); left > 1e-5; left -= 1 / 120) {
+        const h = Math.min(left, 1 / 120);
+        this.carries.addScaledVector(this.carry, -LEAN * LEAN * h).multiplyScalar(Math.exp(-2 * 0.72 * LEAN * h));
+        this.carry.addScaledVector(this.carries, h);
+        this.sinks = (this.sinks - KNEES * KNEES * this.sink * h) * Math.exp(-2 * 0.8 * KNEES * h);
+        this.sink += this.sinks * h;
+      }
+      this.carry.clampLength(0, 0.2);
+      this.sink = Math.max(-0.015, Math.min(0.2, this.sink));
+    }
+    this.at.copy(p);
+    const legs = this.limbs();
+    if (w < 0.01) {
+      this.footing.forget();
+      return;
+    }
+    // Over the way he's being carried, and down; and his back goes with it.
+    const facing = root.getWorldQuaternion(c);
+    const tilt = b3.copy(this.carry).applyQuaternion(a.copy(facing).invert());
+    this.spine?.quaternion.multiply(b.setFromEuler(e.set(tilt.z * 0.9 * w + this.sink * 0.7 * w, 0, -tilt.x * 0.9 * w)));
+    this.chest?.quaternion.multiply(b.setFromEuler(e.set(tilt.z * 0.5 * w + this.sink * 0.5 * w, 0, -tilt.x * 0.4 * w)));
+    this.hips.position.addScaledVector(tilt, w / scale);
+    this.hips.position.y -= (this.sink * w) / scale;
+    // His feet, where he had them before any of that moved him.
+    root.updateWorldMatrix(false, true);
+    let long = 1;
+    const shift = b3.copy(this.carry).multiplyScalar(w);
+    shift.y = -this.sink * w;
+    legs.forEach((l, i) => {
+      l.hip.setFromMatrixPosition(l.upper.matrixWorld);
+      l.knee.setFromMatrixPosition(l.lower.matrixWorld);
+      l.heel.setFromMatrixPosition(l.foot.matrixWorld);
+      l.ball.setFromMatrixPosition(l.toes.matrixWorld);
+      l.foot.getWorldQuaternion(l.lie);
+      long = l.hip.distanceTo(l.knee) + l.knee.distanceTo(l.heel);
+      const f = this.wants[i];
+      f.x = l.ball.x - shift.x;
+      f.z = l.ball.z - shift.z;
+      f.yaw = Math.atan2(l.ball.x - l.heel.x, l.ball.z - l.heel.z);
+      f.high = Math.max(0, (l.ball.y - shift.y - p.y - BALL * scale) / long);
+      f.down = f.high < 0.05;
+    });
+    const m = this.mood;
+    m.going = this.speed > 0.35;
+    m.runs = this.speed > 5;
+    m.quick = quick;
+    m.off = !on;
+    m.faces = Math.atan2(2 * (facing.w * facing.y + facing.x * facing.z), 1 - 2 * (facing.y * facing.y + facing.x * facing.x));
+    this.footing.update(dt, p.x, p.z, long, this.wants, m);
+    const own = this.footing.own * w * (quick ? 0 : 1);
+    this.owns += (own - this.owns) * Math.min(1, dt * 14);
+    let most = 0;
+    legs.forEach((l, i) => {
+      const f = this.footing.feet[i];
+      const k = this.owns;
+      l.to.copy(l.ball).sub(shift);
+      const land = d.land && on ? Math.max(-0.35, Math.min(0.35, d.land.heightAt(l.to.x + f.x * k, l.to.z + f.z * k) - p.y)) : 0;
+      l.up += (land - l.up) * Math.min(1, dt * 18);
+      l.to.x += f.x * k;
+      l.to.z += f.z * k;
+      // (As far up as the pose has it, unless it's come down on its own account.)
+      const high = Math.max(0, l.to.y - p.y - BALL * scale);
+      l.to.y += -high * f.sits * k + f.lift * long * k + l.up * w;
+      // (The heel from the ball of it, and turned as it is.)
+      b.setFromAxisAngle(UP, f.yaw * k);
+      l.to.add(p2.copy(l.heel).sub(l.ball).applyQuaternion(b));
+      l.lie.premultiply(b);
+      const flat = (l.to.x - l.hip.x) ** 2 + (l.to.z - l.hip.z) ** 2;
+      const reach = long * 0.992;
+      const tall = Math.sqrt(Math.max(0.02, reach * reach - flat));
+      most = Math.max(most, l.hip.y - l.to.y - tall);
+    });
+    most = Math.min(0.3, most);
+    // (Down as fast as a leg gives, and up again only as fast as one pushes: he's a weight to get moving either way.)
+    for (let left = Math.min(dt, 0.1); left > 1e-5; left -= 1 / 120) {
+      const h = Math.min(left, 1 / 120);
+      const k = most > this.drop ? 26 : 12;
+      this.drops = (this.drops + k * k * (most - this.drop) * h) * Math.exp(-2 * k * h);
+      this.drop = Math.max(0, this.drop + this.drops * h);
+    }
+    const by = this.drop * w;
+    this.hips.position.y -= by / scale;
+    root.updateWorldMatrix(false, true);
+    for (const l of legs) {
+      l.hip.setFromMatrixPosition(l.upper.matrixWorld);
+      l.knee.setFromMatrixPosition(l.lower.matrixWorld);
+      l.heel.setFromMatrixPosition(l.foot.matrixWorld);
+      reachTo(l, this.root);
+    }
+  }
+  private owns = 0;
   private still = 0;
+  private tall = 0;
   /** Over into a turn. */
   private into = 0;
   private eyes = 0;
@@ -236,7 +507,10 @@ export class Human {
     const sway = Math.sin(t * 0.83) * 0.6 + Math.sin(t * 0.37 + 1) * 0.4;
     const breath = Math.sin(t * 1.9);
     turn(this.spine, 0.012 * breath, 0.03 * sway, 0.03 * sway);
-    this.spine?.quaternion.multiply(b.setFromEuler(e.set(0, 0, -this.into * w)));
+    // (Into a run, and not doubled over in it: he was filmed flat out, and here he's at it all day.)
+    this.tall += ((this.key === 'go' ? smooth((this.speed - 3) / 5) : 0) - this.tall) * Math.min(1, dt * 7);
+    this.spine?.quaternion.multiply(b.setFromEuler(e.set(-0.2 * this.tall * w, 0, -this.into * w)));
+    this.chest?.quaternion.multiply(b.setFromEuler(e.set(-0.14 * this.tall * w, 0, 0)));
     turn(this.chest, -0.03 * breath, 0.02 * sway, -0.02 * sway);
     const look = smooth(Math.sin(t * 0.61) * 1.6 + 0.5) + smooth(Math.sin(t * 0.43 + 2) * 1.6 + 0.5) - 1;
     turn(this.head, 0.03 * Math.sin(t * 0.7), 0.2 * look, 0.03 * sway);
@@ -246,6 +520,4 @@ export class Human {
     this.head.parent!.getWorldQuaternion(a).invert().multiply(this.root.getWorldQuaternion(c));
     this.head.quaternion.slerp(a, this.eyes * w);
   }
-  private last = new THREE.Vector3();
-  private lay = new Map<string, THREE.Quaternion>();
 }

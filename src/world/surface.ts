@@ -321,8 +321,17 @@ sfHide *= 1.0 - sfHair;
 sfMetal = max( sfSteel, sfGold );
 sfHide *= 1.0 - sfMetal;
 sfCloth = sfEye ? 0.0 : clamp( 1.0 - sfMetal - sfSkin - sfHide - sfHair, 0.0, 1.0 );
+#ifdef SF_LOCKS
+	// (A head of hair's lit as the one round thing, whichever side of a lock it is that's seen: turned about for its back, every sliver of
+	// one came out as bright as an edge.)
+	normal *= faceDirection;
+#endif
 vec3 sfN = normalize( normal ), sfV = normalize( vViewPosition );
+#ifdef SF_LOCKS
+float sfEdge = 1.0 - abs( dot( sfN, sfV ) );
+#else
 float sfEdge = 1.0 - clamp( dot( sfN, sfV ), 0.0, 1.0 );
+#endif
 sfOpen = mix( 0.6, 1.0, smoothstep( -0.05, 0.95, vShut.x ) ) * vShut.y;
 if ( sfHair > 0.5 ) sfGrain = normalize( sfUp - sfN * dot( sfUp, sfN ) + 0.0001 );
 if ( ! sfEye ) {
