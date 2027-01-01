@@ -111,7 +111,7 @@ export class Wrists {
   constructor(body: THREE.Object3D) {
     for (const s of ['r', 'l'] as const) {
       const [slot, ...bones] = ['handslot', 'upperarm', 'lowerarm', 'wrist', 'hand'].map((n) => body.getObjectByName(n + s));
-      if (slot && bones.every(Boolean)) this.arms.push({ bones: bones as THREE.Object3D[], slot, left: s === 'l', was: bones.map(() => new THREE.Quaternion()), set: new THREE.Quaternion(), last: [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()] });
+      if (slot && bones.every(Boolean)) this.arms.push({ bones: bones as THREE.Object3D[], slot, left: s === 'l', was: bones.map(() => new THREE.Quaternion()), set: new THREE.Quaternion(), last: [0, 1, 2, 3].map(() => new THREE.Quaternion()) });
     }
   }
   undo() {
@@ -180,7 +180,9 @@ export class Wrists {
         this.follow(a.last[2], r, turns);
       }
       // (Half at the wrist and half at the root of the hand, that neither's wrung.)
+      // (Near enough right round, the half of it's as soon the one way as the other, and went from this to that in a frame.)
       wrist.quaternion.identity().slerp(r, 0.5);
+      this.follow(a.last[3], wrist.quaternion, turns);
       hand.quaternion.copy(wrist.quaternion).invert().multiply(r);
     }
   }

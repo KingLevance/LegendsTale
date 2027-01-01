@@ -13,7 +13,7 @@ import type { Stance, Three } from './stance';
 
 type Kind = 'hammer' | 'axe' | 'scythe' | 'flail' | 'spear' | 'daggers' | 'fans' | 'gauntlets' | 'chains' | 'drum' | 'mirror' | 'strings' | 'talismans' | 'cannon' | 'bow' | 'staff';
 type Way = 'heavy' | 'air' | 'dash' | 'charge';
-export type Swing = `${Exclude<Kind, 'staff' | 'gauntlets'>}${0 | 1 | 2}` | `gauntlets${0 | 1 | 2 | 3}` | `${Way}.${Exclude<Kind, 'staff'>}` | 'dash.staff';
+export type Swing = `${Exclude<Kind, 'staff' | 'gauntlets'>}${0 | 1 | 2}` | `gauntlets${0 | 1 | 2 | 3}` | `${Way}.${Exclude<Kind, 'staff'> | 'grimoire'}` | 'dash.staff' | 'page' | 'fan' | 'storm';
 type P = Partial<Stance>;
 
 /** How he's bent: hips down by, hips turned, trunk turned, trunk bent. (His eyes stay on them, however he's turned.) */
@@ -54,8 +54,8 @@ function keen(line: Cut['line']): Cut['line'] {
 
 const H: P = { both: 1, grip: -0.62 };
 /** Got up onto the shoulder and over, bent back under it. */
-const H_UP: P = { ...H, ...bent(0.16, -0.28, -0.6, 0.02, BACK), ...hold([-0.42, 0.05, 0.12], [-0.42, 0.62, -0.66]) };
-const H_TOP: P = { ...H, ...bent(0.04, -0.2, -0.3, -0.3, { ...LEFT, rb: 0.2, lf: [0.28, 0.16, 0.46] }), ...hold([-0.12, 0.8, -0.16], [-0.1, -0.05, -1]) };
+const H_UP: P = { ...H, grip: -0.5, ...bent(0.16, -0.28, -0.6, 0.02, BACK), ...hold([-0.42, 0.05, 0.12], [-0.42, 0.62, -0.66]) };
+const H_TOP: P = { ...H, grip: -0.3, ...bent(0.04, -0.2, -0.3, -0.24, { ...LEFT, rb: 0.2, lf: [0.28, 0.16, 0.46] }), ...hold([-0.14, 0.88, 0.08], [-0.1, 0.2, -0.97]) };
 const H_OVER: P = { ...H, ...bent(0.2, 0, 0, 0.2, LEFT), ...hold([0.02, 0.62, 0.68], [0, 0.86, -0.5]) };
 const H_DOWN: P = { ...H, ...bent(0.42, 0.12, 0.12, 0.62, LEFT_DEEP), ...hold([0.1, -0.22, 0.92], [0, -0.42, 0.9]) };
 const H_DEEP: P = { ...H, ...bent(0.52, 0.12, 0.14, 0.78, LEFT_DEEP), ...hold([0.1, -0.44, 0.8], [0, -0.5, 0.86]) };
@@ -65,13 +65,13 @@ const H_LIES: P = { ...H, ...bent(0.44, 0.08, 0.1, 0.62, LEFT_DEEP), ...hold([0.
 const H_DRAG: P = { ...H, ...bent(0.4, -0.45, -0.85, 0.34, BACK), ...hold([-0.72, -0.5, 0.02], [-0.6, -0.3, -0.74]) };
 const H_HAUL: P = { ...H, ...bent(0.36, 0.05, -0.35, 0.14, WIDE), ...hold([-0.7, -0.26, 0.55], [-0.94, -0.08, -0.3]) };
 const H_SWEEP: P = { ...H, ...bent(0.34, 0.3, 0.2, 0.02, RIGHT), ...hold([-0.18, -0.12, 0.95], [-0.34, 0.02, 0.94]) };
-const H_CARRY: P = { ...H, ...bent(0.3, 0.45, 0.8, -0.08, RIGHT), tip: 0.2, ...hold([0.5, 0.02, 0.76], [0.86, 0.12, 0.45]) };
-const H_ROUND: P = { ...H, ...bent(0.26, 0.5, 1.12, -0.1, RIGHT), tip: 0.24, ...hold([0.72, 0.14, 0.38], [0.62, 0.3, -0.72]) };
-const H_HELD: P = { ...H, ...bent(0.36, 0.46, 1.02, 0.14, { ...WIDE, lb: 0.2 }), tip: 0.1, ...hold([0.66, -0.12, 0.42], [0.72, -0.3, -0.6]) };
+const H_CARRY: P = { ...H, grip: -0.4, ...bent(0.3, 0.45, 0.7, -0.06, RIGHT), tip: 0.16, ...hold([0.42, 0.04, 0.74], [0.7, 0.26, 0.66]) };
+const H_ROUND: P = { ...H, grip: -0.4, ...bent(0.26, 0.5, 0.8, -0.06, RIGHT), tip: 0.16, ...hold([0.62, 0.28, -0.3], [-0.55, 0.5, -0.66]) };
+const H_HELD: P = { ...H, grip: -0.4, ...bent(0.36, 0.46, 0.72, 0.1, { ...WIDE, lb: 0.2 }), tip: 0.08, ...hold([0.62, 0.14, -0.2], [-0.5, 0.24, -0.82]) };
 /** Up off the ground with it, and everything he has brought down. */
-const H_CROUCH: P = { ...H, ...bent(0.56, 0.3, 0.7, 0.5, { ...SQUARE, rb: 0.5, lb: 0.5 }), ...hold([0.5, -0.4, 0.5], [0.5, -0.45, -0.7]) };
-const H_LEAP: P = { ...H, ...bent(-0.5, 0, -0.1, -0.26, { rf: [-0.3, 0.5, -0.5], lf: [0.26, 0.7, 0.1], rb: 0.7, lb: 0.4 }), ...hold([-0.02, 0.86, -0.02], [0.05, 0.3, -0.95]) };
-const H_HANG: P = { ...H, ...bent(-0.56, 0, -0.1, -0.4, { rf: [-0.3, 0.55, -0.6], lf: [0.26, 0.85, 0.16], rb: 0.8, lb: 0.4 }), ...hold([-0.02, 0.84, -0.14], [0, -0.2, -0.98]) };
+const H_CROUCH: P = { ...H, grip: -0.4, ...bent(0.56, 0.26, 0.5, 0.4, { ...SQUARE, rb: 0.5, lb: 0.5 }), ...hold([0.5, 0.2, 0.24], [-0.2, 0.2, -0.96]) };
+const H_LEAP: P = { ...H, grip: -0.3, ...bent(-0.5, 0, -0.1, -0.26, { rf: [-0.3, 0.5, -0.5], lf: [0.26, 0.7, 0.1], rb: 0.7, lb: 0.4 }), ...hold([-0.06, 0.9, 0.12], [0.05, 0.3, -0.95]) };
+const H_HANG: P = { ...H, grip: -0.3, ...bent(-0.56, 0, -0.1, -0.34, { rf: [-0.3, 0.55, -0.6], lf: [0.26, 0.85, 0.16], rb: 0.8, lb: 0.4 }), ...hold([-0.06, 0.9, 0.06], [0, 0.12, -0.99]) };
 const H_FALLS: P = { ...H, ...bent(-0.1, 0, 0, 0.3, { rf: [-0.36, 0.25, -0.4], lf: [0.32, 0.3, 0.35], rb: 0.5 }), ...hold([0.04, 0.6, 0.7], [0, 0.7, 0.3]) };
 const H_SMASH: P = { ...H, ...bent(0.62, 0.05, 0.05, 0.86, WIDE), rf: [-0.46, 0, -0.34], lf: [0.44, 0, 0.36], rb: 0.5, ...hold([0.1, -0.4, 0.84], [0, -0.5, 0.86]) };
 const H_SHAKES: P = { ...H_SMASH, drop: 0.52, lean: 0.7, r: [0.1, -0.32, 0.86], rt: [0, -0.36, 0.93] };
@@ -79,24 +79,24 @@ const H_SHAKES: P = { ...H_SMASH, drop: 0.52, lean: 0.7, r: [0.1, -0.32, 0.86], 
 // ---------------------------------------------------------------------------------------------------------------------
 // The axe: as heavy near enough, with an edge to it, so it goes through where the hammer stops.
 
-const A: P = { both: 1, grip: -0.7 };
+const A: P = { both: 1, grip: -0.46 };
 const A_BACK: P = { ...A, ...bent(0.26, -0.42, -0.9, 0.1, BACK), ...hold([-0.8, 0, -0.06], [-0.72, 0.22, -0.66]) };
 const A_PULL: P = { ...A, ...bent(0.34, 0.06, -0.42, 0.18, WIDE), ...hold([-0.72, 0, 0.58], [-0.92, 0.1, -0.38]) };
 const A_BITE: P = { ...A, ...bent(0.36, 0.3, 0.16, 0.14, RIGHT), ...hold([-0.12, -0.08, 0.96], [-0.24, 0, 0.97]) };
-const A_THRU: P = { ...A, ...bent(0.3, 0.46, 0.8, 0.02, RIGHT), tip: 0.14, ...hold([0.52, 0.02, 0.76], [0.88, 0.06, 0.42]) };
-const A_PAST: P = { ...A, ...bent(0.24, 0.5, 1.12, -0.04, RIGHT), tip: 0.2, ...hold([0.74, 0.18, 0.34], [0.5, 0.42, -0.76]) };
+const A_THRU: P = { ...A, grip: -0.4, ...bent(0.3, 0.46, 0.7, 0.02, RIGHT), tip: 0.12, ...hold([0.44, 0.04, 0.74], [0.76, 0.24, 0.6]) };
+const A_PAST: P = { ...A, grip: -0.4, ...bent(0.24, 0.5, 0.8, -0.02, RIGHT), tip: 0.14, ...hold([0.62, 0.3, -0.3], [-0.5, 0.56, -0.66]) };
 /** From there up over the top, letting the weight of it do the work. */
-const A_HIGH: P = { ...A, ...bent(0.02, 0.1, 0.2, -0.28, { ...RIGHT, lf: [0.32, 0.1, 0.1], lb: 0.3 }), ...hold([0.02, 0.84, -0.06], [0.1, 0.3, -0.95]) };
+const A_HIGH: P = { ...A, grip: -0.34, ...bent(0.02, 0.1, 0.2, -0.24, { ...RIGHT, lf: [0.32, 0.1, 0.1], lb: 0.3 }), ...hold([-0.06, 0.9, 0.1], [0.1, 0.3, -0.95]) };
 const A_FALL: P = { ...A, ...bent(0.18, 0.05, 0.05, 0.24, LEFT), ...hold([0.04, 0.6, 0.72], [0, 0.88, -0.2]) };
-const A_CHOP: P = { ...A, ...bent(0.44, 0.1, 0.1, 0.66, LEFT_DEEP), ...hold([0.1, -0.26, 0.9], [0, -0.4, 0.92]) };
-const A_STUCK: P = { ...A, ...bent(0.5, 0.1, 0.12, 0.74, LEFT_DEEP), ...hold([0.1, -0.42, 0.8], [0, -0.55, 0.83]) };
-const A_WRENCH: P = { ...A, ...bent(0.36, 0.2, 0.36, 0.42, LEFT), ...hold([0.3, -0.34, 0.76], [0.36, -0.3, 0.88]) };
+const A_CHOP: P = { ...A, grip: -0.36, ...bent(0.44, 0.1, 0.1, 0.52, LEFT_DEEP), ...hold([0.1, -0.16, 0.92], [-0.22, -0.36, 0.91]) };
+const A_STUCK: P = { ...A, grip: -0.36, ...bent(0.5, 0.1, 0.12, 0.58, LEFT_DEEP), ...hold([0.14, -0.3, 0.88], [-0.3, -0.48, 0.82]) };
+const A_WRENCH: P = { ...A, grip: -0.36, ...bent(0.36, 0.2, 0.3, 0.3, LEFT), ...hold([0.2, -0.24, 0.86], [0.02, -0.24, 0.97]) };
 /** Right round, out at the end of his arms: away to the right, as the ice goes. */
 const A_WIND: P = { ...A, ...bent(0.36, 0.4, 0.95, 0.14, { ...WIDE, rb: 0.3 }), ...hold([0.7, -0.1, 0.36], [0.72, 0.02, -0.7]) };
 const A_WHEEL: P = { ...A, ...bent(0.42, 0.1, 0.35, 0.06, WIDE), tip: 0.1, ...hold([0.42, -0.02, 0.86], [0.7, 0, 0.7]) };
 const A_FLUNG: P = { ...A, ...bent(0.4, -0.2, -0.3, 0.1, WIDE), ...hold([-0.55, 0.02, 0.8], [-0.62, 0.05, 0.78]) };
-const A_DONE: P = { ...A, ...bent(0.4, -0.4, -0.95, 0.12, BACK), ...hold([-0.85, 0.05, 0.12], [-0.72, 0.16, -0.66]) };
-const A_SMASH: P = { ...A_STUCK, ...bent(0.62, 0.05, 0.05, 0.84), rf: [-0.44, 0, -0.4], lf: [0.42, 0, 0.42], rb: 0.6 };
+const A_DONE: P = { ...A, ...bent(0.4, -0.4, -0.74, 0.12, BACK), ...hold([-0.8, 0.02, 0.2], [-0.76, 0.16, -0.62]) };
+const A_SMASH: P = { ...A_STUCK, ...bent(0.62, 0.05, 0.05, 0.66), rf: [-0.44, 0, -0.4], lf: [0.42, 0, 0.42], rb: 0.6 };
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The scythe: long, and lighter than it looks. Mowing: it never stops, it only turns round.
@@ -105,8 +105,8 @@ const S: P = { both: 1, grip: -0.6 };
 const S_OPEN: P = { ...S, ...bent(0.24, -0.36, -0.95, 0.14, BACK), ...hold([-0.78, -0.06, 0], [-0.86, 0.12, -0.5]) };
 const S_PULL: P = { ...S, ...bent(0.32, 0, -0.36, 0.2, LEFT), ...hold([-0.72, -0.1, 0.6], [-0.92, 0.04, 0.38]) };
 const S_REAP: P = { ...S, ...bent(0.36, 0.26, 0.2, 0.2, LEFT), ...hold([-0.06, -0.14, 0.95], [-0.05, 0, 1]) };
-const S_THRU: P = { ...S, ...bent(0.32, 0.36, 0.76, 0.12, LEFT), ...hold([0.5, -0.04, 0.78], [0.9, 0.05, 0.42]) };
-const S_SHUT: P = { ...S, ...bent(0.24, 0.42, 1.1, 0.04, { ...LEFT, rb: 0.7 }), ...hold([0.74, 0.1, 0.34], [0.72, 0.3, -0.62]) };
+const S_THRU: P = { ...S, grip: -0.4, ...bent(0.32, 0.36, 0.7, 0.12, LEFT), ...hold([0.44, 0, 0.76], [0.8, 0.18, 0.57]) };
+const S_SHUT: P = { ...S, grip: -0.28, ...bent(0.24, 0.42, 0.8, 0.04, { ...LEFT, rb: 0.7 }), ...hold([0.64, 0.22, -0.2], [-0.45, 0.45, -0.77]) };
 const S_BACK1: P = { ...S, ...bent(0.32, 0.1, 0.5, 0.18, WIDE), ...hold([0.52, 0.02, 0.76], [0.96, 0.12, 0.24]) };
 const S_BACK2: P = { ...S, ...bent(0.34, -0.22, -0.1, 0.14, RIGHT), ...hold([-0.14, 0, 0.97], [0.05, 0.08, 1]) };
 const S_BACK3: P = { ...S, ...bent(0.28, -0.4, -0.72, 0.06, RIGHT), ...hold([-0.74, 0.12, 0.56], [-0.88, 0.2, 0.42]) };
@@ -122,7 +122,7 @@ const S_HOOK2: P = { ...S, ...bent(0.52, 0.05, 0, 0.6, LEFT_DEEP), ...hold([0, -
 const F0: P = { ...bent(0.26, -0.3, -0.9, 0.06, BACK), ...hold([-0.86, 0.02, -0.12], [-0.84, 0.3, -0.45]), l: [0.2, -0.2, 0.75] };
 const F1: P = { ...bent(0.32, 0.15, -0.1, 0.14, LEFT), ...hold([-0.6, 0.06, 0.78], [-0.4, 0.2, 0.9]), l: [0.6, -0.3, 0.2] };
 const F2: P = { ...bent(0.32, 0.34, 0.6, 0.1, LEFT), ...hold([0.36, 0.02, 0.9], [0.8, 0.12, 0.6]), l: [0.7, -0.25, -0.4] };
-const F3: P = { ...bent(0.26, 0.42, 1.08, 0, LEFT), tip: 0.16, ...hold([0.76, 0.12, 0.3], [0.78, 0.3, -0.55]), l: [0.62, -0.3, -0.6] };
+const F3: P = { ...bent(0.26, 0.42, 0.86, 0, LEFT), tip: 0.16, ...hold([0.76, 0.12, 0.3], [0.78, 0.3, -0.55]), l: [0.62, -0.3, -0.6] };
 const F4: P = { ...bent(0.32, 0.1, 0.4, 0.14, WIDE), ...hold([0.4, 0.06, 0.86], [0.7, 0.2, 0.68]), l: [0.6, -0.4, 0] };
 const F5: P = { ...bent(0.32, -0.26, -0.5, 0.1, RIGHT), ...hold([-0.6, 0.06, 0.76], [-0.66, 0.16, 0.74]), l: [0.4, -0.3, 0.6] };
 const F6: P = { ...bent(0.26, -0.36, -0.95, 0, RIGHT), tip: -0.12, ...hold([-0.96, 0.16, 0.02], [-0.84, 0.35, -0.4]), l: [0.2, -0.25, 0.75] };
@@ -143,12 +143,14 @@ const L_OUT: P = { ...L, ...bent(0.44, 0.2, 0.42, 0.34, LEFT_DEEP), ...hold([-0.
 const L_SET2: P = { ...L, ...bent(0.3, -0.3, -0.62, 0, BACK), ...hold([-0.62, 0.02, -0.28], [0.18, 0.02, 0.98]) };
 const L_OUT2: P = { ...L, ...bent(0.38, 0.24, 0.5, 0.3, LEFT_DEEP), ...hold([-0.02, 0.06, 0.96], [-0.04, -0.12, 0.99]) };
 const L_BACK: P = { ...L, ...bent(0.28, -0.16, -0.4, 0.1, LEFT), ...hold([-0.46, -0.34, 0.08], [0.08, 0.16, 0.98]) };
+/** (Drawn in past his ribs, and not through them.) */
+const L_IN: P = { ...L, ...bent(0.36, 0.02, 0, 0.2, LEFT_DEEP), ...hold([-0.42, -0.26, 0.56], [0.06, 0.1, 0.99]) };
 const L_WIND: P = { ...L, grip: 0.5, ...bent(0.34, -0.42, -1, 0.12, BACK), ...hold([-0.78, -0.1, -0.12], [-0.86, 0.02, -0.5]) };
 const L_ARC1: P = { ...L, grip: -0.5, ...bent(0.4, 0.05, -0.2, 0.2, WIDE), ...hold([-0.55, -0.04, 0.8], [-0.72, 0, 0.7]) };
 const L_ARC2: P = { ...L, grip: -0.5, ...bent(0.4, 0.3, 0.45, 0.16, RIGHT), ...hold([0.2, 0, 0.94], [0.5, 0.02, 0.86]) };
-const L_ARC3: P = { ...L, grip: -0.5, ...bent(0.34, 0.45, 1.08, 0.06, RIGHT), ...hold([0.74, 0.04, 0.4], [0.94, 0.12, -0.3]) };
+const L_ARC3: P = { ...L, grip: -0.4, ...bent(0.34, 0.45, 0.78, 0.06, RIGHT), ...hold([0.64, 0.14, -0.1], [-0.1, 0.34, -0.94]) };
 const L_RAISED: P = { ...L, ...bent(0.02, -0.1, -0.4, -0.2, {}), rf: [-0.28, -0.62, -0.36], lf: [0.24, -0.42, 0.16], hang: 1, ...hold([-0.4, 0.78, -0.1], [0.12, -0.72, 0.68]) };
-const L_PINNED: P = { ...L, grip: 0.4, ...bent(0.62, 0.1, 0.1, 0.62, { rf: [-0.42, 0, -0.46], lf: [0.4, 0, 0.4], rb: 0.7 }), ...hold([-0.02, 0, 0.72], [0, -0.92, 0.38]) };
+const L_PINNED: P = { ...L, grip: 0.36, ...bent(0.52, 0.12, 0.2, 0.28, { rf: [-0.42, 0, -0.46], lf: [0.4, 0, 0.4], rb: 0.7 }), ...hold([0.02, 0.42, 0.84], [0.02, -0.82, 0.57]) };
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Knives: no weight at all. All in the wrists and the feet, and never still.
@@ -196,8 +198,8 @@ const G2C: P = { ...bent(0.32, 0.45, 1, 0.14, { ...LEFT, rb: 0.9 }), r: [0.62, 0
 const G3A: P = { ...bent(0.16, 0.2, 0.3, -0.05, {}), rf: [-0.18, 0.46, 0.3], lf: [0.12, 0, -0.06], rb: 0.6, lb: 0.1, r: [-0.4, -0.3, 0.4], l: [0.3, -0.1, 0.56] };
 const G3B: P = { ...bent(0.12, 0.3, 0.2, -0.42, {}), nod: 0.2, rf: [-0.08, 0.92, 1.05], lf: [0.12, 0, -0.1], rb: -0.5, lb: 0.35, r: [-0.72, -0.46, -0.3], l: [0.72, -0.3, 0.24] };
 const G3C: P = { ...bent(0.36, 0.1, 0.1, 0.2, RIGHT_DEEP), ...G_UP };
-const G_WIND: P = { ...bent(0.46, -0.45, -0.95, 0.14, BACK), r: [-0.6, -0.3, -0.32], l: [0.1, 0.02, 0.78] };
-const G_DRIVE: P = { ...bent(0.5, 0.4, 0.85, 0.5, LEFT_DEEP), r: [0.12, 0.02, 0.99], l: [0.5, -0.4, -0.2] };
+const G_WIND: P = { ...bent(0.46, -0.45, -0.78, 0.14, BACK), r: [-0.6, -0.3, -0.32], l: [0.1, 0.02, 0.78] };
+const G_DRIVE: P = { ...bent(0.5, 0.4, 0.72, 0.5, LEFT_DEEP), r: [0.12, 0.02, 0.99], l: [0.5, -0.4, -0.2] };
 const G_OVER: P = { ...bent(0, 0, -0.1, -0.3, {}), rf: [-0.3, -0.5, -0.4], lf: [0.28, -0.42, 0.1], hang: 1, r: [-0.14, 0.86, 0.06], l: [0.14, 0.86, 0.06] };
 const G_POUND: P = { ...bent(0.66, 0, 0, 0.84, WIDE), rf: [-0.42, 0, -0.4], lf: [0.42, 0, 0.36], rb: 0.7, r: [-0.06, -0.6, 0.72], l: [0.06, -0.6, 0.72] };
 /** Behind his shoulder. */
@@ -214,7 +216,7 @@ const C1B: P = { ...bent(0.34, -0.22, -0.4, 0.34, RIGHT_DEEP), r: [-0.6, -0.3, -
 const C1C: P = { ...bent(0.3, -0.05, -0.1, 0.14, RIGHT), r: [-0.6, -0.2, -0.1], l: [0.16, -0.2, 0.66] };
 const C2A: P = { ...bent(0.36, -0.45, -1, 0.1, WIDE), r: [-0.88, 0.1, -0.2], l: [-0.3, 0.05, 0.72] };
 const C2B: P = { ...bent(0.42, 0.1, 0.1, 0.24, WIDE), r: [-0.3, 0.05, 0.94], l: [0.3, 0, 0.94] };
-const C2C: P = { ...bent(0.36, 0.46, 1.02, 0.1, WIDE), r: [0.7, 0, 0.5], l: [0.86, 0.02, -0.3] };
+const C2C: P = { ...bent(0.36, 0.46, 0.84, 0.1, WIDE), r: [0.7, 0, 0.5], l: [0.86, 0.02, -0.3] };
 const C_HAUL: P = { ...bent(0.52, 0.1, 0.4, -0.2, { rf: [-0.4, 0, 0.42], lf: [0.4, 0, -0.42] }), r: [0.02, -0.3, 0.4], l: [0.4, -0.34, 0.32] };
 const C_HIGH: P = { ...bent(0.04, 0, 0, -0.3, { ...SQUARE, rb: 0.4, lb: 0.4 }), r: [-0.2, 0.9, -0.2], l: [0.2, 0.9, -0.2] };
 const C_LASH: P = { ...bent(0.52, 0, 0, 0.72, LEFT_DEEP), r: [-0.1, -0.3, 0.92], l: [0.1, -0.3, 0.92] };
@@ -224,10 +226,10 @@ const C_LASH: P = { ...bent(0.52, 0, 0, 0.72, LEFT_DEEP), r: [-0.1, -0.3, 0.92],
 // come down to just over it, and the sticks to the middle of the skin.)
 
 const M_UP_R: P = { ...bent(0.12, -0.12, -0.3, -0.08, SQUARE), r: [-0.32, 0.66, 0.34], rt: [0.1, 0.8, -0.5], l: [0.2, -0.2, 0.6], lt: [-0.4, 0.42, 0.7] };
-const M_HIT_R: P = { ...bent(0.3, 0.1, 0.16, 0.24, SQUARE), r: [-0.14, 0.02, 0.5], rt: [0.78, -0.16, 0.3], l: [0.2, -0.08, 0.56], lt: [-0.4, 0.6, 0.6] };
+const M_HIT_R: P = { ...bent(0.3, 0.1, 0.16, 0.24, SQUARE), r: [-0.14, -0.3, 0.56], rt: [0.66, -0.36, 0.5], l: [0.2, -0.16, 0.58], lt: [-0.4, 0.6, 0.6] };
 const M_UP: P = { ...bent(0.06, 0, 0, -0.2, { ...WIDE, rb: 0.3, lb: 0.3 }), r: [-0.34, 0.8, 0.2], rt: [0.1, 0.7, -0.6], l: [0.34, 0.8, 0.2], lt: [-0.1, 0.7, -0.6] };
-const M_HIT: P = { ...bent(0.4, 0, 0, 0.36, WIDE), r: [-0.14, 0.06, 0.5], rt: [0.78, -0.16, 0.3], l: [0.14, 0.06, 0.5], lt: [-0.78, -0.16, 0.3] };
-const M_OFF: P = { ...bent(0.26, 0, 0, 0.1, WIDE), r: [-0.2, -0.06, 0.66], rt: [0.3, 0.6, 0.7], l: [0.2, -0.06, 0.66], lt: [-0.3, 0.6, 0.7] };
+const M_HIT: P = { ...bent(0.4, 0, 0, 0.36, WIDE), r: [-0.14, -0.28, 0.56], rt: [0.66, -0.36, 0.5], l: [0.14, -0.28, 0.56], lt: [-0.66, -0.36, 0.5] };
+const M_OFF: P = { ...bent(0.26, 0, 0, 0.1, WIDE), r: [-0.2, -0.16, 0.64], rt: [0.3, 0.6, 0.7], l: [0.2, -0.16, 0.64], lt: [-0.3, 0.6, 0.7] };
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The mirror: a shield, and his whole weight behind it.
@@ -255,18 +257,58 @@ const T_REST: P = { ...bent(0.12, 0, 0, 0.02, SQUARE), r: [-0.3, -0.3, 0.68], rt
 // What a clip has the arms do well enough: the rest of him, put behind it. (Paper thrown, a shell let go, an arrow, a staff.)
 
 const O: P = { rs: 1, ls: 1 };
-const O_BACK: P = { ...O, ...bent(0.16, -0.24, -0.34, -0.06, BACK) };
-// (Nearly square to them as it goes: his arms are the clip's, and point where his chest does.)
-const O_THRU: P = { ...O, ...bent(0.26, 0.22, -0.1, 0.24, LEFT) };
-const O_AFTER: P = { ...O, ...bent(0.22, 0.2, -0.08, 0.14, LEFT) };
-const O_DEEP: P = { ...O, ...bent(0.42, 0.24, -0.1, 0.4, LEFT_DEEP) };
+/** Paper: a hand of it dealt off across him, backhanded; thrown past his ear; and brought right down. */
+const O_CROSS: P = { ...bent(0.22, 0.2, 0.4, 0.06, BACK), r: [0.32, 0.06, 0.6], rt: [0.35, 0.9, 0.1], l: [0.4, -0.5, 0.4] };
+const O_DEALT: P = { ...bent(0.3, -0.14, -0.26, 0.24, LEFT), r: [-0.24, 0.08, 0.95], rt: [-0.3, 0.5, 0.8], l: [0.5, -0.4, 0.3] };
+const O_OPEN: P = { ...bent(0.24, -0.22, -0.46, 0.1, LEFT), r: [-0.72, 0.06, 0.6], rt: [-0.75, 0.5, 0.4], l: [0.44, -0.46, 0.44] };
+const O_BACK: P = { ...bent(0.2, -0.26, -0.5, -0.08, BACK), r: [-0.62, 0.38, -0.08], rt: [-0.1, 0.96, -0.24], l: [0.16, -0.04, 0.82] };
+const O_THRU: P = { ...bent(0.3, 0.2, 0.34, 0.26, LEFT), r: [-0.06, 0.1, 0.97], rt: [0.1, 0.45, 0.88], l: [0.56, -0.36, -0.1] };
+const O_AFTER: P = { ...bent(0.26, 0.22, 0.44, 0.16, LEFT), r: [0.3, -0.16, 0.84], rt: [0.6, 0.3, 0.74], l: [0.56, -0.4, -0.14] };
+const O_HIGH: P = { ...bent(0.12, -0.2, -0.4, -0.2, BACK), r: [-0.36, 0.82, 0.02], rt: [-0.1, 0.9, -0.4], l: [0.2, 0.2, 0.84] };
+const O_DEEP: P = { ...bent(0.44, 0.22, 0.32, 0.4, LEFT_DEEP), r: [-0.02, -0.06, 0.97], rt: [0.1, 0.2, 0.97], l: [0.58, -0.26, -0.3] };
+const O_LOW: P = { ...bent(0.4, 0.22, 0.4, 0.3, LEFT_DEEP), r: [0.2, -0.34, 0.84], rt: [0.5, -0.1, 0.86], l: [0.58, -0.34, -0.2] };
+/** Two fingers up before his face, and the paper held off in the other hand till it's all lit. */
+const O_SIGN: P = { ...bent(0.36, -0.24, -0.4, 0.02, BACK), r: [-0.72, 0.2, 0.24], rt: [-0.3, 0.94, 0.1], l: [-0.16, 0.06, 0.5], lt: [0, 1, 0.1] };
 /** Set for the kick of it; and driven back on his heels by it. */
-const K_SET: P = { ...O, ...bent(0.3, -0.12, -0.12, 0.16, LEFT), l: [0.1, -0.1, 0.7], ls: 0 };
-const K_KICK: P = { ...O, ...bent(0.4, -0.2, -0.3, -0.24, { rf: [-0.4, 0, -0.62], lf: [0.32, 0.06, 0.28], lb: -0.25 }), l: [0.2, 0.1, 0.6], ls: 0 };
-const K_EASE: P = { ...O, ...bent(0.24, -0.1, -0.12, 0.06, { rf: [-0.38, 0, -0.5], lf: [0.3, 0, 0.3] }), l: [0.14, -0.1, 0.66], ls: 0 };
-/** Drawn: side-on to them, the weight sunk between the feet; and let go, the whole of him opening with it. */
-const B_DRAW: P = { ...O, ...bent(0.26, -0.5, 0.5, -0.02, { rf: [-0.42, 0, -0.34], lf: [0.34, 0, 0.42] }) };
-const B_LOOSE: P = { ...O, ...bent(0.22, -0.52, 0.44, -0.08, { rf: [-0.42, 0, -0.34], lf: [0.34, 0, 0.42] }) };
+const K_SET: P = { ...O, ...bent(0.3, -0.12, -0.12, 0.16, LEFT), l: [-0.5, 0.08, 0.6], ls: 0 };
+const K_KICK: P = { ...O, ...bent(0.4, -0.2, -0.3, -0.24, { rf: [-0.4, 0, -0.62], lf: [0.32, 0.06, 0.28], lb: -0.25 }), l: [-0.45, 0.16, 0.56], ls: 0 };
+const K_EASE: P = { ...O, ...bent(0.24, -0.1, -0.12, 0.06, { rf: [-0.38, 0, -0.5], lf: [0.3, 0, 0.3] }), l: [-0.48, 0.1, 0.58], ls: 0 };
+/** The bow: side-on to them, that arm straight out at them and the bow upright in it; the string back to his jaw; and let go, the hand
+    going on back past his ear. (A clip had his arms here. It was made for somebody else, and he shot at his own feet.) */
+// (`lt`: out of the palm, which is the way the bow's own up is as it's hung there; it stands along his thumb.)
+const SIDE: P = { rf: [-0.34, 0, -0.38], lf: [0.26, 0, 0.42] };
+const B: P = { ...bent(0.22, -0.5, -0.56, 0, SIDE), look: 1, l: [0.02, 0.06, 0.97], lt: [-1, 0, 0], lk: [0, 0, -1] };
+const B_NOCK: P = { ...B, ...hold([0.22, 0.02, 0.74], [0, 1, 0]) };
+const B_DRAW: P = { ...B, tip: 0.04, ...hold([-0.07, 0.08, 0.37], [0, 1, 0]) };
+const B_LOOSE: P = { ...B, lean: -0.05, ...hold([-0.34, 0.2, 0.02], [-0.2, 0.9, -0.3]) };
+const B_LOWERS: P = { ...B, twist: -0.4, look: 0.8, l: [0.1, -0.16, 0.9], ...hold([-0.38, -0.3, 0.26], [0, 0.9, 0.4]) };
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The grimoire: open over his left hand the whole time (scene.ts has it there), and the right goes to the page for what it
+// throws. There was only the one arm in it, and the rest of him stood and read.
+
+/** (Under the book, and it's out of the way of the other arm.) */
+const Q_L: Three = [0.46, -0.5, 0.6];
+const Q_TURNS: P = { ...bent(0.2, 0.2, 0.34, 0.1, BACK), l: [0.3, -0.42, 0.66], r: [0.3, -0.12, 0.66], rt: [0.3, 0.9, 0.3], nod: 0.12 };
+const Q_FLICK: P = { ...bent(0.28, -0.14, -0.26, 0.24, LEFT), l: Q_L, r: [-0.26, 0.1, 0.95], rt: [-0.2, 0.96, 0.2], rp: 0.5 };
+const Q_AFTER: P = { ...bent(0.22, -0.2, -0.4, 0.08, LEFT), l: Q_L, r: [-0.62, 0.02, 0.68], rt: [-0.3, 0.94, 0.1], rp: 0.35 };
+/** Three of them, dealt right across. */
+const Q_DEALT: P = { ...bent(0.36, -0.24, -0.5, 0.3, LEFT_DEEP), l: [0.5, -0.44, 0.56], r: [-0.66, 0.14, 0.72], rt: [-0.4, 0.9, 0], rp: 0.6 };
+const Q_WIDE: P = { ...bent(0.32, -0.3, -0.66, 0.14, LEFT_DEEP), l: [0.54, -0.4, 0.5], r: [-0.92, 0.16, 0.28], rt: [-0.3, 0.9, -0.3], rp: 0.5 };
+/** Stooped over it; and the whole book flung open, and all that's in it out. */
+const Q_STOOP: P = { ...bent(0.42, 0.06, 0.14, 0.4, { ...SQUARE, rb: 0.3, lb: 0.3 }), l: [0.26, -0.5, 0.62], r: [0.12, -0.36, 0.68], rt: [0.5, 0.8, 0.3] };
+const Q_BURST: P = { ...bent(0.02, 0, 0, -0.2, { ...SQUARE, rb: 0.5, lb: 0.5 }), l: [0.62, 0.02, 0.6], r: [-0.76, 0.56, 0.24], rt: [-0.3, 0.9, 0.1], rp: 0.6 };
+const Q_SETTLE: P = { ...bent(0.14, -0.06, -0.1, -0.08, SQUARE), l: [0.56, -0.2, 0.62], r: [-0.74, 0.3, 0.42], rt: [-0.3, 0.9, 0.1], rp: 0.5 };
+/** His hand held over the page while it fills; and driven out at them from behind it, and kept there while they fly. */
+const Q_GATHER: P = { ...bent(0.38, -0.3, -0.5, 0.02, BACK), l: [0.3, -0.24, 0.72], r: [-0.44, 0.2, 0.3], rt: [0.3, 0.94, 0.1], rp: 0.4, nod: 0.08 };
+const Q_LOOSE: P = { ...bent(0.44, 0.24, 0.42, 0.36, LEFT_DEEP), l: [0.52, -0.42, 0.5], r: [0, 0.08, 0.97], rt: [0.1, 0.98, 0], rp: 1 };
+const Q_POURS: P = { ...bent(0.4, 0.16, 0.26, 0.2, LEFT_DEEP), l: [0.5, -0.44, 0.54], r: [-0.14, 0.14, 0.92], rt: [0.05, 0.99, 0], rp: 1 };
+/** Off the ground: an arm up for them, and brought down. */
+const Q_ALOFT: P = { ...bent(0, -0.1, -0.24, -0.2, {}), rf: [-0.28, -0.6, -0.34], lf: [0.26, -0.44, 0.18], hang: 1, l: [0.46, -0.3, 0.64], r: [-0.34, 0.88, 0.12], rt: [0.1, 0.5, -0.8], rp: 0.4 };
+const Q_RAINS: P = { ...bent(0.1, 0.12, 0.26, 0.4, {}), rf: [-0.28, -0.72, -0.42], lf: [0.26, -0.5, 0], hang: 1, l: [0.56, -0.34, 0.5], r: [-0.06, -0.3, 0.9], rt: [0.1, 0.5, 0.8], rp: 0.9 };
+/** Clapped shut on them. */
+const Q_OPENS: P = { ...bent(0.36, 0, 0, 0.08, LEFT), l: [0.84, 0.06, 0.44], r: [-0.84, 0.06, 0.44], rt: [-0.2, 0.98, 0], lt: [0.2, 0.98, 0] };
+const Q_CLAPS: P = { ...bent(0.44, 0, 0, 0.36, LEFT_DEEP), l: [-0.24, -0.02, 0.9], r: [0.24, -0.02, 0.9], rt: [0, 0.96, 0.28], lt: [0, 0.96, 0.28] };
 
 /** The same blow, struck at the end of a dash: low out of it, and up. */
 const past = (p: P, drop = 0.44): P => ({ ...p, drop, lean: (p.lean ?? 0) + 0.12 });
@@ -293,7 +335,7 @@ export const SWINGS: Record<Swing, Cut> = {
   scythe0: { line: keen([[0, S_OPEN], [0.07, S_OPEN], [0.12, S_PULL], [0.16, S_REAP], [0.21, S_THRU], [0.31, S_SHUT], [0.52, S_SHUT]]), hit: 0.16, off: 0.46, ease: 0.28 },
   scythe1: { line: keen([[0, S_SHUT], [0.07, S_SHUT], [0.12, S_BACK1], [0.16, S_BACK2], [0.21, S_BACK3], [0.31, S_OPEN], [0.52, S_OPEN]]), hit: 0.16, off: 0.46, ease: 0.28 },
   scythe2: { line: keen([[0, S_OPEN], [0.08, S_OPEN], [0.16, S_WHEEL], [0.36, S_WHEEL], [0.42, S_REAP], [0.48, S_THRU], [0.6, S_SHUT], [0.8, S_SHUT]]), hit: 0.24, off: 0.72, ease: 0.3, round: [0.06, 0.44] },
-  'charge.scythe': { line: keen([[0, S_SHUT], [0.1, S_SHUT], [0.34, S_OPEN]]), hit: 0.34 },
+  'charge.scythe': { line: keen([[0, S_BACK2], [0.14, S_BACK3], [0.34, S_OPEN]]), hit: 0.34 },
   'heavy.scythe': { line: keen([[0, S_OPEN], [0.05, S_OPEN], [0.13, S_WHEEL], [0.32, S_WHEEL], [0.38, S_REAP], [0.44, S_THRU], [0.56, S_SHUT], [0.8, S_SHUT]]), hit: 0.2, off: 0.66, ease: 0.3, round: [0.03, 0.4] },
   'air.scythe': { line: keen([[0, S_OPEN], [0.1, { ...S_HOOK0, ...feet(H_HANG) }], [0.14, { ...S_HOOK0, ...feet(H_HANG) }], [0.2, S_HOOK1], [0.3, S_HOOK2], [0.7, S_HOOK2]]), hit: 0.2, off: 0.6, ease: 0.3 },
   'dash.scythe': { line: keen([[0, past(S_OPEN)], [0.03, past(S_OPEN)], [0.07, past(S_PULL)], [0.1, past(S_REAP)], [0.15, S_THRU], [0.25, S_SHUT], [0.5, S_SHUT]]), hit: 0.1, off: 0.42, ease: 0.28 },
@@ -306,13 +348,13 @@ export const SWINGS: Record<Swing, Cut> = {
   'air.flail': { line: [[0, F0], [0.1, { ...F_UP, ...feet(H_HANG) }], [0.14, { ...F_UP, ...feet(H_HANG) }], [0.2, F_SLAM], [0.4, F_SLAM], [0.56, F_HAUL0], [0.72, F_HAUL1], [0.9, F_HAUL1]], hit: 0.2, off: 0.8, ease: 0.34 },
   'dash.flail': { line: [[0, past(F0)], [0.03, past(F0)], [0.09, past(F1)], [0.13, past(F2)], [0.22, F3], [0.5, F3]], hit: 0.13, off: 0.44, ease: 0.3 },
 
-  spear0: { line: [[0, L_SET], [0.05, L_SET], [0.12, L_OUT], [0.2, L_OUT], [0.32, L_BACK], [0.45, L_BACK]], hit: 0.12, off: 0.36, thrust: [0.05, 0.13, 0.2, 0.34] },
-  spear1: { line: [[0, L_SET2], [0.05, L_SET2], [0.12, L_OUT2], [0.2, L_OUT2], [0.32, L_BACK], [0.45, L_BACK]], hit: 0.12, off: 0.36, thrust: [0.05, 0.13, 0.2, 0.34] },
+  spear0: { line: [[0, L_SET], [0.05, L_SET], [0.12, L_OUT], [0.2, L_OUT], [0.26, L_IN], [0.32, L_BACK], [0.45, L_BACK]], hit: 0.12, off: 0.36, thrust: [0.05, 0.13, 0.2, 0.34] },
+  spear1: { line: [[0, L_SET2], [0.05, L_SET2], [0.12, L_OUT2], [0.2, L_OUT2], [0.26, L_IN], [0.32, L_BACK], [0.45, L_BACK]], hit: 0.12, off: 0.36, thrust: [0.05, 0.13, 0.2, 0.34] },
   spear2: { line: keen([[0, L_WIND], [0.09, L_WIND], [0.15, L_ARC1], [0.2, L_ARC2], [0.29, L_ARC3], [0.6, L_ARC3]]), hit: 0.2, off: 0.48, ease: 0.26 },
   'charge.spear': { line: [[0, L_BACK], [0.32, past(L_SET, 0.44)]], hit: 0.32 },
-  'heavy.spear': { line: [[0, past(L_SET, 0.44)], [0.03, past(L_SET, 0.44)], [0.1, past(L_OUT, 0.54)], [0.3, past(L_OUT, 0.54)], [0.48, L_BACK], [0.7, L_BACK]], hit: 0.1, off: 0.54, ease: 0.28, thrust: [0.03, 0.11, 0.3, 0.5] },
+  'heavy.spear': { line: [[0, past(L_SET, 0.44)], [0.03, past(L_SET, 0.44)], [0.1, past(L_OUT, 0.54)], [0.3, past(L_OUT, 0.54)], [0.39, L_IN], [0.48, L_BACK], [0.7, L_BACK]], hit: 0.1, off: 0.54, ease: 0.28, thrust: [0.03, 0.11, 0.3, 0.5] },
   'air.spear': { line: [[0, L_RAISED], [0.13, L_RAISED], [0.2, L_PINNED], [0.42, L_PINNED], [0.7, L_PINNED]], hit: 0.2, off: 0.54, ease: 0.3 },
-  'dash.spear': { line: [[0, past(L_SET, 0.4)], [0.03, past(L_SET, 0.4)], [0.1, past(L_OUT, 0.5)], [0.26, past(L_OUT, 0.5)], [0.4, L_BACK], [0.5, L_BACK]], hit: 0.1, off: 0.4, ease: 0.24, thrust: [0.02, 0.1, 0.24, 0.4] },
+  'dash.spear': { line: [[0, past(L_SET, 0.4)], [0.03, past(L_SET, 0.4)], [0.1, past(L_OUT, 0.5)], [0.26, past(L_OUT, 0.5)], [0.33, L_IN], [0.4, L_BACK], [0.5, L_BACK]], hit: 0.1, off: 0.4, ease: 0.24, thrust: [0.02, 0.1, 0.24, 0.4] },
 
   daggers0: { line: [[0, D_OPEN], [0.03, D_OPEN], [0.07, D_CROSS], [0.12, D_APART], [0.3, D_APART]], hit: 0.07, off: 0.22, ease: 0.16 },
   daggers1: { line: [[0, D_COCK], [0.02, D_COCK], [0.07, D_FANGS], [0.13, D_FANGS], [0.22, D_COCK], [0.3, D_COCK]], hit: 0.07, off: 0.22, ease: 0.16 },
@@ -325,7 +367,7 @@ export const SWINGS: Record<Swing, Cut> = {
   fans0: { line: [[0, N0], [0.04, N0], [0.1, N1], [0.2, N2], [0.36, N2]], hit: 0.1, off: 0.32, ease: 0.24 },
   fans1: { line: [[0, N2], [0.04, N2], [0.1, N3], [0.2, N4], [0.36, N4]], hit: 0.1, off: 0.32, ease: 0.24 },
   fans2: { line: [[0, N_LOW], [0.05, N_LOW], [0.15, N_WIDE], [0.34, N_WIDE], [0.46, N_RISE], [0.62, N_RISE]], hit: 0.15, off: 0.54, ease: 0.28, round: [0.04, 0.42] },
-  'charge.fans': { line: [[0, N2], [0.3, past(N0, 0.4)]], hit: 0.3 },
+  'charge.fans': { line: [[0, N1], [0.3, past(N0, 0.4)]], hit: 0.3 },
   'heavy.fans': { line: [[0, past(N0, 0.4)], [0.06, past(N0, 0.4)], [0.14, past(N1, 0.4)], [0.26, N2], [0.36, N_WIDE], [0.56, N_WIDE]], hit: 0.14, off: 0.46, ease: 0.28 },
   'air.fans': { line: [[0, N_ALOFT], [0.08, N_ALOFT], [0.16, N_DOWN], [0.34, N_DOWN], [0.5, N_DOWN]], hit: 0.16, off: 0.42, ease: 0.28 },
   'dash.fans': { line: [[0, N_LOW], [0.02, N_LOW], [0.08, past(N_WIDE, 0.36)], [0.24, past(N_WIDE, 0.36)], [0.34, N2], [0.46, N2]], hit: 0.08, off: 0.38, ease: 0.24, round: [0.01, 0.3] },
@@ -371,13 +413,13 @@ export const SWINGS: Record<Swing, Cut> = {
   'air.strings': { line: [[0, { ...T2B, ...feet(H_HANG) }], [0.06, { ...T2B, ...feet(H_HANG) }], [0.14, { ...T2A, rf: [-0.3, -0.72, -0.4], lf: [0.28, -0.5, -0.05], hang: 1 }], [0.5, { ...T2A, rf: [-0.3, -0.72, -0.4], lf: [0.28, -0.5, -0.05], hang: 1 }]], hit: 0.14, off: 0.42, ease: 0.28 },
   'dash.strings': { line: [[0, past(T1A, 0.36)], [0.03, past(T1A, 0.36)], [0.12, past(T1B, 0.44)], [0.26, past(T1B, 0.44)], [0.4, T_REST]], hit: 0.12, off: 0.34, ease: 0.24, round: [0.02, 0.28] },
 
-  talismans0: over(0.12, [[0, O_BACK], [0.06, O_BACK], [0.12, O_THRU], [0.22, O_AFTER], [0.4, O_AFTER]], 0.32),
-  talismans1: over(0.12, [[0, O_BACK], [0.06, O_BACK], [0.12, O_THRU], [0.22, O_AFTER], [0.4, O_AFTER]], 0.32),
-  talismans2: over(0.12, [[0, O_BACK], [0.05, O_BACK], [0.12, O_DEEP], [0.3, O_DEEP], [0.5, O_AFTER]], 0.42),
-  'charge.talismans': { line: [[0, O_BACK], [0.3, { ...O_BACK, drop: 0.34, twist: -0.5 }]], hit: 0.3, over: true },
-  'heavy.talismans': over(0.12, [[0, { ...O_BACK, drop: 0.34, twist: -0.5 }], [0.04, { ...O_BACK, drop: 0.34, twist: -0.5 }], [0.12, O_DEEP], [0.3, O_DEEP], [0.5, O_AFTER]], 0.4),
-  'air.talismans': over(0.12, [[0, { ...O_BACK, hang: 1, ...feet(L_RAISED) }], [0.06, { ...O_BACK, hang: 1, ...feet(L_RAISED) }], [0.12, { ...O_THRU, hang: 1, rf: [-0.3, -0.72, -0.4], lf: [0.28, -0.5, -0.05] }], [0.4, { ...O_THRU, hang: 1, rf: [-0.3, -0.72, -0.4], lf: [0.28, -0.5, -0.05] }]], 0.32),
-  'dash.talismans': over(0.1, [[0, past(O_BACK, 0.36)], [0.03, past(O_BACK, 0.36)], [0.1, O_DEEP], [0.24, O_DEEP], [0.4, O_AFTER]], 0.32),
+  talismans0: { line: [[0, O_CROSS], [0.05, O_CROSS], [0.12, O_DEALT], [0.21, O_OPEN], [0.4, O_OPEN]], hit: 0.12, off: 0.32 },
+  talismans1: { line: [[0, O_BACK], [0.05, O_BACK], [0.12, O_THRU], [0.21, O_AFTER], [0.4, O_AFTER]], hit: 0.12, off: 0.32 },
+  talismans2: { line: [[0, O_HIGH], [0.045, O_HIGH], [0.12, O_DEEP], [0.24, O_LOW], [0.5, O_LOW]], hit: 0.12, off: 0.42, ease: 0.24 },
+  'charge.talismans': { line: [[0, O_BACK], [0.3, O_SIGN]], hit: 0.3 },
+  'heavy.talismans': { line: [[0, O_SIGN], [0.04, O_SIGN], [0.12, O_DEEP], [0.24, O_LOW], [0.5, O_LOW]], hit: 0.12, off: 0.4, ease: 0.24 },
+  'air.talismans': { line: [[0, { ...O_HIGH, hang: 1, ...feet(L_RAISED) }], [0.05, { ...O_HIGH, hang: 1, ...feet(L_RAISED) }], [0.12, { ...O_DEEP, ...feet(N_DOWN) }], [0.4, { ...O_LOW, ...feet(N_DOWN) }]], hit: 0.12, off: 0.32 },
+  'dash.talismans': { line: [[0, past(O_CROSS, 0.36)], [0.03, past(O_CROSS, 0.36)], [0.1, past(O_DEALT, 0.44)], [0.19, past(O_OPEN, 0.4)], [0.4, O_OPEN]], hit: 0.1, off: 0.32 },
 
   cannon0: over(0.14, [[0, K_SET], [0.13, K_SET], [0.19, K_KICK], [0.42, K_EASE], [0.6, K_EASE]], 0.5),
   cannon1: over(0.14, [[0, K_SET], [0.13, K_SET], [0.19, K_KICK], [0.42, K_EASE], [0.6, K_EASE]], 0.5),
@@ -387,13 +429,22 @@ export const SWINGS: Record<Swing, Cut> = {
   'air.cannon': over(0.02, [[0, { ...K_SET, hang: 1, ...feet(L_RAISED) }], [0.08, { ...K_KICK, hang: 1, rf: [-0.3, -0.72, 0.1], lf: [0.28, -0.6, 0.4] }], [0.4, { ...K_KICK, hang: 1, rf: [-0.3, -0.72, 0.1], lf: [0.28, -0.6, 0.4] }]], 0.3),
   'dash.cannon': over(0.02, [[0, past(K_SET, 0.4)], [0.09, past(K_KICK, 0.5)], [0.26, past(K_KICK, 0.5)], [0.45, K_EASE]], 0.36),
 
-  bow0: over(0.14, [[0, B_DRAW], [0.13, B_DRAW], [0.19, B_LOOSE], [0.45, B_LOOSE]], 0.36),
-  bow1: over(0.14, [[0, B_DRAW], [0.13, B_DRAW], [0.19, B_LOOSE], [0.45, B_LOOSE]], 0.36),
-  bow2: over(0.18, [[0, B_DRAW], [0.17, past(B_DRAW, 0.4)], [0.24, past(B_LOOSE, 0.36)], [0.55, B_LOOSE]], 0.44),
-  'charge.bow': { line: [[0, B_DRAW], [0.4, { ...B_DRAW, drop: 0.36, lean: -0.08 }]], hit: 0.4, over: true },
-  'heavy.bow': over(0.02, [[0, { ...B_DRAW, drop: 0.36, lean: -0.08 }], [0.08, { ...B_LOOSE, lean: -0.24 }], [0.3, { ...B_LOOSE, lean: -0.2 }], [0.6, B_LOOSE]], 0.44),
-  'air.bow': over(0.14, [[0, { ...B_DRAW, hang: 1, ...feet(L_RAISED) }], [0.13, { ...B_DRAW, hang: 1, ...feet(L_RAISED) }], [0.2, { ...B_LOOSE, hang: 1, ...feet(L_RAISED) }], [0.5, { ...B_LOOSE, hang: 1, ...feet(L_RAISED) }]], 0.4),
-  'dash.bow': over(0.02, [[0, { ...B_DRAW, drop: 0.48, rb: 0.8 }], [0.08, { ...B_LOOSE, drop: 0.46, rb: 0.8 }], [0.24, { ...B_LOOSE, drop: 0.46, rb: 0.8 }], [0.4, B_LOOSE]], 0.32),
+  bow0: { line: [[0, B_NOCK], [0.03, B_NOCK], [0.12, B_DRAW], [0.14, B_DRAW], [0.2, B_LOOSE], [0.32, B_LOOSE], [0.45, B_LOWERS]], hit: 0.14, off: 0.36 },
+  bow1: { line: [[0, B_NOCK], [0.03, B_NOCK], [0.12, B_DRAW], [0.14, B_DRAW], [0.2, B_LOOSE], [0.32, B_LOOSE], [0.45, B_LOWERS]], hit: 0.14, off: 0.36 },
+  bow2: { line: [[0, B_NOCK], [0.04, B_NOCK], [0.16, past(B_DRAW, 0.4)], [0.18, past(B_DRAW, 0.4)], [0.25, past(B_LOOSE, 0.38)], [0.4, past(B_LOOSE, 0.38)], [0.55, B_LOWERS]], hit: 0.18, off: 0.46, ease: 0.24 },
+  'charge.bow': { line: [[0, B_NOCK], [0.06, B_NOCK], [0.4, { ...B_DRAW, drop: 0.38, lean: -0.06 }]], hit: 0.4 },
+  'heavy.bow': { line: [[0, { ...B_DRAW, drop: 0.38, lean: -0.06 }], [0.02, { ...B_DRAW, drop: 0.38, lean: -0.06 }], [0.08, { ...B_LOOSE, drop: 0.34, lean: -0.16 }], [0.34, { ...B_LOOSE, drop: 0.3, lean: -0.1 }], [0.6, B_LOWERS]], hit: 0.02, off: 0.46, ease: 0.26 },
+  'air.bow': { line: [[0, { ...B_NOCK, ...feet(L_RAISED) }], [0.03, { ...B_NOCK, ...feet(L_RAISED) }], [0.12, { ...B_DRAW, ...feet(L_RAISED) }], [0.14, { ...B_DRAW, ...feet(L_RAISED) }], [0.2, { ...B_LOOSE, ...feet(L_RAISED) }], [0.5, { ...B_LOOSE, ...feet(L_RAISED) }]], hit: 0.14, off: 0.4 },
+  'dash.bow': { line: [[0, { ...B_DRAW, drop: 0.48, rb: 0.8 }], [0.02, { ...B_DRAW, drop: 0.48, rb: 0.8 }], [0.08, { ...B_LOOSE, drop: 0.46, rb: 0.8 }], [0.24, { ...B_LOOSE, drop: 0.44, rb: 0.8 }], [0.4, B_LOWERS]], hit: 0.02, off: 0.32 },
+
+  // (A page goes the moment it's asked for, as what a staff fires does: see casts.ts. The rest are when arms2.ts has them.)
+  page: { line: [[0, Q_TURNS], [0.075, Q_FLICK], [0.17, Q_AFTER], [0.4, Q_AFTER]], hit: 0.07, off: 0.26, ease: 0.24 },
+  fan: { line: [[0, Q_TURNS], [0.08, Q_DEALT], [0.18, Q_WIDE], [0.44, Q_WIDE]], hit: 0.08, off: 0.32, ease: 0.26 },
+  storm: { line: [[0, Q_STOOP], [0.03, Q_STOOP], [0.12, Q_BURST], [0.3, Q_SETTLE], [0.6, Q_SETTLE]], hit: 0.12, off: 0.46, ease: 0.3 },
+  'charge.grimoire': { line: [[0, Q_TURNS], [0.3, Q_GATHER]], hit: 0.3 },
+  'heavy.grimoire': { line: [[0, Q_GATHER], [0.03, Q_GATHER], [0.12, Q_LOOSE], [0.3, Q_POURS], [0.76, Q_POURS], [0.9, Q_POURS]], hit: 0.12, off: 0.74, ease: 0.3 },
+  'air.grimoire': { line: [[0, Q_ALOFT], [0.08, Q_ALOFT], [0.18, Q_RAINS], [0.5, Q_RAINS], [0.6, Q_RAINS]], hit: 0.18, off: 0.46, ease: 0.28 },
+  'dash.grimoire': { line: [[0, Q_OPENS], [0.05, Q_OPENS], [0.14, Q_CLAPS], [0.3, Q_CLAPS], [0.44, Q_CLAPS]], hit: 0.14, off: 0.32, ease: 0.24 },
 
   'dash.staff': { line: [[0, past(S_OPEN)], [0.02, past(S_OPEN)], [0.06, past(S_PULL)], [0.14, past(S_WHEEL)], [0.24, S_REAP], [0.32, S_THRU], [0.45, S_THRU]], hit: 0.06, off: 0.36, ease: 0.24, round: [0.01, 0.28] },
 };
