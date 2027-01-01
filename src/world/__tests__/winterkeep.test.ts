@@ -76,6 +76,7 @@ describe('Winterkeep', () => {
     const u = sim.units.find((o) => o.team === 1 && o.home)!;
     sim.player.x = u.x;
     sim.player.z = u.z + 3;
+    run(sim, 0.1); // (he's only as tough as you need once you're there)
     u.hp = 1;
     strike(sim, 'arm.axe2');
     run(sim, 0.8);
