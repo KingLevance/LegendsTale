@@ -455,6 +455,10 @@ export type PropKind =
   // (props29.ts.) The way something's come, in the northern lights: it's at (x,y,z) now, and they hang in the air behind it for
   // `h` seconds, `r` wide.
   | 'northtrail'
+  // (blowfx.ts.) What a blow of Krampus's leaves after it: where his hand's come from (`k`: 0 his right, 1 his left), `r` wide; and what's
+  // thrown out of the other side of whoever it landed on, the way (nx,ny,nz) lies, `r` the size of it, `h` seconds since, `k` how hard.
+  | 'swipe'
+  | 'gust'
   // (props30.ts.) A pit of sand on the ground at (x,z), up to `r` out, open by `h` (0..1), turned so far (`m`), gone to
   // stone by `k`; `ny`: how much of `color` there is down in it.
   | 'quicksand'
@@ -661,6 +665,8 @@ export interface CutVictim {
   /** Tipped over sideways (radians, to their right) about their middle; and the stance they're held in. */
   roll?: number;
   stance?: Stance | null;
+  /** Just struck: one flat hot color all over, by so much (0..1). */
+  struck?: number;
   /** What a flurry of taps has come to that's too little yet to be a point of damage (see `tap`). */
   owed?: number;
   /** What they were holding is gone from their hands. */
@@ -709,6 +715,11 @@ export interface Cut {
   pace?: number;
   /** How long it is really, where that isn't what `dur` and `pace` come to. */
   lasts?: number;
+  /** Where its clock stands still a moment (when, by that clock; and for how long, really): a blow that's gone home. How long there is to
+   *  go of the one it's at; and how much of this frame went by in it (0..1). */
+  holds?: readonly (readonly [at: number, sec: number])[];
+  still?: number;
+  held?: number;
   /** How fast the world runs this frame (1: as ever; near 0: held). */
   scale: number;
   /** The caster when it began, and how tall they stand. */
@@ -983,6 +994,25 @@ export function emptyFeel(): Feel {
   return { shake: 0, flash: 0, frame: 0, frameTint: '#ffffff', impact: 0, lines: 0, punch: 0, dusk: 0, duskTint: '#07050f' };
 }
 
+/** Its clock, on by `real` seconds at `pace`; stopped dead at the first of its `holds` it comes to, for as long as that is. (All of it goes
+ *  by that clock: nothing's heard, hurt or moved twice for having stood there, and whatever the phone, there's a frame right on it.) */
+export function wind(c: Pick<Cut, 't' | 'holds' | 'still' | 'held'>, real: number, pace: number) {
+  const stood = Math.min(c.still ?? 0, real);
+  let left = real - stood;
+  c.still = (c.still ?? 0) - stood;
+  c.held = real > 0 ? stood / real : 0;
+  if (c.holds && left > 0)
+    for (const [at, sec] of c.holds) {
+      if (at <= c.t || at > c.t + left * pace) continue;
+      left = Math.max(0, left - (at - c.t) / pace);
+      c.t = at;
+      c.still = Math.max(0, sec - left);
+      c.held += Math.min(sec, left) / real;
+      return;
+    }
+  c.t += left * pace;
+}
+
 /** Play one frame of the cutaway under way. */
 export function runCut(sim: Sim, kit: MoveKit, cues: Cue[], feel: Feel, def: CutDef, real: number) {
   restoring = kit.restore;
@@ -995,12 +1025,11 @@ export function runCut(sim: Sim, kit: MoveKit, cues: Cue[], feel: Feel, def: Cut
   K = kit;
   Q = cues;
   F = feel;
-  const step = real * (c.pace ?? def.speed ?? 1);
   c.prev = c.t;
-  c.t += step;
+  wind(c, real, c.pace ?? def.speed ?? 1);
   T = c.t;
   T0 = c.prev;
-  DT = step;
+  DT = T - T0;
   // Each frame starts from rest: the script says what is so now.
   c.scale = 0.04;
   c.hidden = false;
@@ -1017,7 +1046,7 @@ export function runCut(sim: Sim, kit: MoveKit, cues: Cue[], feel: Feel, def: Cut
   for (const pr of c.props) pr.on = false;
   for (const v of c.victims) {
     v.held = false;
-    v.look = v.roll = 0;
+    v.look = v.roll = v.struck = 0;
     v.stance = null;
     v.bare = false;
   }
