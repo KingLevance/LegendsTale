@@ -60,16 +60,16 @@ export function tufts(): THREE.DataTexture {
       }
   }
   // Needles: sprigs of them, each a stalk with a row down either side, lying out from the middle.
-  for (let n = 0; n < 13; n++) {
-    const a = n * 2.4 + rnd() * 0.4;
-    const from = n < 8 ? 0.12 : 0;
-    const long = n < 8 ? 0.34 : 0.3;
-    const light = (n < 8 ? 0.62 : 0.8) + 0.22 * rnd();
-    for (let k = 0; k <= 1; k += 0.05)
+  for (let n = 0; n < 15; n++) {
+    const a = n < 10 ? n * 0.628 + rnd() * 0.16 : n * 1.257 + 0.3;
+    const from = n < 10 ? 0.1 : 0;
+    const long = n < 10 ? 0.3 + 0.05 * (n % 2) : 0.28;
+    const light = (n < 10 ? 0.58 : 0.8) + 0.22 * rnd();
+    for (let k = 0; k <= 1; k += 0.075)
       for (const side of [-1, 1]) {
         const at = N * (from + long * k);
         const b = a + side * (0.75 - 0.35 * k);
-        for (let r = 0; r < N * (0.13 - 0.07 * k); r += 0.5)
+        for (let r = 0; r < N * (0.085 - 0.04 * k); r += 0.5)
           for (const w of [0, 0.7, 1.4]) put(N / 2 + Math.cos(a) * at + Math.cos(b) * r - Math.sin(b) * w, N / 2 + Math.sin(a) * at + Math.sin(b) * r + Math.cos(b) * w, 2, light * (0.8 + (1.6 * r) / N), 0);
       }
   }
@@ -102,6 +102,9 @@ function dice(seed: number): () => number {
 export const LEAFY = /\.leaf$|^bush/;
 /** The most tufts on any one thing. */
 const MOST = 300;
+
+/** (By how near to no colour it is, and not how bright: it may be in the shade.) */
+const snowWhite = (r: number, b: number) => r > 0.62 * b && r > 0.1;
 
 /** A round crown, covered in tufts. `aLeaf`: where on its picture each corner is (x, y), a number of the tuft's own, and which
     picture (0 for what's beneath, which has none). `needles`: it's a fir or a pine; `snowed`: and what's white on it is snow. */
@@ -138,7 +141,7 @@ export function leafy(from: THREE.BufferGeometry, needles = false, snowed = fals
     n.fromBufferAttribute(nor, i);
     a.fromBufferAttribute(pos, i).addScaledVector(n, -size * 0.42).toArray(P, i * 3);
     n.toArray(Nn, i * 3);
-    const dim = snowed && col.getX(i) > 0.45 ? 0.92 : 0.6;
+    const dim = snowed && snowWhite(col.getX(i), col.getZ(i)) ? 0.95 : 0.6;
     C.set([col.getX(i) * dim, col.getY(i) * dim, col.getZ(i) * (dim + 0.02)], i * 3);
     F.set([foot.getX(i), 0], i * 2);
   }
@@ -163,13 +166,16 @@ export function leafy(from: THREE.BufferGeometry, needles = false, snowed = fals
     mix(pos, o);
     const tint = mix(col, c).clone();
     const lift = rnd();
-    o.addScaledVector(n, size * (lift * 0.5 - 0.3));
+    // (Snow lies: on what faces up, and flat.)
+    const white = snowed && n.y > 0.35 && snowWhite(tint.x, tint.z);
+    o.addScaledVector(n, size * (white ? 0.04 + 0.1 * lift : lift * 0.5 - 0.3));
     // Turned out, more or less, and spun any way round.
-    b.set(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).multiplyScalar(1.5).add(n).normalize();
+    b.set(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).multiplyScalar(white ? 0.5 : 1.5).add(n).normalize();
     t.set(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).cross(b).normalize();
     s.crossVectors(b, t);
-    const big = size * (0.8 + 0.45 * rnd());
-    const white = snowed && tint.x > 0.45;
+    const big = size * (white ? 0.72 : 0.8 + 0.45 * rnd());
+    // (What lies out at the ends of them has the whole of the sky on it, whatever's beneath.)
+    if (white) tint.lerp(a.set(0.9, 0.95, 1), 0.7);
     const kind = white ? KINDS.snow : needles ? KINDS.needle : KINDS.leaf;
     const light = white ? 0.96 + 0.06 * lift : 0.84 + 0.3 * lift + 0.1 * rnd();
     const own = rnd();
@@ -213,6 +219,11 @@ vLeaf = aLeaf;
 #ifdef USE_INSTANCING_COLOR
 // (Pink, and it's blossom.)
 if (aLeaf.w > 0.5 && aLeaf.w < 1.5 && instanceColor.b > instanceColor.g && instanceColor.r > instanceColor.b) vLeaf.w = 2.0;
+#endif`);
+  // (Nothing among the leaves is near enough to another to throw a shadow on it: only speckles of one.)
+  shader.vertexShader = shader.vertexShader.replace('#include <shadowmap_vertex>', `#include <shadowmap_vertex>
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+vDirectionalShadowCoord[0].z -= 0.004 * vDirectionalShadowCoord[0].w;
 #endif`);
   shader.fragmentShader = 'uniform sampler2D uTufts;\nvarying vec4 vLeaf;\n' + shader.fragmentShader
     .replace('#include <color_fragment>', `#include <color_fragment>
@@ -264,8 +275,8 @@ export class Falling {
   transformed.yz = mat2(x.x, x.y, -x.y, x.x) * transformed.yz;
   transformed.xy = mat2(z.x, z.y, -z.y, z.x) * transformed.xy;
   // (None of it's seen to come or go.)
-  float edge = smoothstep(17.0, 12.0, max(abs(at.x), abs(at.z))) * smoothstep(5.5, 4.0, at.y);
-  transformed = transformed * (0.1 + 0.05 * own.y) * edge + at + uAt + vec3(0.0, 4.0, 0.0);
+  float edge = smoothstep(17.0, 12.0, max(abs(at.x), abs(at.z))) * smoothstep(5.5, 4.0, at.y) * smoothstep(1.2, 4.0, length(at + vec3(0.0, 4.0, 0.0)));
+  transformed = transformed * (0.085 + 0.045 * own.y) * edge + at + uAt + vec3(0.0, 4.0, 0.0);
 }`).replace('#include <project_vertex>', 'vec4 mvPosition = viewMatrix * vec4(transformed, 1.0);\ngl_Position = projectionMatrix * mvPosition;');
     };
     mat.customProgramCacheKey = () => 'legendstale-falling';
