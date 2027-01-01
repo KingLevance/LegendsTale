@@ -109,6 +109,25 @@ float lsReach( float shadow, vec4 at ) {
 }
 `;
 
+/** A shadow's edge: three's own is five looks scattered about, another way for every dot on the screen, and that shows as a
+    weave all along it. This is nine, each put where it takes in four of the map's squares in just the shares that come to a
+    soft, even edge five squares wide (the way of it is Ignacio Castaño's, from The Witness). No dearer: there are no sines. */
+const SOFT = /* glsl */ `
+				vec2 lsAt = shadowCoord.xy * shadowMapSize;
+				vec2 lsBase = floor( lsAt + 0.5 );
+				vec2 lsS = lsAt + 0.5 - lsBase;
+				lsBase = ( lsBase - 0.5 ) / shadowMapSize;
+				vec2 lsW0 = 4.0 - 3.0 * lsS, lsW2 = 1.0 + 3.0 * lsS;
+				vec2 lsO0 = ( ( 3.0 - 2.0 * lsS ) / lsW0 - 2.0 ) / shadowMapSize;
+				vec2 lsO1 = ( 3.0 + lsS ) / 7.0 / shadowMapSize;
+				vec2 lsO2 = ( lsS / lsW2 + 2.0 ) / shadowMapSize;
+				#define lsLook( x, y ) texture( shadowMap, vec3( lsBase + vec2( x, y ), shadowCoord.z ) )
+				shadow = (
+					lsW0.y * ( lsW0.x * lsLook( lsO0.x, lsO0.y ) + 7.0 * lsLook( lsO1.x, lsO0.y ) + lsW2.x * lsLook( lsO2.x, lsO0.y ) ) +
+					7.0 * ( lsW0.x * lsLook( lsO0.x, lsO1.y ) + 7.0 * lsLook( lsO1.x, lsO1.y ) + lsW2.x * lsLook( lsO2.x, lsO1.y ) ) +
+					lsW2.y * ( lsW0.x * lsLook( lsO0.x, lsO2.y ) + 7.0 * lsLook( lsO1.x, lsO2.y ) + lsW2.x * lsLook( lsO2.x, lsO2.y ) )
+				) / 144.0;`;
+
 const SUNLIGHT = /* glsl */ `
 		#if NUM_DIR_LIGHTS < 4 || UNROLLED_LOOP_INDEX < 2
 		#if NUM_DIR_LIGHTS > 3 && UNROLLED_LOOP_INDEX == 0
@@ -160,6 +179,9 @@ export function installLook(): boolean {
   chunk.lights_fragment_begin = 'float lsSun = 1.0;\n' + chunk.lights_fragment_begin
     .replace(shadow, (_, when: string, get: string) => `lsSun = ${when}lsReach( ${get}, vDirectionalShadowCoord[ i ] ) : 1.0;\n\t\tdirectLight.color *= lsSun;`)
     .replace(sky, () => `#if NUM_DIR_LIGHTS > 3\n\t\tirradiance *= lsUnder( lsSun, geometryNormal );\n\t#endif\n\t${sky}`);
+  const edge = chunk.shadowmap_pars_fragment;
+  const [from, to] = [edge.indexOf('vec2 texelSize = vec2( 1.0 ) / shadowMapSize;'), edge.indexOf(') * 0.2;')];
+  if (from > 0 && to > from) chunk.shadowmap_pars_fragment = edge.slice(0, from) + SOFT + edge.slice(to + ') * 0.2;'.length);
   // (Only what is lit knows where the sun is: those shaders say so, for the haze.)
   for (const n of lit) chunk[n] = '#define LS_LIT\n' + chunk[n];
   chunk.tonemapping_fragment = HAZE_THEN_TONE;

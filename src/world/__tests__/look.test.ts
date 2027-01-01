@@ -20,6 +20,9 @@ describe('the look of the light', () => {
     expect(installLook()).toBe(true);
     const lights = THREE.ShaderChunk.lights_fragment_begin;
     expect(lights).toContain('lsSun = ( directLight.visible && receiveShadow ) ? lsReach( getShadow(');
+    expect(THREE.ShaderChunk.shadowmap_pars_fragment).toContain('lsLook( lsO2.x, lsO2.y )');
+    // (The one left is for lamps that cast shadows, and there are none.)
+    expect(THREE.ShaderChunk.shadowmap_pars_fragment.match(/interleavedGradientNoise\( gl_FragCoord/g)).toHaveLength(1);
     expect(lights).toContain('irradiance *= lsUnder( lsSun, geometryNormal );');
   });
 
