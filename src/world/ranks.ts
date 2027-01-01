@@ -38,6 +38,8 @@ export interface Ranker {
   /** How far through his stride (1: both feet), with his left foot's reach at nought whichever way he's going; and which that is. */
   stride: number;
   gait: GaitName | null;
+  /** ...and how long it's been some other he ought to be in (seconds). */
+  due: number;
   /** Seconds of standing about. */
   idle: number;
   act: Act | null;
@@ -68,6 +70,8 @@ export interface Ranker {
 /** How long he's about going from one thing into another (seconds); a blow's sooner. */
 const INTO = 0.15;
 const QUICKLY = 0.09;
+/** ...and how long he keeps on as he's going before he goes any other way (seconds). */
+const HOLDS = 0.2;
 /** How long the fallen lie before they sink away, and when there's nothing left of them (seconds). */
 export const LIE = 2.2;
 export const GONE = 3.2;
@@ -83,6 +87,7 @@ export const ranker = (u: Unit): Ranker => ({
   // (Nobody's in step with anybody, nor breathes with them.)
   stride: (u.uid * 0.618) % 1,
   gait: null,
+  due: 0,
   idle: u.uid * 1.37,
   act: null,
   acts: 0,
@@ -227,7 +232,11 @@ export function keepUp(r: Ranker, u: Unit, d: Drill, dt: number, size: number, g
   r.cheer = u.cheer;
 
   // --- His feet. (It's the ground he covers that moves them: they stay where they're put.)
-  const gait = goesIn(speed, asideOf(r.vx, r.vz, r.yaw), r.gait ?? '', d.reach * size);
+  // (And he's in no hurry to go some other way about it: shouldered this way and that, he'd have changed his mind before he'd changed his feet.)
+  const to = goesIn(speed, asideOf(r.vx, r.vz, r.yaw), r.gait ?? '', d.reach * size);
+  r.due = to === r.gait ? 0 : r.due + dt;
+  const gait = fresh || u.state === 'dead' || r.due > (r.gait ? HOLDS : 0.04) ? to : r.gait;
+  if (gait === to) r.due = 0;
   if (gait) {
     const m = d.moves.get(gait)!;
     r.stride += Math.min(dt * 2.4, r.went / (m.covers * size)) / m.time;
