@@ -360,18 +360,35 @@ this". So, before saying anything about how the game looks, plays or works now, 
    is called a mock-up.
 4. **Say what wasn't checked.** Not looked at means not known: say so, rather than answer from memory.
 
-## Standing rule: stay within the owner's Fable budget
+## Standing rule: the budget is for Fable; Opus may use agents as needed
 
-The owner pays for this work out of a fixed usage budget ("the Fable budget" / "Fable cap") and has asked, more than
-once, that every task stay inside it. Treat it as a hard constraint on how the work is done:
+The owner's words: "fable is gated by the budget request but opus can use agents as needed to speed up the pipeline".
+
+**On Fable** the owner pays out of a fixed usage budget ("the Fable budget" / "Fable cap"). Treat it as a hard constraint:
+
+- Do the smallest thing that settles the question, and re-use the scratch scripts and earlier findings.
+- One build, one browser check and one publish per change, not several.
+- No agents unless the owner asks for them.
+- If a task can't be finished well inside the budget, say so up front and offer the cheaper cut, instead of spending it.
+
+**On Opus** that budget doesn't hold the work back:
+
+- Start agents as needed, without asking first, wherever a job splits into parts that don't depend on each other. Say
+  so when you do. Run them on Opus too: an agent on Fable comes under the budget above.
+- Get on with the next thing while tests and publishes run. The owner's quick fixes go first, with the big jobs carrying
+  on behind them.
+- Each agent has a worktree and a branch of its own, and doesn't push to `main` or publish: its work is looked at in the
+  running game before it goes in. (Three at once is about what the cloud machine has room for.)
+
+**On either**:
 
 - Find the cause before changing code. No guess-and-ship rounds: each one costs the owner a publish, a test on the
   phone and another message. If the evidence doesn't settle it, say what is known and what isn't rather than guessing.
-- Do the smallest thing that settles the question: read the source (ours and the library's in `node_modules`) before
-  building experiments; re-use the scratch scripts and earlier findings instead of re-deriving them.
+- Read the source (ours and the library's in `node_modules`) before building experiments.
 - Don't ask the owner for another recording or screenshot unless nothing already in hand can answer the question.
-- One build, one browser check and one publish per change, not several. Keep replies short.
-- If a task can't be finished well inside the budget, say so up front and offer the cheaper cut, instead of spending it.
+- Keep replies short.
+- Every test and check still runs before a publish.
+- This is about usage only. Paid services (Meshy, Tripo, OpenAI) still need a yes each time, with the cost stated.
 
 ## The 3D view on iPhone (expo-gl) is patched
 
