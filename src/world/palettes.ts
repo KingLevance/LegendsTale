@@ -77,10 +77,10 @@ const HALL_LIGHT: Record<string, Partial<Palette>> = {
 /** Each battlefield's own light and air, where it isn't just what its country usually has. */
 const PLACE_LIGHT: Record<string, Partial<Palette>> = {
   // The farms, early, with the sun still down among the trees.
-  elderhay: { mist: { color: '#ece6c4', near: 16, far: 74 }, groundA: '#5f9647', groundB: '#86ad52', banks: 0.3, shore: '#b9ad78', bank: '#7a6844', sun: '#ffdc96', glow: 0.95, sunPower: 4.3, sunAt: [40, 28], ambient: 1.1, skyTop: '#4a98d8', exposure: 1.03, skyLight: '#a4c4ec' },
-  border: { mist: { color: '#f0dfc0', near: 16, far: 70 }, groundA: '#79a952', groundB: '#9bb95e', banks: 0.3, shore: '#cdb981', bank: '#8f7448', sun: '#ffd596', glow: 1, sunPower: 4.3, sunAt: [40, 29], ambient: 1.05, skyTop: '#4a90e0', exposure: 1.02, skyLight: '#9cbcf4' },
+  elderhay: { mist: { color: '#ece6c4', near: 16, far: 74 }, groundA: '#5f9647', groundB: '#86ad52', banks: 0.3, shore: '#b9ad78', bank: '#7a6844', sun: '#ffdc96', glow: 0.95, sunPower: 4.3, sunAt: [40, 28], ambient: 1.55, skyTop: '#4a98d8', exposure: 1.03, skyLight: '#a4c4ec' },
+  border: { mist: { color: '#f0dfc0', near: 16, far: 70 }, groundA: '#79a952', groundB: '#9bb95e', banks: 0.3, shore: '#cdb981', bank: '#8f7448', sun: '#ffd596', glow: 1, sunPower: 4.3, sunAt: [40, 29], ambient: 1.3, skyTop: '#4a90e0', exposure: 1.02, skyLight: '#9cbcf4' },
   // The old graves, in the last good light.
-  kingshill: { skyTop: '#4a84d8', mist: { color: '#ecdfcc', near: 15, far: 62 }, sun: '#ffdba6', sunPower: 4.2, sunAt: [40, 30], ambient: 1.05, exposure: 1.02, glow: 0.9 },
+  kingshill: { skyTop: '#4a84d8', mist: { color: '#ecdfcc', near: 15, far: 62 }, sun: '#ffdba6', sunPower: 4.2, sunAt: [40, 30], ambient: 1.3, exposure: 1.02, glow: 0.9 },
   // Magacia: a clear golden afternoon, the towers standing up out of a little haze.
   magacia: { skyTop: '#4a84d8', horizon: '#ffe3c2', mist: { color: '#f7d4ae', near: 18, far: 98 }, groundA: '#86b552', groundB: '#a9c664', sun: '#ffc683', sunPower: 4.3, sunAt: [140, 32], skyLight: '#a9c0f4', groundLight: '#c3a374', ambient: 1.05, fill: '#dfe2f5', fillPower: 0.5, exposure: 1.03, clouds: 0.2, banks: 0.06, shore: '#ecd9a8', bank: '#b39a72', glow: 0.6 },
   ...HALL_LIGHT,
@@ -89,7 +89,7 @@ const PLACE_LIGHT: Record<string, Partial<Palette>> = {
   // Above the clouds, at the end of the day.
   stair: { skyTop: '#33408f', horizon: '#ffcfa6', mist: { color: '#e6c6cf', near: 30, far: 84 }, groundA: '#b9b0a8', groundB: '#a59cac', sun: '#ffc890', sunPower: 4.1, sunAt: [48, 24], skyLight: '#b3b2ee', groundLight: '#a99a92', ambient: 1.25, fill: '#a9a6ff', fillPower: 0.5, rim: '#54467a', exposure: 1.04, clouds: 0.2, grade: 0, banks: 0.5, shore: '#c9b6c4', bank: '#8f8296', glow: 0.85 },
   // Green gloom: a low sun, and the marsh fog lit up by it.
-  bog: { skyTop: '#4d6f6a', horizon: '#c3cfa0', mist: { color: '#b4c298', near: 10, far: 55 }, groundA: '#6f8a48', groundB: '#5d7444', sun: '#f8eeae', sunPower: 3.7, sunAt: [115, 21], skyLight: '#8fae9c', groundLight: '#6a7550', ambient: 1.25, fill: '#7fa8a0', rim: '#3a463a', exposure: 1.06, clouds: 0.5, banks: 0.9, shore: '#6a6442', bank: '#57503a', glow: 0.75 },
+  bog: { skyTop: '#4d6f6a', horizon: '#c3cfa0', mist: { color: '#b4c298', near: 10, far: 55 }, groundA: '#6f8a48', groundB: '#5d7444', sun: '#f8eeae', sunPower: 3.7, sunAt: [115, 21], skyLight: '#8fae9c', groundLight: '#6a7550', ambient: 1.6, fill: '#7fa8a0', rim: '#3a463a', exposure: 1.06, clouds: 0.5, banks: 0.9, shore: '#6a6442', bank: '#57503a', glow: 0.75 },
   dunes: { mist: { color: '#f8d4a0', near: 16, far: 66 }, groundA: '#efca8c', groundB: '#dfa468', sunAt: [75, 27], banks: 0.22, sun: '#ffcf90', sunPower: 4.6, ambient: 1.25, glow: 0.9, skyTop: '#5a8ccc', exposure: 1.1, skyLight: '#b4bcf0' },
   // Nowhere: what he can remember, and white where he can't.
   mind: { skyTop: '#a99cc8', horizon: '#f4e9e4', mist: { color: '#ddd2dc', near: 12, far: 50 }, groundA: '#a5ab8a', groundB: '#9a9a8c', sun: '#fff0d8', sunPower: 2.6, sunAt: [60, 34], skyLight: '#cfc6e4', groundLight: '#b0a59c', ambient: 1.2, clouds: 0.7, banks: 0.9, shore: '#b0a8b8', bank: '#8a8294' },
