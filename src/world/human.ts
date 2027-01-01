@@ -7,22 +7,27 @@ import * as THREE from 'three';
 import { Footing, type Land, type Mood, type Want } from './plant';
 
 const ARMS = { l: ['upperarml', 'lowerarml', 'wristl', 'handl'], r: ['upperarmr', 'lowerarmr', 'wristr', 'handr'] };
-const TRUNK = ['hips', 'spine', 'chest', 'head', 'upperlegl', 'lowerlegl', 'footl', 'toesl', 'upperlegr', 'lowerlegr', 'footr', 'toesr'];
+const TRUNK = ['root', 'hips', 'spine', 'chest', 'head', 'upperlegl', 'lowerlegl', 'footl', 'toesl', 'upperlegr', 'lowerlegr', 'footr', 'toesr'];
 /** How far one stride goes (his own measure, hips and all), and how fast it's gone at as it was acted. */
 const GAIT = { Walk: { time: 1.333, pace: 1.28 }, Jog: { time: 0.933, pace: 7.8 }, Sprint: { time: 0.667, pace: 11.8 } };
 /** Which performance each blow is, and when in it that lands. */
 const BLOWS: Record<string, [string, number]> = { sword0: ['SwordA', 0.23], sword1: ['SwordB', 0.25], sword2: ['SwordC', 0.63] };
 /** What's done in place of a clip that was made for somebody else, and which moment of it goes with which of the clip's (how far through the
     clip, and seconds into this). `down`: he's off his feet in it. `big`: how much more is made of it than was acted, to be seen from
-    where the camera is. `hand`: which it's done with, if it could as well be the other. */
-const ACTS: Record<string, { take: string; at: [u: number, t: number][]; down?: boolean; big?: number; hand?: 'l' }> = {
+    where the camera is. `hand`: which it's done with, if it could as well be the other.
+    `round`: turned this far to his left to do it, and back again after. */
+const ACTS: Record<string, { take: string; at: [u: number, t: number][]; down?: boolean; big?: number; hand?: 'l'; round?: number }> = {
   Hit_A: { take: 'HitChest', at: [[0, 0], [1, 0.33]], big: 2 },
-  Hit_B: { take: 'HitHead', at: [[0, 0], [1, 0.43]], big: 2.6 },
+  Hit_B: { take: 'Stagger', at: [[0, 0], [1, 0.6]] },
   Spellcast_Raise: { take: 'Cast', at: [[0, 0], [0.45, 0.53], [0.6, 0.62], [1, 1.467]], hand: 'l' },
   Spellcast_Long: { take: 'Cast', at: [[0, 0], [0.3, 0.53], [0.6, 0.62], [1, 1.467]], hand: 'l' },
   Spellcast_Shoot: { take: 'Cast', at: [[0, 0.3], [0.35, 0.62], [1, 1.467]], hand: 'l' },
   Spellcasting: { take: 'Cast', at: [[0, 0.53], [1, 0.53]], hand: 'l' },
   Dodge_Forward: { take: 'Roll', at: [[0, 0.16], [1, 1.12]], down: true },
+  Dodge_Left: { take: 'Roll', at: [[0, 0.16], [1, 1.12]], down: true, round: 1.5 },
+  Dodge_Right: { take: 'Roll', at: [[0, 0.16], [1, 1.12]], down: true, round: -1.5 },
+  // (Back over his shoulders: it's the one forward, the other way in time.)
+  Dodge_Backward: { take: 'Roll', at: [[0, 1.12], [1, 0.16]], down: true },
   Lie_Down: { take: 'Fall', at: [[0, 0.5], [1, 2.4]], down: true },
   Lie_Idle: { take: 'Fall', at: [[0, 2.4], [1, 2.4]], down: true },
   Death_A: { take: 'Fall', at: [[0, 0.3], [1, 2.4]], down: true },
@@ -42,10 +47,12 @@ interface Take {
 }
 export interface Doing {
   speed: number;
+  /** Which way that is, round to the left from the way he's facing. */
+  aside: number;
   air: boolean;
   /** In the middle of this blow, so far into it, and this long to where it lands. */
   cut: { name: string; t: number; hit: number } | null;
-  /** Nothing else has hold of him: not a cast, a fall, a cutscene, or going sideways. */
+  /** Nothing else has hold of him: not a cast, a fall, or a cutscene. */
   free: boolean;
   /** Something he's doing with all of him, so far through (0 to 1). */
   act: { name: string; u: number; hand?: 'l' | 'r' } | null;
@@ -97,7 +104,7 @@ const KNEES = 8;
 /** No part of him goes on into the next thing faster than this (radians a second). */
 const SWING = 9;
 /** How late each is to the next thing he does: nobody's hands stop when his feet do. */
-const LATE: [RegExp, number][] = [[/leg|foot|toes/, 0.8], [/hips/, 0.9], [/spine/, 1], [/chest/, 1.15], [/head/, 1.1], [/upperarm/, 1.35], [/lowerarm/, 1.65], [/wrist|hand/, 1.9]];
+const LATE: [RegExp, number][] = [[/leg|foot|toes/, 0.8], [/root|hips/, 0.9], [/spine/, 1], [/chest/, 1.15], [/head/, 1.1], [/upperarm/, 1.35], [/lowerarm/, 1.65], [/wrist|hand/, 1.9]];
 
 const smooth = (k: number) => {
   const q = Math.min(1, Math.max(0, k));
@@ -200,7 +207,8 @@ export class Human {
   private landed = 9;
   private wasUp = false;
   private speed = 0;
-  constructor(body: THREE.Object3D, clips: THREE.AnimationClip[]) {
+  /** `her`: she stands and walks as she does, and not as he does. */
+  constructor(body: THREE.Object3D, clips: THREE.AnimationClip[], private her = false) {
     for (const c of clips) {
       const of = new Map<string, (t: number) => ArrayLike<number>>();
       for (const t of c.tracks) {
@@ -287,9 +295,50 @@ export class Human {
     });
     return off[1] < off[0] ? 0.5 : 0;
   }
+  /** One of them turned before whatever else it's doing (as what it hangs from has it: to his left, up, ahead). */
+  private bend(n: string, x: number, y: number, z: number) {
+    this.bones.find((o) => o.o.name === n)?.now.premultiply(b.setFromEuler(e.set(x, y, z)));
+  }
+  /** His legs going the way he's going, and the rest of him the way he's facing. Further round than to one side of him, he's going
+   *  backwards, and so are they. */
+  private way = 0;
+  private back = 1;
+  private sidle(dt: number, aside: number) {
+    const away = Math.abs(aside) > (this.back < 0 ? 1.5 : 1.95);
+    const to = away ? aside - Math.sign(aside) * Math.PI : aside;
+    if (this.key !== 'go') [this.way, this.back] = [0, away ? -1 : 1];
+    this.way += (Math.max(-1.5, Math.min(1.5, to)) - this.way) * (1 - Math.exp(-11 * dt));
+    this.back += ((away ? -1 : 1) - this.back) * (1 - Math.exp(-16 * dt));
+  }
+  private sidling() {
+    const y = this.way;
+    if (Math.abs(y) < 0.01) return;
+    this.bend('hips', 0, y * 0.58, 0);
+    for (const s of ['l', 'r']) this.bend('upperleg' + s, 0, y * 0.36, 0);
+    this.bend('spine', 0, y * -0.3, 0);
+    this.bend('chest', 0, y * -0.26, 0);
+  }
+  /** As she has herself: her feet closer, her weight on the one hip, and that going from side to side of her as she walks. */
+  private poise(key: string) {
+    const going = key === 'go' ? 1 : 0;
+    const k = going ? Math.min(1, this.speed / 1.2) * (1 - 0.6 * this.jogs) * (1 - 0.6 * this.runs) : key === 'guard' ? 0.45 : 1;
+    const at = this.step * Math.PI * 2;
+    const roll = k * (going ? 0.085 * Math.sin(at) : 0.075);
+    const yaw = going ? -0.1 * k * Math.cos(at) : 0;
+    const shut = going ? 0.035 + 0.05 * k : 0.13 * k;
+    this.bend('hips', 0, yaw, roll);
+    this.hipsNow.x += k * (going ? 0.022 * Math.sin(at) : 0.05);
+    this.bend('upperlegl', 0, 0, -roll - shut);
+    this.bend('upperlegr', 0, 0, -roll + shut);
+    this.bend('spine', 0, -yaw * 1.2, -roll * 1.35);
+    this.bend('chest', 0, -yaw * 0.6, roll * 0.2);
+    this.bend('upperarml', 0, 0, -0.07 * k);
+    this.bend('upperarmr', 0, 0, 0.07 * k);
+  }
   /** Walking, jogging, running, and anything between. */
-  private go(dt: number) {
+  private go(dt: number, aside: number) {
     const v = this.speed;
+    this.sidle(dt, aside);
     // (From the one into the next no faster than legs change their minds, however hard he's pulled up. Setting off, he's as he'd be at that speed.)
     const fresh = this.key !== 'go';
     const toward = (is: number, to: number) => (fresh ? to : is + Math.max(-dt * 6, Math.min(dt * 8, to - is)));
@@ -299,8 +348,9 @@ export class Human {
     const long = (of(GAIT.Walk) * (1 - jog) + of(GAIT.Jog) * jog) * (1 - run) + of(GAIT.Sprint) * run;
     const time = (GAIT.Walk.time * (1 - jog) + GAIT.Jog.time * jog) * (1 - run) + GAIT.Sprint.time * run;
     // (As much quicker or slower as the ground wants, and no more than legs will stand.)
-    this.step = (this.step + Math.min(1.6, Math.max(0.6, (v / long) * time)) * (dt / time)) % 1;
+    this.step = (this.step + 1 + Math.min(1.6, Math.max(0.6, (v / long) * time)) * (dt / time) * this.back) % 1;
     this.mix([['Walk', this.step * GAIT.Walk.time, (1 - jog) * (1 - run)], ['Jog', this.step * GAIT.Jog.time, jog * (1 - run)], ['Sprint', this.step * GAIT.Sprint.time, run]]);
+    this.sidling();
   }
   /** `scale`: how big he's made, for how much ground there is in a stride. */
   update(dt: number, d: Doing, scale: number) {
@@ -328,7 +378,7 @@ export class Human {
       const take = this.takes.get(blow[0]);
       const t = d.cut.t < d.cut.hit ? (d.cut.t / Math.max(0.01, d.cut.hit)) * blow[1] : through(blow[0], blow[1] + d.cut.t - d.cut.hit);
       this.mix([[blow[0], Math.min(take?.long ?? 0, t), 1]]);
-      if (v > 0.6) this.over(() => this.go(dt));
+      if (v > 0.6) this.over(() => this.go(dt, d.aside));
     } else if (act && d.act) {
       key = act.take;
       fade = act.down ? 0.12 : 0.07;
@@ -346,7 +396,12 @@ export class Human {
         this.hipsNow.sub(b3).multiplyScalar(act.big).add(b3);
       }
       if (act.hand && d.act.hand && d.act.hand !== act.hand) this.about();
-      if (!act.down && v > 0.6) this.over(() => this.go(dt));
+      if (act.round) {
+        const y = act.round * smooth(u / 0.16) * (1 - smooth((u - 0.55) / 0.4));
+        this.bend('hips', 0, y, 0);
+        this.hipsNow.applyAxisAngle(UP, y);
+      }
+      if (!act.down && v > 0.6) this.over(() => this.go(dt, d.aside));
     } else if (d.air) {
       key = 'air';
       fade = 0.16;
@@ -356,7 +411,7 @@ export class Human {
       fade = this.landed < 0.1 ? 0.12 : 0.24;
       // (Before he's asked where his legs are in it: or it's a jump, the frame after.)
       if (this.key !== 'go') this.step = this.nearer();
-      this.go(dt);
+      this.go(dt, d.aside);
     } else if (this.landed < 0.5) {
       key = 'land';
       fade = 0.08;
@@ -367,6 +422,7 @@ export class Human {
       fade = 0.35;
       this.mix([['Armed', this.clock % 1.667, 0.55], ['Idle', this.clock % 2.5, 0.45]]);
     } else this.mix([['Idle', this.clock % 2.5, 1]]);
+    if (this.her && !blow && !act && !d.air) this.poise(key);
     this.key = key;
     this.on = true;
     this.hipsWas.copy(this.hips.position);

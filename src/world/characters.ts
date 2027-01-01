@@ -1377,7 +1377,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   if (opts.gild) chains?.meshes.slice(1).forEach(opts.gild);
   const wrists = new Wrists(body);
   const yoke = MADE_WHOLE[name] ? new Yoke(body) : null;
-  const human = MADE_WHOLE[name] && !(globalThis as { __STIFF?: boolean }).__STIFF ? new Human(body, modelNow(MADE_WHOLE[name]?.moves ?? name)?.animations ?? []) : null;
+  const human = MADE_WHOLE[name] && !(globalThis as { __STIFF?: boolean }).__STIFF ? new Human(body, modelNow(MADE_WHOLE[name]?.moves ?? name)?.animations ?? [], name.startsWith('mannequinF')) : null;
   const tails = MADE_WHOLE[name] ? Tails.of(body) : null;
   // (A sword swings at the end of an arm as it would of anybody's; the rest are held as they have to be.)
   const plainly = !opts.weapon || opts.weapon === 'none' || opts.weapon === 'sword';
@@ -2068,8 +2068,10 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       // (What's cast is cast with the hand that's got nothing in it: not the one with a book open over it, nor the one with the staff.)
       const spareHand = ch.tome ? 'r' as const : 'l' as const;
       human?.update(dt, {
-        speed: travels ? fast : 0, air: base === 'Jump_Idle', cut: cutting && !ch.stance ? { name: cutting.name, t: cutting.t, hit: CUTS[cutting.name].hit } : null,
-        free: !ch.far && !ch.stance && !cutting && !lower.held && lower.busy <= 0 && !ch.gait && !ch.dash && !sidelong && !afloat && !fly,
+        speed: travels ? fast : 0,
+        aside: !travels ? 0 : ch.motion && Math.hypot(ch.motion.ahead, ch.motion.left) > 0.8 ? Math.atan2(ch.motion.left, ch.motion.ahead) : sidelong ? { back: Math.PI, left: Math.PI / 2, right: -Math.PI / 2 }[sidelong] : 0,
+        air: base === 'Jump_Idle', cut: cutting && !ch.stance ? { name: cutting.name, t: cutting.t, hit: CUTS[cutting.name].hit } : null,
+        free: !ch.far && !ch.stance && !cutting && !lower.held && lower.busy <= 0 && !ch.gait && !ch.dash && !afloat && !fly,
         act: ch.far || ch.stance ? null : lower.held || lower.busy > 0 ? { name: lower.curName, u: lower.time() / Math.max(0.01, lower.length(lower.curName)), hand: spareHand } : upper.busy > 0 && acts(upper.curName) ? { name: upper.curName, u: upper.time() / Math.max(0.01, upper.length(upper.curName)), hand: spareHand } : null, top: upper.busy > 0 || upper.held,
         turning: ch.motion?.turning ?? 0, land: ch.land,
         keeps: { l: !plainly && !now.left, r: (!plainly || (!opts.weapon && !!held.right)) && !ch.empty }, armed: !plainly || opts.weapon === 'sword',
