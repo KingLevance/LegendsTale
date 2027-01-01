@@ -48,6 +48,7 @@ import { jolt, nope, quake, thump, tick, tremble } from '../ui/haptics';
 import { Backdrop } from './backdrop';
 import { Life } from './life';
 import { BREEZE, Falling } from './foliage';
+import { beamsOf, Sunbeams } from './sunbeams';
 import { fallsOf, Scenery } from './scenery';
 import { Contact, plainShade } from './contact';
 import { BUMPS, Grass, GROUNDS, GroundMap, groundPaint, cloudPaint, waterPaint } from './terrain';
@@ -722,6 +723,8 @@ const inIt = (cut: Cut, uid: number) => {
 const BUILD_PER_FRAME = 3;
 /** How strongly each figure glows its side's colour. */
 const TEAM_HUE = 0.12;
+/** The one color anybody is for the moment a great blow lands on them (see CutVictim.struck). */
+const STRUCK = new THREE.Color('#ff2340');
 
 interface UnitView {
   body: Body;
@@ -1142,6 +1145,7 @@ export class WorldScene {
   private contact: Contact | null = null;
   private grass: Grass | null = null;
   private falling: Falling | null = null;
+  private beams: Sunbeams | null = null;
   private life: Life | null = null;
   private backdrop: Backdrop | null = null;
   private misty = MIST;
@@ -1386,6 +1390,8 @@ export class WorldScene {
       this.rubble = new Rubble(cover, arena, this.particles);
       const falls = fallsOf(arena);
       if (falls) this.scene.add((this.falling = new Falling(falls, arena.kind === 'hub' ? 90 : 50)).mesh);
+      const beams = beamsOf(arena, pal.sunAt);
+      if (beams.length) this.scene.add((this.beams = new Sunbeams(beams, pal.sun, 1.35)).mesh);
       this.dressing = buildDressing(arena);
       this.scene.add(cover.group, this.rubble.group, this.dressing);
       for (const pt of sim.battle?.points ?? []) this.banners.push(this.buildBanner(pt.x, arena.heightAt(pt.x, pt.z), pt.z));
@@ -2429,7 +2435,7 @@ export class WorldScene {
         quake();
       } else if (cut.t > from && cut.t < till) tremble((cut.t - from) / (till - from));
       else if (cut.t < from || cut.t > own.blow + 0.8) {
-        if (sim.feel.impact > 0) jolt(true);
+        if (sim.feel.impact > 0 || (cut.still ?? 0) > 0.05) jolt(true);
         else if (sim.feel.shake > 0.8 && h.shook <= 0.8) jolt();
       }
       h.at = cut.t;
@@ -2593,6 +2599,9 @@ export class WorldScene {
   update(sim: Sim, input: Input, aim: Unit | null, dt: number, way: Way | null = null) {
     // (With two of you at it, a blow that lands holds everything for a moment: see backtoback.ts.)
     if (sim.cut?.friend) dt *= sim.cut.pace ?? 1;
+    // (A move that's stood still on a blow: all there is to see stands there with it, or as good as.)
+    const held = sim.cut?.held ?? 0;
+    dt *= 1 - 0.93 * held;
     this.clock += dt;
     // The sea breathes.
     if (this.water) this.water.position.y = SEA_LEVEL + Math.sin(this.clock * 0.7) * (this.map ? 0.03 : 0.07);
@@ -2918,7 +2927,7 @@ export class WorldScene {
       this.particles.setScale(this.size[1], fov);
     }
     if (this.shake > 0.002) {
-      const k = this.shake;
+      const k = this.shake * (1 - 0.8 * (sim.cut?.still ? 1 : held));
       cam.position.x += (Math.random() * 2 - 1) * k;
       cam.position.y += (Math.random() * 2 - 1) * k;
       cam.position.z += (Math.random() * 2 - 1) * k;
@@ -3257,6 +3266,8 @@ export class WorldScene {
       this.falling.mesh.visible = this.quality < 3 && !cut;
       this.falling.update(cam.position);
     }
+    // (None once the light's gone out of the sky.)
+    this.beams?.set(this.quality < 3 && !cut ? 1 - Math.min(1, this.light.dark * 1.6) : 0);
     this.drawGates(sim, dt);
     this.particles.update(dt);
 
@@ -4498,6 +4509,7 @@ export class WorldScene {
         // (Once he's down and lying there, there's nothing more of him to be worked out: he's only to be let sink.)
         if (!caught && u.air <= 0 && v.deadFor > 1.4) body.root.userData.rest = true;
         else ch.update(dt);
+        this.struck(body, caught?.struck ?? 0, true);
       }
       v.state = 'dead';
       return;
@@ -4712,7 +4724,7 @@ export class WorldScene {
     v.dodge = u.dodge;
     v.cheer = u.cheer;
     // One of theirs winding up a blow at you glows a warning (the rest of the war doesn't flicker with it).
-    const warn = u.state === 'windup' && u.team === 1 && !u.rook?.king && (u.target === 'player' || u.def.kind === 'boss');
+    const warn = !caught && u.state === 'windup' && u.team === 1 && !u.rook?.king && (u.target === 'player' || u.def.kind === 'boss');
     const coat = coatOf(u);
     // (A change of coat washes over him; one just brought out has it on already.)
     const wash = v.coat === undefined ? 1 : 1 - Math.exp(-7 * dt);
@@ -4756,6 +4768,7 @@ export class WorldScene {
       // (A blow landing is a quick pale flash that dies away, not a body gone red.)
       m.emissiveIntensity = u.shocked && u.state !== 'dead' ? 0.12 + 0.5 * Math.abs(Math.sin(this.clock * 31 + u.uid) * Math.sin(this.clock * 11 + u.uid * 2)) : caught?.iced ? 0.8 : caught?.silver ? 0.75 : u.flash > 0 ? 0.85 * Math.min(1, u.flash / 0.14) : warn ? 0.3 + 0.2 * Math.sin(this.clock * 20) : u.look === 'faded' || u.look === 'blank' ? 0.8 : u.strung ? 0.34 + 0.1 * Math.sin(this.clock * 6) : u.stone ? 0.34 : u.sworn ? 0.2 + 0.05 * Math.sin(this.clock * 3) : (u.slow > 0 && !u.sunk) || u.burn > 0 ? 0.3 : u.rook ? (besideYou(u) ? 0.16 + 0.06 * Math.sin(this.clock * 3) : 0.03) : TEAM_HUE;
     }
+    this.struck(body, caught?.struck ?? 0);
     // A torch, held up where it can be seen.
     if (u.torch && !u.look && u.state !== 'dead') for (let n = Math.floor(dt * 45 + Math.random()); n > 0; n--) this.particles.emit({ x: u.x + Math.cos(u.yaw) * 0.5, y: u.y + 2, z: u.z - Math.sin(u.yaw) * 0.5, vy: 2.2, spread: 0.22, life: 0.5, size: 0.62, grow: 0.3, color: '#ffd67a', fadeTo: '#ff4a10', alpha: 0.95, drag: 1.2 });
     // Burning and frozen foes show it.
@@ -4873,6 +4886,24 @@ export class WorldScene {
     cut.hand = at(root.getObjectByName('handslotr'));
     cut.left = at(root.getObjectByName('handslotl'));
     cut.tip = ch.tip ? at(ch.tip) : cut.hand;
+  }
+
+  /** Struck in a move: one flat hot red all over, by `k` (see CutVictim); and his own paint back after it. */
+  private struck(body: UnitView['body'], k: number, fallen = false) {
+    for (const m of body.flash) {
+      const own = m.userData.own as THREE.Color | undefined;
+      if (own) m.color.copy(own);
+      if (k <= 0) {
+        // (One who's fallen isn't painted again every frame, as the rest are.)
+        if (own && fallen) m.emissiveIntensity = 0;
+        m.userData.own = undefined;
+        continue;
+      }
+      m.userData.own ??= m.color.clone();
+      m.color.multiplyScalar(1 - k);
+      m.emissive.lerp(STRUCK, Math.min(1, k * 1.5));
+      m.emissiveIntensity += (1 - m.emissiveIntensity) * k;
+    }
   }
 
   private poseCaught(u: Unit, v: UnitView, c: CutVictim) {

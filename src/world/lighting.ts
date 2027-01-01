@@ -66,6 +66,10 @@ export class Lighting {
   /** The day as it is, for the dark of a special move to fall over and lift from. */
   private base: { lights: [THREE.Light, number][]; horizon: THREE.Color; top: THREE.Color; sun: THREE.Color; fog: THREE.Fog; bg: THREE.Color };
   private dimmed = 0;
+  /** How dark it's gone (0: as the day is). */
+  get dark() {
+    return this.dimmed;
+  }
   /** Two "lights" that light nothing: every lit material's shader reads numbers off them (see look.ts). The first
       carries where the clouds have drifted to and how deep their shade is; the second, the colour the haze glows
       toward the sun. */

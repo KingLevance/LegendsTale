@@ -12,6 +12,7 @@ import { Cover, CoverPart, plastic, RIM_LIGHT } from './art';
 import { type Foot, plainShade, readShade, roundFoot, type Shade } from './contact';
 import { modelNow } from './models';
 import { LEAFY, leafPaint, leafy } from './foliage';
+import { glaze, type Lamp, lampLight } from './panes';
 import { glint, SHINE } from './shine';
 import { snowy } from './snow';
 import { changing } from './changing';
@@ -29,7 +30,11 @@ interface Paint {
   lay?: string;
   /** Everything else, pushed this way a little. */
   wash?: [string, number];
+  /** What share of the windows have a light in them (three in four, if it doesn't say), and what sort. */
+  lit?: number;
+  lamp?: Lamp;
 }
+const LIT = 0.74;
 const PAINTS: Record<string, Paint> = {
   border: { leaves: ['#5f9e3a', '#7bb044', '#4f8d3c', '#93b84a', '#c0a03c'] },
   exam: { leaves: ['#d98a5a', '#e0a55c', '#c9b04a', '#8fae4a'], stone: '#d6c9b2' },
@@ -39,7 +44,7 @@ const PAINTS: Record<string, Paint> = {
   pass: { leaves: ['#3f7a5c', '#356b54', '#4c8763'], snow: 0.95, stone: '#97a3b4' },
   nest: { leaves: ['#41705f', '#507a68'], snow: 0.9, stone: '#8c9cb2', wash: ['#6d86a8', 0.16] },
   mind: { leaves: ['#b98f6a', '#a8a07c', '#94889c'], stone: '#c0bacb', wash: ['#b9b0cc', 0.18] },
-  eskerfell: { leaves: ['#3f7a5c', '#356b54', '#41705f'], snow: 0.95, stone: '#8c9cb2', wash: ['#5b6c8c', 0.2] },
+  eskerfell: { leaves: ['#3f7a5c', '#356b54', '#41705f'], snow: 0.95, stone: '#8c9cb2', wash: ['#5b6c8c', 0.2], lit: 0 },
   elderhay: { leaves: ['#4f8d3c', '#6aa848', '#3f7a3a', '#7bb044'], stone: '#a7ab98', wash: ['#5f8f4a', 0.16] },
   recordhouse: { leaves: ['#4f7f45', '#5f8f4a', '#a8763a', '#3f6f48'], stone: '#a3a3a6' },
   kingshill: { leaves: ['#4f8d4c', '#c98a3c', '#7bb044', '#3f7a4c'], stone: '#d3cab8' },
@@ -50,8 +55,8 @@ const PAINTS: Record<string, Paint> = {
 };
 /** What one piece may be painted as, whatever the map. */
 const COATS: Record<Coat, Paint> = {
-  ice: { leaves: ['#8fc4d6'], stone: '#a6daf6', snow: 0.95, wash: ['#9ad6f6', 0.45] },
-  gloom: { leaves: ['#4a3a60'], stone: '#a294bd', wash: ['#7a62a4', 0.3] },
+  ice: { leaves: ['#8fc4d6'], stone: '#a6daf6', snow: 0.95, wash: ['#9ad6f6', 0.45], lamp: 'ice' },
+  gloom: { leaves: ['#4a3a60'], stone: '#a294bd', wash: ['#7a62a4', 0.3], lamp: 'gloom' },
   gilt: { leaves: ['#f3e6b4'], stone: '#f1e8d3', wash: ['#fff0cf', 0.14] },
 };
 const SKY_SNOW = '#f4f9ff';
@@ -73,7 +78,7 @@ float lsDots( vec2 p ) {
   return fract( dot( q, vec2( 0.25, 0.5 ) ) + floor( q.y * 0.5 ) * 0.125 + mod( q.x + q.y, 2.0 ) * 0.3125 ) * 0.94 + 0.03;
 }`;
 
-function material(clear: boolean, leaves = false): THREE.MeshPhongMaterial {
+function material(clear: boolean, lit: { value: number }, leaves = false): THREE.MeshPhongMaterial {
   const m = new THREE.MeshPhongMaterial({ color: '#ffffff', vertexColors: true, shininess: 12, specular: '#101010', side: leaves ? THREE.DoubleSide : THREE.FrontSide });
   plastic(m);
   m.onBeforeCompile = (shader) => {
@@ -85,7 +90,7 @@ function material(clear: boolean, leaves = false): THREE.MeshPhongMaterial {
       .replace('void main() {', `${SHINE}\nvoid main() {`)
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif ( vFade > lsDots( gl_FragCoord.xy ) ) discard;')
       .replace('#include <lights_phong_fragment>', `diffuseColor.rgb *= 1.0 - vec3(0.58, 0.56, 0.48) * exp(-2.2 * max(vFoot.x, 0.0));
-#include <lights_phong_fragment>${glint('vFoot.y', '0.05 + 0.4 * sqrt( material.diffuseColor )', 46)}`)
+#include <lights_phong_fragment>${glint('max( vFoot.y, 0.0 )', '0.05 + 0.4 * sqrt( material.diffuseColor )', 46)}`)
       .replace('#include <opaque_fragment>', `{
   float rim = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 3.5);
   outgoingLight += uRim * rim;
@@ -93,6 +98,7 @@ function material(clear: boolean, leaves = false): THREE.MeshPhongMaterial {
 }
 #include <opaque_fragment>`);
     if (leaves) leafPaint(shader);
+    else lampLight(shader, lit);
     snowy(shader);
   };
   m.customProgramCacheKey = () => `legendstale-scenery-${clear}-${leaves}`;
@@ -272,6 +278,7 @@ function painted(name: string, k: number, p: Paint, team: THREE.Color): { geo: T
     sum.g += c.g / n;
     sum.b += c.b / n;
   }
+  glaze(name, pos, nor, out, foot, p.lamp ?? 'warm');
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', pos);
   geo.setAttribute('normal', nor);
@@ -549,7 +556,8 @@ export class Scenery implements Cover {
   /** Where each thing meets the ground, and the shade it lays there (see contact.ts). */
   readonly feet: Foot[] = [];
   private herds: Herd[] = [];
-  private mats = [material(false), material(true), material(false, true)];
+  private lit = { value: LIT };
+  private mats = [material(false, this.lit), material(true, this.lit), material(false, this.lit, true)];
   private at = { x: 1e9, z: 1e9 };
   private sails: { part: CoverPart; o: Obstacle; spin: number }[] = [];
   private decor: { herd: Herd; i: number; x: number; z: number; r: number; big: number; fade: number }[] = [];
@@ -558,6 +566,7 @@ export class Scenery implements Cover {
 
   constructor(arena: Arena, teams: [string, string]) {
     const own = PAINTS[arena.contract ?? 'border'] ?? PAINTS.border;
+    this.lit.value = own.lit ?? LIT;
     const grey = new THREE.Color('#9b8f82');
     const team = teams.map((t) => new THREE.Color(t).lerp(grey, 0.12));
     interface Want {
@@ -652,7 +661,12 @@ export class Scenery implements Cover {
           const C = g.getAttribute('color');
           const v = 0.9 + 0.2 * (Math.abs(Math.sin(w.x * 12.9898 + w.z * 78.233) * 43758.5453) % 1);
           const own = C.array;
-          for (let i = 0; i < own.length; i++) own[i] *= v;
+          const F = g.getAttribute('aFoot');
+          // (A window's corners aren't a colour: it's only which ones are lit that's this building's own.)
+          for (let i = 0; i < own.length; i += 3) {
+            if (F.getY((i / 3) | 0) < -0.5) own[i + 2] += v * 31.7;
+            else for (let k = 0; k < 3; k++) own[i + k] *= v;
+          }
           const key = `${great ? 1 : 0}${Math.floor((Math.atan2(w.x, w.z) / Math.PI + 1) * 4.999)}${Math.hypot(w.x, w.z) > 54 ? 'far' : ''}`;
           slices.set(key, [...(slices.get(key) ?? []), g]);
         }

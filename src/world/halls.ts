@@ -13,6 +13,7 @@ import { crest } from './crest';
 import type { Glow } from './lighting';
 import type { Coat } from './places';
 import { piece } from './scenery';
+import { type Beam, Sunbeams } from './sunbeams';
 import type { Bolts, Particles } from './vfx';
 
 const TAU = Math.PI * 2;
@@ -35,6 +36,22 @@ const ROOMS: Record<Element, Room> = {
   light: { wall: '#ece0c6', trim: '#fffaf0', floor: ['#f4eee0', '#dfd3ba'], pane: '#fffbe0', coat: 'gilt' },
   arcane: { wall: '#7e6699', trim: '#5e4836', floor: ['#c0a688', '#a68c70'], pane: '#ffe08a' },
 };
+
+/** The light in at the tall windows, and down on to the floor: a strip for each side of the bar up the middle of them. */
+function windowBeams(): Beam[] {
+  const out: Beam[] = [];
+  const fall = 0.72;
+  for (const i of [2, 4, 8, 10]) {
+    const a = (i / 12) * TAU;
+    const to: Beam['to'] = [Math.sin(a) * Math.cos(fall), Math.sin(fall), Math.cos(a) * Math.cos(fall)];
+    for (const k of [-0.5, 0.5]) {
+      const high = 5 + k * 0.5;
+      const r = HALL_R - high / Math.tan(fall);
+      out.push({ x: Math.sin(a) * r + Math.cos(a) * k, y: 0.05, z: Math.cos(a) * r - Math.sin(a) * k, to, long: (high / Math.sin(fall)) * 1.3, wide: 0.75, strength: 0.9 + k * 0.2 });
+    }
+  }
+  return out;
+}
 
 export class Hall {
   readonly group = new THREE.Group();
@@ -151,7 +168,7 @@ export class Hall {
     const still = new THREE.Mesh(mergeGeometries(lit)!, paint('#ffffff', { vertexColors: true }));
     still.receiveShadow = true;
     const bright = new THREE.Mesh(mergeGeometries(glows.map((g) => (g.getAttribute('uv') ? tint(g, color) : g)))!, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
-    this.group.add(still, bright);
+    this.group.add(still, bright, new Sunbeams(windowBeams(), R.pane, 0.8, 60, true).mesh);
   }
 
   /** What's going on in the middle of the floor (within 2.7 of it). */
