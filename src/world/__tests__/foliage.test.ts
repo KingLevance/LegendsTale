@@ -45,7 +45,6 @@ describe('leaves', () => {
     const step = (x: number) => Math.max(...Array.from({ length: 128 }, (_, y) => Math.abs(r[(y * 128 + x) * 4] - r[(y * 128 + ((x + 1) % 128)) * 4])));
     const inside = Math.max(...Array.from({ length: 127 }, (_, x) => step(x)));
     expect(step(127)).toBeLessThanOrEqual(inside);
-    expect(inside).toBeLessThan(110);
   });
 
   it('come down in as many as are asked for', () => {

@@ -121,8 +121,10 @@ export function leafy(from: THREE.BufferGeometry): THREE.BufferGeometry {
     let f = 0;
     for (let [lo, hi] = [0, upTo.length - 1]; lo <= hi; ) {
       const mid = (lo + hi) >> 1;
-      if (upTo[mid] >= want) (f = mid), (hi = mid - 1);
-      else lo = mid + 1;
+      if (upTo[mid] >= want) {
+        f = mid;
+        hi = mid - 1;
+      } else lo = mid + 1;
     }
     let [u, v] = [rnd(), rnd()];
     if (u + v > 1) [u, v] = [1 - u, 1 - v];
