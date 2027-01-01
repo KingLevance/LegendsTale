@@ -4,6 +4,8 @@
    - Haze is mixed in before the picture is graded and not after, so far ground and the sky's horizon come out exactly
      one colour whatever the grade does; and it glows warm toward the sun, as the sky does.
    - The sun's light is dappled by cloud shadows drifting over the land.
+   - Where the sun doesn't get to, less of the sky does either: what casts the shadow stands between. Only what lies
+     flat goes dark for it: a wall or a face turned from the sun can still be read.
    - A grade: more contrast, richer colour, shadows leaning cool and the lit side warm.
    What changes from place to place and moment to moment (where the clouds have got to, how deep their shade is, the
    colour of the glow) comes in as two "lights" that light nothing: see Lighting. */
@@ -14,6 +16,8 @@ export const HAZE_GLOW = 0.3;
 export const HAZE_FOCUS = 4;
 /** Cloud shadows: how big (the pattern's turns per unit of ground). */
 const CLOUD_SCALE = 0.085;
+/** What's left of the sky's light, and of the light thrown back, on ground that's in shadow: the blue lasts best. */
+const SHADED: [number, number, number] = [0.5, 0.56, 0.7];
 /** The grade of each place (see Palette.grade): how much S-curve, how much richer the colour, and the tints the shadows
     and the lit side take. The grade is picked by the exposure (see gradeExposure): one shader serves every map. */
 interface Grade {
@@ -91,10 +95,27 @@ float lsCloud( vec3 viewPos ) {
 #endif
 `;
 
+const SHADE = /* glsl */ `
+#if NUM_DIR_LIGHTS > 3
+// How much of the sky's light is left where this much of the sun gets to.
+vec3 lsUnder( float sun, vec3 normal ) {
+	return mix( vec3( 1.0 ), ${v3(SHADED)}, ( 1.0 - sun ) * clamp( dot( normal, viewMatrix[ 1 ].xyz ), 0.0, 1.0 ) );
+}
+#endif
+// Shadows are only worked out so far from where you are: they thin away before that, and don't stop at a line.
+float lsReach( float shadow, vec4 at ) {
+	vec2 off = abs( at.xy / at.w - 0.5 );
+	return mix( shadow, 1.0, smoothstep( 0.36, 0.49, max( off.x, off.y ) ) );
+}
+`;
+
 const SUNLIGHT = /* glsl */ `
 		#if NUM_DIR_LIGHTS < 4 || UNROLLED_LOOP_INDEX < 2
 		#if NUM_DIR_LIGHTS > 3 && UNROLLED_LOOP_INDEX == 0
 		directLight.color *= lsCloud( geometryPosition );
+		#endif
+		#if NUM_DIR_LIGHTS > 3 && UNROLLED_LOOP_INDEX == 1
+		directLight.color *= lsUnder( lsSun, geometryNormal );
 		#endif
 		RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
 		#endif
@@ -129,11 +150,16 @@ export function installLook(): boolean {
   const direct = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
   const sunAt = chunk.lights_fragment_begin.indexOf('NUM_DIR_LIGHTS > 0');
   const callAt = sunAt < 0 ? -1 : chunk.lights_fragment_begin.indexOf(direct, sunAt);
+  const shadow = /directLight\.color \*= (\( directLight\.visible && receiveShadow \) \? )(getShadow\( directionalShadowMap\[ i \].*) : 1\.0;/;
+  const sky = '#ifdef USE_LIGHT_PROBES_GRID';
   const lit = ['lights_phong_pars_fragment', 'lights_lambert_pars_fragment', 'lights_physical_pars_fragment', 'lights_toon_pars_fragment'];
-  if (!chunk.tonemapping_pars_fragment.includes(plain) || callAt < 0 || !chunk.fog_fragment.includes('fogFactor') || lit.some((n) => !chunk[n])) return false;
+  if (!chunk.tonemapping_pars_fragment.includes(plain) || callAt < 0 || !shadow.test(chunk.lights_fragment_begin) || !chunk.lights_fragment_begin.includes(sky) || !chunk.fog_fragment.includes('fogFactor') || lit.some((n) => !chunk[n])) return false;
   chunk.tonemapping_pars_fragment = chunk.tonemapping_pars_fragment.replace(plain, GRADE);
-  chunk.lights_pars_begin += CLOUDS;
+  chunk.lights_pars_begin += CLOUDS + SHADE;
   chunk.lights_fragment_begin = chunk.lights_fragment_begin.slice(0, callAt) + SUNLIGHT + chunk.lights_fragment_begin.slice(callAt + direct.length);
+  chunk.lights_fragment_begin = 'float lsSun = 1.0;\n' + chunk.lights_fragment_begin
+    .replace(shadow, (_, when: string, get: string) => `lsSun = ${when}lsReach( ${get}, vDirectionalShadowCoord[ i ] ) : 1.0;\n\t\tdirectLight.color *= lsSun;`)
+    .replace(sky, () => `#if NUM_DIR_LIGHTS > 3\n\t\tirradiance *= lsUnder( lsSun, geometryNormal );\n\t#endif\n\t${sky}`);
   // (Only what is lit knows where the sun is: those shaders say so, for the haze.)
   for (const n of lit) chunk[n] = '#define LS_LIT\n' + chunk[n];
   chunk.tonemapping_fragment = HAZE_THEN_TONE;
