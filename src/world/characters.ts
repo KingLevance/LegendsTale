@@ -39,6 +39,7 @@ import { frostAxe } from './frostaxe';
 import { girthOf } from './girth';
 import { easeJoints } from './joints';
 import { capeOf, hangCapes, hangSkirts, skirtsOf } from './skirts';
+import { rehead } from './rehead';
 import { roomUnder } from './under';
 import { tipOf, toesOf } from './toes';
 import { DUSK_AT, longShadow, tenthStep } from './stairarms';
@@ -359,6 +360,17 @@ function prepare(name: ModelName, hero = false, worn: Worn | null = null, child 
   if (!gltf || !modelNow('anims')) return null;
   let out: Prepared | null = null;
   try {
+    if (worn && plain) {
+      // (Only its head's any different, and there's a dozen of them in Magacia: made over from the start for every one, they were most of
+      // what there was to wait for.)
+      const head = headOf(worn.hair, worn.covered, worn.specs);
+      const scene = cloneSkinned(plain.scene) as THREE.Group;
+      if (head && rehead(scene, plain.scene, head, ((hero && HERO_BUILD[name]) || OWN_BUILD[name] || proportions()).head, (g) => toCreasedNormals(g, (80 * Math.PI) / 180))) {
+        out = { ...plain, scene };
+        prepared.set(key, out);
+        return out;
+      }
+    }
     // (A copy: the two ways of preparing a model mustn't share one.)
     const scene = cloneSkinned(gltf.scene) as THREE.Group;
     scene.updateMatrixWorld(true);
@@ -393,7 +405,8 @@ function prepare(name: ModelName, hero = false, worn: Worn | null = null, child 
     soles.name = SOLES;
     if (made) Object.assign(soles.userData, { tip, girth, flat: made.legs[0].ankleAt.y, low: made.legs[0].ballAt.y, balls: made.legs.map((l) => l.ball), fore: made.legs.map((l) => new THREE.Vector3(0, 0, 1).applyQuaternion(l.lies[2].clone().invert())), square: made.legs.map((l) => l.down[1].angleTo(new THREE.Vector3(0, 0, 1))) });
     scene.getObjectByName('hips')?.parent?.add(soles);
-    out = { scene, ...(plain ?? clipsFor(scene, made, moved, big, tip)) };
+    // (His own, and not the plain one's: put down the other way about, everybody had the one head of hair.)
+    out = { ...(plain ?? clipsFor(scene, made, moved, big, tip)), scene };
   } catch (e) {
     console.warn(`could not prepare model ${name}`, e);
   }
