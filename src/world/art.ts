@@ -13,6 +13,7 @@ import { snowy } from './snow';
 import { ROOM, seatOf, surface } from './surface';
 import { Arena, CELLS_DOOR, Obstacle, PORTAL_AT } from './arena';
 import { buildCastleDoor } from './castledoor';
+import { springWater } from './foliage';
 import { buildCellsDoor } from './cellsdoor';
 import { CASTLE } from './places';
 
@@ -559,9 +560,11 @@ export function buildHubProps(obstacles: Obstacle[], heightAt: (x: number, z: nu
       g.add(gate.group, part(new RoundedBoxGeometry(4.2, 0.24, 2.4, 3, 0.08), stone, PORTAL_AT.x, 0.06, PORTAL_AT.z), part(new RoundedBoxGeometry(3.3, 0.26, 1.5, 3, 0.08), stone, PORTAL_AT.x, 0.24, PORTAL_AT.z));
       portal = gate;
     } else if (o.kind === 'fountain') {
-      g.add(part(new THREE.CylinderGeometry(3.6, 3.9, 0.9, 48), stone, 0, 0.45, 0, true), part(new THREE.CylinderGeometry(3.2, 3.2, 0.1, 48), glow('#6fd3ff', 0.85), 0, 0.92, 0));
+      g.add(part(new THREE.CylinderGeometry(3.6, 3.9, 0.9, 48), stone, 0, 0.45, 0, true), part(new THREE.CircleGeometry(3.2, 48).rotateX(-Math.PI / 2), springWater(false), 0, 0.93, 0));
       g.add(part(new THREE.CylinderGeometry(0.5, 0.8, 2.2, 24), stone, 0, 1.4, 0, true));
-      g.add(part(new THREE.CylinderGeometry(1.7, 1.2, 0.35, 32), stone, 0, 2.5, 0, true), part(new THREE.CylinderGeometry(1.5, 1.5, 0.06, 32), glow('#8fe0ff', 0.85), 0, 2.68, 0));
+      g.add(part(new THREE.CylinderGeometry(1.7, 1.2, 0.35, 32), stone, 0, 2.5, 0, true), part(new THREE.CircleGeometry(1.62, 32).rotateX(-Math.PI / 2), springWater(false), 0, 2.69, 0));
+      // (Over the lip of the upper bowl, and out a little as it comes down.)
+      g.add(part(new THREE.CylinderGeometry(1.72, 2.02, 1.78, 48, 6, true), springWater(true), 0, 1.81, 0));
       const gem = part(new THREE.OctahedronGeometry(0.75, 0).scale(1, 1.7, 1), paint('#ffe27a', { emissive: '#ffc93a', emissiveIntensity: 1 }), 0, 4.6, 0);
       g.add(gem);
       // Round the Concord's own, one for each of the eight schools.

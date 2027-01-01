@@ -11,6 +11,7 @@ import type { Arena, Obstacle } from './arena';
 import { Cover, CoverPart, plastic, RIM_LIGHT } from './art';
 import { type Foot, plainShade, readShade, roundFoot, type Shade } from './contact';
 import { modelNow } from './models';
+import { LEAFY, leafPaint, leafy } from './foliage';
 import { glint, SHINE } from './shine';
 import { snowy } from './snow';
 import { changing } from './changing';
@@ -55,6 +56,14 @@ const COATS: Record<Coat, Paint> = {
 };
 const SKY_SNOW = '#f4f9ff';
 
+/** What comes down off the trees here, if anything does: their own colours, and in town the blossom. (Nothing in the snow.) */
+export function fallsOf(arena: Arena): string[] | null {
+  const id = arena.contract ?? 'border';
+  const own = PAINTS[id];
+  if (!own || own.snow || !arena.obstacles.some((o) => o.kind === 'tree')) return null;
+  return arena.dock ? own.leaves.filter((c) => new THREE.Color(c).b > new THREE.Color(c).g) : own.leaves;
+}
+
 /** How much further than the ground the great things can be seen. */
 const CLEAR = 0.7;
 
@@ -64,8 +73,8 @@ float lsDots( vec2 p ) {
   return fract( dot( q, vec2( 0.25, 0.5 ) ) + floor( q.y * 0.5 ) * 0.125 + mod( q.x + q.y, 2.0 ) * 0.3125 ) * 0.94 + 0.03;
 }`;
 
-function material(clear: boolean): THREE.MeshPhongMaterial {
-  const m = new THREE.MeshPhongMaterial({ color: '#ffffff', vertexColors: true, shininess: 12, specular: '#101010' });
+function material(clear: boolean, leaves = false): THREE.MeshPhongMaterial {
+  const m = new THREE.MeshPhongMaterial({ color: '#ffffff', vertexColors: true, shininess: 12, specular: '#101010', side: leaves ? THREE.DoubleSide : THREE.FrontSide });
   plastic(m);
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uRim = RIM_LIGHT;
@@ -83,9 +92,10 @@ function material(clear: boolean): THREE.MeshPhongMaterial {
   if (vFoot.y > 0.01) outgoingLight = mix(outgoingLight, outgoingLight * 0.62 + sqrt(material.diffuseColor) * lsRound(normalize(normal), normalize(vViewPosition)) * 0.62, vFoot.y * (0.45 + 0.55 * rim));
 }
 #include <opaque_fragment>`);
+    if (leaves) leafPaint(shader);
     snowy(shader);
   };
-  m.customProgramCacheKey = () => `legendstale-scenery-${clear}`;
+  m.customProgramCacheKey = () => `legendstale-scenery-${clear}-${leaves}`;
   return m;
 }
 
@@ -539,7 +549,7 @@ export class Scenery implements Cover {
   /** Where each thing meets the ground, and the shade it lays there (see contact.ts). */
   readonly feet: Foot[] = [];
   private herds: Herd[] = [];
-  private mats = [material(false), material(true)];
+  private mats = [material(false), material(true), material(false, true)];
   private at = { x: 1e9, z: 1e9 };
   private sails: { part: CoverPart; o: Obstacle; spin: number }[] = [];
   private decor: { herd: Herd; i: number; x: number; z: number; r: number; big: number; fade: number }[] = [];
@@ -633,7 +643,8 @@ export class Scenery implements Cover {
       const great = tall > 5 && !name.startsWith('tree');
       // (And so nothing's ever a wreck.)
       if (arena.walk && list[0].part === 'wreck') continue;
-      if (arena.walk && !name.endsWith('.leaf') && (great || (tall < 1.3 && list.length < 8)) && list.every((w) => w.part !== 'sails')) {
+      const tufted = LEAFY.test(name);
+      if (arena.walk && !tufted && (great || (tall < 1.3 && list.length < 8)) && list.every((w) => w.part !== 'sails')) {
         laid.add(want);
         for (const w of list) {
           const g = (made.geo.index ? made.geo.toNonIndexed() : made.geo.clone()).applyMatrix4(w.m);
@@ -647,7 +658,7 @@ export class Scenery implements Cover {
         }
         continue;
       }
-      const herd = new Herd(made.geo, this.mats[great ? 1 : 0], list.length, reachOf(tall), tall > 1.1);
+      const herd = new Herd(tufted ? leafy(made.geo) : made.geo, this.mats[tufted ? 2 : great ? 1 : 0], list.length, reachOf(tall), tall > 1.1);
       const leaf = name.endsWith('.leaf');
       list.forEach((w, i) => {
         const part: CoverPart = { mesh: herd, index: i, base: w.m };

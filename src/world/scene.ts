@@ -47,7 +47,8 @@ import { FADING, GALE, GALE_CORE, ROLL } from './wings';
 import { jolt, nope, quake, thump, tick, tremble } from '../ui/haptics';
 import { Backdrop } from './backdrop';
 import { Life } from './life';
-import { Scenery } from './scenery';
+import { BREEZE, Falling } from './foliage';
+import { fallsOf, Scenery } from './scenery';
 import { Contact, plainShade } from './contact';
 import { BUMPS, Grass, GROUNDS, GroundMap, groundPaint, cloudPaint, waterPaint } from './terrain';
 import { FINE } from './surface';
@@ -1140,6 +1141,7 @@ export class WorldScene {
   /** The shade on the ground round the foot of all that (see contact.ts). */
   private contact: Contact | null = null;
   private grass: Grass | null = null;
+  private falling: Falling | null = null;
   private life: Life | null = null;
   private backdrop: Backdrop | null = null;
   private misty = MIST;
@@ -1382,6 +1384,8 @@ export class WorldScene {
       this.backdrop = new Backdrop(arena.contract ?? '', arena.seed ?? 1, this.light.sky.material as THREE.ShaderMaterial, new THREE.Color(pal.mist?.color ?? pal.horizon));
       this.scene.add(this.life.group, this.backdrop.group);
       this.rubble = new Rubble(cover, arena, this.particles);
+      const falls = fallsOf(arena);
+      if (falls) this.scene.add((this.falling = new Falling(falls, arena.kind === 'hub' ? 90 : 50)).mesh);
       this.dressing = buildDressing(arena);
       this.scene.add(cover.group, this.rubble.group, this.dressing);
       for (const pt of sim.battle?.points ?? []) this.banners.push(this.buildBanner(pt.x, arena.heightAt(pt.x, pt.z), pt.z));
@@ -3242,6 +3246,11 @@ export class WorldScene {
     const pit = this.grass && sim.acts?.find((a) => a.id === 'quicksand');
     this.grass?.bare(pit ? pit.c.ax : 0, pit ? pit.c.az : 0, pit ? pitOut(pit.c.t, pit.c.rad || 9) : 0);
     if (this.grass) this.grass.mesh.visible = this.quality < 3;
+    BREEZE.value = this.clock;
+    if (this.falling) {
+      this.falling.mesh.visible = this.quality < 3 && !cut;
+      this.falling.update(cam.position);
+    }
     this.drawGates(sim, dt);
     this.particles.update(dt);
 

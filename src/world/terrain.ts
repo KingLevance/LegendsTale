@@ -6,6 +6,7 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Arena } from './arena';
 import { paint, RIM_LIGHT } from './art';
 import type { Contact } from './contact';
+import { NET, ripples } from './foliage';
 import { NOISE, NOISE_SLOPE } from './noise';
 import { fieldDepth, lineDist } from './places';
 import { glint, SHINE } from './shine';
@@ -322,6 +323,7 @@ export function waterPaint(arena: Arena, map: GroundMap, look: GroundLook, clock
       uDeep: { value: new THREE.Color(look.water[1]) },
       uFroth: { value: new THREE.Color(look.water[2]) },
       uClock: clock,
+      uNet: { value: ripples() },
     });
     shader.vertexShader = 'varying vec3 vAt;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position;');
     shader.fragmentShader = `uniform sampler2D uHeights;
@@ -329,7 +331,7 @@ uniform vec2 uHalf;
 uniform vec3 uShoal, uDeep, uFroth;
 uniform float uClock;
 varying vec3 vAt;
-${NOISE}${NOISE_SLOPE}
+${NOISE}${NOISE_SLOPE}${NET}
 float lsRipple;
 ` + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
 // (How the water leans; and how much of it's froth, which doesn't shine.)
@@ -348,13 +350,15 @@ float lsFroth;
   float bed = inside.x * inside.y > 0.5 ? (0.502 - texture2D(uHeights, uv).r) * 3.0 : 1.5;
   vec3 c = mix(uShoal, uDeep, smoothstep(0.02, 0.85, bed));
   c *= 0.84 + 0.34 * lsRipple;
-  c += uShoal * 0.55 * smoothstep(0.66, 0.76, lsRipple);
+  // (Where it's shallow you see down through it to the bed, and the sun's light going about on that.)
+  float shoal = 1.0 - smoothstep(0.12, 0.9, bed);
+  c += (uShoal * 0.8 + 0.12) * lsNet(p * 0.11 + lsLean * 0.12, uClock) * (0.1 + 0.9 * shoal) * (1.0 - smoothstep(25.0, 80.0, off));
   float wash = bed + 0.07 * sin(uClock * 1.3 + a * 9.0);
   float froth = (1.0 - smoothstep(0.03, 0.11, wash)) + 0.6 * smoothstep(0.02, 0.0, abs(wash - 0.2 - 0.05 * b));
   lsFroth = clamp(froth, 0.0, 1.0) * smoothstep(0.25, 0.6, b + 0.25);
   c = mix(c, uFroth, lsFroth);
   diffuseColor.rgb = c;
-  diffuseColor.a = mix(0.62, 0.95, smoothstep(0.0, 0.5, bed));
+  diffuseColor.a = max(lsFroth, mix(0.42, 0.94, smoothstep(0.0, 0.7, bed)));
 }`).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal - (viewMatrix * vec4(lsLean.x, 0.0, lsLean.y, 0.0)).xyz);')
       .replace('#include <opaque_fragment>', `#ifdef USE_FOG
 {
