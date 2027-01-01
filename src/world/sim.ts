@@ -8298,6 +8298,8 @@ function takeIn(sim: Sim, c: Cut, def: CutDef, full: number, x: number, z: numbe
     c.rest.set(u, { full: full * (1 - (1 - EDGE) * Math.min(1, d / R)) * worthOn(sim, u, c.element, c.id), dealt: 0, had: 0, lag: 0.03 + 0.32 * sim.random() });
   }
 }
+/** What a blow that isn't a move's last can take of whatever somebody has left. (They have the rest of what it's worth from the last.) */
+const MOST_AT_ONCE = 0.3;
 /** This many gone at once is worth saying. */
 const MANY = 5;
 
@@ -8476,7 +8478,8 @@ function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEve
     },
     hurt(u, amount, spare) {
       if (u.state === 'dead') return 0;
-      const take = spare ? Math.min(amount, Math.max(0, Math.floor(u.hp) - 1)) : amount;
+      // (One that's not to fell them takes only so much of what they've left: the last of it is to have something to do.)
+      const take = spare ? Math.min(amount, Math.max(0, Math.floor(u.hp) - 1), Math.ceil(u.hp * MOST_AT_ONCE)) : amount;
       if (take <= 0) {
         u.flash = 0.18;
         return 0;
@@ -8547,13 +8550,14 @@ function stepCut(sim: Sim, input: Input, stats: BattleStats, dt: number): SimEve
     aftershock(sim, c, def, stats);
   }
   // (And when they've all had it, how many that was.)
-  if (c.sweptAt !== undefined && !c.said && c.rest && c.t > c.sweptAt + 0.5) {
+  if (c.sweptAt !== undefined && !c.said && c.rest && c.t > c.sweptAt + Math.min(0.5, (c.dur - c.sweptAt) / 4)) {
     c.said = true;
     const gone = c.victims.filter((v) => v.u.state === 'dead').length + [...c.rest.keys()].filter((u) => u.state === 'dead').length;
     if (gone >= MANY && !c.note) c.note = `Swept away\n${gone} FELLED`;
   }
   // A blow's flash on those caught passes in real time (the world's own clock is all but stopped).
   for (const v of c.victims) v.u.flash = Math.max(0, v.u.flash - dt);
+  if (c.rest) for (const u of c.rest.keys()) u.flash = Math.max(0, Math.min(0.1, u.flash) - dt); // (a flicker each: there are a lot of them)
   // (And the red of a blow taken just before it: the world's all but stopped, so it'd stay for the whole of it.)
   sim.player.flash = Math.max(0, sim.player.flash - dt);
   p.speed = 0;

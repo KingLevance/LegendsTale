@@ -309,8 +309,8 @@ describe('the King’s Stair', () => {
     const lengths: number[] = [];
     for (const from of [21, 41, 61, 81, 100]) {
       // (Three goes at each: one alone is ten seconds out either way, as luck has it.)
-      // (And the top's a near thing, so one of the three may go the other way.)
-      const goes = [3, 11, 13].flatMap((seed) => {
+      // (And the top's a near thing, won about as often as not: so more goes at it, and some of them may go the other way.)
+      const goes = (from === 100 ? [3, 11, 13, 17, 19, 23] : [3, 11, 13]).flatMap((seed) => {
         const { took, result } = goUp(from, 1, climber(from), seed);
         all.push(`${from}: ${took.map((t) => `${t.all}s, ${t.cost} healths, ${t.falls} falls`).join()} ${result ?? ''}`);
         return took.map((t) => t.all);
