@@ -26,13 +26,9 @@ export const PANES: Record<string, Pane[]> = {
   merchant: [[-0.008, 0.925, -0.189, -1.76, 0.063, 0.063], [0.091, 0.925, -0.256, 2.95, 0.063, 0.063], [0.157, 0.925, -0.158, 1.38, 0.063, 0.063], [0.059, 0.925, -0.091, -0.19, 0.063, 0.063]],
 };
 
-/** What's burning in there: lamplight, or whatever it is they have in the gloom and in the ice. */
-export type Lamp = 'warm' | 'gloom' | 'ice' | 'none';
-const MARK: Record<Lamp, number> = { warm: -1, gloom: -2, ice: -3, none: -4 };
-
 /** Mark the corners of a building's windows: in `color`, where in the window each is (0 to 1 across and up) and a number that's the
-    window's own; and in the second of `foot`, what's burning. Returns how many corners it found. */
-export function glaze(name: string, pos: { count: number; getX(i: number): number; getY(i: number): number; getZ(i: number): number }, nor: { getX(i: number): number; getZ(i: number): number }, color: Float32Array, foot: Float32Array, lamp: Lamp): number {
+    window's own; and -1 in the second of `foot`, which nothing else is. Returns how many corners it found. */
+export function glaze(name: string, pos: { count: number; getX(i: number): number; getY(i: number): number; getZ(i: number): number }, nor: { getX(i: number): number; getZ(i: number): number }, color: Float32Array, foot: Float32Array): number {
   let found = 0;
   PANES[name]?.forEach(([x, y, z, way, w, h], n) => {
     const [s, c] = [Math.sin(way), Math.cos(way)];
@@ -42,7 +38,7 @@ export function glaze(name: string, pos: { count: number; getX(i: number): numbe
       const across = dx * c - dz * s;
       if (Math.abs(across) > w + 0.003) continue;
       color.set([0.5 + across / (2 * w), 0.5 + dy / (2 * h), (n * 0.618 + name.length * 0.37) % 1], i * 3);
-      foot[i * 2 + 1] = MARK[lamp];
+      foot[i * 2 + 1] = -1;
       found++;
     }
   });
@@ -66,20 +62,27 @@ if (aFoot.y < -0.5) {
   vColor.b += fract(sin(instanceMatrix[3].x * 12.9898 + instanceMatrix[3].z * 78.233) * 437.5453);
   #endif
 }`);
+  // (A wall the sun only just catches: the soft edge of a shadow's drawn out so far along it that all there is to see is the
+  // grain it's made of. It has an even half light, and no shadows.)
+  shader.vertexShader = 'varying float vSquare;\n' + shader.vertexShader.replace('#include <shadowmap_vertex>', `#include <shadowmap_vertex>
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+vSquare = smoothstep(0.24, 0.42, -dot(shadowWorldNormal, normalize(vec3(directionalShadowMatrix[0][0].z, directionalShadowMatrix[0][1].z, directionalShadowMatrix[0][2].z))));
+#endif`);
+  shader.fragmentShader = shader.fragmentShader.replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>
+varying float vSquare;
+#define getShadow( map, size, strength, bias, radius, at ) mix( 0.5, getShadow( map, size, strength, bias, radius, at ), vSquare )`);
   shader.fragmentShader = 'uniform float uLit, uBreeze;\n' + shader.fragmentShader.replace('#include <opaque_fragment>', `if (vFoot.y < -0.5) {
   float own = fract(vColor.z * 7.31);
   vec3 to = normalize(vViewPosition);
   vec3 out3 = normalize(vNormal);
   vec3 over = normalize(cross(viewMatrix[1].xyz, out3));
-  float on = vFoot.y > -3.5 && fract(vColor.z) < uLit ? 1.0 : 0.0;
+  float on = fract(vColor.z) < uLit ? 1.0 : 0.0;
   // (Where the lamp is, seen through the frame: it's further in than the window.)
   vec2 in2 = vColor.xy - vec2(dot(to, over), dot(to, viewMatrix[1].xyz)) / max(dot(to, out3), 0.25) * 0.3;
   vec2 from = (in2 - vec2(0.35 + 0.3 * own, 0.42)) * vec2(1.0, 0.8);
   float near = exp(-dot(from, from) * 5.0);
   float waver = 0.94 + 0.06 * sin(uBreeze * (2.0 + 3.0 * own) + own * 40.0) * sin(uBreeze * 1.3 + own * 17.0);
   vec3 lamp = mix(vec3(1.0, 0.32, 0.04), vec3(1.0, 0.72, 0.3), near);
-  if (vFoot.y < -1.5) lamp = mix(vec3(0.36, 0.1, 0.9), vec3(0.8, 0.55, 1.0), near);
-  if (vFoot.y < -2.5) lamp = mix(vec3(0.08, 0.42, 0.9), vec3(0.6, 0.92, 1.0), near);
   float slant = pow(1.0 - clamp(dot(to, out3), 0.0, 1.0), 3.0);
   // (Nobody in: dark glass, with some of the sky on it.)
   vec3 glass = vec3(0.035, 0.05, 0.09) + uRim * (0.25 + slant);

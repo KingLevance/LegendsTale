@@ -12,7 +12,7 @@ import { Cover, CoverPart, plastic, RIM_LIGHT } from './art';
 import { type Foot, plainShade, readShade, roundFoot, type Shade } from './contact';
 import { modelNow } from './models';
 import { LEAFY, leafPaint, leafy } from './foliage';
-import { glaze, type Lamp, lampLight } from './panes';
+import { glaze, lampLight } from './panes';
 import { glint, SHINE } from './shine';
 import { snowy } from './snow';
 import { changing } from './changing';
@@ -30,9 +30,8 @@ interface Paint {
   lay?: string;
   /** Everything else, pushed this way a little. */
   wash?: [string, number];
-  /** What share of the windows have a light in them (three in four, if it doesn't say), and what sort. */
+  /** What share of the windows have a light in them (three in four, if it doesn't say). */
   lit?: number;
-  lamp?: Lamp;
 }
 const LIT = 0.74;
 const PAINTS: Record<string, Paint> = {
@@ -55,8 +54,8 @@ const PAINTS: Record<string, Paint> = {
 };
 /** What one piece may be painted as, whatever the map. */
 const COATS: Record<Coat, Paint> = {
-  ice: { leaves: ['#8fc4d6'], stone: '#a6daf6', snow: 0.95, wash: ['#9ad6f6', 0.45], lamp: 'ice' },
-  gloom: { leaves: ['#4a3a60'], stone: '#a294bd', wash: ['#7a62a4', 0.3], lamp: 'gloom' },
+  ice: { leaves: ['#8fc4d6'], stone: '#a6daf6', snow: 0.95, wash: ['#9ad6f6', 0.45] },
+  gloom: { leaves: ['#4a3a60'], stone: '#a294bd', wash: ['#7a62a4', 0.3] },
   gilt: { leaves: ['#f3e6b4'], stone: '#f1e8d3', wash: ['#fff0cf', 0.14] },
 };
 const SKY_SNOW = '#f4f9ff';
@@ -278,7 +277,7 @@ function painted(name: string, k: number, p: Paint, team: THREE.Color): { geo: T
     sum.g += c.g / n;
     sum.b += c.b / n;
   }
-  glaze(name, pos, nor, out, foot, p.lamp ?? 'warm');
+  glaze(name, pos, nor, out, foot);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', pos);
   geo.setAttribute('normal', nor);

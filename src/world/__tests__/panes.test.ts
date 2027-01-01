@@ -21,12 +21,12 @@ describe('the light in the windows', () => {
     );
     const color = new Float32Array(15).fill(0.5);
     const foot = new Float32Array(10);
-    expect(glaze('house', pos, nor, color, foot, 'warm')).toBe(2);
+    expect(glaze('house', pos, nor, color, foot)).toBe(2);
     expect([foot[1], foot[3], foot[5], foot[7], foot[9]]).toEqual([-1, -1, 0, 0, 0]);
     // Where in the window each is, across and up.
     for (const [i, k] of [[0, 0], [1, 0], [3, 1], [4, 1]]) expect(color[i]).toBeCloseTo(k, 2);
     expect(color[6]).toBe(0.5);
-    expect(glaze('well', pos, nor, color, foot, 'warm')).toBe(0);
+    expect(glaze('well', pos, nor, color, foot)).toBe(0);
   });
 });
 
