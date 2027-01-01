@@ -18,6 +18,7 @@ import { Footwork, type Going, LEAVES } from './footwork';
 import { type Aside, GAITS, type GaitName, goesIn, groundOf, isGait, paced, paceOf, SIDELONG, strideOf, topOf } from './gait';
 import { closeIn, type Lower, measure, refit, SOLES } from './refit';
 import { gownOn } from './gown';
+import { shapely } from './outline';
 import { tint } from './blocks';
 import { headOf } from './hair';
 import { flat } from './quick';
@@ -125,6 +126,13 @@ export interface Proportions {
   width?: number;
 }
 export const PROPORTIONS: Proportions = { legs: 2.2, torso: 1.36, head: 0.62, width: 0.7 };
+/** How strongly built each of them is, from as slight as anybody (0) to as broad (1): see outline.ts. Not those with bodies of their own
+    (above), nor anybody who's only bones. */
+const BRAWN: Partial<Record<ModelName, number>> = {
+  mage: 0.45, lorekeeper: 0.2, witch: 0.15, stormwitch: 0.2, tidecaller: 0.3, morningstar: 0.35, pixie: 0.15, moondancer: 0.35, magpie: 0.35, firstfire: 0.35, starhorn: 0.4, necromancer: 0.4, vampire: 0.4,
+  rogueHooded: 0.45, rogue: 0.4, ranger: 0.5, ninja: 0.55, cleric: 0.5, druid: 0.5, plantWarrior: 0.5, galerunner: 0.35, highwayman: 0.5, sandblade: 0.5, thicket: 0.5, whitebishop: 0.5, tiefling: 0.55, corsair: 0.6, avian: 0.6, toySoldier: 0.55,
+  roseknight: 0.6, seraph: 0.6, paleking: 0.6, knight: 0.75, paladin: 0.75, thunderguard: 0.75, hartknight: 0.7, cinderhelm: 0.9, frostwolf: 0.85, forgehand: 0.95, barbarian: 1, stormskald: 1,
+};
 // Tests and previews can try other proportions without a rebuild.
 const proportions = (): Proportions => (globalThis as { __PROPORTIONS?: Proportions }).__PROPORTIONS ?? PROPORTIONS;
 
@@ -340,11 +348,11 @@ function clipsFor(scene: THREE.Group, made: Lower | undefined, moved: Map<string
 
 /** `hero`: the hat (or helm) and cape (or cloak) stay pieces of their own, so the wardrobe can take them off or dye them
     apart, and so does a quiver, which goes over the cape; everyone else's are merged into the body, to draw a whole army cheaply. */
-function prepare(name: ModelName, hero = false, worn: Worn | null = null): Prepared | null {
-  const key = hero ? `${name}:hero${worn ? `:${worn.hair}:${worn.covered}:${worn.specs}` : ''}` : name;
+function prepare(name: ModelName, hero = false, worn: Worn | null = null, child = false): Prepared | null {
+  const key = `${hero ? `${name}:hero${worn ? `:${worn.hair}:${worn.covered}:${worn.specs}` : ''}` : name}${child ? ':child' : ''}`;
   if (prepared.has(key)) return prepared.get(key)!;
   // (With another head on, all but the head is as it was: the clips are the same ones.)
-  const plain = worn ? prepare(name, hero) : null;
+  const plain = worn ? prepare(name, hero, null, child) : null;
   if (worn && !plain) return null;
   const gltf = modelNow(name);
   // (Not without the clips: a figure prepared before they've loaded would stand frozen for good.)
@@ -374,12 +382,16 @@ function prepare(name: ModelName, hero = false, worn: Worn | null = null): Prepa
     hangSkirts(scene);
     hangCapes(scene);
     easeJoints(scene);
-    roomUnder(scene);
+    // (How far out he goes, as he was made: it's by that his arms are hung, and what he holds is held, and they're to be where they were.)
+    const girth = girthOf(scene);
+    // (A child's as straight up and down as they come.)
+    const brawn = BRAWN[name];
+    roomUnder(scene, brawn === undefined || child ? 1 : shapely(scene, brawn, hero));
     const tip = tipOf(scene);
     // (What carries how high the clips have its feet: see `legLift`.)
     const soles = new THREE.Object3D();
     soles.name = SOLES;
-    if (made) Object.assign(soles.userData, { tip, girth: girthOf(scene), flat: made.legs[0].ankleAt.y, low: made.legs[0].ballAt.y, balls: made.legs.map((l) => l.ball), fore: made.legs.map((l) => new THREE.Vector3(0, 0, 1).applyQuaternion(l.lies[2].clone().invert())), square: made.legs.map((l) => l.down[1].angleTo(new THREE.Vector3(0, 0, 1))) });
+    if (made) Object.assign(soles.userData, { tip, girth, flat: made.legs[0].ankleAt.y, low: made.legs[0].ballAt.y, balls: made.legs.map((l) => l.ball), fore: made.legs.map((l) => new THREE.Vector3(0, 0, 1).applyQuaternion(l.lies[2].clone().invert())), square: made.legs.map((l) => l.down[1].angleTo(new THREE.Vector3(0, 0, 1))) });
     scene.getObjectByName('hips')?.parent?.add(soles);
     out = { scene, ...(plain ?? clipsFor(scene, made, moved, big, tip)) };
   } catch (e) {
@@ -1062,7 +1074,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const hair = opts.hair ?? comes;
   // (A crown sits on top of whatever's there.)
   const covered = opts.hat !== false && (opts.headwear ? opts.headwear !== 'crown' : name === 'mage');
-  const prep = prepare(name, kind === 'mage', comes && hair && hair !== 'none' && (hair !== comes || opts.glasses) ? { hair, covered, specs: !!opts.glasses } : null);
+  const prep = prepare(name, kind === 'mage', comes && hair && hair !== 'none' && (hair !== comes || opts.glasses) ? { hair, covered, specs: !!opts.glasses } : null, !!opts.child);
   if (!prep) return null;
   const root = new THREE.Group();
   const body = cloneSkinned(prep.scene) as THREE.Group;

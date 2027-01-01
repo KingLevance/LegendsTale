@@ -7,6 +7,8 @@ import { flat } from './quick';
 
 /** How much of it's drawn in, where it's covered all round. */
 const DRAWN_IN = 0.24;
+/** ...and how far up under the hem (legs) it's all of that, if he's been given an outline. */
+const EASE = 0.13;
 const LEG = /Leg_?(Left|Right|L|R)$/i;
 const CLOTH = /Body|Skirt|Robe|Coat|Tabard|Armor/i;
 /** So many ways round a leg, and so many steps down it. */
@@ -15,8 +17,9 @@ const DOWN = 14;
 const STILL = new THREE.Matrix4();
 const [X, D, Z] = [0, 1, 2].map(() => new Float64Array(3));
 
-/** `scene`: a figure as `rebuild` has left it. */
-export function roomUnder(scene: THREE.Object3D) {
+/** `scene`: a figure as `rebuild` has left it. `stout`: how many times as thick its thighs are as they were made, if it's been given an
+    outline since (see outline.ts): that's for what shows of them, and under his coat they're to be no thicker than they were. */
+export function roomUnder(scene: THREE.Object3D, stout = 1) {
   const v = new THREE.Vector3();
   const m = new THREE.Matrix4();
   scene.traverse((o) => {
@@ -84,11 +87,15 @@ export function roomUnder(scene: THREE.Object3D) {
       const thick = far[Math.floor(far.length * 0.6)];
       // Where there's cloth over it.
       const over = new Uint8Array(ROUND * DOWN);
+      /** How far down the cloth comes, each way round. */
+      const hem = new Float32Array(ROUND);
       const cloth = (x: number, u: number, z: number) => {
         if (u < 0 || u >= 1) return;
         const d = Math.sqrt(x * x + z * z);
-        if (d < 0.75 * thick || d > 3.2 * thick) return;
-        over[Math.floor(u * DOWN) * ROUND + (Math.floor(ring(z, x)) % ROUND)] = 1;
+        if (d < (0.75 / stout) * thick || d > 3.2 * thick) return;
+        const w = Math.floor(ring(z, x)) % ROUND;
+        over[Math.floor(u * DOWN) * ROUND + w] = 1;
+        hem[w] = Math.max(hem[w], u);
       };
       from = 0;
       for (const p of parts) {
@@ -113,6 +120,8 @@ export function roomUnder(scene: THREE.Object3D) {
       }
       // (It covers what's above it too, as far as the belt: and a thigh on the inside's covered by the other one.)
       for (let r = 0; r < ROUND; r++) for (let d = DOWN - 2; d >= 0; d--) if (over[(d + 1) * ROUND + r]) over[d * ROUND + r] = 1;
+      // (Or as far as it comes to one side of there, or the other: a skirt stands a long way off the front of a leg.)
+      const hems = hem.map((h, w) => Math.max(h, hem[(w + 1) % ROUND], hem[(w + ROUND - 1) % ROUND]));
       const covered = (u: number, r: number) => {
         // (Of what's about there, and a step further down: at the hem it's as it was.)
         let n = 0;
@@ -130,9 +139,21 @@ export function roomUnder(scene: THREE.Object3D) {
             if ((at[i * 3] - mid) * side < 0) continue;
             read(i);
             if (u > 0.95) continue;
-            const by = covered(Math.max(0, u), ring(oz, ox));
-            if (!by) continue;
-            const k = DRAWN_IN * by * by * (3 - 2 * by);
+            const all = covered(Math.max(0, u), ring(oz, ox));
+            let k = DRAWN_IN * all * all * (3 - 2 * all);
+            if (stout !== 1) {
+              // (A stouter one has further to come in, and it's to be seen to go up into his coat as thick as it comes out: so it's by how
+              // far above the hem it is, and by degrees.)
+              const w = ring(oz, ox) - 0.5;
+              const [i0, v] = [Math.floor(w), w - Math.floor(w)];
+              const down = hems[(i0 + ROUND) % ROUND] * (1 - v) + hems[(i0 + 1) % ROUND] * v;
+              const up = Math.min(1, Math.max(0, (down + 0.045 - Math.max(0, u)) / EASE));
+              const by = up * up * (3 - 2 * up);
+              const his = 1 - (1 - DRAWN_IN * 1.6 * by) * (1 - (1 - 1 / stout) * by);
+              // (The inside of it was never let out: there it's in by whichever's the more.)
+              k = ox * side < 0 ? Math.max(k, his) : his;
+            }
+            if (k <= 0) continue;
             fresh ??= new THREE.BufferAttribute(flat(pos, 3), 3);
             v.set(at[i * 3] - ox * k, at[i * 3 + 1], at[i * 3 + 2] - oz * k).applyMatrix4(back);
             fresh.setXYZ(i, v.x, v.y, v.z);
