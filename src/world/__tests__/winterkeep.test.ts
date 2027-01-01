@@ -77,7 +77,7 @@ describe('Winterkeep', () => {
     sim.player.x = u.x;
     sim.player.z = u.z + 3;
     run(sim, 0.1); // (he's only as tough as you need once you're there)
-    u.hp = 1;
+    Object.assign(u, { hp: 1, rest: 2 }); // (and worn down to it just now, or he'd be mending)
     strike(sim, 'arm.axe2');
     run(sim, 0.8);
     expect(u.state).toBe('dead');
