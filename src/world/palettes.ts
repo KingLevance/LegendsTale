@@ -80,7 +80,7 @@ const PLACE_LIGHT: Record<string, Partial<Palette>> = {
   elderhay: { mist: { color: '#ece6c4', near: 16, far: 74 }, groundA: '#5f9647', groundB: '#86ad52', banks: 0.3, shore: '#b9ad78', bank: '#7a6844', sun: '#ffdc96', glow: 0.95, sunPower: 4.3, sunAt: [40, 28], ambient: 1.1, skyTop: '#4a98d8', exposure: 1.03, skyLight: '#a4c4ec' },
   border: { mist: { color: '#f0dfc0', near: 16, far: 70 }, groundA: '#79a952', groundB: '#9bb95e', banks: 0.3, shore: '#cdb981', bank: '#8f7448', sun: '#ffd596', glow: 1, sunPower: 4.3, sunAt: [40, 29], ambient: 1.05, skyTop: '#4a90e0', exposure: 1.02, skyLight: '#9cbcf4' },
   // The old graves, in the last good light.
-  tombs: { skyTop: '#4a84d8', mist: { color: '#ecdfcc', near: 15, far: 62 }, sun: '#ffdba6', sunPower: 4.2, sunAt: [40, 30], ambient: 1.05, exposure: 1.02, glow: 0.9 },
+  kingshill: { skyTop: '#4a84d8', mist: { color: '#ecdfcc', near: 15, far: 62 }, sun: '#ffdba6', sunPower: 4.2, sunAt: [40, 30], ambient: 1.05, exposure: 1.02, glow: 0.9 },
   // Magacia: a clear golden afternoon, the towers standing up out of a little haze.
   magacia: { skyTop: '#4a84d8', horizon: '#ffe3c2', mist: { color: '#f7d4ae', near: 18, far: 98 }, groundA: '#86b552', groundB: '#a9c664', sun: '#ffc683', sunPower: 4.3, sunAt: [140, 32], skyLight: '#a9c0f4', groundLight: '#c3a374', ambient: 1.05, fill: '#dfe2f5', fillPower: 0.5, exposure: 1.03, clouds: 0.2, banks: 0.06, shore: '#ecd9a8', bank: '#b39a72', glow: 0.6 },
   ...HALL_LIGHT,
