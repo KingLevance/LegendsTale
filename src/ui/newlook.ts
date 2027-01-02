@@ -1,11 +1,11 @@
-/* Whether you're trying the new bodies, kept on the device and not with your mage (what's drawn asks world/newlook.ts). */
+/* Which bodies everybody's on, and which of the new ones is yours: kept on the device and not with your mage (what's drawn asks world/newlook.ts). */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useSyncExternalStore } from 'react';
 import { type NewLook, trying } from '../world/newlook';
 
 const KEY = 'legendstale.newlook';
 /** What it is till you've said. */
-export const USUAL: NewLook = 'off';
+export const USUAL: NewLook = 'him';
 const listeners = new Set<() => void>();
 let asked: Promise<void> | null = null;
 

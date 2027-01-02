@@ -56,9 +56,9 @@ export function SettingsPage({ hero, dispatch, onPadHelp, onLeave, onRedraw }: {
           <Setting name="This book" of={[[false, 'To one side'], [true, 'Full screen']]} on={full} onPick={setFullBook} />
           <Setting name="Guide arrow" says="Points the way to what you’re following." of={[[false, 'Off'], [true, 'On']]} on={!hero.unguided} onPick={(on) => on === !!hero.unguided && dispatch({ type: 'guide' })} />
           <Setting
-            name="Try the new look"
-            says="New bodies and faces, still being made. Soldiers, monsters and some outfits are as they were, and so are the portraits."
-            of={[['off', 'Off'], ['him', 'Man'], ['her', 'Woman']]}
+            name="Your mage"
+            says="Who you’re drawn as. Old puts everybody back to how they were before the new look."
+            of={[['him', 'Man'], ['her', 'Woman'], ['off', 'Old']]}
             on={look}
             onPick={(v) => {
               if (v === look) return;
