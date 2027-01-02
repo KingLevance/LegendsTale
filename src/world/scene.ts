@@ -1838,7 +1838,7 @@ export class WorldScene {
     if (arena.tower || arena.cellar || arena.cells || (arena.lodge && arena.lodge.place !== 'hall')) return;
     const add = (color: string, x: number, z: number, yaw: number, walk?: { r: number; a: number; v: number }, pair?: number) => {
       const n = this.folk.length;
-      const body = this.makeBody('mage', { dye: color, weapon: arena.school ? undefined : 'none', tip: '#ffe27a', seed: 0.13 + n * 0.61, hat: n % 3 !== 1, cape: n % 4 !== 2, skin: SKIN_TONES[(n * 3) % SKIN_TONES.length].color, hair: HAIR_KINDS[(n * 4 + 1) % HAIR_KINDS.length], woman: WOMENS.has(HAIR_KINDS[(n * 4 + 1) % HAIR_KINDS.length]), hairColor: HAIR_COLORS[(n * 5) % HAIR_COLORS.length].color, ...(isTrying() && { woman: false, glasses: false, hat: true, ...TOWNSFOLK[n % TOWNSFOLK.length], ...(arena.school && { dye: color, headwear: undefined }) }) }, () => wizardRig(this.geo, color, '#ffe27a'));
+      const body = this.makeBody('mage', { dye: color, weapon: arena.school ? undefined : 'none', tip: '#ffe27a', seed: 0.13 + n * 0.61, hat: n % 3 !== 1, cape: n % 4 !== 2, skin: SKIN_TONES[(n * 3) % SKIN_TONES.length].color, hair: HAIR_KINDS[(n * 4 + 1) % HAIR_KINDS.length], woman: WOMENS.has(HAIR_KINDS[(n * 4 + 1) % HAIR_KINDS.length]), hairColor: HAIR_COLORS[(n * 5) % HAIR_COLORS.length].color, ...(isTrying() && { woman: false, glasses: false, hat: true, ...TOWNSFOLK[n % TOWNSFOLK.length], ...(arena.school && { dye: color }), ...((arena.school || arena.lodge) && { headwear: undefined }) }) }, () => wizardRig(this.geo, color, '#ffe27a'));
       body.root.position.set(x, arena.heightAt(x, z), z);
       body.root.rotation.y = yaw;
       // (Their hats and capes go without shadows of their own: it can't be told, and there are a good many of them.)
