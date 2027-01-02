@@ -62,6 +62,8 @@ interface Room {
   /** One that's up past where a tail of hair's tied low. */
   tall: boolean;
   arm: number;
+  /** A hood or a veil that's down past his neck: nobody'd see what's under it. */
+  shut: boolean;
   key: string;
 }
 const rooms = new Map<string, Room>();
@@ -187,6 +189,7 @@ function roomFor(key: string, skull: THREE.SkinnedMesh, top: number, on: THREE.M
         }
   }
   let hat: Float32Array | null = null;
+  let shut = false;
   const head = skull.skeleton.bones[top];
   const back = head.matrixWorld.clone().invert();
   const atHead = skull.skeleton.boneInverses[top].clone().invert().premultiply(down);
@@ -196,9 +199,11 @@ function roomFor(key: string, skull: THREE.SkinnedMesh, top: number, on: THREE.M
     hat ??= new Float32Array(AZ * EL).fill(9);
     const room = hat;
     const mask = /_Mask$/.test(m.name);
+    const hood = /_Hood$/.test(m.name);
     feel(m, to, (x, y, z) => {
       // (The strings of a mask go under it, or hang down over it.)
       if (mask && z < 0.02 && y < 0.13) return;
+      if (hood && z < -0.08 && y < -0.1) shut = true;
       const [a, e, r] = wayOf(x, y, z);
       if (r < 0.13) return;
       const k = (Math.floor(a) % AZ) * EL + Math.min(EL - 1, Math.floor(e));
@@ -218,7 +223,7 @@ function roomFor(key: string, skull: THREE.SkinnedMesh, top: number, on: THREE.M
   // (How high it comes behind him.)
   let tall = -1;
   for (let a = Math.floor(ROUNDS * 0.42); a < ROUNDS * 0.58; a++) for (let y = 0; y < ROWS; y++) if (out[a * ROWS + y] && out[a * ROWS + y] < 0.4) tall = Math.max(tall, ROW0 + y * ROW);
-  const room: Room = { off, out, near, hat, high: tall > 0.2, tall: tall > 0.06, arm: many ? Math.min(0.16, (arms / many) * 1.1) : 0.09, key };
+  const room: Room = { off, out, near, hat, high: tall > 0.2, tall: tall > 0.06, arm: many ? Math.min(0.16, (arms / many) * 1.1) : 0.09, shut, key };
   rooms.set(key, room);
   return room;
 }
@@ -296,7 +301,7 @@ const under = (room: Room, x: number, y: number, z: number) => {
 };
 
 /** Laid over his collar, or down inside it if it's as high as his head; and up inside what's on it. */
-function lay(at: Float32Array, room: Room, beard: Uint8Array, long: Uint8Array) {
+function lay(at: Float32Array, room: Room, beard: Uint8Array, long: Uint8Array, inside: (i: number) => boolean) {
   // (What's pushed out at one height is out at the next one down, and a little less above.)
   const needs = new Float32Array(ROUNDS * ROWS);
   for (let a = 0; a < ROUNDS; a++) {
@@ -315,7 +320,7 @@ function lay(at: Float32Array, room: Room, beard: Uint8Array, long: Uint8Array) 
     const row = Math.min(ROWS - 1, Math.max(0, (v.y - ROW0) / ROW));
     const y = Math.floor(row);
     if (!beard[i] && v.z < 0.1 && r > 0.02) {
-      if (room.high) {
+      if (room.high || inside(i)) {
         // (Inside it, and out of the way below.)
         let most = 9;
         for (let n = y; n < Math.min(ROWS, y + 2); n++) for (const b of [turn, (turn + 1) % ROUNDS, (turn + ROUNDS - 1) % ROUNDS]) most = Math.min(most, room.near[b * ROWS + n] - 0.025);
@@ -400,7 +405,20 @@ function cutFor(g: THREE.BufferGeometry, style: string, head: THREE.Vector3, roo
     const [low, back, front] = reach.get(piece[i])!;
     return +(tied && low < -0.05 && back < -0.2 && front < -0.05);
   });
-  lay(at, room, beard, Uint8Array.from({ length: count }, (_, i) => +(reach.get(piece[i])![0] < -0.1)));
+  // (Under a hood or a veil it's all put up at the back of his neck, or it'd hang out below; and what's loose at the sides
+  // of a tail stops short of his shoulders, or it'd stand out on them like an elbow.)
+  const short = (i: number) => !beard[i] && (room.shut || (tied && !tail[i]));
+  const ends = room.shut ? 0 : -0.03;
+  for (let i = 0; i < count; i++) {
+    const y = at[i * 3 + 1];
+    if (!short(i) || y > ends) continue;
+    const to = (at[i * 3 + 1] = ends - 0.055 * (1 - Math.exp((y - ends) / 0.055)));
+    if (!room.shut) continue;
+    const by = Math.min(1, Math.max(0.1, 0.17 + to * 1.3) / (Math.hypot(at[i * 3], at[i * 3 + 2]) || 1));
+    at[i * 3] *= by;
+    at[i * 3 + 2] *= by;
+  }
+  lay(at, room, beard, Uint8Array.from({ length: count }, (_, i) => +(!short(i) && reach.get(piece[i])![0] < -0.1)), (i) => room.tall && short(i));
   const all = Array.from({ length: count }, (_, i) => new THREE.Vector3().fromArray(at, i * 3));
   const strings: String_[] = [];
   const index = new Uint8Array(count * 4);
@@ -449,7 +467,7 @@ function cutFor(g: THREE.BufferGeometry, style: string, head: THREE.Vector3, roo
   const tails = all.filter((_, i) => tail[i]);
   const tie = tails.length ? mean(tails, (v) => (v.y > Math.max(...tails.map((x) => x.y)) - 0.02 ? 1 : 0))! : null;
   let [near, far, hung] = [0.05, 0, -1];
-  if (tie && !room.high) {
+  if (tie && !room.high && !room.shut) {
     far = tails.map((v) => v.distanceTo(tie)).sort((a, b) => a - b)[Math.floor(tails.length * 0.95)];
     const places = Array.from({ length: 5 }, (_, j) => mean(tails, (v) => (Math.abs(v.distanceTo(tie) - near - ((far - near) * j) / 4) < 0.035 ? 1 : 0)) ?? tie.clone());
     hung = string(places, 0.1, 1.2, 0.45);
@@ -501,6 +519,57 @@ function cutFor(g: THREE.BufferGeometry, style: string, head: THREE.Vector3, roo
   const cut = { geometry: made, strings };
   cuts.set(key, cut);
   return cut;
+}
+
+const bands = new Map<string, THREE.BufferGeometry>();
+/** A circlet or a wreath drawn in to the hair it's on, all round (it was made to go round any). `to`: into where his head's joint is nought. */
+export function banded(ring: THREE.BufferGeometry, ringTo: THREE.Matrix4, hair: THREE.BufferGeometry, hairTo: THREE.Matrix4): THREE.BufferGeometry {
+  const key = `${ring.uuid} ${hair.uuid}`;
+  const had = bands.get(key);
+  if (had) return had;
+  const SIDES = 16;
+  const sideOf = (x: number, z: number) => (Math.round((around(x, z) / (Math.PI * 2)) * SIDES) + SIDES) % SIDES;
+  const v = new THREE.Vector3();
+  const [R, H] = [ring.attributes.position, hair.attributes.position];
+  const near = Array.from({ length: SIDES }, () => [9, 0]);
+  for (let i = 0; i < R.count; i++) {
+    v.fromBufferAttribute(R, i).applyMatrix4(ringTo);
+    const r = Math.hypot(v.x, v.z);
+    const n = near[sideOf(v.x, v.z)];
+    if (v.y > 0.12 && v.y < 0.36 && r > 0.15 && r < n[0]) [n[0], n[1]] = [r, v.y];
+  }
+  const out = new Float32Array(SIDES);
+  for (let i = 0; i < H.count; i++) {
+    v.fromBufferAttribute(H, i).applyMatrix4(hairTo);
+    const k = sideOf(v.x, v.z);
+    if (Math.abs(v.y - near[k][1]) < 0.025) out[k] = Math.max(out[k], Math.hypot(v.x, v.z));
+  }
+  // (Evenly, and alike on both sides: so much all round, so much back or forward, and so much at the sides.)
+  const sum = [0, 0, 0];
+  const gap = near.map(([r], k) => (r < 1 && out[k] ? r - out[k] - 0.012 : NaN));
+  if (gap.filter((g) => g === g).length < SIDES * 0.7) return ring;
+  const whole = gap.map((g, k) => {
+    for (let d = 0; d < SIDES; d++) for (const o of [k + d, k - d]) if (gap[(o + SIDES) % SIDES] === gap[(o + SIDES) % SIDES]) return gap[(o + SIDES) % SIDES];
+    return g;
+  });
+  whole.forEach((g, k) => [1, 2, 2].forEach((w, n) => (sum[n] += (g * w * Math.cos((n * k * Math.PI * 2) / SIDES)) / SIDES)));
+  const made = ring.clone();
+  const at = new Float32Array(R.count * 3);
+  const back = ringTo.clone().invert();
+  for (let i = 0; i < R.count; i++) {
+    v.fromBufferAttribute(R, i).applyMatrix4(ringTo);
+    const r = Math.hypot(v.x, v.z);
+    const a = around(v.x, v.z);
+    const by = Math.max(-0.02, Math.min(0.1, sum[0] + sum[1] * Math.cos(a) + sum[2] * Math.cos(2 * a))) * THREE.MathUtils.smoothstep(r, 0.05, 0.15);
+    if (r > 0.05) {
+      v.x *= (r - by) / r;
+      v.z *= (r - by) / r;
+    }
+    v.applyMatrix4(back).toArray(at, i * 3);
+  }
+  made.setAttribute('position', new THREE.BufferAttribute(at, 3));
+  bands.set(key, made);
+  return made;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
