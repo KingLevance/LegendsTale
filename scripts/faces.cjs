@@ -39,6 +39,8 @@ const PLACES = [
 /** ...and everybody hunted, by the contract. */
 const cards = read('questcards');
 const heads = [.../HEADS = new Set\(\[([^\]]+)\]/.exec(cards)[1].matchAll(/'(\w+)'/g)].map((m) => m[1]);
+/** (Their shoulders are as high as their chins.) */
+const STOOPS = ['pit', 'coldcinder'];
 const hunted = heads.filter((h) => !PLACES.some(([, who]) => h in who));
 
 /** A card's: nothing behind it, a little stronger, and a dark line round it. */
@@ -120,7 +122,7 @@ async function open(b, look, mode, save) {
     r.frame = s.update = () => {};
     globalThis.go = (k) => { for (; k > 0; k--) { r.sim.player.hp = 9e5; frame(1 / 30); up(r.sim, r.input, r.aim, 1 / 30, null); } };
     /** Somebody's picture, stood still with their chin up (nothing, if they're not on a new body). */
-    globalThis.shoot = (body, round) => {
+    globalThis.shoot = (body, round, above) => {
       if (!body?.ch) return 'not there';
       if (!body.ch.acted) return 'no new body yet';
       body.ch.release?.();
@@ -132,7 +134,7 @@ async function open(b, look, mode, save) {
       const shown = body.root.visible;
       body.root.visible = true;
       draw(__renderer);
-      const it = s.sit(__renderer, { size: n, round }, body);
+      const it = s.sit(__renderer, { size: n, round, above }, body);
       let at;
       do at = it.next(); while (!at.done);
       body.root.visible = shown;
@@ -190,18 +192,18 @@ async function took(kind, name, got) {
   for (const id of hunted.filter(asked)) {
     try {
       const p = await open(b, 'him', { kind: 'battle', contract: id, seed: 3 }, save);
-      await took('head', id, await p.evaluate(() => {
+      await took('head', id, await p.evaluate((above) => {
         // (Straight to wherever they are, with everybody else sent home.)
         for (let n = 0; n < 60; n++) {
           const { sim } = __runtime, { hunt } = sim.battle, me = sim.player, it = hunt.who && __scene.units.get(hunt.who.uid);
-          if (it) return shoot(it.body, true);
+          if (it) return shoot(it.body, true, above);
           me.travel = null;
           sim.units = sim.units.filter((u) => u.team === 0);
           Object.assign(me, { x: hunt.lair.x + 9, z: hunt.lair.z + 9 });
           go(12);
         }
         return 'never came';
-      }));
+      }, STOOPS.includes(id) ? 0.17 : undefined));
       await p.context().close();
     } catch (e) {
       console.log('-- head', id, e.message.slice(0, 160));

@@ -30,6 +30,8 @@ export interface PortraitOpts {
   size: number;
   /** How far out to the side is still their head, and not wings (see WINGS). */
   span?: number;
+  /** From how far up off their neck it's their head, and not their shoulders. */
+  above?: number;
   /** In a gold ring, on a pale ground; or else with nothing behind them at all. */
   ring?: boolean;
   /** It'll be in one: all of their head's to be inside a circle. */
@@ -194,7 +196,7 @@ export function bowed(root: THREE.Object3D): number {
 }
 
 /** Take it: a step each time it's asked for the next, and the picture at the end of it (its rows from the foot up, as the chip has them). */
-export function* portrait(renderer: THREE.WebGLRenderer, scene: THREE.Scene, who: Sitter, { size, ring = false, round = ring, span }: PortraitOpts): Generator<void, Uint8Array | null, void> {
+export function* portrait(renderer: THREE.WebGLRenderer, scene: THREE.Scene, who: Sitter, { size, ring = false, round = ring, span, above }: PortraitOpts): Generator<void, Uint8Array | null, void> {
   const head = who.root.getObjectByName('head');
   if (!head) return null;
   const { tiny, big, out, cam, quad, eye, set } = tools(size);
@@ -226,7 +228,7 @@ export function* portrait(renderer: THREE.WebGLRenderer, scene: THREE.Scene, who
   yield;
   const dots = new Uint8Array(TINY * TINY * 4);
   renderer.readRenderTargetPixels(tiny, 0, 0, TINY, TINY, dots);
-  const f = framed(dots, TINY, reach, round, span);
+  const f = framed(dots, TINY, reach, round, span, above);
   aim();
   const full = 1000;
   const k = full / (2 * reach);
