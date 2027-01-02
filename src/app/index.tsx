@@ -205,7 +205,7 @@ function Title({ held, onLoad, onOpen }: { held: boolean; onLoad: (k: number, no
                 <TextInput
                   value={name}
                   onChangeText={setName}
-                  placeholder="Your mage’s name"
+                  placeholder="Your name"
                   placeholderTextColor="rgba(109,76,42,0.65)"
                   selectionColor={paper.head}
                   style={[styles.input, { flex: 1, minWidth: 0 }]}
