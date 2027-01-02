@@ -57,8 +57,8 @@ export function SettingsPage({ hero, dispatch, onPadHelp, onLeave, onRedraw }: {
           <Setting name="Guide arrow" says="Points the way to what you’re following." of={[[false, 'Off'], [true, 'On']]} on={!hero.unguided} onPick={(on) => on === !!hero.unguided && dispatch({ type: 'guide' })} />
           <Setting
             name="Your mage"
-            says="Who you’re drawn as. Old puts everybody back to how they were before the new look."
-            of={[['him', 'Man'], ['her', 'Woman'], ['off', 'Old']]}
+            says="Who you’re drawn as. Classic puts everybody back in the old look."
+            of={[['him', 'Man'], ['her', 'Woman'], ['off', 'Classic']]}
             on={look}
             onPick={(v) => {
               if (v === look) return;
