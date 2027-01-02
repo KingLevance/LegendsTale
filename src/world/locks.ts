@@ -401,7 +401,7 @@ function cutFor(g: THREE.BufferGeometry, style: string, head: THREE.Vector3, roo
   lay(at, room, beard, Uint8Array.from({ length: count }, (_, i) => +(reach.get(piece[i])![0] < -0.1)));
   const all = Array.from({ length: count }, (_, i) => new THREE.Vector3().fromArray(at, i * 3));
   const strings: String_[] = [];
-  const index = new Uint16Array(count * 4);
+  const index = new Uint8Array(count * 4);
   const weight = new Float32Array(count * 4);
   for (let i = 0; i < count; i++) weight[i * 4] = 1;
   // (The bone for each place: the root's goes with his head.)
@@ -482,7 +482,10 @@ function cutFor(g: THREE.BufferGeometry, style: string, head: THREE.Vector3, roo
       else if (b >= 0) share(i, b, down(b, n + 1), 1, 0);
     }
   }
-  const made = g.clone();
+  // (What's the same on everybody's is the one copy of it.)
+  const made = new THREE.BufferGeometry();
+  made.setIndex(g.index);
+  for (const [n, v] of Object.entries(g.attributes)) made.setAttribute(n, v);
   for (let i = 0; i < count; i++) {
     at[i * 3] += head.x;
     at[i * 3 + 1] += head.y;
