@@ -103,7 +103,7 @@ export const rosterModels = (...who: (string | undefined)[]): ModelName[] => [..
 const MODEL_SCALE = 0.8;
 /** Some of the collection's characters are built on its larger skeleton (the same bones, near twice the size): brought
     down to stand among the rest. What they hold keeps its own size (see the hand slots, below). */
-const MODEL_FIT: Partial<Record<ModelName, number>> = { blackKnight: 0.56, bearlord: 0.56, snowchief: 0.58, stitched: 0.57, menOrc: 1.24, bigOrc: 1.24, bigWarchief: 1.24, bigSnowchief: 1.19, bigKarrow: 1.24, orcBrute: 0.62, boneGolem: 0.6, karrow: 0.6, frostGolem: 0.6, bNurse: 0.6, bStove: 0.6, bTailor: 0.6, bBridge: 0.6, bAdmiral: 0.6, bMoth: 0.6, bToad: 0.6, bBell: 0.6, bBoar: 0.6, bKeeper: 0.6 };
+const MODEL_FIT: Partial<Record<ModelName, number>> = { blackKnight: 0.56, bearlord: 0.56, snowchief: 0.58, stitched: 0.57, menOrc: 1.24, bigOrc: 1.24, bigWarchief: 1.24, bigSnowchief: 1.19, bigKarrow: 1.155, orcBrute: 0.62, boneGolem: 0.6, karrow: 0.6, frostGolem: 0.6, bNurse: 0.6, bStove: 0.6, bTailor: 0.6, bBridge: 0.6, bAdmiral: 0.6, bMoth: 0.6, bToad: 0.6, bBell: 0.6, bBoar: 0.6, bKeeper: 0.6 };
 /** Those with fists of their own to fight with, and nothing in them. */
 const BARE = new Set<ModelName>(['bNurse', 'bStove', 'bTailor', 'bBridge', 'bAdmiral', 'bMoth', 'bToad', 'bBell', 'bBoar', 'bKeeper']);
 export const ownBody = (name: ModelName) => BARE.has(name);
