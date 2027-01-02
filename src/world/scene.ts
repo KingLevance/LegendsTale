@@ -417,7 +417,9 @@ const TOWNSFOLK: (Person & { dye?: string })[] = [
   { hair: 'mane', hairColor: '#6e4128', skin: SKIN_TONES[0].color },
   { woman: true, suit: 'suitKeeperBig', hair: 'tied', hairColor: '#b98443', skin: SKIN_TONES[5].color, dye: '#4a6fae' },
 ];
-const seatHigh = () => (isTrying() ? 0.2 : 0.14);
+/** How high the council are in their chairs, and how far forward. (See chamber.ts, where the chairs are made to go with it.) */
+const seatHigh = () => (isTrying() ? 0.03 : 0.14);
+const seatOut = () => (isTrying() ? 0.45 : 0);
 const reedUp = () => (isTrying() ? -0.06 : 0.1);
 /** What each thing on the end of a line sounds like. */
 const FISHY: Record<string, [SfxId, number][]> = {
@@ -1434,7 +1436,7 @@ export class WorldScene {
       const [x, z] = SEATS[who];
       const look = COUNCIL[who];
       const body = this.makeBody('mage', look, () => wizardRig(this.geo, look.dye!, '#ffe27a'));
-      body.root.position.set(x, seatHigh(), z);
+      body.root.position.set(x - Math.sign(x) * seatOut(), seatHigh(), z);
       body.root.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2;
       this.keepers.push({ body, station: who, cheer: 0, sits: true });
       this.scene.add(body.root);

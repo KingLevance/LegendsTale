@@ -33,7 +33,7 @@ const DRAW_SCALE = Platform.OS === 'web' ? 1 : shrunk(PixelRatio.get());
 let lastQuality = 0;
 
 /** Who comes when these spells are cast, and when this weapon's special move is used. */
-const summonsOf = (l: Loadout): ModelName[] => [...l.spells, specialFor(l), ...duetsIn(l.spells, l.staff)].flatMap((id) => (id && SUMMONED[id]) || []);
+const summonsOf = (l: Loadout): ModelName[] => [...l.spells, specialFor(l), ...duetsIn(l.spells, l.staff)].flatMap((id) => [(id && SUMMONED[id]) || [], id === 'longwaydown' && isTrying() ? ('mEchoesNew' as const) : []].flat());
 /** Everybody in a fight. */
 const musterOf = (c: ContractDef, l: Loadout): ModelName[] => [...[...CHARACTER_MODELS, ...rosterModels(c.employer, c.enemy, c.like ?? c.id)].map((m) => inRanks(m)), ...(c.hunt ? [huntedIn(c.hunt.model, c.hunt.name)] : []), ...summonsOf(l)];
 /** You're off to a fight: whoever's in it and isn't here yet is begun on now, while the portal's taking you. */
