@@ -9,9 +9,9 @@ import * as THREE from 'three';
 
 /** How much of what's only seen close to is worked out: 1, or 0 on a phone that's struggling (set by the scene). */
 export const FINE = { value: 1 };
-/** How far the new bodies are softened, past what's done to their shapes (see mellow.ts): in the light on them, the shine, and the lines in their paint. */
-export const MELLOW = { value: 0 };
-(globalThis as { __MELLOW?: unknown }).__MELLOW = MELLOW;
+/** How far the new bodies are softened, past what's done to their shapes (see mellow.ts): in the light on them, the shine, and the lines in their
+ *  paint. (0 is as sharp as they were made; at 0.6 their folds still show; this is as far as it goes before the cloth's flat.) */
+const MELLOW = '1.1';
 
 type Rect = readonly [number, number, number, number];
 type Shader = { uniforms: Record<string, { value: unknown }>; vertexShader: string; fragmentShader: string };
@@ -420,8 +420,10 @@ if ( ! sfEye ) {
 	outgoingLight += rim * ( sfSky * 0.16 + sfSun * 0.045 + uRim ) * mix( vec3( 1.0 ), ( 0.12 + 0.88 * sfOwn ) * mix( 0.55, 0.9, sfFar ), min( sfCloth + sfHair, 1.0 ) );
 	}
 	#ifdef SF_MADE
-	// (Round the very edge of them, a little of the air they're stood in: so they're in it, and not cut out and laid on it.)
-	outgoingLight = mix( outgoingLight, 0.5 * outgoingLight + 0.16 * sfSky, uMellow * 0.9 * smoothstep( 0.45, 1.0, sfEdge ) * ( 1.0 - 0.5 * sfMetal - 0.75 * sfSkin - 0.5 * sfHair ) );
+	// (Round the very edge of them, a little of the air they're stood in: so they're in it, and not cut out and laid on it. Through the color of the
+	// cloth, mostly: on a dark red cape it was a lilac hem.)
+	float sfPaleness = dot( c, vec3( 0.3, 0.5, 0.2 ) );
+	outgoingLight = mix( outgoingLight, mix( 0.95, 0.5, sfPaleness ) * outgoingLight + 0.16 * sfSky * mix( c, vec3( 1.0 ), 0.12 + 0.6 * sfPaleness * sfPaleness ), uMellow * 0.9 * smoothstep( 0.45, 1.0, sfEdge ) * ( 1.0 - 0.5 * sfMetal - 0.75 * sfSkin - 0.5 * sfHair ) );
 	#endif
 }
 #include <opaque_fragment>`;
@@ -436,9 +438,8 @@ export function surface(shader: Shader, seat: Seat) {
   shader.uniforms.uFlesh = seat.flesh;
   shader.uniforms.uSoft = seat.soft;
   shader.uniforms.uFine = FINE;
-  shader.uniforms.uMellow = MELLOW;
   shader.vertexShader = 'uniform vec3 uStand;\nvarying vec3 vRest;\nvarying vec2 vShut;\n' + shader.vertexShader.replace('#include <project_vertex>', WHERE);
-  shader.fragmentShader = ('uniform float uMellow;\n' + shader.fragmentShader)
+  shader.fragmentShader = (`const float uMellow = ${MELLOW};\n` + shader.fragmentShader)
     .replace('void main() {', TOOLS)
     .replace('#include <lights_phong_pars_fragment>', LIT)
     .replace('#include <lights_phong_fragment>', STUFF)
