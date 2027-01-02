@@ -318,13 +318,13 @@ const SKIN_AREAS: Partial<Record<ModelName, [number, number, number, number][]>>
 /** Bodies made as they're to be seen, long legs, hands and all: nothing of theirs is drawn out or leaned down, and the clips are fitted
     to them as to anybody who has been. Where the eyes are, from the joint of the neck. */
 /** How far out an arm has to hang for the hand on it to be clear of a skirt, or a coat, or whatever's on his belt, standing and walking
-    (radians: measured, a stride through). The clips were acted in tights, and everybody's hands were in their clothes to the wrist. */
+    (radians: measured, a stride through). The clips were acted in tights, and everybody's hands were in their clothes to the wrist. A man's no further than this: past it he's walking like a penguin. */
 const CLEAR: Partial<Record<ModelName, number>> = {
   suitRook: 0.1, suitRanger: 0.1, suitDuelist: 0.1, suitLorne: 0.1, suitVale: 0.1,
   suitTowns: 0.2, suitMaster: 0.2, suitHob: 0.2, suitTuck: 0.2, suitVenn: 0.2, suitWayfarer: 0.2, suitSandblade: 0.2, suitHartKnight: 0.2, suitPaladin: 0.2, suitDruid: 0.2, suitCleric: 0.2,
   suitSkywarden: 0.2, suitStitched: 0.2, suitDread: 0.2, suitCraft: 0.2, suitSmock: 0.2, suitSelwyn: 0.2, suitRime: 0.2, suitKrane: 0.2,
-  suitKeeper: 0.25, suitKeeperOld: 0.25, suitTeacher: 0.25, suitTeacherOld: 0.25, suitThornling: 0.25, suitBlackIron: 0.25, suitCorsair: 0.25, suitNinja: 0.25, suitLorekeeper: 0.25, suitSeraph: 0.25, suitThicket: 0.25,
-  suitWitch: 0.32, suitLoom: 0.3, suitStormWitch: 0.3, suitMoondancer: 0.3, suitTidecaller: 0.3, suitGalerunner: 0.32, suitRoseKnight: 0.32,
+  suitKeeper: 0.25, suitKeeperOld: 0.25, suitTeacher: 0.25, suitTeacherOld: 0.25, suitThornling: 0.2, suitBlackIron: 0.2, suitCorsair: 0.2, suitNinja: 0.2, suitLorekeeper: 0.25, suitSeraph: 0.25, suitThicket: 0.25,
+  suitWitch: 0.32, suitLoom: 0.2, suitStormWitch: 0.3, suitMoondancer: 0.3, suitTidecaller: 0.3, suitGalerunner: 0.32, suitRoseKnight: 0.32,
 };
 const MADE_WHOLE: Partial<Record<ModelName, { eyes: [number, number, number]; hair: ModelName; comes?: HairId; moves?: ModelName; shut?: boolean; ranks?: boolean; faces?: boolean }>> = {
   // (One of an army: all of him's the one piece, hat, cape and all, as the rest of them are. See RANKS.)
