@@ -392,11 +392,26 @@ export function suitsFor(sim: Sim): ModelName[] {
   if (lodge?.perrin) on.push('suitRook');
   // (And whoever's been asked round.)
   if (sim.units.some((u) => u.look === 'friend')) on.push('suitTowns', 'suitKeeper', 'suitHob');
-  if (!school && !tower && !cells && !cellar && !lodge) on.push('suitTowns', 'suitKeeper', 'suitTeacher', 'suitMaster', 'suitLoom');
+  if (!school && !tower && !cells && !cellar && !lodge) on.push('suitTowns', 'suitKeeper', 'suitTeacher', 'suitLoom', 'suitCraft', 'suitSmock');
+  if (lodge?.place === 'hall') on.push('suitCraft', 'suitSmock');
   return [...new Set(on.filter((n) => !!n))] as ModelName[];
 }
-/** What somebody in the town has on: robes, or what they work in. */
-const townWear = (n: number, woman: boolean): ModelName | undefined => (woman ? (['suitKeeper', undefined, 'suitTeacher', 'suitKeeper'] as const)[n % 4] : (['suitTowns', undefined, 'suitTowns', 'suitLoom'] as const)[n % 4]);
+/** Who's about in the town, in the new look: each with clothes, a head of hair and (most of them) a color of their own. In order: six who
+    walk round, and three pairs who've stopped to talk. (No `suit`: a mage, in a robe of their hall's color.) */
+const TOWNSFOLK: (Person & { dye?: string })[] = [
+  { suit: 'suitCraft', headwear: 'straw', hair: 'tied', hairColor: '#b98443', skin: SKIN_TONES[2].color, dye: '#4f7f8f' },
+  { woman: true, suit: 'suitSmock', hair: 'buns', hairColor: '#d0672a', skin: SKIN_TONES[0].color, dye: '#7a5f9c' },
+  { suit: 'suitTowns', hair: 'goatee', hairColor: '#1d1a20', skin: SKIN_TONES[4].color },
+  { woman: true, suit: 'suitKeeper', hair: 'loose', hairColor: '#3f2a20', skin: SKIN_TONES[5].color, dye: '#b0503f' },
+  { suit: 'suitLoom', hair: 'short', hairColor: '#ecc46a', skin: SKIN_TONES[1].color, dye: '#3c8a5c', glasses: true },
+  { woman: true, suit: 'suitTeacher', hair: 'high', hairColor: '#8f3b22', skin: SKIN_TONES[3].color },
+  { suit: 'suitCraft', hair: 'curls', hairColor: '#1d1a20', skin: SKIN_TONES[6].color, dye: '#a4653c' },
+  { woman: true, suit: 'suitSmock', headwear: 'straw', hair: 'waves', hairColor: '#1d1a20', skin: SKIN_TONES[2].color, dye: '#3f8a78' },
+  { suit: 'suitTowns', hair: 'waves', hairColor: '#6e4128', skin: SKIN_TONES[1].color, dye: '#7d8a4a' },
+  { woman: true, hair: 'curls', hairColor: '#ec7fa6', skin: SKIN_TONES[4].color },
+  { hair: 'mane', hairColor: '#6e4128', skin: SKIN_TONES[0].color },
+  { woman: true, suit: 'suitKeeper', hair: 'tied', hairColor: '#b98443', skin: SKIN_TONES[5].color, dye: '#4a6fae' },
+];
 const seatHigh = () => (isTrying() ? 0.2 : 0.14);
 const reedUp = () => (isTrying() ? -0.06 : 0.1);
 /** What each thing on the end of a line sounds like. */
@@ -1823,7 +1838,7 @@ export class WorldScene {
     if (arena.tower || arena.cellar || arena.cells || (arena.lodge && arena.lodge.place !== 'hall')) return;
     const add = (color: string, x: number, z: number, yaw: number, walk?: { r: number; a: number; v: number }, pair?: number) => {
       const n = this.folk.length;
-      const body = this.makeBody('mage', { dye: color, weapon: arena.school ? undefined : 'none', tip: '#ffe27a', seed: 0.13 + n * 0.61, hat: n % 3 !== 1, cape: n % 4 !== 2, skin: SKIN_TONES[(n * 3) % SKIN_TONES.length].color, hair: HAIR_KINDS[(n * 4 + 1) % HAIR_KINDS.length], woman: WOMENS.has(HAIR_KINDS[(n * 4 + 1) % HAIR_KINDS.length]), hairColor: HAIR_COLORS[(n * 5) % HAIR_COLORS.length].color, suit: townWear(n, WOMENS.has(HAIR_KINDS[(n * 4 + 1) % HAIR_KINDS.length])) }, () => wizardRig(this.geo, color, '#ffe27a'));
+      const body = this.makeBody('mage', { dye: color, weapon: arena.school ? undefined : 'none', tip: '#ffe27a', seed: 0.13 + n * 0.61, hat: n % 3 !== 1, cape: n % 4 !== 2, skin: SKIN_TONES[(n * 3) % SKIN_TONES.length].color, hair: HAIR_KINDS[(n * 4 + 1) % HAIR_KINDS.length], woman: WOMENS.has(HAIR_KINDS[(n * 4 + 1) % HAIR_KINDS.length]), hairColor: HAIR_COLORS[(n * 5) % HAIR_COLORS.length].color, ...(isTrying() && { woman: false, glasses: false, hat: true, ...TOWNSFOLK[n % TOWNSFOLK.length], ...(arena.school && { dye: color, headwear: undefined }) }) }, () => wizardRig(this.geo, color, '#ffe27a'));
       body.root.position.set(x, arena.heightAt(x, z), z);
       body.root.rotation.y = yaw;
       // (Their hats and capes go without shadows of their own: it can't be told, and there are a good many of them.)
