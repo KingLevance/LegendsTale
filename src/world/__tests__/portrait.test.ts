@@ -1,6 +1,6 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { png } from '../png';
-import { framed } from '../portrait';
+import { framed } from '../framing';
 
 type Bytes = Uint8Array & { indexOf(s: string): number; readUInt32BE(at: number): number; toString(as?: string): string; subarray(a: number, b: number): Bytes };
 const { inflateSync } = jest.requireActual<{ inflateSync(b: Uint8Array): Uint8Array }>('zlib');
@@ -28,7 +28,7 @@ describe('how much of them is in it', () => {
     for (let j = 0; j < N; j++)
       for (let i = 0; i < N; i++) {
         const [x, y] = [i, j].map((q) => ((q + 0.5) / N) * 2 * REACH - REACH);
-        if (Math.abs(x - off) < wide && y + 0.24 < tall) dots[(j * N + i) * 4 + 3] = 255;
+        if (Math.abs(x - off) < wide && y + 0.12 < tall) dots[(j * N + i) * 4 + 3] = 255;
       }
     return dots;
   };
