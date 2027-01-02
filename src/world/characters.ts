@@ -71,7 +71,7 @@ const MODEL_OF: Record<CharacterKind, ModelName> = {
 
 /** Clothes of their own, for those on the bodies made whole. */
 /** What one or another of them has on, and nobody else. (Only fetched for where they are: see `suitsFor` in scene.ts.) */
-export const SUITS: ModelName[] = ['suitRook', 'suitKing', 'suitLorne', 'suitVale', 'suitLoom', 'suitTowns', 'suitSelwyn', 'suitRime', 'suitKrane', 'suitKeeper', 'suitTeacher', 'suitVenn', 'suitTuck', 'suitReed', 'suitHob', 'suitKeeperOld', 'suitTeacherOld', 'suitMaster', 'suitRanger', 'suitKnight', 'suitDuelist', 'suitWitch', 'suitWayfarer', 'suitNinja', 'suitCorsair', 'suitHighwayman', 'suitSandblade', 'suitStormWitch', 'suitCleric', 'suitMagpie', 'suitTidecaller', 'suitMoondancer', 'suitThicket', 'suitLorekeeper', 'suitRoseKnight', 'suitDruid', 'suitGalerunner', 'suitSeraph', 'suitPaladin', 'suitVampire', 'suitBlackIron', 'suitRegalia', 'suitHartKnight', 'suitForgehand', 'suitPixie', 'suitMorningstar', 'suitFirstfire', 'suitStarhorn', 'suitHellkin', 'suitToySoldier', 'suitStormSkald', 'suitThunderguard', 'suitBearLord', 'suitCinderhelm', 'suitPaleKing', 'suitWildheart', 'suitThornling', 'suitSkywarden', 'suitStitched', 'suitDread', 'suitScribe', 'suitCraft', 'suitSmock'];
+export const SUITS: ModelName[] = ['suitRook', 'suitKing', 'suitLorne', 'suitVale', 'suitLoom', 'suitTowns', 'suitSelwyn', 'suitRime', 'suitKrane', 'suitKeeper', 'suitTeacher', 'suitVenn', 'suitTuck', 'suitReed', 'suitHob', 'suitKeeperOld', 'suitKeeperBig', 'suitTeacherOld', 'suitMaster', 'suitRanger', 'suitKnight', 'suitDuelist', 'suitWitch', 'suitWayfarer', 'suitNinja', 'suitCorsair', 'suitHighwayman', 'suitSandblade', 'suitStormWitch', 'suitCleric', 'suitMagpie', 'suitTidecaller', 'suitMoondancer', 'suitThicket', 'suitLorekeeper', 'suitRoseKnight', 'suitDruid', 'suitGalerunner', 'suitSeraph', 'suitPaladin', 'suitVampire', 'suitBlackIron', 'suitRegalia', 'suitHartKnight', 'suitForgehand', 'suitPixie', 'suitMorningstar', 'suitFirstfire', 'suitStarhorn', 'suitHellkin', 'suitToySoldier', 'suitStormSkald', 'suitThunderguard', 'suitBearLord', 'suitCinderhelm', 'suitPaleKing', 'suitWildheart', 'suitThornling', 'suitSkywarden', 'suitStitched', 'suitDread', 'suitScribe', 'suitCraft', 'suitSmock'];
 /** ...and those of them that the story can send along at any moment. (The rest are only anybody's who's wearing them.) */
 export const CAST_SUITS = SUITS.slice(0, SUITS.indexOf('suitMaster') + 1);
 /** Everything a battle draws its figures from: the characters, the clips they all share, and the weapons. */
@@ -103,7 +103,7 @@ export const rosterModels = (...who: (string | undefined)[]): ModelName[] => [..
 const MODEL_SCALE = 0.8;
 /** Some of the collection's characters are built on its larger skeleton (the same bones, near twice the size): brought
     down to stand among the rest. What they hold keeps its own size (see the hand slots, below). */
-const MODEL_FIT: Partial<Record<ModelName, number>> = { blackKnight: 0.56, bearlord: 0.56, snowchief: 0.58, stitched: 0.57, menOrc: 1.24, bigOrc: 1.24, bigWarchief: 1.24, bigSnowchief: 1.24, bigKarrow: 1.24, orcBrute: 0.62, boneGolem: 0.6, karrow: 0.6, frostGolem: 0.6, bNurse: 0.6, bStove: 0.6, bTailor: 0.6, bBridge: 0.6, bAdmiral: 0.6, bMoth: 0.6, bToad: 0.6, bBell: 0.6, bBoar: 0.6, bKeeper: 0.6 };
+const MODEL_FIT: Partial<Record<ModelName, number>> = { blackKnight: 0.56, bearlord: 0.56, snowchief: 0.58, stitched: 0.57, menOrc: 1.24, bigOrc: 1.24, bigWarchief: 1.24, bigSnowchief: 1.19, bigKarrow: 1.24, orcBrute: 0.62, boneGolem: 0.6, karrow: 0.6, frostGolem: 0.6, bNurse: 0.6, bStove: 0.6, bTailor: 0.6, bBridge: 0.6, bAdmiral: 0.6, bMoth: 0.6, bToad: 0.6, bBell: 0.6, bBoar: 0.6, bKeeper: 0.6 };
 /** Those with fists of their own to fight with, and nothing in them. */
 const BARE = new Set<ModelName>(['bNurse', 'bStove', 'bTailor', 'bBridge', 'bAdmiral', 'bMoth', 'bToad', 'bBell', 'bBoar', 'bKeeper']);
 export const ownBody = (name: ModelName) => BARE.has(name);
@@ -305,6 +305,7 @@ const SKIN_AREAS: Partial<Record<ModelName, [number, number, number, number][]>>
   suitRime: [[0, 0, 0.5, 0.6666]],
   suitKrane: [[0, 0, 0.5, 0.6666]],
   suitKeeper: [[0, 0, 0.5, 0.6666]],
+  suitKeeperBig: [[0, 0, 0.5, 0.6666]],
   suitKeeperOld: [[0, 0, 0.5, 0.6666]],
   suitTeacher: [[0, 0, 0.5, 0.6666]],
   suitTeacherOld: [[0, 0, 0.5, 0.6666]],
@@ -327,7 +328,7 @@ const CLEAR: Partial<Record<ModelName, number>> = {
   suitRook: 0.1, suitRanger: 0.1, suitDuelist: 0.1, suitLorne: 0.1, suitVale: 0.1,
   suitTowns: 0.2, suitMaster: 0.2, suitHob: 0.2, suitTuck: 0.2, suitVenn: 0.2, suitWayfarer: 0.2, suitSandblade: 0.2, suitHartKnight: 0.2, suitPaladin: 0.2, suitDruid: 0.2, suitCleric: 0.2,
   suitSkywarden: 0.2, suitStitched: 0.2, suitDread: 0.2, suitCraft: 0.2, suitSmock: 0.2, suitSelwyn: 0.2, suitRime: 0.2, suitKrane: 0.2,
-  suitKeeper: 0.25, suitKeeperOld: 0.25, suitTeacher: 0.25, suitTeacherOld: 0.25, suitThornling: 0.2, suitBlackIron: 0.2, suitCorsair: 0.2, suitNinja: 0.2, suitLorekeeper: 0.25, suitSeraph: 0.25, suitThicket: 0.25,
+  suitKeeper: 0.25, suitKeeperBig: 0.3, suitKeeperOld: 0.25, suitTeacher: 0.25, suitTeacherOld: 0.25, suitThornling: 0.2, suitBlackIron: 0.2, suitCorsair: 0.2, suitNinja: 0.2, suitLorekeeper: 0.25, suitSeraph: 0.25, suitThicket: 0.25,
   suitWitch: 0.32, suitLoom: 0.2, suitStormWitch: 0.3, suitMoondancer: 0.3, suitTidecaller: 0.3, suitGalerunner: 0.32, suitRoseKnight: 0.32,
 };
 /** Bodies made as they're to be seen, long legs, hands and all: nothing of theirs is drawn out or leaned down, and the clips are fitted
@@ -412,6 +413,7 @@ const MADE_WHOLE: Partial<Record<ModelName, { eyes: [number, number, number]; ha
   suitRime: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF', shut: true },
   suitKrane: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF' },
   suitKeeper: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF', shut: true },
+  suitKeeperBig: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF', shut: true },
   suitKeeperOld: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF', shut: true },
   suitTeacher: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF', shut: true },
   suitTeacherOld: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF', shut: true },

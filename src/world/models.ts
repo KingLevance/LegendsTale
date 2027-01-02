@@ -98,6 +98,8 @@ export const MODEL_FILES = {
   suitRime: require('../../assets/models/o_rime.glb'),
   suitKrane: require('../../assets/models/o_krane.glb'),
   suitKeeper: require('../../assets/models/o_keeper.glb'),
+  // (The same clothes on a big woman: see HER in scripts/big-man.py.)
+  suitKeeperBig: require('../../assets/models/o_keeper_big.glb'),
   suitTeacher: require('../../assets/models/o_teacher.glb'),
   knight: require('../../assets/models/a_knight.glb'),
   barbarian: require('../../assets/models/a_barbarian.glb'),
