@@ -88,10 +88,10 @@ const ROSTERS: Record<string, Partial<Record<CharacterKind, ModelName>>> = {
 };
 /** The same soldiers on the new bodies, for when those are being tried (see newlook.ts). Each is made light enough to be drawn as many
     times over as the one it stands for; anybody who isn't here yet is as he was. */
-const RANKS: Partial<Record<ModelName, ModelName>> = { knight: 'menKnight' };
+const RANKS: Partial<Record<ModelName, ModelName>> = { knight: 'menKnight', orcBrute: 'menOrc' };
 /** Which of the two is to be fetched; and which there is, if it hasn't come. */
 export const inRanks = (n: ModelName): ModelName => (isTrying() && RANKS[n]) || n;
-const ready = (n: ModelName): ModelName => (modelNow(inRanks(n)) ? inRanks(n) : n);
+export const ready = (n: ModelName): ModelName => (modelNow(inRanks(n)) ? inRanks(n) : n);
 /** The model `who` (a nation, or a raid's contract) fields for that kind of figure. */
 /** A hunt's haunt is the dead of the place it's like; and the one that's hunted has a figure of its own. */
 export const rosterModel = (who: string | undefined, kind: CharacterKind): ModelName => ready((who ? ROSTERS[who]?.[kind] : undefined) ?? MODEL_OF[kind]);
@@ -102,7 +102,7 @@ export const rosterModels = (...who: (string | undefined)[]): ModelName[] => [..
 const MODEL_SCALE = 0.8;
 /** Some of the collection's characters are built on its larger skeleton (the same bones, near twice the size): brought
     down to stand among the rest. What they hold keeps its own size (see the hand slots, below). */
-const MODEL_FIT: Partial<Record<ModelName, number>> = { blackKnight: 0.56, bearlord: 0.56, snowchief: 0.58, stitched: 0.57, orcBrute: 0.62, boneGolem: 0.6, karrow: 0.6, frostGolem: 0.6, bNurse: 0.6, bStove: 0.6, bTailor: 0.6, bBridge: 0.6, bAdmiral: 0.6, bMoth: 0.6, bToad: 0.6, bBell: 0.6, bBoar: 0.6, bKeeper: 0.6 };
+const MODEL_FIT: Partial<Record<ModelName, number>> = { blackKnight: 0.56, bearlord: 0.56, snowchief: 0.58, stitched: 0.57, menOrc: 1.13, orcBrute: 0.62, boneGolem: 0.6, karrow: 0.6, frostGolem: 0.6, bNurse: 0.6, bStove: 0.6, bTailor: 0.6, bBridge: 0.6, bAdmiral: 0.6, bMoth: 0.6, bToad: 0.6, bBell: 0.6, bBoar: 0.6, bKeeper: 0.6 };
 /** Those with fists of their own to fight with, and nothing in them. */
 const BARE = new Set<ModelName>(['bNurse', 'bStove', 'bTailor', 'bBridge', 'bAdmiral', 'bMoth', 'bToad', 'bBell', 'bBoar', 'bKeeper']);
 export const ownBody = (name: ModelName) => BARE.has(name);
@@ -308,6 +308,7 @@ const SKIN_AREAS: Partial<Record<ModelName, [number, number, number, number][]>>
   suitTeacher: [[0, 0, 0.5, 0.6666]],
   suitTeacherOld: [[0, 0, 0.5, 0.6666]],
   menKnight: [[0, 0, 0.5, 0.6666]],
+  menOrc: [[0, 0, 0.5, 0.6666]],
 };
 
 /** Bodies made as they're to be seen, long legs, hands and all: nothing of theirs is drawn out or leaned down, and the clips are fitted
@@ -315,6 +316,7 @@ const SKIN_AREAS: Partial<Record<ModelName, [number, number, number, number][]>>
 const MADE_WHOLE: Partial<Record<ModelName, { eyes: [number, number, number]; hair: ModelName; comes?: HairId; moves?: ModelName; shut?: boolean; ranks?: boolean }>> = {
   // (One of an army: all of him's the one piece, hat, cape and all, as the rest of them are. See RANKS.)
   menKnight: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', ranks: true },
+  menOrc: { eyes: [0.066, 0.1, 0.19], hair: 'manHair', moves: 'mannequin', ranks: true },
   mannequin: { eyes: [0.07, 0.1, 0.149], hair: 'manHair' },
   mannequinF: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose' },
   mannequinLite: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin' },
@@ -2489,6 +2491,7 @@ const WHITE: Partial<Record<ModelName, [number, number]>> = {
   skeletonRogue: [0.0078, 0.0078],
   necromancer: [0.0078, 0.0078],
   menKnight: [0.9375, 0.9479],
+  menOrc: [0.9375, 0.9479],
 };
 
 /** Whether the texture really is pale there (if its picture can be read). */
