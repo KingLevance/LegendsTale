@@ -4,6 +4,7 @@
    once, off the clothes themselves (a collar, a pack, a bundle of scrolls), so nobody's needs telling about; and hair that would come up
    through a collar or a helm is laid over the one and in under the other before it's ever hung. */
 import * as THREE from 'three';
+import type { Cape } from './tails';
 
 /** Everything's reckoned from the head's own joint, as he was made. Above this (about his ears) it's part of his head. */
 const ROOT = 0.04;
@@ -14,8 +15,8 @@ const APART = (34 * Math.PI) / 180;
 const HANGS = -0.09;
 /** What pulls it down; how soon it's still again (1's at once); how much air there is; and the most of a wind he makes for it. */
 const FALLS = 13;
-const STILL = 0.36;
-const AIR = 1.35;
+const STILL = 0.46;
+const AIR = 1.15;
 const WIND = 9;
 /** How far past how it was cut it's ever bent from one length of it to the next (radians): a tail of hair's no rope. */
 const BENDS = 0.42;
@@ -23,6 +24,8 @@ const BENDS = 0.42;
 const WHIPS = 1.9;
 /** How near it lies to what he has on, and to his head. */
 const OFF = 0.034;
+/** ...and to the strings of a cape, which are in the middle of its folds. */
+const OVER = 0.055;
 /** Slower than this, on a back or a shoulder, it doesn't slide. */
 const SLIDES = 0.16;
 /** How much each goes with those to either side. */
@@ -250,6 +253,8 @@ interface String_ {
   /** How much of it goes with his head when he bows it, and not straight down; and how hard it's held to how it was cut. */
   held: number;
   stiff: number;
+  /** How far it turns where it comes off his head (a tail's tied; the rest isn't). */
+  root: number;
   /** Which is next to it round him. */
   next: number;
 }
@@ -403,10 +408,10 @@ function cutFor(g: THREE.BufferGeometry, style: string, head: THREE.Vector3, roo
   const first: number[] = [];
   const bone = (s: number, j: number) => (j ? first[s] + j - 1 : 0);
   let bones = 1;
-  const string = (at: THREE.Vector3[], held: number, stiff: number, next = -1) => {
+  const string = (at: THREE.Vector3[], held: number, stiff: number, root: number) => {
     first.push(bones);
     bones += at.length - 1;
-    return strings.push({ at, held, stiff, next }) - 1;
+    return strings.push({ at, held, stiff, root, next: -1 }) - 1;
   };
   const share = (i: number, s: number, t: number, by: number, slot: number) => {
     const long = strings[s].at.length - 1;
@@ -433,7 +438,7 @@ function cutFor(g: THREE.BufferGeometry, style: string, head: THREE.Vector3, roo
       const m = mean(by, (v) => (Math.abs(v.y - y) < 0.05 ? Math.exp(-(((around(v.x, v.z) - to) / (APART * 0.4)) ** 2)) : 0)) ?? places[j - 1]?.clone() ?? new THREE.Vector3(Math.sin(to) * 0.2, y, -Math.cos(to) * 0.2);
       places.push(m.setY(y));
     }
-    return string(places, 0.15, 1);
+    return string(places, 0.15, 1, 0.85);
   });
   which.forEach((s, n) => {
     if (s >= 0 && which[n + 1] >= 0) strings[s].next = which[n + 1];
@@ -445,7 +450,7 @@ function cutFor(g: THREE.BufferGeometry, style: string, head: THREE.Vector3, roo
   if (tie && !room.high) {
     far = tails.map((v) => v.distanceTo(tie)).sort((a, b) => a - b)[Math.floor(tails.length * 0.95)];
     const places = Array.from({ length: 5 }, (_, j) => mean(tails, (v) => (Math.abs(v.distanceTo(tie) - near - ((far - near) * j) / 4) < 0.035 ? 1 : 0)) ?? tie.clone());
-    hung = string(places, 0.1, 1.2);
+    hung = string(places, 0.1, 1.2, 0.45);
   }
   // And a beard.
   const beards = all.filter((_, i) => beard[i]);
@@ -456,7 +461,7 @@ function cutFor(g: THREE.BufferGeometry, style: string, head: THREE.Vector3, roo
       const y = -0.03 + ((bottom + 0.03) * j) / 2;
       return (mean(beards, (v) => (Math.abs(v.y - y) < 0.04 ? 1 : 0)) ?? new THREE.Vector3(0, y, 0.17)).setX(0).setY(y);
     });
-    chin = string(places, 0.55, 2.4);
+    chin = string(places, 0.55, 2.4, 0.3);
   }
   for (let i = 0; i < count; i++) {
     const v = all[i];
@@ -511,6 +516,8 @@ interface Hung {
   /** The most it turns from the length of it above (its cosine, and its sine). */
   bends: [number, number];
   bone: THREE.Bone;
+  /** How fast it was going of itself. */
+  fast: number;
   /** It's on something, or was a moment ago. */
   lies: number;
 }
@@ -518,8 +525,8 @@ const [a, b, c, n, w] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vec
 const [q, turn, stood, upright] = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()];
 const [headAt, chestAt, chestBack, headBack, m4] = [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()];
 /** As it was cut, and so much more. */
-const bendsAt = (at: THREE.Vector3[], j: number): [number, number] => {
-  const most = Math.min(2.6, (j ? a.copy(at[j]).sub(at[j - 1]).angleTo(b.copy(at[j + 1]).sub(at[j])) : 0.9) + BENDS);
+const bendsAt = (at: THREE.Vector3[], j: number, root: number): [number, number] => {
+  const most = Math.min(2.6, (j ? a.copy(at[j]).sub(at[j - 1]).angleTo(b.copy(at[j + 1]).sub(at[j])) : root) + BENDS);
   return [Math.cos(most), Math.sin(most)];
 };
 const size = new THREE.Vector3();
@@ -532,6 +539,7 @@ export class Locks {
   private time = 0;
   private gust = 0;
   private last = new THREE.Vector3();
+  private cape: Cape | null = null;
   private headIn: THREE.Matrix4;
   private chestIn: THREE.Matrix4;
 
@@ -593,11 +601,13 @@ export class Locks {
       const knots = s.at.slice(1).map((rest, j) => {
         const long = rest.distanceTo(s.at[j]);
         down += long;
-        return { p: new THREE.Vector3(), v: new THREE.Vector3(), to: new THREE.Vector3(), was: new THREE.Vector3(), rest, long, quick: s.stiff, slow: 1, down, bends: bendsAt(s.at, j), bone: bones[k++], lies: 0 };
+        return { p: new THREE.Vector3(), v: new THREE.Vector3(), to: new THREE.Vector3(), was: new THREE.Vector3(), rest, long, quick: s.stiff, slow: 1, down, bends: bendsAt(s.at, j, s.root), bone: bones[k++], fast: 0, lies: 0 };
       });
       for (const o of knots) {
-        o.quick = (FALLS * s.stiff) / (o.down * 0.8);
-        o.slow = 2 * STILL * Math.sqrt(o.quick);
+        // (The top of it's quicker than the end, and no end of a whip: it's got the rest of it to carry, and soon stops.)
+        const of = o.down / down;
+        o.quick = (FALLS * s.stiff) / (down * (0.4 + 0.6 * of) * 0.8);
+        o.slow = 2 * (STILL + 0.45 * (1 - of)) * Math.sqrt(o.quick);
       }
       this.strings.push({ root: new THREE.Vector3(), rest: s.at[0], held: s.held, next: s.next, knots });
     }
@@ -616,7 +626,9 @@ export class Locks {
     this.time = Math.max(this.time, 1e-6);
   }
 
-  update(dt: number) {
+  /** `cape`: what he's got hung on his back under it, if he has. */
+  update(dt: number, cape: Cape | null = null) {
+    this.cape = cape;
     if (dt <= 0 && !this.fresh) return;
     const { head, chest } = this;
     head.updateWorldMatrix(true, false);
@@ -701,6 +713,7 @@ export class Locks {
         const more = a.length();
         if (more > WHIPS) a.multiplyScalar((WHIPS + (more - WHIPS) * 0.2) / more);
         a.add(c);
+        o.fast = a.length();
         o.v.copy(o.p);
         o.p.addScaledVector(a, h);
       }
@@ -748,9 +761,11 @@ export class Locks {
             o.p.copy(o.v);
             o.v.set(0, 0, 0);
           } else o.v.sub(o.p).multiplyScalar(-(o.lies > 5 ? 0.6 : 1) / h);
-          if (o.lies) o.lies--;
+          // (What's moved out of the way of something isn't thrown by it.)
           const fast = o.v.length();
-          if (fast > 22) o.v.multiplyScalar(22 / fast);
+          const most = o.lies > 5 ? Math.min(22, o.fast) : 22;
+          if (fast > most) o.v.multiplyScalar(most / fast);
+          if (o.lies) o.lies--;
         }
   }
 
@@ -761,6 +776,12 @@ export class Locks {
     // (Let off what it's lying on a bit at a time, and slowed by it: it lies there, and doesn't buzz.)
     if (off < OFF) {
       o.p.copy(a.addScaledVector(n, Math.min((OFF - off) * 0.6, 0.06))).applyMatrix4(chestAt);
+      o.lies = 6;
+    }
+    // (His cape's where it was made only when he's still: as he runs it's up off him, and his hair's on top of it.)
+    const over = this.cape?.off(o.p);
+    if (over != null && over < OVER * k && over > -0.3) {
+      o.p.addScaledVector(this.cape!.back, Math.min((OVER * k - over) * 0.6, 0.06));
       o.lies = 6;
     }
     for (const l of this.arms) {

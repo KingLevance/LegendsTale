@@ -2525,7 +2525,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       if (!ch.far) {
         tails?.update(dt);
         drape?.update(dt);
-        locks?.update(dt);
+        locks?.update(dt, drape);
       } else locks?.still();
       if (cloak) {
         owed += dt;
