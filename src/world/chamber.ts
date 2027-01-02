@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { NATIONS } from '../engine/content';
 import { CHAIR_Z, HALL_R, PUSHED, SEATS, STAIRS_DOWN, TABLE } from './arena';
+import { isTrying } from './newlook';
 import { paint } from './art';
 import { box, rod, tint } from './blocks';
 import type { Glow } from './lighting';
@@ -91,6 +92,14 @@ export class Chamber {
     for (const [who, [x, z]] of Object.entries(SEATS)) {
       const s = Math.sign(x);
       const c = flags[['vale', 'krane', 'loom', 'rime'].indexOf(who)];
+      if (isTrying()) {
+        // (For the new bodies, who've longer legs and nothing like the seat to them: not so deep, so their knees are over the edge of it, and
+        // low enough that their feet are on the floor.)
+        const at = (v: number) => v * s;
+        lit.push(box(0.62, 0.13, 0.9, at(2.285), 0.335, z, WOOD), box(0.52, 0.07, 0.78, at(2.25), 0.435, z, c), box(0.12, 1.5, 0.9, at(2.64), 1.08, z, WOOD), box(0.06, 1, 0.68, at(2.56), 1.03, z, c));
+        for (const a of [2.04, 2.62]) for (const b of [-0.38, 0.38]) lit.push(box(0.1, 0.34, 0.1, at(a), 0.17, z + b, shade(WOOD, 0.8)));
+        continue;
+      }
       lit.push(box(0.95, 0.14, 0.95, x, 0.5, z, WOOD), box(0.8, 0.08, 0.8, x, 0.6, z, c), box(0.12, 1.5, 0.95, x + 0.48 * s, 1.25, z, WOOD), box(0.06, 1, 0.7, x + 0.4 * s, 1.2, z, c));
       for (const a of [-0.4, 0.4]) for (const b of [-0.4, 0.4]) lit.push(box(0.1, 0.5, 0.1, x + a, 0.25, z + b, shade(WOOD, 0.8)));
     }
