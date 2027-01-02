@@ -89,7 +89,7 @@ const ROSTERS: Record<string, Partial<Record<CharacterKind, ModelName>>> = {
 };
 /** The same soldiers on the new bodies, for when those are being tried (see newlook.ts). Each is made light enough to be drawn as many
     times over as the one it stands for; anybody who isn't here yet is as he was. */
-const RANKS: Partial<Record<ModelName, ModelName>> = { knight: 'menKnight', blackKnight: 'menBlack', rogueHooded: 'menHooded', barbarian: 'menBarb', rogue: 'menRogue', ranger: 'menRanger' };
+const RANKS: Partial<Record<ModelName, ModelName>> = { knight: 'menKnight', blackKnight: 'menBlack', rogueHooded: 'menHooded', barbarian: 'menBarb', rogue: 'menRogue', ranger: 'menRanger', paladin: 'menPaladin' };
 /** Which of the two is to be fetched; and which there is, if it hasn't come. */
 export const inRanks = (n: ModelName): ModelName => (isTrying() && RANKS[n]) || n;
 const ready = (n: ModelName): ModelName => (modelNow(inRanks(n)) ? inRanks(n) : n);
@@ -317,6 +317,7 @@ const MADE_WHOLE: Partial<Record<ModelName, { eyes: [number, number, number]; ha
   menBarb: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', ranks: true, faces: true },
   menRogue: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', ranks: true, faces: true },
   menRanger: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', ranks: true, faces: true },
+  menPaladin: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', ranks: true },
   mannequin: { eyes: [0.07, 0.1, 0.149], hair: 'manHair' },
   mannequinF: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose' },
   mannequinLite: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin' },
@@ -2440,6 +2441,7 @@ const WHITE: Partial<Record<ModelName, [number, number]>> = {
   menBarb: [0.9375, 0.9479],
   menRogue: [0.9375, 0.9479],
   menRanger: [0.9375, 0.9479],
+  menPaladin: [0.9375, 0.9479],
 };
 
 /** Whether the texture really is pale there (if its picture can be read). */
