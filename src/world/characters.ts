@@ -419,9 +419,13 @@ const MADE_WHOLE: Partial<Record<ModelName, { eyes: [number, number, number]; ha
 };
 
 // (Those cut over for the other body have that body's eyes, hair and moves, and the rest's as it was for the one they were cut from.)
+/** Hers that wear a helmet or a pack, which long loose hair would come out round in tatters: it's cut short, or tied up. */
+const KEPT: Partial<Record<TwinName, HairId>> = {
+  suitPaladinHers: 'short', suitThunderguardHers: 'short', suitHartKnightHers: 'short', suitSkywardenHers: 'short', suitDreadHers: 'short', suitBearLordHers: 'short', suitWildheartHers: 'short', suitBlackIronHers: 'short', suitForgehandHers: 'buns',
+};
 for (const [name, { of, hers }] of Object.entries(TWINS) as [TwinName, (typeof TWINS)[TwinName]][]) {
   const to = MADE_WHOLE[hers ? 'mannequinF' : 'mannequin']!;
-  MADE_WHOLE[name] = { eyes: to.eyes, hair: to.hair, comes: hers ? 'loose' : 'short', moves: hers ? 'mannequinF' : 'mannequin', shut: MADE_WHOLE[of]?.shut };
+  MADE_WHOLE[name] = { eyes: to.eyes, hair: to.hair, comes: KEPT[name] ?? (hers ? 'loose' : 'short'), moves: hers ? 'mannequinF' : 'mannequin', shut: MADE_WHOLE[of]?.shut };
   SKIN_AREAS[name] = SKIN_AREAS[of];
   CLEAR[name] = CLEAR[of];
 }

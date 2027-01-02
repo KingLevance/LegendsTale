@@ -33,6 +33,12 @@ export const cutFrom = <N extends string>(name: N): N => (isTwin(name) ? (TWINS[
 /** What they've got over their mouths isn't a mask, in these: it's a beard, and it's his. */
 const BEARDED = new Set<string>(['suitForgehand', 'suitStormSkald', 'suitBearLord', 'suitCinderhelm', 'suitWildheart']);
 
+/** Wound cloth the colour of a skin, that's plainly cloth on him and mightn't be on her: where it is in the picture, and what it's dyed with. */
+const DYED: Partial<Record<string, [[number, number, number, number], [number, number, number]]>> = { suitSandblade: [[0.793, 2 / 3, 0.8555, 0.767], [0.52, 0.31, 0.22]] };
+
+/** Stitches on a brow that her fringe comes down over: nothing that's worn on the face is hers from this high up. */
+const FRINGED: Partial<Record<string, number>> = { suitStitched: 2.3 };
+
 /** Frocks, that hang on him as a robe does: so many times as long from the waist down, and so much of their width at the hem. */
 const STRAIGHTENED: Partial<Record<string, [number, number]>> = { suitWitch: [1.5, 0.74], suitMoondancer: [1, 0.74] };
 /** Where his waist is, and how far under it a frock's had all its width taken in. */
@@ -206,7 +212,7 @@ function straighten(m: THREE.SkinnedMesh, long: number, slim: number) {
 }
 
 /** The picture of his clothes, with her own skin and face in it. */
-function repaint(from: THREE.Texture, body: THREE.Texture): THREE.Texture {
+function repaint(from: THREE.Texture, body: THREE.Texture, dyed?: (typeof DYED)[string]): THREE.Texture {
   const a = from.image as { data: Uint8Array; width: number; height: number };
   const b = body.image as { data: Uint8Array; width: number; height: number };
   // (As they come off the page: one that isn't the same size, or is the browser's own, is left as it is.)
@@ -217,6 +223,11 @@ function repaint(from: THREE.Texture, body: THREE.Texture): THREE.Texture {
       const row = y * a.width;
       data.set(b.data.subarray((row + Math.round(u0 * a.width)) * 4, (row + Math.round(u1 * a.width)) * 4), (row + Math.round(u0 * a.width)) * 4);
     }
+  if (dyed) {
+    const [[u0, v0, u1, v1], dye] = dyed;
+    for (let y = Math.round(v0 * a.height); y < Math.round(v1 * a.height); y++)
+      for (let x = Math.round(u0 * a.width); x < Math.round(u1 * a.width); x++) for (let e = 0; e < 3; e++) data[(y * a.width + x) * 4 + e] *= dye[e];
+  }
   const to = new THREE.DataTexture(data, a.width, a.height, THREE.RGBAFormat);
   to.flipY = from.flipY;
   to.colorSpace = from.colorSpace;
@@ -302,7 +313,7 @@ export function* cutOver(name: TwinName, suit: GLTF, to: GLTF, ways: GLTF): Gene
   const round = neckOf(own.geometry, rest.get('head')!.matrixWorld.elements[13] + 0.06);
   yield;
   const map = (body.material as THREE.MeshStandardMaterial).map!;
-  const paint = repaint(map, (own.material as THREE.MeshStandardMaterial).map!);
+  const paint = repaint(map, (own.material as THREE.MeshStandardMaterial).map!, hers ? DYED[of] : undefined);
   const seen = new Set<THREE.BufferGeometry>();
   for (const m of pieces) {
     m.skeleton.boneInverses = m.skeleton.bones.map((b) => lie[bones.indexOf(b)]);
@@ -322,6 +333,14 @@ export function* cutOver(name: TwinName, suit: GLTF, to: GLTF, ways: GLTF): Gene
     }
     if (seen.has(m.geometry)) continue;
     seen.add(m.geometry);
+    const high = hers && /_Mask$/.test(m.name) ? FRINGED[of] : undefined;
+    if (high !== undefined) {
+      // (Shut up to a point, and not only left out: her hair keeps clear of whatever's there.)
+      const { position: p } = m.geometry.attributes;
+      let low = 0;
+      while (p.getY(low) >= high) low++;
+      for (let i = 0; i < p.count; i++) if (p.getY(i) >= high) p.setXYZ(i, p.getX(low), p.getY(low), p.getZ(low));
+    }
     yield* recut(m.geometry, change);
     yield;
     const straight = hers ? undefined : STRAIGHTENED[of];

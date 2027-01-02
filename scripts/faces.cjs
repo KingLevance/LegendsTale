@@ -25,8 +25,10 @@ const SIZE = 176;
 const LARGE = { kingsfear: 352, kingsfear_her: 352 };
 
 const forms = [...outfits.matchAll(/^ {2}(\w+): o\(\{ id:/gm)].map((m) => m[1]);
-/** These go by whether it's a man or a woman that's being tried. */
-const EITHER = ['wizard', 'starself', 'kingsfear'];
+/** These go by whether it's a man or a woman that's being tried: what you are in no clothes but your own, and whatever's cut for both (see world/twin.ts). */
+const world = (f) => fs.readFileSync(`${__dirname}/../src/world/${f}.ts`, 'utf8');
+const both = new Set([...world('twin').matchAll(/FOR_(?:HER|HIM) = \[([^\]]+)\]/g)].flatMap((m) => [...m[1].matchAll(/'(\w+)'/g)].map((x) => x[1])));
+const EITHER = ['wizard', 'starself', 'kingsfear', ...[.../MADE_OF[^=]+= \{([^}]+)\}/.exec(world('scene'))[1].matchAll(/(\w+): '(\w+)'/g)].filter((m) => both.has(m[2])).map((m) => m[1])];
 const color = (i) => new RegExp(`id: '${i}'.*?color: '(#\\w+)'`).exec(outfits)?.[1] ?? null;
 const hat = (i) => new RegExp(`id: '${i}'.*?hat: '(\\w+)'`).exec(outfits)?.[1] ?? 'own';
 /** Where everybody is: which place, and which of its keepers. */
