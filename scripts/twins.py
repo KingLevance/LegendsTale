@@ -87,6 +87,16 @@ def across(his, hers):
     return Pa[best < .12], to[best < .12]
 
 
+def face(his, hers):
+    """And of his face, on hers. (The two are painted each in its own way, so a place in the picture won't do: the one's let out to the size of the other, and laid on it.)"""
+    P, (Q, _, T) = his[0], hers
+    on = P - P.min(0)
+    on = Q.min(0) + on * (Q.max(0) - Q.min(0)) / (P.max(0) - P.min(0))
+    w = np.array([(a, b, 6 - a - b) for a in range(7) for b in range(7 - a)]) / 6
+    every = np.einsum('wc,tcx->wtx', w, Q[T]).reshape(-1, 3)
+    return P, every[cKDTree(every).query(on)[1]]
+
+
 def draped(B):
     """Her front as cloth lies over it, and not as skin does: straight across from one side to the other."""
     H, trunk = B.copy(), np.abs(B[:, 0]) < .2
@@ -104,6 +114,20 @@ def draped(B):
         me = trunk & (abs(B[:, 1] - y) <= .0041) & (B[:, 2] > .03)
         H[me, 2] = np.maximum(H[me, 2], np.interp(B[me, 0], xs, z))
     return H
+
+
+def softened(P, Q, wide=.055):
+    """A waist taken in all at once puts a shirt through the belt on it: round the trunk, the change is spread up and down a little."""
+    D = Q - P
+    out = D.copy()
+    arm = P[np.abs(P[:, 0]) > .5][:, 1].mean()
+    on = ease(P[:, 1], arm - .78, arm - .66) * (1 - ease(P[:, 1], arm - .12, arm - .02)) * (1 - ease(np.abs(P[:, 0]), .2, .27))
+    i = np.flatnonzero(on > 0)
+    for k, near in zip(i, cKDTree(P).query_ball_point(P[i], 3 * wide)):
+        near = [n for n in near if abs(P[n, 0]) < .27]
+        w = np.exp(-((P[near] - P[k]) ** 2).sum(1) / (2 * wide ** 2))
+        out[k] = D[k] * (1 - on[k]) + (D[near] * w[:, None]).sum(0) / w.sum() * on[k]
+    return P + out
 
 
 def steps(*p):
@@ -166,7 +190,7 @@ def change(P, Q):
 
 
 def main(man, woman, out='assets/models/twins.glb'):
-    A, B = (np.concatenate(x) for x in zip(*(across(skin(man, False, s), skin(woman, True, s)) for s in ('Body_00', 'Face_00_SKIN'))))
+    A, B = (np.concatenate(x) for x in zip(*(way(skin(man, False, s), skin(woman, True, s)) for s, way in (('Body_00', across), ('Face_00_SKIN', face)))))
     _, u = np.unique(A.round(4), axis=0, return_index=True)
     A, B = (np.concatenate([x[u], x[u] * [-1, 1, 1]]) for x in (A, B))  # (both sides of them alike)
     B = draped(B)
@@ -174,7 +198,7 @@ def main(man, woman, out='assets/models/twins.glb'):
     data, views, lists, meshes, nodes = b'', [], [], [], []
     line = lambda v: [round(float(x), 4) for x in v]
     for i, (name, P, Q) in enumerate((('hers', A, B), ('his', B, A))):
-        q = np.clip(np.round(change(P, Q) / far * 32767), -32767, 32767).astype('<i2').tobytes()
+        q = np.clip(np.round(change(P, softened(P, Q)) / far * 32767), -32767, 32767).astype('<i2').tobytes()
         views.append(dict(buffer=0, byteOffset=len(data), byteLength=len(q)))
         lists.append(dict(bufferView=i, componentType=5122, normalized=True, count=len(q) // 2, type='SCALAR'))
         data += q + b'\0' * (-len(q) % 4)
