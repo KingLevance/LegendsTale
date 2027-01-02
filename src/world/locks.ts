@@ -323,7 +323,7 @@ function lay(at: Float32Array, room: Room, beard: Uint8Array, long: Uint8Array, 
       if (room.high || inside(i)) {
         // (Inside it, and out of the way below.)
         let most = 9;
-        for (let n = y; n < Math.min(ROWS, y + 2); n++) for (const b of [turn, (turn + 1) % ROUNDS, (turn + ROUNDS - 1) % ROUNDS]) most = Math.min(most, room.near[b * ROWS + n] - 0.025);
+        for (let n = y; n < Math.min(ROWS, y + 2); n++) for (const b of [turn, (turn + 1) % ROUNDS, (turn + ROUNDS - 1) % ROUNDS]) most = Math.min(most, room.near[b * ROWS + n] - (room.high ? 0.025 : 0.05));
         if (v.y < 0) most = Math.min(most, Math.max(0.07, 0.19 + v.y));
         if (r > most) {
           v.x *= most / r;
@@ -408,7 +408,7 @@ function cutFor(g: THREE.BufferGeometry, style: string, head: THREE.Vector3, roo
   // (Under a hood or a veil it's all put up at the back of his neck, or it'd hang out below; and what's loose at the sides
   // of a tail stops short of his shoulders, or it'd stand out on them like an elbow.)
   const short = (i: number) => !beard[i] && (room.shut || (tied && !tail[i]));
-  const ends = room.shut ? 0 : -0.03;
+  const ends = room.shut ? 0 : room.tall ? 0.09 : -0.03; // (Inside a tall collar, short enough not to come out through it when he looks up.)
   for (let i = 0; i < count; i++) {
     const y = at[i * 3 + 1];
     if (!short(i) || y > ends) continue;
