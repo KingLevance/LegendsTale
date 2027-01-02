@@ -72,7 +72,7 @@ import { stepAt } from '../engine/climb';
 import { CROWNING, RISE, stairModels } from './climb';
 import { READING, SAID, speaking } from './speak';
 import { SpearLight } from './spearlight';
-import { CLEARING } from './clearing';
+import { CLEARING, solid } from './clearing';
 import { coatOf, fadeOf, sideOf } from './coats';
 import { Crowd, stockOf } from './crowd';
 import { DOES, FALLS, type Habits, HOP, HOPS, tumbling } from './drill';
@@ -1593,7 +1593,7 @@ export class WorldScene {
     this.newBody = !!suit;
     this.heroMade = suit ? { ...this.heroDress, ...(plain && { dye: plain }), ...(born && { skin: born.always ? born.skin : (app?.skin ?? born.skin), hairColor: app?.hairColor ?? born.hairColor }), outfit: suit, headwear: king ? 'crown' : this.heroDress.headwear === 'straw' || this.heroDress.headwear === 'crown' ? this.heroDress.headwear : undefined, shawlDye: app?.capeColor ?? undefined } : this.heroDress;
     this.hero = this.makeBody('mage', this.heroMade, () => wizardRig(this.geo, look.robe ?? '#5b6fd8', look.orb, app?.skin ?? undefined));
-    for (const m of this.hero.flash) if (m.userData.fade) (m.userData.opens as { value: number }).value = 0;
+    solid(this.hero.root);
     this.dashes.dress(own ?? 'wizard', this.hero.ch);
     if (this.aura?.form === own) this.aura?.moved();
     else {

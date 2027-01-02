@@ -1614,11 +1614,6 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     gale!.dispose();
     gale = null;
     wings = worn ?? crystal;
-    // (Yours, and nobody else's: they don't open up to show you behind them. See clearing.ts.)
-    wings?.group.traverse((o) => {
-      const opens = ((o as THREE.Mesh).material as THREE.Material | undefined)?.userData?.opens as { value: number } | undefined;
-      if (opens) opens.value = 0;
-    });
     if (worn) {
       worn.group.visible = true;
       wide = hang(worn, mine.size * (made ? 0.84 : 1));

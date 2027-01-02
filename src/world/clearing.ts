@@ -27,7 +27,8 @@ export function clearing(shader: Shader, own: { value: number }, dots = false, h
   shader.fragmentShader = `uniform vec3 uFeet, uCrown;\nuniform float uGap, uOwn;\n${dots ? '' : DOTS}\n` + shader.fragmentShader.replace(
     '#include <clipping_planes_fragment>',
     `#include <clipping_planes_fragment>
-if ( uGap * uOwn > 0.01 ) {
+// (Nothing further off than you is asked anything at all, and that's most of the picture.)
+if ( uGap * uOwn > 0.01 && vViewPosition.z < 0.3 - min( uFeet.z, uCrown.z ) ) {
   vec3 at = - vViewPosition;
   float off = max( 0.05, - at.z );
   vec3 you = uCrown - uFeet;
@@ -43,4 +44,13 @@ if ( uGap * uOwn > 0.01 ) {
   if ( gone * uGap * uOwn > lsDots( gl_FragCoord.xy ) ) discard;
 }`,
   );
+}
+
+/** You, and all you're wearing and holding: none of it opens up. (A hammer's handle did, at the top of a swing, and the ends of
+    a pair of wings.) */
+export function solid(o: THREE.Object3D) {
+  o.traverse((c) => {
+    const opens = ((c as THREE.Mesh).material as THREE.Material | undefined)?.userData?.opens as { value: number } | undefined;
+    if (opens) opens.value = 0;
+  });
 }
