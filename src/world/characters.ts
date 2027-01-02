@@ -90,7 +90,7 @@ const ROSTERS: Record<string, Partial<Record<CharacterKind, ModelName>>> = {
     times over as the one it stands for; anybody who isn't here yet is as he was. */
 const RANKS: Partial<Record<ModelName, ModelName>> = { knight: 'menKnight', orcBrute: 'menOrc' };
 /** ...and the same one with all there is of him, for when there's only the one and he's the one you've come for. */
-const ALONE: Partial<Record<ModelName, ModelName>> = { orcBrute: 'bigOrc' };
+const ALONE: Partial<Record<ModelName, ModelName>> = { orcBrute: 'bigOrc', karrow: 'bigKarrow' };
 /** Which of them is to be fetched; and which there is, if it hasn't come. */
 export const inRanks = (n: ModelName, alone = false): ModelName => (isTrying() && ((alone && ALONE[n]) || RANKS[n])) || n;
 export const ready = (n: ModelName, alone = false): ModelName => [inRanks(n, alone), inRanks(n)].find((m) => modelNow(m)) ?? n;
@@ -104,7 +104,7 @@ export const rosterModels = (...who: (string | undefined)[]): ModelName[] => [..
 const MODEL_SCALE = 0.8;
 /** Some of the collection's characters are built on its larger skeleton (the same bones, near twice the size): brought
     down to stand among the rest. What they hold keeps its own size (see the hand slots, below). */
-const MODEL_FIT: Partial<Record<ModelName, number>> = { blackKnight: 0.56, bearlord: 0.56, snowchief: 0.58, stitched: 0.57, menOrc: 1.24, bigOrc: 1.24, orcBrute: 0.62, boneGolem: 0.6, karrow: 0.6, frostGolem: 0.6, bNurse: 0.6, bStove: 0.6, bTailor: 0.6, bBridge: 0.6, bAdmiral: 0.6, bMoth: 0.6, bToad: 0.6, bBell: 0.6, bBoar: 0.6, bKeeper: 0.6 };
+const MODEL_FIT: Partial<Record<ModelName, number>> = { blackKnight: 0.56, bearlord: 0.56, snowchief: 0.58, stitched: 0.57, menOrc: 1.24, bigOrc: 1.24, bigWarchief: 1.24, bigSnowchief: 1.24, bigKarrow: 1.24, orcBrute: 0.62, boneGolem: 0.6, karrow: 0.6, frostGolem: 0.6, bNurse: 0.6, bStove: 0.6, bTailor: 0.6, bBridge: 0.6, bAdmiral: 0.6, bMoth: 0.6, bToad: 0.6, bBell: 0.6, bBoar: 0.6, bKeeper: 0.6 };
 /** Those with fists of their own to fight with, and nothing in them. */
 const BARE = new Set<ModelName>(['bNurse', 'bStove', 'bTailor', 'bBridge', 'bAdmiral', 'bMoth', 'bToad', 'bBell', 'bBoar', 'bKeeper']);
 export const ownBody = (name: ModelName) => BARE.has(name);
@@ -312,15 +312,22 @@ const SKIN_AREAS: Partial<Record<ModelName, [number, number, number, number][]>>
   menKnight: [[0, 0, 0.5, 0.6666]],
   menOrc: [[0, 0, 0.5, 0.6666]],
   bigOrc: [[0, 0, 0.5, 0.6666]],
+  bigWarchief: [[0, 0, 0.5, 0.6666]],
+  bigSnowchief: [[0, 0, 0.5, 0.6666]],
+  bigKarrow: [[0, 0, 0.5, 0.6666]],
 };
 
 /** Bodies made as they're to be seen, long legs, hands and all: nothing of theirs is drawn out or leaned down, and the clips are fitted
     to them as to anybody who has been. Where the eyes are, from the joint of the neck. */
-const MADE_WHOLE: Partial<Record<ModelName, { eyes: [number, number, number]; hair: ModelName; comes?: HairId; moves?: ModelName; shut?: boolean; ranks?: boolean; stocky?: boolean }>> = {
+const MADE_WHOLE: Partial<Record<ModelName, { eyes: [number, number, number]; hair: ModelName; comes?: HairId; moves?: ModelName; shut?: boolean; ranks?: boolean; stocky?: boolean; bald?: boolean }>> = {
   // (One of an army: all of him's the one piece, hat, cape and all, as the rest of them are. See RANKS.)
   menKnight: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', ranks: true },
   menOrc: { eyes: [0.076, 0.05, 0.29], hair: 'manHair', moves: 'mannequin', ranks: true, stocky: true },
   bigOrc: { eyes: [0.076, 0.05, 0.29], hair: 'manHair', moves: 'mannequin', ranks: true, stocky: true },
+  // (And those of that build you can be: their heads are their own, and no hair of anybody's goes on them.)
+  bigWarchief: { eyes: [0.076, 0.05, 0.29], hair: 'manHair', moves: 'mannequin', bald: true, stocky: true },
+  bigSnowchief: { eyes: [0.076, 0.05, 0.29], hair: 'manHair', moves: 'mannequin', bald: true, stocky: true },
+  bigKarrow: { eyes: [0.076, 0.05, 0.29], hair: 'manHair', moves: 'mannequin', bald: true, stocky: true },
   mannequin: { eyes: [0.07, 0.1, 0.149], hair: 'manHair' },
   mannequinF: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose' },
   mannequinLite: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin' },
@@ -719,7 +726,7 @@ function plasticFrom(src: THREE.Material, dye?: string, areas?: [number, number,
   plastic(mat, true);
   const lit = who === 'suitPaleKing';
   if (made) {
-    mat.defines = { ...mat.defines, SF_MADE: '', ...(/^mannequin/.test(who) ? { SF_JUMPER: '' } : lit ? { SF_LIT: '' } : /Orc$/.test(who) ? { SF_OWN: '' } : {}) };
+    mat.defines = { ...mat.defines, SF_MADE: '', ...(/^mannequin/.test(who) ? { SF_JUMPER: '' } : lit ? { SF_LIT: '' } : /Orc$|^big/.test(who) ? { SF_OWN: '' } : {}) };
     (mat.userData.seat as Seat).soft.value = seatOf(who).soft.value;
   }
   const cloth = !!(dye && areas?.length && s.map);
@@ -1506,7 +1513,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const whole = MADE_WHOLE[name];
   const skull = whole ? (meshes.find((m) => (m as THREE.SkinnedMesh).isSkinnedMesh && !OWN_PIECE.test(m.name)) as THREE.SkinnedMesh | undefined) : undefined;
   const top = skull?.skeleton?.bones.findIndex((o) => o.name === 'head') ?? -1;
-  const style = opts.hair ?? whole?.comes;
+  const style = whole?.bald ? undefined : (opts.hair ?? whole?.comes);
   const brimmed = whole && opts.hat !== false && (opts.headwear === 'straw' || opts.headwear === 'floppy') ? opts.headwear : undefined;
   if (brimmed && skull && top >= 0) for (const m of meshes) if (/_Hair$/.test(m.name)) m.geometry = underHat(m.geometry, skull.skeleton.boneInverses[top], brimmed);
   if (whole && skull && top >= 0 && style) {
@@ -2498,6 +2505,9 @@ const WHITE: Partial<Record<ModelName, [number, number]>> = {
   menKnight: [0.9375, 0.9479],
   menOrc: [0.9375, 0.9479],
   bigOrc: [0.9375, 0.9479],
+  bigWarchief: [0.9375, 0.9479],
+  bigSnowchief: [0.9375, 0.9479],
+  bigKarrow: [0.9375, 0.9479],
 };
 
 /** Whether the texture really is pale there (if its picture can be read). */
