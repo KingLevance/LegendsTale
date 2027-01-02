@@ -1376,6 +1376,27 @@ const unasked = () => {};
 /** A bone's turn as three angles, as it is now: to be changed, and the bone's changed with it. */
 export const angled = (bone: THREE.Object3D) => bone.rotation.setFromQuaternion(bone.quaternion, undefined, false);
 
+/** A crown, drawn in to the hair it's on, to all sides of it: as big as the one and the same would do for everybody, it stood off anyone
+    with less than most. */
+function crowned(ring: THREE.Object3D, hair: THREE.BufferGeometry, to: THREE.Matrix4) {
+  const P = hair.attributes.position;
+  const v = new THREE.Vector3();
+  const [x, z]: number[][] = [[], []];
+  for (let i = 0; i < P.count; i++) {
+    v.fromBufferAttribute(P, i).applyMatrix4(to);
+    if (Math.abs(v.y - ring.position.y) > 0.035) continue;
+    x.push(Math.abs(v.x));
+    z.push(v.z);
+  }
+  if (x.length < 20) return;
+  for (const l of [x, z]) l.sort((a, b) => a - b);
+  const [wide, back, front] = [x[Math.floor(x.length * 0.97)], z[Math.floor(z.length * 0.03)], z[Math.floor(z.length * 0.97)]];
+  // (Its band's 0.455 out, as it's made.)
+  const fit = (r: number) => Math.min(0.53, Math.max(0.36, (r + 0.008) / 0.455));
+  ring.scale.set(fit(wide), ring.scale.y, fit((front - back) / 2));
+  ring.position.z = (front + back) / 2;
+}
+
 /** A hat to wear in place of an outfit's own: off another figure's head (`from`), or made here. A hat with cloth marked
     out for dye takes the hat's dye or else the robe's; any other is itself unless the hat is given a dye of its own. */
 function headwear(from: ModelName | MadeHat, hatDye: string | undefined, dye: string | undefined, whole = false): THREE.Mesh | null {
@@ -1588,6 +1609,10 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       };
       const { mesh, hung } = Locks.of(sort, style, shape, paint, body, skull, top, on, worn);
       for (const m of meshes) if (/_Hair$/.test(m.name)) m.visible = false;
+      if (opts.headwear === 'crown' && opts.hat !== false) {
+        const ring = head?.getObjectByName('Made_Hat');
+        if (ring) crowned(ring, mesh.geometry, skull.skeleton.boneInverses[top]);
+      }
       mesh.name = 'Made_Locks';
       mesh.castShadow = true;
       mesh.frustumCulled = false;

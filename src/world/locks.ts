@@ -283,6 +283,13 @@ function piecesOf(g: THREE.BufferGeometry): Int32Array {
   return Int32Array.from({ length: P.count }, (_, i) => root(i));
 }
 
+/** Is there a veil or a hood down over it there? (Then it's held, and there's nothing to be seen of it.) */
+const under = (room: Room, x: number, y: number, z: number) => {
+  if (!room.hat) return false;
+  const [a, e] = wayOf(x, y, z);
+  return room.hat[(Math.floor(a) % AZ) * EL + Math.max(0, Math.floor(e))] < 9;
+};
+
 /** Laid over his collar, or down inside it if it's as high as his head; and up inside what's on it. */
 function lay(at: Float32Array, room: Room, beard: Uint8Array, long: Uint8Array) {
   // (What's pushed out at one height is out at the next one down, and a little less above.)
@@ -417,7 +424,7 @@ function cutFor(g: THREE.BufferGeometry, style: string, head: THREE.Vector3, roo
     const mine = falls.filter((v) => v.y < ROOT && Math.abs(around(v.x, v.z) - to) < APART * 0.6);
     const low = lowest(mine);
     lows.push(low);
-    if (room.high || low > HANGS) return -1;
+    if (room.high || low > HANGS || under(room, Math.sin(to) * 0.24, low, -Math.cos(to) * 0.24)) return -1;
     const long = low > -0.2 ? 2 : low > -0.36 ? 3 : 4;
     const places: THREE.Vector3[] = [];
     const by = falls.filter((v) => Math.abs(around(v.x, v.z) - to) < APART * 0.75);
@@ -762,7 +769,9 @@ export class Locks {
       if (t < 0 || t > l.long) continue;
       a.addScaledVector(l.way, -t);
       const [far, r] = [a.length() || 1e-5, (room.arm + 0.02) * k];
-      if (far < r) o.p.addScaledVector(a, (r - far) / far);
+      if (far >= r) continue;
+      o.p.addScaledVector(a, ((r - far) * 0.6) / far);
+      o.lies = 6;
     }
     a.copy(o.p).applyMatrix4(headBack);
     a.y -= MIDDLE;
