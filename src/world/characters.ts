@@ -748,6 +748,9 @@ function faced(mat: THREE.Material, seed: number) {
 /** What's between one strand and the next, a little darker than they are: with the light as soft as it is, a head of one bright color was
     flat from behind. (Darker, and next to no lighter: it's none the shinier for it.) */
 const STRANDS = ' + clamp(dot(texture2D( map, vMapUv ).rgb - texture2D( map, vMapUv, 5.0 ).rgb, vec3(0.299, 0.587, 0.114)) * 30.0, -0.32, 0.04)';
+/** How light a head of hair is at any point of it: its own painted light and dark, and the dark of it gentler the paler the hair. (The
+    tips of white hair, as dark as a black head's, were blotches on it.) */
+const SHADE = (strands: string) => `mix(1.0, clamp(lum * 9.0 + 0.45, 0.0, 1.5)${strands}, mix(1.0, 0.45, smoothstep(0.3, 0.75, dot(uHair, vec3(0.2126, 0.7152, 0.0722)))))`;
 /** Their clothes' picture a size down, so a line on it's as broad as the lines on everything round them; and their face as it is. */
 const blurred = (by: string) =>
   THREE.ShaderChunk.map_fragment.replace('texture2D( map, vMapUv )', `texture2D( map, vMapUv, ${by} )`).replace('diffuseColor *= sampledDiffuseColor;', `if (${by} > 1.0) sampledDiffuseColor = mix(sampledDiffuseColor, texture2D( map, vMapUv, 2.2 ), 0.22 * SF_MELLOW);
@@ -818,7 +821,7 @@ float within(vec4 r, vec2 p) { return step(r.x, p.x) * step(p.x, r.z) * step(r.y
     float inDye = 0.0;
     for (int i = 0; i < 4; i++) inDye = max(inDye, within(uRects[i], vMapUv));
     float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-    ${tone ? 'float inSkin = max(within(uBare[0], vMapUv), within(uBare[1], vMapUv));\n    diffuseColor.rgb = mix(diffuseColor.rgb, uSkin * clamp(lum / 0.587, 0.6, 1.3), inSkin);\n    diffuseColor.rgb = mix(diffuseColor.rgb, ' + (made ? `uHair * (clamp(lum * 9.0 + 0.45, 0.0, 1.5)${locks === ALL_HAIR ? STRANDS : ''})` : 'uHair * (1.16 - 2.0 * vMapUv.y)') + ', within(uLocks, vMapUv));' : ''}
+    ${tone ? 'float inSkin = max(within(uBare[0], vMapUv), within(uBare[1], vMapUv));\n    diffuseColor.rgb = mix(diffuseColor.rgb, uSkin * clamp(lum / 0.587, 0.6, 1.3), inSkin);\n    diffuseColor.rgb = mix(diffuseColor.rgb, ' + (made ? `uHair * ${SHADE(locks === ALL_HAIR ? STRANDS : '')}` : 'uHair * (1.16 - 2.0 * vMapUv.y)') + ', within(uLocks, vMapUv));' : ''}
     ${made ? `#ifdef SF_LIT
     if (vMapUv.x > 0.5 && vMapUv.x < 0.75 && vMapUv.y > 0.5 && vMapUv.y < 0.5834) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.85, 1.0), smoothstep(0.02, 0.2, lum));
     #endif
