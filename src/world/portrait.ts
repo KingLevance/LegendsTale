@@ -10,7 +10,7 @@ import { CLEARING } from './clearing';
 import { gradeExposure } from './look';
 
 /** Dots across the tiny one. */
-const TINY = 72;
+const TINY = 128;
 /** A layer that nothing else is on. */
 const LAYER = 9;
 /** Which way round to one side they're seen from, how much from above, how far off (times their size), and through how long a lens. */
@@ -35,8 +35,12 @@ export interface Sitter {
 export interface PortraitOpts {
   /** Dots across. */
   size: number;
+  /** How far out to the side is still their head, and not wings (see WINGS). */
+  span?: number;
   /** In a gold ring, on a pale ground; or else with nothing behind them at all. */
   ring?: boolean;
+  /** It'll be in one: all of their head's to be inside a circle. */
+  round?: boolean;
 }
 
 const QUAD = `varying vec2 vUv;
@@ -76,19 +80,28 @@ void main() {
 }`;
 
 /** Where the picture's to be, from the tiny one: its middle and half its width, in their own size from the neck. */
-export function framed(tiny: Uint8Array, n: number, reach: number, round: boolean): { x: number; y: number; r: number } {
+export function framed(tiny: Uint8Array, n: number, reach: number, round: boolean, span = WINGS): { x: number; y: number; r: number } {
   const at = (i: number) => ((i + 0.5) / n) * 2 * reach - reach;
+  // (Only the two ends of each row are wanted.)
   const dots: [number, number][] = [];
   let [left, right] = [0, 0];
-  for (let j = 0; j < n; j++)
+  for (let j = 0; j < n; j++) {
+    const y = at(j) + MIDDLE;
+    if (y < 0.05) continue;
+    let [a, b] = [Infinity, -Infinity];
     for (let i = 0; i < n; i++) {
-      const [x, y] = [at(i), at(j) + MIDDLE];
-      if (tiny[(j * n + i) * 4 + 3] < 90 || y < 0.05 || Math.abs(x) > WINGS) continue;
-      dots.push([x, y]);
-      if (Math.abs(x) < 0.52) [left, right] = [Math.min(left, x), Math.max(right, x)];
+      const x = at(i);
+      if (tiny[(j * n + i) * 4 + 3] < 40 || Math.abs(x) > span) continue;
+      a = Math.min(a, x);
+      b = Math.max(b, x);
     }
+    if (a > b) continue;
+    dots.push([a, y], [b, y]);
+    left = Math.min(left, Math.max(a, -0.52));
+    right = Math.max(right, Math.min(b, 0.52));
+  }
   const x = (left + right) / 2;
-  const [room, over] = round ? [0.79, 0.79] : [0.95, 0.965];
+  const [room, over] = round ? [0.79, 0.79] : [0.93, 0.94];
   let r = LEAST;
   for (; r < MOST; r += 0.01) {
     const y = r - CHEST;
@@ -167,7 +180,7 @@ function draw(renderer: THREE.WebGLRenderer, scene: THREE.Scene, who: Sitter, ca
         l.color.setRGB(0, 0, 0);
         continue;
       }
-      put(l, 'intensity', nth ? 0.6 : 3.3);
+      put(l, 'intensity', nth ? 0.5 : 2.75);
       l.color.set(nth ? '#c4d2f6' : '#ffeed8');
       if (sun.castShadow) put(sun.shadow, 'intensity', 0);
       const at = l.matrixWorld.clone();
@@ -182,7 +195,7 @@ function draw(renderer: THREE.WebGLRenderer, scene: THREE.Scene, who: Sitter, ca
       undo.push(() => low.copy(g));
       l.color.set('#d5def8');
       low.set('#cdb398');
-      put(l, 'intensity', 1.6);
+      put(l, 'intensity', 1.5);
     } else put(l, 'intensity', 0);
   }
   const fog = scene.fog as THREE.Fog | null;
@@ -213,7 +226,7 @@ function draw(renderer: THREE.WebGLRenderer, scene: THREE.Scene, who: Sitter, ca
 }
 
 /** Take it: a step each time it's asked for the next, and the picture at the end of it (its rows from the foot up, as the chip has them). */
-export function* portrait(renderer: THREE.WebGLRenderer, scene: THREE.Scene, who: Sitter, { size, ring = false }: PortraitOpts): Generator<void, Uint8Array | null, void> {
+export function* portrait(renderer: THREE.WebGLRenderer, scene: THREE.Scene, who: Sitter, { size, ring = false, round = ring, span }: PortraitOpts): Generator<void, Uint8Array | null, void> {
   const head = who.root.getObjectByName('head');
   if (!head) return null;
   const { tiny, big, out, cam, quad, eye, set } = tools(size);
@@ -245,7 +258,7 @@ export function* portrait(renderer: THREE.WebGLRenderer, scene: THREE.Scene, who
   yield;
   const dots = new Uint8Array(TINY * TINY * 4);
   renderer.readRenderTargetPixels(tiny, 0, 0, TINY, TINY, dots);
-  const f = framed(dots, TINY, reach, ring);
+  const f = framed(dots, TINY, reach, round, span);
   aim();
   const full = 1000;
   const k = full / (2 * reach);

@@ -1729,7 +1729,7 @@ export class WorldScene {
   }
   /** Your picture, a step to a frame (see portrait.ts): to be asked for right after the world's been drawn. */
   sit(renderer: THREE.WebGLRenderer, opts: PortraitOpts, who: Body = this.hero) {
-    return portrait(renderer, this.scene, { root: who.root, without: [...(who.ch?.arms ?? []), this.ward] }, opts);
+    return portrait(renderer, this.scene, { root: who.root, without: [...(who.ch?.arms ?? []), this.ward] }, { span: who === this.hero && this.heroDress?.form === 'pixie' ? 0.3 : undefined, ...opts });
   }
 
   /** Changing shape: they're gone into a turning column of light, and out of it steps somebody else. */

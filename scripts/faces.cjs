@@ -6,7 +6,7 @@
    Whoever hasn't a new body yet is left as they were, and says so: run it again with their names once they have. It writes down what
    there is in src/ui/newfaces.ts, so there's nothing else to do. (RAW=folder: the pictures as they were taken are kept there, and
    `again` for the address does those over.) */
-/* global Buffer, __dirname, __runtime, __scene, __renderer */
+/* global Buffer, __dirname, __runtime, __scene, __renderer, go, shoot */
 const { chromium } = require('playwright');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -43,7 +43,7 @@ const hunted = heads.filter((h) => !PLACES.some(([, who]) => h in who));
 
 /** A card's: nothing behind it, a little stronger, and a dark line round it. */
 async function card(raw, size) {
-  const art = await sharp(raw).resize(size, size).modulate({ brightness: 1.05, saturation: 1.12 }).png().toBuffer();
+  const art = await sharp(raw).resize(size, size).modulate({ brightness: 1.03, saturation: 1.05 }).png().toBuffer();
   const k = size / 168;
   const edge = await sharp(art).extractChannel(3).blur(2.4 * k).linear(7, -330).raw().toBuffer();
   const line = await sharp({ create: { width: size, height: size, channels: 3, background: '#1a0f12' } }).joinChannel(edge, { raw: { width: size, height: size, channels: 1 } }).png().toBuffer();
@@ -120,17 +120,18 @@ async function open(b, look, mode, save) {
     r.frame = s.update = () => {};
     globalThis.go = (k) => { for (; k > 0; k--) { r.sim.player.hp = 9e5; frame(1 / 30); up(r.sim, r.input, r.aim, 1 / 30, null); } };
     /** Somebody's picture, stood still with their chin up (nothing, if they're not on a new body). */
-    globalThis.shoot = (body) => {
+    globalThis.shoot = (body, round) => {
       if (!body?.ch) return 'not there';
       let made = false;
-      body.root.traverse((o) => (made ||= o.name === 'eyel'));
+      // (Their eyes are closer together, on those: see aura.ts.)
+      body.root.traverse((o) => (made ||= o.name === 'eyel' && o.position.x < 0.15));
       if (!made) return 'no new body yet';
       body.ch.release?.();
       for (let k = 0; k < 45; k++) { body.ch.locomote(0, false); body.ch.update(1 / 30); }
       const shown = body.root.visible;
       body.root.visible = true;
       draw(__renderer);
-      const it = s.sit(__renderer, { size: n }, body);
+      const it = s.sit(__renderer, { size: n, round }, body);
       let at;
       do at = it.next(); while (!at.done);
       body.root.visible = shown;
@@ -179,7 +180,7 @@ async function took(kind, name, got) {
     if (!mine.length) continue;
     try {
       const p = await open(b, 'him', mode, save);
-      for (const [name, at] of mine) await took('head', name, await p.evaluate((station) => { go(5); return shoot(__scene.keepers.find((k) => k.station === station)?.body); }, at));
+      for (const [name, at] of mine) await took('head', name, await p.evaluate((station) => { go(5); return shoot(__scene.keepers.find((k) => k.station === station)?.body, true); }, at));
       await p.context().close();
     } catch (e) {
       console.log('-- head', Object.keys(who).join(), e.message.slice(0, 160));
@@ -192,7 +193,7 @@ async function took(kind, name, got) {
         // (Straight to wherever they are, with everybody else sent home.)
         for (let n = 0; n < 60; n++) {
           const { sim } = __runtime, { hunt } = sim.battle, me = sim.player, it = hunt.who && __scene.units.get(hunt.who.uid);
-          if (it) return shoot(it.body);
+          if (it) return shoot(it.body, true);
           me.travel = null;
           sim.units = sim.units.filter((u) => u.team === 0);
           Object.assign(me, { x: hunt.lair.x + 9, z: hunt.lair.z + 9 });
