@@ -10,7 +10,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { UNITS } from '../engine/content';
 import type { UnitKind } from '../engine/types';
 import type { Character } from './characters';
-import { fadeOf, sideOf } from './coats';
+import { faceOf, fadeOf, sideOf } from './coats';
 import { type Body, bodyOf, type Drill, drilled, type Habits, learn, lent, limbsOf, lit, thinned } from './drill';
 import { flat } from './quick';
 import type { Sim, Team } from './sim';
@@ -52,6 +52,8 @@ interface Stamp {
   rows: THREE.InstancedBufferAttribute;
   n: number;
   max: number;
+  /** Whether they've faces to tell them apart by. */
+  faces: boolean;
 }
 
 /** A figure's poses with most of the detail left out: corners within `cell` metres of each other are made one, and the
@@ -409,7 +411,7 @@ export class Crowd {
       this.scene.add(mesh);
       meshes.push(mesh);
     });
-    return { meshes, rows, n: 0, max };
+    return { meshes, rows, n: 0, max, faces: paints.some((p) => !!p.userData.face) };
   }
 
   /** A figure's shapes, and all it knows. */
@@ -481,7 +483,7 @@ export class Crowd {
   /** One of the middle ring, as a copy of its model (`near`), or one further off, as a lighter one; `row`: where he is in his drill; `flash`: how
       white he is from being struck, to 1.
       False if there's none to be had (draw a plain shape). */
-  stamp(near: boolean, kind: string, team: number, row: { a: number; b: number; k: number }, x: number, y: number, z: number, yaw: number, scale: number, coat = team, flash = 0): boolean {
+  stamp(near: boolean, kind: string, team: number, row: { a: number; b: number; k: number }, x: number, y: number, z: number, yaw: number, scale: number, coat = team, flash = 0, uid = 0): boolean {
     const full = near ? this.coated(true, kind, team, coat) : null;
     const s = full && full.n < full.max ? full : this.stampsOf(kind, team) && this.coated(false, kind, team, coat);
     if (!s || s.n >= s.max) return false;
@@ -491,7 +493,8 @@ export class Crowd {
     const o = s.n++ * 3;
     rows[o] = row.a;
     rows[o + 1] = lit(row.b, flash);
-    rows[o + 2] = row.k;
+    // (Short of one, or he'd be somebody else: see `drilled`.)
+    rows[o + 2] = s.faces ? faceOf(uid) + Math.min(0.999, row.k) : row.k;
     return true;
   }
 

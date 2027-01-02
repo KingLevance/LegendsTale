@@ -12,6 +12,8 @@ const TIMES = 3;
 const FILL = 0.016;
 /** How much of it's lit as the one round thing. */
 const ROUND = 0.86;
+/** (And behind, where there's no face to it, a little less: each lock's told from the next.) */
+const BEHIND = 0.74;
 /** Clothes: two faces that meet at less than this are one. */
 const MEETS = Math.cos((100 * Math.PI) / 180);
 
@@ -91,9 +93,10 @@ export function mellowHair(g: THREE.BufferGeometry): THREE.BufferGeometry {
     const l = Math.hypot(sum[o], sum[o + 1], sum[o + 2]) || 1;
     const [x, y, z] = [at[o] - mid[0], Math.max(at[o + 1] - mid[1], -wide * 0.25), at[o + 2] - mid[2]];
     const r = Math.hypot(x, y, z) || 1;
+    const round = ROUND + (BEHIND - ROUND) * Math.min(1, Math.max(0, -z / (wide * 0.3)));
     for (let k = 0; k < 3; k++) {
       pos[i * 3 + k] = at[o + k] + (sum[o + k] / l) * wide * FILL;
-      nor[i * 3 + k] = (sum[o + k] / l) * (1 - ROUND) + ([x, y, z][k] / r) * ROUND;
+      nor[i * 3 + k] = (sum[o + k] / l) * (1 - round) + ([x, y, z][k] / r) * round;
     }
     const m = Math.hypot(nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]) || 1;
     for (let k = 0; k < 3; k++) nor[i * 3 + k] /= m;

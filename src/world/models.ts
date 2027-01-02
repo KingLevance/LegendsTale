@@ -22,11 +22,18 @@ export const MODEL_FILES = {
   // (...and in clothes of their own: who each is for is in scene.ts.)
   // (...and an army's, which are lighter again, with hardly a joint more than they need: see RANKS in characters.ts.)
   menKnight: require('../../assets/models/s_knight.glb'),
+  menBlack: require('../../assets/models/s_black.glb'),
+  menHooded: require('../../assets/models/s_hooded.glb'),
+  menBarb: require('../../assets/models/s_barb.glb'),
+  menRogue: require('../../assets/models/s_rogue.glb'),
+  menRanger: require('../../assets/models/s_ranger.glb'),
+  menPaladin: require('../../assets/models/s_paladin.glb'),
   menOrc: require('../../assets/models/s_orc.glb'),
   bigOrc: require('../../assets/models/big_orc.glb'),
   bigWarchief: require('../../assets/models/big_warchief.glb'),
   bigSnowchief: require('../../assets/models/big_snowchief.glb'),
   bigKarrow: require('../../assets/models/big_karrow.glb'),
+  menMage: require('../../assets/models/s_mage.glb'),
   suitRook: require('../../assets/models/o_rook.glb'),
   suitKing: require('../../assets/models/o_king.glb'),
   suitLorne: require('../../assets/models/o_lorne.glb'),

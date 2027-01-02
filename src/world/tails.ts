@@ -5,6 +5,7 @@
    than it stretches, and is hardly told at all how it was cut, but by the belt. And it's always on the outside of whatever leg's
    there: not pushed off it whichever way's shortest, which is how a knee comes through a coat, but out the way that string faces. */
 import * as THREE from 'three';
+import { Tassets } from './tassets';
 
 const DOWN = 3;
 const ROWS = 6;
@@ -308,6 +309,8 @@ export class Tails {
   private ways: Float64Array;
   private net: Net;
   private bones: THREE.Bone[] = [];
+  /** What armour's hung over it (most have none). */
+  private plates: Tassets | null;
   private p: Float64Array;
   private was: Float64Array;
   private cut: Float64Array;
@@ -370,6 +373,7 @@ export class Tails {
     g.userData = as.userData;
     coat.geometry = g;
     coat.bind(new THREE.Skeleton(bones, inverses), coat.bindMatrix);
+    this.plates = Tassets.of(this.hips, coat, this.bones);
     for (let i = 0; ; i++) {
       const o = body.getObjectByName(`tail${i}0`);
       if (!o) break;
@@ -735,6 +739,7 @@ export class Tails {
         e[14] = local[i + 2];
         this.bones[o].matrixWorldNeedsUpdate = true;
       }
+    this.plates?.update(dt);
   }
 }
 const turnBy = new THREE.Quaternion();
@@ -946,6 +951,7 @@ export class Cape {
     o1.addScaledVector(o2.set(0, -1, 0).applyQuaternion(turn), Math.max(0, o1.y) * 1.5).setY(0);
     if (o1.lengthSq() < 0.05) o1.set(0, 1, 0).applyQuaternion(turn).setY(0).multiplyScalar(-1);
     o1.normalize();
+    this.back.copy(o1);
     this.left = Math.min(this.left + dt, STEP * MOST);
     while (this.left >= STEP) {
       this.left -= STEP;
@@ -986,6 +992,32 @@ export class Cape {
     }
   }
   private gust = 0;
+  /** Straight back from him, as it was last. */
+  readonly back = new THREE.Vector3(0, 0, -1);
+  /** How far back a place is from the outside of it (under nought, it's the wrong side of it); or null, where there's none of it. For what
+      hangs down over it: see locks.ts. */
+  off(p: THREE.Vector3): number | null {
+    const { x, z } = this.back;
+    const at = p.x * z - p.z * x;
+    let [side0, deep0] = [0, 0];
+    for (let i = 0; i < WIDE; i++) {
+      // (Where each string is at that height.)
+      const { knots } = this.strings[i];
+      if (p.y > knots[0].p.y) return null;
+      let j = 1;
+      while (j <= LONG && knots[j].p.y > p.y) j++;
+      const [up, low] = [knots[j - 1].p, knots[Math.min(j, LONG)].p];
+      const t = j > LONG ? 0 : (up.y - p.y) / Math.max(1e-4, up.y - low.y);
+      const [cx, cz] = [up.x + (low.x - up.x) * t, up.z + (low.z - up.z) * t];
+      const [side, deep] = [cx * z - cz * x, cx * x + cz * z];
+      if (i && (side0 - at) * (side - at) <= 0) {
+        const u = Math.abs(side - side0) < 1e-5 ? 0 : (at - side0) / (side - side0);
+        return p.x * x + p.z * z - (deep0 + (deep - deep0) * u);
+      }
+      [side0, deep0] = [side, deep];
+    }
+    return null;
+  }
   private settle(k: number, floor: number) {
     for (const s of this.strings) s.knots[0].p.copy(s.knots[0].rest).applyMatrix4(this.chest.matrixWorld);
     for (let i = 0; i + 1 < WIDE; i++)

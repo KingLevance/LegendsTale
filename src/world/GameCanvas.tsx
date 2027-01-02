@@ -12,6 +12,7 @@ import { loadNewLook } from '../ui/newlook';
 import { loadZoom } from '../ui/zoom';
 import { CAST_SUITS, CHARACTER_MODELS, inRanks, rosterModels, TOWN_MODELS, YARD_MODELS } from './characters';
 import { stairModels } from './climb';
+import { huntedIn } from './hunted';
 import { duetsIn } from './duets';
 import { type ModelName, modelNow, preloadModels, SUMMONED } from './models';
 import { type Box, pixelsOf, shrunk, TURNING, upright } from './picture';
@@ -21,6 +22,7 @@ import { perfOn, type WorldRuntime } from './runtime';
 import { isTrying } from './newlook';
 import { heroModels, Look, REED_LOOK, suitsFor, WorldScene } from './scene';
 import { specialFor } from './sim';
+import { Sitting } from './sitting';
 
 hurry();
 
@@ -33,7 +35,7 @@ let lastQuality = 0;
 /** Who comes when these spells are cast, and when this weapon's special move is used. */
 const summonsOf = (l: Loadout): ModelName[] => [...l.spells, specialFor(l), ...duetsIn(l.spells, l.staff)].flatMap((id) => (id && SUMMONED[id]) || []);
 /** Everybody in a fight. */
-const musterOf = (c: ContractDef, l: Loadout): ModelName[] => [...[...CHARACTER_MODELS, ...rosterModels(c.employer, c.enemy, c.like ?? c.id)].map((m) => inRanks(m)), ...(c.hunt ? [inRanks(c.hunt.model, true)] : []), ...summonsOf(l)];
+const musterOf = (c: ContractDef, l: Loadout): ModelName[] => [...[...CHARACTER_MODELS, ...rosterModels(c.employer, c.enemy, c.like ?? c.id)].map((m) => inRanks(m)), ...(c.hunt ? [huntedIn(c.hunt.model)] : []), ...summonsOf(l)];
 /** You're off to a fight: whoever's in it and isn't here yet is begun on now, while the portal's taking you. */
 export const setOut = (c: ContractDef, l: Loadout) => void preloadModels(musterOf(c, l), undefined, true);
 
@@ -117,7 +119,7 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
     const models = preloadModels(['places', ...wanted, ...(backdrop ? suits.filter((n) => !CAST_SUITS.includes(n)) : suits), ...heroModels(runtime.look ?? look)], (n, of) => alive.current && onLoad?.(0.05 + (0.5 * n) / of, quiet));
     await Promise.race([models, new Promise((r) => setTimeout(r, 20000))]);
     // (The rest come in behind the game: what's about in the town first, then what's likeliest to be wanted next.)
-    void models.then(warmFxQuietly).then(() => preloadModels([...(backdrop ? suits : []), ...(climb ? stairModels(climb.at + 3, 2) : []), 'mAnimals', ...YARD_MODELS, ...summons, ...CHARACTER_MODELS, ...(isTrying() ? CAST_SUITS : []), 'paladin', ...Object.values(SUMMONED).flat()], undefined, true));
+    void models.then(warmFxQuietly).then(() => preloadModels([...(backdrop ? suits : []), ...(climb ? stairModels(climb.at + 3, 2) : []), 'mAnimals', ...YARD_MODELS.map((m) => inRanks(m)), ...summons, ...CHARACTER_MODELS.map((m) => inRanks(m)), ...(isTrying() ? CAST_SUITS : []), inRanks('paladin'), ...Object.values(SUMMONED).flat()], undefined, true));
     if (!alive.current) return;
     await step(0.72, c ? 'Raising the battlefield…' : runtime.sim.den ? 'Making eight beds…' : runtime.sim.arena.school || runtime.sim.arena.tower || runtime.sim.arena.cellar || runtime.sim.arena.cells ? 'Lighting the candles…' : 'Raising Magacia…');
     if (!alive.current) return;
@@ -161,6 +163,7 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
         }
       }
       let first = true;
+      const sitting = new Sitting();
       // How the phone is keeping up: what each part of a frame costs, and (in battle) less drawn if it can't.
       const clock = (): number => (globalThis as { performance?: { now?: () => number } }).performance?.now?.() ?? Date.now();
       const governed = !backdrop && (!hook.__LEGENDSTALE_TEST__ || !!(hook as { __GOVERN?: boolean }).__GOVERN);
@@ -303,6 +306,7 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
           wait?.();
           const t3 = clock();
           ws.render(renderer);
+          sitting.step(ws, renderer, runtime.sim, dt);
           // On a 120-a-second screen the picture is handed over on the tick in between, not the moment it's drawn. The
           // screen takes whatever is finished at each of its ticks; a picture that finishes right about on one (as a
           // light scene's does: the town) lands just before it one time and just after the next, and is shown a tick

@@ -13,6 +13,7 @@ import { type Foot, plainShade, readShade, roundFoot, type Shade } from './conta
 import { modelNow } from './models';
 import { LEAFY, leafPaint, leafy } from './foliage';
 import { glaze, lampLight } from './panes';
+import { clearing, DOTS } from './clearing';
 import { glint, SHINE } from './shine';
 import { snowy } from './snow';
 import { changing } from './changing';
@@ -71,12 +72,7 @@ export function fallsOf(arena: Arena): string[] | null {
 /** How much further than the ground the great things can be seen. */
 const CLEAR = 0.7;
 
-export const SCENERY_FADE = /* glsl */ `
-float lsDots( vec2 p ) {
-  vec2 q = floor( mod( p, 4.0 ) );
-  return fract( dot( q, vec2( 0.25, 0.5 ) ) + floor( q.y * 0.5 ) * 0.125 + mod( q.x + q.y, 2.0 ) * 0.3125 ) * 0.94 + 0.03;
-}`;
-
+const ALWAYS = { value: 1 };
 function material(clear: boolean, lit: { value: number }, leaves = false): THREE.MeshPhongMaterial {
   const m = new THREE.MeshPhongMaterial({ color: '#ffffff', vertexColors: true, shininess: 12, specular: '#101010', side: leaves ? THREE.DoubleSide : THREE.FrontSide });
   plastic(m);
@@ -85,7 +81,7 @@ function material(clear: boolean, lit: { value: number }, leaves = false): THREE
     shader.vertexShader = 'attribute float aFade;\nattribute vec2 aFoot;\nvarying float vFade;\nvarying vec2 vFoot;\n' + shader.vertexShader.replace('#include <fog_vertex>', `#include <fog_vertex>\n#ifdef USE_FOG\nvFogDepth *= ${clear ? CLEAR.toFixed(2) : '0.94'};\n#endif\nvFade = aFade;\nvFoot = aFoot;`);
     // (`aFoot`: how far up it is off the ground it stands on, for it to go dark close to: the corners alone are too far apart to
     // say so. And how polished it is.)
-    shader.fragmentShader = `uniform vec3 uRim;\nvarying float vFade;\nvarying vec2 vFoot;\n${SCENERY_FADE}\n` + shader.fragmentShader
+    shader.fragmentShader = `uniform vec3 uRim;\nvarying float vFade;\nvarying vec2 vFoot;\n${DOTS}\n` + shader.fragmentShader
       .replace('void main() {', `${SHINE}\nvoid main() {`)
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif ( vFade > lsDots( gl_FragCoord.xy ) ) discard;')
       .replace('#include <lights_phong_fragment>', `diffuseColor.rgb *= 1.0 - vec3(0.58, 0.56, 0.48) * exp(-2.2 * max(vFoot.x, 0.0));
@@ -99,6 +95,7 @@ function material(clear: boolean, lit: { value: number }, leaves = false): THREE
     if (leaves) leafPaint(shader);
     else lampLight(shader, lit);
     snowy(shader);
+    clearing(shader, ALWAYS, true, clear);
   };
   m.customProgramCacheKey = () => `legendstale-scenery-${clear}-${leaves}`;
   return m;

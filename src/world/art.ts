@@ -8,6 +8,7 @@ import { ELEMENTS } from '../engine/schools';
 import type { Biome, UnitKind } from '../engine/types';
 import { rng } from '../engine/rng';
 import { buildNoticeBoard } from './noticeboard';
+import { clearing } from './clearing';
 import { glint, SHINE } from './shine';
 import { snowy } from './snow';
 import { ROOM, seatOf, surface } from './surface';
@@ -49,6 +50,8 @@ export function plastic(m: THREE.MeshPhongMaterial, people = false, metal = fals
     m.userData.fade = uFade;
     m.userData.seat = seat;
   }
+  const own = { value: 1 };
+  m.userData.opens = own;
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uRim = RIM_LIGHT;
     if (people) {
@@ -81,6 +84,7 @@ export function plastic(m: THREE.MeshPhongMaterial, people = false, metal = fals
       }
     }
     snowy(shader, people);
+    clearing(shader, own);
   };
   m.customProgramCacheKey = () => (people ? 'legendstale-plastic-people' : metal ? 'legendstale-plastic-metal' : 'legendstale-plastic');
 }

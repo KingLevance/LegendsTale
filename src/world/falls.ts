@@ -24,6 +24,8 @@ export const RISES = 0.62;
 const blownBack = blank({ drop: 0.02, lean: -0.4, nod: 0.3, twist: 0.2, r: [-0.6, 0.35, 0.72], rt: [-0.4, 0.8, 0.5], l: [0.66, 0.2, 0.7], hang: 1, rf: [-0.22, -0.72, 0.62], lf: [0.2, -0.86, 0.36], rb: -0.2 });
 /** On his back: arms flung out, one knee not quite down. (Ahead of him's the sky.) */
 const ON_HIS_BACK = blank({ drop: 0, lean: 0, nod: -0.1, look: 0.35, twist: 0.1, r: [-0.86, 0.34, -0.14], rt: [-0.94, 0.3, 0.08], l: [0.84, -0.4, -0.12], hang: 1, rf: [-0.3, -0.95, 0.02], lf: [0.22, -0.72, 0.38], lb: 0.3 });
+/** ...and as a slim man does it (the rest are as round as they're long, and it's their backsides they lie on): one heel down, one knee up. */
+const LAID_OUT: Stance = { ...ON_HIS_BACK, rf: [-0.24, -0.96, -0.17], lf: [0.2, -0.78, -0.15] };
 const JARRED = blank({ drop: 0, lean: 0.2, nod: 0.3, look: 0.1, twist: 0, r: [-0.8, 0.2, 0.24], rt: [-0.9, 0.2, 0.3], l: [0.8, -0.2, 0.28], hang: 1, rf: [-0.28, -0.84, 0.44], lf: [0.22, -0.66, 0.6], lb: 0.3 });
 const KNEES_GO = blank({ drop: 0.52, lean: 0.4, nod: 0.55, twist: 0.16, r: [-0.4, -0.86, 0.12], rt: [-0.3, -0.5, 0.8], l: [0.12, -0.4, 0.4], rf: [-0.22, 0.02, -0.34], lf: [0.22, 0.02, -0.12], rb: 1.1, lb: 0.8 });
 /** On his face: ahead of him's the ground. */
@@ -53,7 +55,7 @@ const taken = (s: Stance, k: number) => {
 };
 
 /** Going down, `t` seconds after he was hit. (Good till it's next asked, as the other is.) */
-export function falling(way: FallWay, t: number): Fallen {
+export function falling(way: FallWay, t: number, slim = false): Fallen {
   const lands = LANDS[way];
   const after = t - lands;
   // (A post, going over: hardly at all, and then all at once.)
@@ -69,7 +71,7 @@ export function falling(way: FallWay, t: number): Fallen {
     // (Lifted clean off his heels by it, first.)
     out.up = THICK * k + 0.34 * Math.sin(Math.PI * Math.min(1, over)) + hop;
     if (after < 0.05) toward(s, blownBack, JARRED, soft((t - lands * 0.75) / (lands * 0.25 + 0.05)));
-    else toward(s, JARRED, ON_HIS_BACK, soft((after - 0.05) / 0.22));
+    else toward(s, JARRED, slim ? LAID_OUT : ON_HIS_BACK, soft((after - 0.05) / 0.22));
   } else if (way === 'crumple') {
     // His knees first; and then the rest of him, after them.
     const k = Math.max(0, (t - lands * 0.44) / (lands * 0.56));
@@ -112,7 +114,7 @@ export function drawnUp(t: number): Fallen {
 }
 
 /** Up again off his back, `k` of the way (0..1). */
-export function rising(k: number): Fallen {
+export function rising(k: number, slim = false): Fallen {
   const s = out.stance;
   // Over onto his feet: they're down by the time he's half up, and he comes up over them.
   const u = soft((k - 0.2) / 0.42);
@@ -120,7 +122,7 @@ export function rising(k: number): Fallen {
   out.turn = 0;
   out.up = THICK * (1 - u) + 0.06 * Math.sin(Math.PI * u);
   out.along = DRAGGED * (1 - u);
-  if (k < 0.24) toward(s, ON_HIS_BACK, DRAWS_IN, soft(k / 0.24));
+  if (k < 0.24) toward(s, slim ? LAID_OUT : ON_HIS_BACK, DRAWS_IN, soft(k / 0.24));
   else if (k < 0.46) toward(s, DRAWS_IN, ROCKS_UP, soft((k - 0.24) / 0.22));
   else if (k < 0.64) toward(s, ROCKS_UP, CROUCHES, soft((k - 0.46) / 0.18));
   else toward(s, CROUCHES, UP, soft((k - 0.64) / 0.3));

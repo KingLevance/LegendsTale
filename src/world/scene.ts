@@ -37,6 +37,7 @@ import { NightView } from './nightview';
 import { Lodge } from './lodge';
 import type { View } from '../engine/tower';
 import { Hall } from './halls';
+import { huntedAs } from './hunted';
 import { atHour, HALLS, PLAZA } from './places';
 import type { Arena, Crater, Obstacle } from './arena';
 import { warmFx } from './fxkit';
@@ -67,11 +68,13 @@ import { WING_LIGHT, WINGS_OF } from './formwings';
 import { Aura, AURA_SIZE, dreaded, enchantBurst, type Enchantment, enchantPaint, hasAura, Shade, shedGlow, starlit, STARS_TIME } from './aura';
 import { floats, MANNERS } from './manners';
 import { gild, GOLD_TIME, leaveTrail } from './finery';
-import { angled, Character, CharacterKind, makeCharacter, ownBody, PACKED_GLOW, ready, rosterModel, twistOf } from './characters';
+import { angled, Character, CharacterKind, inRanks, makeCharacter, ownBody, PACKED_GLOW, ready, rosterModel, twistOf } from './characters';
 import { stepAt } from '../engine/climb';
 import { CROWNING, RISE, stairModels } from './climb';
 import { READING, SAID, speaking } from './speak';
 import { SpearLight } from './spearlight';
+import { CLEARING, solid } from './clearing';
+import { away as putAway, portrait, type PortraitOpts } from './portrait';
 import { coatOf, fadeOf, sideOf } from './coats';
 import { Crowd, stockOf } from './crowd';
 import { DOES, FALLS, type Habits, HOP, HOPS, tumbling } from './drill';
@@ -392,6 +395,7 @@ export function suitsFor(sim: Sim): ModelName[] {
   if (lodge?.perrin) on.push('suitRook');
   // (And whoever's been asked round.)
   if (sim.units.some((u) => u.look === 'friend')) on.push('suitTowns', 'suitKeeper', 'suitHob');
+  if (sim.units.some((u) => u.def.kind === 'mage' && !u.look)) on.push(inRanks('mage'));
   if (!school && !tower && !cells && !cellar && !lodge) on.push('suitTowns', 'suitKeeper', 'suitTeacher', 'suitLoom', 'suitCraft', 'suitSmock');
   if (lodge?.place === 'hall') on.push('suitCraft', 'suitSmock');
   return [...new Set(on.filter((n) => !!n))] as ModelName[];
@@ -1301,6 +1305,9 @@ export class WorldScene {
   private clock = 0;
   /** (0: it's not been stood anywhere yet.) */
   private camDistance = 0;
+  /** Where the camera you play by is, whoever has it now; and how far those in front of you have opened up (see clearing.ts). */
+  private behind = new THREE.Vector3();
+  private gap = 0;
   private lanternAt = 0;
   private size: [number, number] = [1, 1];
   private shift = 0;
@@ -1555,6 +1562,7 @@ export class WorldScene {
   /** The hero, dressed and armed as the look says: their robe and hat dyes, hat and cape on or off, and their weapon
       (in hand, floating at their side, or put away till it's wanted: see drawArms). */
   private buildHero(look: Look) {
+    this.wears = look;
     const app = look.appearance;
     if (this.morph < 0) this.shape = app?.outfit ?? 'wizard';
     this.tipColor.set(look.orb);
@@ -1587,8 +1595,9 @@ export class WorldScene {
     const plain = suit && (!look.robe || look.robe === OUTFITS[own ?? 'wizard']?.color) ? PAINTED[suit] : undefined;
     const born = suit && BORN[suit];
     this.newBody = !!suit;
-    this.heroMade = suit ? { ...this.heroDress, ...(plain && { dye: plain }), ...(born && { skin: born.always ? born.skin : (app?.skin ?? born.skin), hairColor: app?.hairColor ?? born.hairColor }), outfit: suit, headwear: king ? 'crown' : this.heroDress.headwear === 'straw' || this.heroDress.headwear === 'crown' ? this.heroDress.headwear : undefined, shawlDye: app?.capeColor ?? undefined } : this.heroDress;
+    this.heroMade = suit ? { ...this.heroDress, ...(plain && { dye: plain }), ...(born && { skin: born.always ? born.skin : (app?.skin ?? born.skin), hairColor: app?.hairColor ?? born.hairColor }), outfit: suit, headwear: king ? 'crown' : this.heroDress.headwear, shawlDye: app?.capeColor ?? undefined } : this.heroDress;
     this.hero = this.makeBody('mage', this.heroMade, () => wizardRig(this.geo, look.robe ?? '#5b6fd8', look.orb, app?.skin ?? undefined));
+    solid(this.hero.root);
     this.dashes.dress(own ?? 'wizard', this.hero.ch);
     if (this.aura?.form === own) this.aura?.moved();
     else {
@@ -1710,6 +1719,19 @@ export class WorldScene {
     this.heroState.lit = false;
     this.heroState.blade = 0;
     this.buildHero(look);
+  }
+
+  /** How the hero's dressed. */
+  wears!: Look;
+  /** Whether you're only standing about (2), or going about on your feet with nothing much on (1), or neither (0). */
+  atRest({ player: p, aloft, council }: Sim): 0 | 1 | 2 {
+    const ch = this.hero.ch;
+    if (!ch || ch.busy() || this.morph >= 0 || this.inCut || !this.hero.root.visible || aloft || council || p.travel || p.bed || p.down > 0 || p.wings || !p.onGround || p.flash > 0) return 0;
+    return Math.hypot(p.vx, p.vz) < 0.3 ? 2 : 1;
+  }
+  /** Your picture, a step to a frame (see portrait.ts): to be asked for right after the world's been drawn. */
+  sit(renderer: THREE.WebGLRenderer, opts: PortraitOpts, who: Body = this.hero) {
+    return portrait(renderer, this.scene, { root: who.root, without: [...(who.ch?.arms ?? []), this.ward] }, { span: who === this.hero && this.heroDress?.form === 'pixie' ? 0.3 : undefined, ...opts });
   }
 
   /** Changing shape: they're gone into a turning column of light, and out of it steps somebody else. */
@@ -2378,6 +2400,7 @@ export class WorldScene {
   /** He was one of those further off till this frame: the whole figure takes it up where that left him, in the same place in his stride. */
   private handOver(u: Unit, v: UnitView) {
     const r = this.ranks.get(u);
+    v.body.ch?.named?.(u.uid);
     v.handed = false;
     if (!r || this.turn - r.seen > 1 || u.look || u.rook || !v.body.ch?.animated) return;
     const d = this.crowd.drill(u.def.kind, sideOf(u));
@@ -2402,7 +2425,7 @@ export class WorldScene {
   private buildView(kind: UnitKind, side: Team, scale: number, seed: number, sworn = false, rook?: RookLook, warden = false, figure: Unit['figure'] = kind === 'boss' ? this.contract?.hunt : undefined): UnitView {
     const monster = kind === 'fiend' || kind === 'spitter' || kind === 'boss';
     const team = '#' + this.teamColors[side].getHexString();
-    const body = rook ? this.makeBody('mage', 'child' in rook || 'starlit' in rook || (rook === RIME_LOOK && kind === 'boss') ? ({ ...rook, scale } as Parameters<typeof makeCharacter>[1]) : rook, () => soldierRig(this.geo, kind, rook.dye, seed)) : this.makeBody(figure?.as ?? CHARACTER_OF[kind], { dye: sworn ? '#f2c14e' : warden ? '#f1e8d6' : (figure?.dye ?? (monster ? undefined : team)), staff: figure?.holds, floats: figure?.floats, scale, seed: seed * 0.618, outfit: (sworn || (warden && kind !== 'mage')) && modelNow('paladin') ? 'paladin' : (figure ? ready(figure.model, true) : this.modelOf(kind, side)) }, () =>
+    const body = rook ? this.makeBody('mage', 'child' in rook || 'starlit' in rook || (rook === RIME_LOOK && kind === 'boss') ? ({ ...rook, scale } as Parameters<typeof makeCharacter>[1]) : rook, () => soldierRig(this.geo, kind, rook.dye, seed)) : this.makeBody(figure?.as ?? CHARACTER_OF[kind], { staff: figure?.holds, floats: figure?.floats, scale, seed: seed * 0.618, ...(figure && !sworn && !warden ? huntedAs(figure.model, figure.dye ?? (monster ? undefined : team), ready(figure.model, true)) : { dye: sworn ? '#f2c14e' : warden ? '#f1e8d6' : (figure?.dye ?? (monster ? undefined : team)), outfit: (sworn || (warden && kind !== 'mage')) && modelNow(inRanks('paladin')) ? inRanks('paladin') : (figure?.model ?? this.modelOf(kind, side)) }) }, () =>
       monster ? monsterRig(this.geo, kind) : soldierRig(this.geo, kind, team, seed),
     );
     if (body.rig) body.root.scale.setScalar(scale);
@@ -2939,10 +2962,13 @@ export class WorldScene {
     const side = (hushed(sim.battle?.stalk) || sim.battle?.night?.kind === 'records' ? Math.min(2.5, d * 0.27) : Math.min(1.4, d * 0.14)) * (1 - this.dropView) * (1 - up);
     const cx = f.x + sy * Math.cos(pitch) * d + cy * side;
     const cz = f.z + cy * Math.cos(pitch) * d - sy * side;
-    const camY = Math.max(f.y + 1.7 + Math.sin(pitch) * d, sim.arena.heightAt(cx, cz) + 0.8 + 0.5 * floodAt(sim.flood, sim.arena, cx, cz));
+    // (Brought right in, it comes down to his middle: looking over his head from there, he was off the bottom of the picture from the waist down.)
+    const eye = 1.7 - 0.55 * smooth01((4.3 - d) / 1.9) * (1 - up) * (1 - sv);
+    const camY = Math.max(f.y + eye + Math.sin(pitch) * d, sim.arena.heightAt(cx, cz) + 0.8 + 0.5 * floodAt(sim.flood, sim.arena, cx, cz));
     cam.position.set(cx, camY, cz);
+    this.behind.copy(cam.position);
     const ahead = 6 * (1 - up) * (1 - sv);
-    cam.lookAt(f.x + cy * side - sy * ahead, f.y + 1.7 + (1 + 5 * this.upLook) * up - 0.5 * sv, f.z - sy * side - cy * ahead);
+    cam.lookAt(f.x + cy * side - sy * ahead, f.y + eye + (1 + 5 * this.upLook) * up - 0.5 * sv, f.z - sy * side - cy * ahead);
     // During a special move the script places the camera (and it glides back after).
     if (sim.council) {
       // (They're talking, up in the tower: whoever it is has the picture, closing in on them slowly.)
@@ -3075,6 +3101,9 @@ export class WorldScene {
       this.fov = fov;
       this.particles.setScale(this.size[1], fov);
     }
+    // (Whoever's in front of you opens up, for as long as this is the camera you play by: in anybody else's picture they're meant to be there.)
+    const yours = !cut && !sim.cut && this.introWeight === 0 && !p.travel && p.down === 0 && this.hero.root.visible && cam.position.distanceToSquared(this.behind) < 0.3;
+    this.gap += ((yours ? 1 - Math.max(this.dropView, this.upView, this.spinView) : 0) - this.gap) * (1 - Math.exp(-(yours ? 6 : 30) * dt));
     if (this.shake > 0.002) {
       const k = this.shake * (1 - 0.8 * (sim.cut?.still ? 1 : held));
       cam.position.x += (Math.random() * 2 - 1) * k;
@@ -3148,7 +3177,7 @@ export class WorldScene {
       if (!dead) crowd.blob(r.x, r.y - u.air, r.z, 1.25 * s * Math.max(0.4, 1 - u.air * 0.15), sim.arena.slopeAt?.(r.x, r.z, this.slope));
       else if (r.dead >= GONE) continue;
       const y = r.y - (u.sunk ?? 0) - r.under;
-      if (!crowd.stamp(this.mid.has(u.uid), u.def.kind, sideOf(u), r.row, r.x, y, r.z, r.yaw, s, coatOf(u), u.flash / 0.14) && !dead) crowd.pawn(coatOf(u), r.x, y, r.z, r.yaw, 0, s);
+      if (!crowd.stamp(this.mid.has(u.uid), u.def.kind, sideOf(u), r.row, r.x, y, r.z, r.yaw, s, coatOf(u), u.flash / 0.14, u.uid) && !dead) crowd.pawn(coatOf(u), r.x, y, r.z, r.yaw, 0, s);
     }
     crowd.end();
     for (const [uid, v] of this.units) if (!seen.has(uid)) this.shelve(uid, v);
@@ -5007,7 +5036,7 @@ export class WorldScene {
     const f = v.fall!;
     const was = f.t;
     f.t += dt;
-    const at: Fallen = v.floored === 2 ? rising(1 - Math.max(0, u.down) / RISES) : falling(f.way, f.t);
+    const at: Fallen = v.floored === 2 ? rising(1 - Math.max(0, u.down) / RISES, ch!.acted) : falling(f.way, f.t, ch!.acted);
     const s = v.size;
     root.rotation.set(at.tilt, v.yaw + at.turn, 0, 'YXZ');
     root.position.y += at.up * s;
@@ -5354,6 +5383,10 @@ export class WorldScene {
     if (this.frameNo % QUALITY[this.quality].shadows === 0) renderer.shadowMap.needsUpdate = true;
     this.frameNo++;
     const away = all ? [] : this.lookAway();
+    const { x, y, z } = this.hero.root.position;
+    CLEARING.uFeet.value.set(x, y, z).applyMatrix4(this.camera.matrixWorldInverse);
+    CLEARING.uCrown.value.set(x, y + 1.8 * this.hero.root.scale.y, z).applyMatrix4(this.camera.matrixWorldInverse);
+    CLEARING.uGap.value = this.gap;
     GLOWING.length = 0;
     nextFrame();
     sweep(this.scene, false);
@@ -5489,6 +5522,7 @@ export class WorldScene {
     this.dashes.dispose();
     this.endDread();
     this.post?.dispose();
+    putAway();
     this.crowd.dispose();
     this.stage.dispose();
     this.light.dispose();
