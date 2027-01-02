@@ -33,8 +33,8 @@ if ( uGap * uOwn > 0.01 && vViewPosition.z < 0.3 - min( uFeet.z, uCrown.z ) ) {
   float off = max( 0.05, - at.z );
   vec3 you = uCrown - uFeet;
   float up = clamp( dot( at - uFeet, you ) / dot( you, you ), 0.0, 1.0 );
-  // (Near enough to you to be something in your hand, or somebody you're up against: it stays.)
-  float apart = smoothstep( 1.15, 1.7, length( at - uFeet - you * up ) );
+  // (Right up against you, it stays: somebody you've by the collar, or who's you over again.)
+  float apart = smoothstep( 0.45, 0.9, length( at - uFeet - you * up ) );
   // (Where it is over you in the picture, and how far outside of you, in metres where you are.)
   vec2 a = uFeet.xy / max( 0.05, - uFeet.z ), b = uCrown.xy / max( 0.05, - uCrown.z ), q = at.xy / off;
   float t = clamp( dot( q - a, b - a ) / max( 0.00001, dot( b - a, b - a ) ), 0.0, 1.0 );

@@ -2383,6 +2383,7 @@ export class WorldScene {
   /** He was one of those further off till this frame: the whole figure takes it up where that left him, in the same place in his stride. */
   private handOver(u: Unit, v: UnitView) {
     const r = this.ranks.get(u);
+    v.body.ch?.named?.(u.uid);
     v.handed = false;
     if (!r || this.turn - r.seen > 1 || u.look || u.rook || !v.body.ch?.animated) return;
     const d = this.crowd.drill(u.def.kind, sideOf(u));
@@ -3157,7 +3158,7 @@ export class WorldScene {
       if (!dead) crowd.blob(r.x, r.y - u.air, r.z, 1.25 * s * Math.max(0.4, 1 - u.air * 0.15), sim.arena.slopeAt?.(r.x, r.z, this.slope));
       else if (r.dead >= GONE) continue;
       const y = r.y - (u.sunk ?? 0) - r.under;
-      if (!crowd.stamp(this.mid.has(u.uid), u.def.kind, sideOf(u), r.row, r.x, y, r.z, r.yaw, s, coatOf(u), u.flash / 0.14) && !dead) crowd.pawn(coatOf(u), r.x, y, r.z, r.yaw, 0, s);
+      if (!crowd.stamp(this.mid.has(u.uid), u.def.kind, sideOf(u), r.row, r.x, y, r.z, r.yaw, s, coatOf(u), u.flash / 0.14, u.uid) && !dead) crowd.pawn(coatOf(u), r.x, y, r.z, r.yaw, 0, s);
     }
     crowd.end();
     for (const [uid, v] of this.units) if (!seen.has(uid)) this.shelve(uid, v);
@@ -5016,7 +5017,7 @@ export class WorldScene {
     const f = v.fall!;
     const was = f.t;
     f.t += dt;
-    const at: Fallen = v.floored === 2 ? rising(1 - Math.max(0, u.down) / RISES) : falling(f.way, f.t);
+    const at: Fallen = v.floored === 2 ? rising(1 - Math.max(0, u.down) / RISES, ch!.acted) : falling(f.way, f.t, ch!.acted);
     const s = v.size;
     root.rotation.set(at.tilt, v.yaw + at.turn, 0, 'YXZ');
     root.position.y += at.up * s;

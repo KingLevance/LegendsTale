@@ -481,7 +481,7 @@ export function learn(ch: Character, body: Body, way: Habits): Drill {
     ch.stance = ch.dash = null;
     // (Only going anywhere are his feet kept where they're put, and his toes bent, as close to: it's twice the work, and standing there it
     // can't be told.)
-    ch.far = !speed;
+    ch.far = !speed && !ch.acted;
     set();
     ch.take(clip, 0);
     for (let i = 0; i < n; i++) {
@@ -593,8 +593,8 @@ export function learn(ch: Character, body: Body, way: Habits): Drill {
       ch.stance = f.stance;
     });
   };
-  for (const way of ['back', 'crumple', 'spun'] as const) falls(DOES[way], 20, FALLS, (k) => falling(way, k * FALLS));
-  falls(DOES.rise, 14, RISES, rising);
+  for (const way of ['back', 'crumple', 'spun'] as const) falls(DOES[way], 20, FALLS, (k) => falling(way, k * FALLS, ch.acted));
+  falls(DOES.rise, 14, RISES, (k) => rising(k, ch.acted));
   settle(idle);
   ch.whole('Lie_Idle', 1, true);
   still('Lie_Idle');
@@ -708,6 +708,8 @@ export function drilled(mat: THREE.Material, picture: THREE.DataTexture) {
       .replace('void main() {', CARRIED)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3( dot( dX.xyz, normal ), dot( dY.xyz, normal ), dot( dZ.xyz, normal ) );')
       .replace('#include <begin_vertex>', 'vec3 transformed = vec3( dot( dX, vec4( position, 1.0 ) ), dot( dY, vec4( position, 1.0 ) ), dot( dZ, vec4( position, 1.0 ) ) );');
+    // (Which of the four faces is his is sent along with how far he is from the one row to the other, which is never more than one.)
+    if (mat.userData.face) s.vertexShader = s.vertexShader.replaceAll('aMove.z', 'fract( aMove.z )').replace('float face = uFace;', 'float face = floor( aMove.z );');
     // (As the near ones are, in scene.ts.)
     s.fragmentShader = s.fragmentShader
       .replace('void main() {', 'varying float vStruck;\nvoid main() {')
