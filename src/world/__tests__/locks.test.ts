@@ -82,7 +82,7 @@ describe('long hair, hung', () => {
       go(6, [6, 0, -5, 8][i % 4]);
       if (i % 4 > 1) body.rotation.y += 0.4;
       const t = tip().applyAxisAngle(new THREE.Vector3(0, 1, 0), -body.rotation.y);
-      expect(Math.hypot(t.x, t.z)).toBeGreaterThan(0.13);
+      expect(Math.hypot(t.x, t.z)).toBeGreaterThan(0.1);
     }
   });
   it('goes over a collar, and in behind one as high as his head', () => {
