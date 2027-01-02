@@ -613,7 +613,10 @@ export class Human {
       const f = this.wants[i];
       f.x = l.ball.x - shift.x;
       f.z = l.ball.z - shift.z;
-      f.yaw = Math.atan2(l.ball.x - l.heel.x, l.ball.z - l.heel.z);
+      // (Gone by what's to the side of it. By the way from heel to ball, a foot trailing off the ground with its toes down was pointing behind him,
+      // and was spun right round for it.)
+      p2.set(1, 0, 0).applyQuaternion(l.lie);
+      f.yaw = Math.atan2(-p2.z, p2.x);
       f.high = Math.max(0, (l.ball.y - shift.y - p.y - BALL * scale) / long);
       f.down = f.high < 0.05;
     });
