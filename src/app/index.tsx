@@ -208,7 +208,7 @@ function Title({ held, onLoad, onOpen }: { held: boolean; onLoad: (k: number, no
                   placeholder="Your mage’s name"
                   placeholderTextColor="rgba(109,76,42,0.65)"
                   selectionColor={paper.head}
-                  style={[styles.input, { flex: 1 }]}
+                  style={[styles.input, { flex: 1, minWidth: 0 }]}
                   maxLength={20}
                   returnKeyType="done"
                   onSubmitEditing={begin}
