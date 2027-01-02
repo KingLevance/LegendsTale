@@ -89,9 +89,11 @@ const ROSTERS: Record<string, Partial<Record<CharacterKind, ModelName>>> = {
 /** The same soldiers on the new bodies, for when those are being tried (see newlook.ts). Each is made light enough to be drawn as many
     times over as the one it stands for; anybody who isn't here yet is as he was. */
 const RANKS: Partial<Record<ModelName, ModelName>> = { knight: 'menKnight', orcBrute: 'menOrc' };
-/** Which of the two is to be fetched; and which there is, if it hasn't come. */
-export const inRanks = (n: ModelName): ModelName => (isTrying() && RANKS[n]) || n;
-export const ready = (n: ModelName): ModelName => (modelNow(inRanks(n)) ? inRanks(n) : n);
+/** ...and the same one with all there is of him, for when there's only the one and he's the one you've come for. */
+const ALONE: Partial<Record<ModelName, ModelName>> = { orcBrute: 'bigOrc' };
+/** Which of them is to be fetched; and which there is, if it hasn't come. */
+export const inRanks = (n: ModelName, alone = false): ModelName => (isTrying() && ((alone && ALONE[n]) || RANKS[n])) || n;
+export const ready = (n: ModelName, alone = false): ModelName => [inRanks(n, alone), inRanks(n)].find((m) => modelNow(m)) ?? n;
 /** The model `who` (a nation, or a raid's contract) fields for that kind of figure. */
 /** A hunt's haunt is the dead of the place it's like; and the one that's hunted has a figure of its own. */
 export const rosterModel = (who: string | undefined, kind: CharacterKind): ModelName => ready((who ? ROSTERS[who]?.[kind] : undefined) ?? MODEL_OF[kind]);
@@ -102,7 +104,7 @@ export const rosterModels = (...who: (string | undefined)[]): ModelName[] => [..
 const MODEL_SCALE = 0.8;
 /** Some of the collection's characters are built on its larger skeleton (the same bones, near twice the size): brought
     down to stand among the rest. What they hold keeps its own size (see the hand slots, below). */
-const MODEL_FIT: Partial<Record<ModelName, number>> = { blackKnight: 0.56, bearlord: 0.56, snowchief: 0.58, stitched: 0.57, menOrc: 1.13, orcBrute: 0.62, boneGolem: 0.6, karrow: 0.6, frostGolem: 0.6, bNurse: 0.6, bStove: 0.6, bTailor: 0.6, bBridge: 0.6, bAdmiral: 0.6, bMoth: 0.6, bToad: 0.6, bBell: 0.6, bBoar: 0.6, bKeeper: 0.6 };
+const MODEL_FIT: Partial<Record<ModelName, number>> = { blackKnight: 0.56, bearlord: 0.56, snowchief: 0.58, stitched: 0.57, menOrc: 1.24, bigOrc: 1.24, orcBrute: 0.62, boneGolem: 0.6, karrow: 0.6, frostGolem: 0.6, bNurse: 0.6, bStove: 0.6, bTailor: 0.6, bBridge: 0.6, bAdmiral: 0.6, bMoth: 0.6, bToad: 0.6, bBell: 0.6, bBoar: 0.6, bKeeper: 0.6 };
 /** Those with fists of their own to fight with, and nothing in them. */
 const BARE = new Set<ModelName>(['bNurse', 'bStove', 'bTailor', 'bBridge', 'bAdmiral', 'bMoth', 'bToad', 'bBell', 'bBoar', 'bKeeper']);
 export const ownBody = (name: ModelName) => BARE.has(name);
@@ -309,14 +311,16 @@ const SKIN_AREAS: Partial<Record<ModelName, [number, number, number, number][]>>
   suitTeacherOld: [[0, 0, 0.5, 0.6666]],
   menKnight: [[0, 0, 0.5, 0.6666]],
   menOrc: [[0, 0, 0.5, 0.6666]],
+  bigOrc: [[0, 0, 0.5, 0.6666]],
 };
 
 /** Bodies made as they're to be seen, long legs, hands and all: nothing of theirs is drawn out or leaned down, and the clips are fitted
     to them as to anybody who has been. Where the eyes are, from the joint of the neck. */
-const MADE_WHOLE: Partial<Record<ModelName, { eyes: [number, number, number]; hair: ModelName; comes?: HairId; moves?: ModelName; shut?: boolean; ranks?: boolean }>> = {
+const MADE_WHOLE: Partial<Record<ModelName, { eyes: [number, number, number]; hair: ModelName; comes?: HairId; moves?: ModelName; shut?: boolean; ranks?: boolean; stocky?: boolean }>> = {
   // (One of an army: all of him's the one piece, hat, cape and all, as the rest of them are. See RANKS.)
   menKnight: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', ranks: true },
-  menOrc: { eyes: [0.066, 0.1, 0.19], hair: 'manHair', moves: 'mannequin', ranks: true },
+  menOrc: { eyes: [0.076, 0.05, 0.29], hair: 'manHair', moves: 'mannequin', ranks: true, stocky: true },
+  bigOrc: { eyes: [0.076, 0.05, 0.29], hair: 'manHair', moves: 'mannequin', ranks: true, stocky: true },
   mannequin: { eyes: [0.07, 0.1, 0.149], hair: 'manHair' },
   mannequinF: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose' },
   mannequinLite: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin' },
@@ -715,7 +719,7 @@ function plasticFrom(src: THREE.Material, dye?: string, areas?: [number, number,
   plastic(mat, true);
   const lit = who === 'suitPaleKing';
   if (made) {
-    mat.defines = { ...mat.defines, SF_MADE: '', ...(/^mannequin/.test(who) ? { SF_JUMPER: '' } : lit ? { SF_LIT: '' } : {}) };
+    mat.defines = { ...mat.defines, SF_MADE: '', ...(/^mannequin/.test(who) ? { SF_JUMPER: '' } : lit ? { SF_LIT: '' } : /Orc$/.test(who) ? { SF_OWN: '' } : {}) };
     (mat.userData.seat as Seat).soft.value = seatOf(who).soft.value;
   }
   const cloth = !!(dye && areas?.length && s.map);
@@ -1709,7 +1713,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const wrists = new Wrists(body);
   const yoke = MADE_WHOLE[name] ? new Yoke(body) : null;
   const young = opts.child && whole ? (['spine', 'upperarml', 'upperarmr'] as const).flatMap((n) => { const o = body.getObjectByName(n); return o ? [[o, n === 'spine' ? 1.12 : 0.88] as const] : []; }) : [];
-  const human = MADE_WHOLE[name] && !(globalThis as { __STIFF?: boolean }).__STIFF ? new Human(body, modelNow(MADE_WHOLE[name]?.moves ?? name)?.animations ?? [], MADE_WHOLE[name]?.hair === 'herHair', !!MADE_WHOLE[name]?.ranks) : null;
+  const human = MADE_WHOLE[name] && !(globalThis as { __STIFF?: boolean }).__STIFF ? new Human(body, modelNow(MADE_WHOLE[name]?.moves ?? name)?.animations ?? [], MADE_WHOLE[name]?.hair === 'herHair', !!MADE_WHOLE[name]?.ranks, !!MADE_WHOLE[name]?.stocky) : null;
   const tails = MADE_WHOLE[name] ? Tails.of(name, body, MADE_WHOLE[name]?.shut) : null;
   const drape = MADE_WHOLE[name] ? Cape.of(name, body) : null;
   // (A sword swings at the end of an arm as it would of anybody's; the rest are held as they have to be.)
@@ -2401,6 +2405,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         poser ??= new Poser(root, body);
         poser.raised = ch.raised;
         poser.limber = made;
+        poser.broad = !!MADE_WHOLE[name]?.stocky;
         poser.scripted = !!ch.stance;
         poser.apply(under ?? JOG, ch.stance || cutting ? undefined : loose.flung, feet);
       }
@@ -2492,6 +2497,7 @@ const WHITE: Partial<Record<ModelName, [number, number]>> = {
   necromancer: [0.0078, 0.0078],
   menKnight: [0.9375, 0.9479],
   menOrc: [0.9375, 0.9479],
+  bigOrc: [0.9375, 0.9479],
 };
 
 /** Whether the texture really is pale there (if its picture can be read). */

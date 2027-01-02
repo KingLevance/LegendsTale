@@ -60,6 +60,10 @@ const WAIST = 1.1;
 /** How long he stays on his guard after one. */
 const GUARD = 3;
 
+/** How high the hips were of whoever acted them: stood up, and lying on his back (and a thick man's, lying on his). */
+const STOOD = 1.341;
+const LAIN = [0.16, 0.25];
+
 interface Take {
   long: number;
   of: Map<string, (t: number) => ArrayLike<number>>;
@@ -243,8 +247,9 @@ export class Human {
   private wasUp = false;
   private speed = 0;
   /** `her`: she stands and walks as she does, and not as he does. `many`: there are a good few of him about, and only his hips and his legs
-   *  are worked out again for where his feet go, and not all of him twice over (it's the same to look at, and a third of the work). */
-  constructor(body: THREE.Object3D, clips: THREE.AnimationClip[], private her = false, private many = false) {
+   *  are worked out again for where his feet go, and not all of him twice over (it's the same to look at, and a third of the work).
+   *  `stocky`: he's shorter in the leg than whoever acted it, and thicker through. */
+  constructor(body: THREE.Object3D, clips: THREE.AnimationClip[], private her = false, private many = false, stocky = false) {
     for (const c of clips) {
       const of = new Map<string, (t: number) => ArrayLike<number>>();
       for (const t of c.tracks) {
@@ -265,6 +270,7 @@ export class Human {
     }
     this.hips = body.getObjectByName('hips')!;
     this.root = body;
+    if (stocky) this.leg = [(this.hips.position.y - LAIN[1]) / (STOOD - LAIN[0]), LAIN[1] - (LAIN[0] * (this.hips.position.y - LAIN[1])) / (STOOD - LAIN[0])];
     [this.spine, this.chest, this.head] = ['spine', 'chest', 'head'].map((n) => body.getObjectByName(n));
   }
   /** Whether a blow's one of those: whatever turning round there is in it is in the acting of it. */
@@ -299,7 +305,10 @@ export class Human {
       }
     }
     if (sum > 0) this.hipsNow.multiplyScalar(1 / sum);
+    if (sum > 0 && this.leg) this.hipsNow.set(this.hipsNow.x * this.leg[0], this.hipsNow.y * this.leg[0] + this.leg[1], this.hipsNow.z * this.leg[0]);
   }
+  /** How high his hips are for how high they'd be on anybody else. */
+  private leg: [number, number] | null = null;
   /** As it'd be in a glass: what the one hand did, done with the other. */
   private about() {
     const was = new Map(this.bones.map((x) => [x.o.name, x.now.clone()]));
@@ -400,7 +409,7 @@ export class Human {
     this.clock += dt;
     this.guard = Math.max(0, this.guard - dt);
     this.landed += dt;
-    this.speed += (d.speed / scale - this.speed) * Math.min(1, dt * 12);
+    this.speed += (d.speed / (scale * (this.leg?.[0] ?? 1)) - this.speed) * Math.min(1, dt * 12);
     if (this.wasUp && !d.air) this.landed = 0;
     this.wasUp = d.air;
     const blow = d.cut && this.performs(d.cut.name) ? BLOWS[d.cut.name] : undefined;

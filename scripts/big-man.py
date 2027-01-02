@@ -10,20 +10,30 @@ MAN=dict(
   tx=[(1.05,1.30),(1.28,1.42),(1.49,1.60),(1.62,1.60),(1.80,1.56),(1.92,1.56),(1.99,1.62),(2.06,1.50),(2.12,1.2)],
   tz=[(1.05,1.30),(1.28,1.42),(1.46,1.70),(1.60,1.64),(1.80,1.42),(1.92,1.48),(2.00,1.52),(2.06,1.42),(2.12,1.2)],
   leg=[(.0,1.26),(.12,1.28),(.25,1.34),(.50,1.56),(.66,1.46),(.77,1.44),(.95,1.58),(1.20,1.56)])
-def warp(P,k=MAN):
+# ...and one who's twice across the shoulders what a man is, with arms to go with them and his head hung forward between them.
+BRUTE=dict(
+  short=.78, out=.265, drop=.020, long=1.07, hand=1.62, legs=.140, foot=1.46, skirt=1.66, feet=.90, head=1.12, headat=(0,-.050,.115), jaw=1.0,
+  arm=[(.12,1.75),(.27,1.85),(.38,1.78),(.52,1.62),(.60,2.0),(.68,2.05),(.76,1.9),(.84,1.68),(.90,1.64)],
+  tx=[(1.05,1.55),(1.28,1.58),(1.42,1.62),(1.52,1.68),(1.66,1.86),(1.80,2.02),(1.92,2.08),(1.99,1.98),(2.06,1.62),(2.12,1.3)],
+  tz=[(1.05,1.55),(1.28,1.58),(1.44,1.78),(1.58,1.80),(1.80,1.78),(1.92,1.78),(2.00,1.70),(2.06,1.50),(2.12,1.3)],
+  leg=[(.0,1.55),(.12,1.58),(.25,1.60),(.50,1.86),(.66,1.72),(.77,1.68),(.95,1.90),(1.20,1.86)])
+def warp(P,k=MAN,head=None):
+    """head: whatever's on his head (all of it, or how much of each corner is)."""
     P=np.asarray(P,float); q=P.reshape(-1,3); s=np.where(q[:,0]<0,-1.,1.); x=np.abs(q[:,0]); y=q[:,1]; z=q[:,2]
     # trunk, and the neck
     T=np.column_stack([x*_i(y,k['tx']),y+k['drop']*_s(y,1.75,1.95),z*_i(y,k['tz'])+.018*_s(y,1.42,1.60)*(1-_s(y,1.80,1.98))])
     # head: a size down, and carried forward of him
-    h=_s(y,2.02,2.13); c=np.array([0,2.06,0.]); f=k['head']; jaw=1+(k['jaw']-1)*(1-_s(y,2.14,2.27))
+    h=_s(y,2.02,2.13) if head is None else np.maximum(0,np.broadcast_to(np.asarray(head,float),y.shape)); c=np.array([0,2.06,0.]); f=k['head']; jaw=1+(k['jaw']-1)*(1-_s(y,2.14,2.27))
     H=np.column_stack([x*f*jaw,(y-c[1])*f+c[1],z*f*(1+(jaw-1)*.5*(z>0))])+np.array(k['headat']); T=T*(1-h[:,None])+H*h[:,None]
     # arms
     yc=_i(x,[(.214,1.916),(.532,1.901),(.892,1.900)]); zc=_i(x,[(.214,.006),(.532,.008),(.892,.036)]); r=_i(x,k['arm']); xe=.214+(np.minimum(x,.89)-.214)*k['long']+k['out']+np.maximum(x-.89,0)*k['hand']; xe=np.where(x<.214,x+k['out']*_s(x,.0,.214),xe)
-    A=np.column_stack([xe,yc+k['drop']+(y-yc)*r,zc+(z-zc)*r]); t=_s(x,.13,.28)*_s(y,1.58,1.72)*(1-_s(y,2.10,2.18)*(1-_s(x,.3,.42))); t=np.maximum(t,_s(x,.42,.52)*_s(y,1.3,1.5))
+    A=np.column_stack([xe,yc+k['drop']+(y-yc)*r,zc+(z-zc)*r]); t=_s(x,.13,.28)*_s(y,1.58,1.72)*(1-_s(y,2.10,2.18)*(1-_s(x,.3,.42))*(head is None and 'short' not in k)); t=np.maximum(t,_s(x,.42,.52)*_s(y,1.3,1.5))*(1-(0 if head is None else h))
     # legs
-    xl=_i(y,[(.176,.071),(.771,.090),(1.277,.118)]); far=_s(np.hypot(x-xl,z),.17,.25); g=_i(y,k['leg'])*(1-far)+1.40*far; ft=1-_s(y,.10,.26)
-    L=np.column_stack([xl+k['legs']*(.75+.25*_s(y,.2,1.2))+(x-xl)*g,y,(z*g)*(1-ft)+ft*(-.047+(z+.047)*k['foot'])]); l=1-_s(y,1.08,1.30)
-    o=T*(1-t[:,None])+A*t[:,None]; o=o*(1-l[:,None])+L*l[:,None]; 
+    xl=_i(y,[(.176,.071),(.771,.090),(1.277,.118)]); far=_s(np.hypot(x-xl,z),.17,.25); g=_i(y,k['leg'])*(1-far)+k.get('skirt',1.40)*far; ft=1-_s(y,.10,.26)
+    L=np.column_stack([xl+k['legs']*(k.get('feet',.75)+(1-k.get('feet',.75))*_s(y,.2,1.2))+(x-xl)*g,y,(z*g)*(1-ft)+ft*(-.047+(z+.047)*k['foot'])]); l=1-_s(y,1.08,1.30)
+    o=T*(1-t[:,None])+A*t[:,None]; o=o*(1-l[:,None])+L*l[:,None]
+    # shorter in the leg, from the ankle to the hip (and everything over that comes down with it)
+    if 'short' in k: o[:,1]-=(1-k['short'])*np.clip(o[:,1]-.19,0,1.09)
     o[:,0]=np.maximum(o[:,0],0)*s; return o.reshape(P.shape)
 def warpN(P,N,k=MAN,e=1e-3):
     """Which way it faces there, afterward."""
