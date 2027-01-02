@@ -38,6 +38,11 @@ const LAGS = 0.035;
 const LIFTS = -0.1;
 /** And by a shin or a foot: kicked out, and not turned up over it. */
 const KICKS = 0;
+/** How far any length of it ever goes back in towards him (of how long it is). A leg gone out from under it, or a landing, had its hem
+ * turned over on itself, lining out, and there it stayed. */
+const TUCKS = 0.1;
+/** And how far behind an ankle there's still heel. */
+const HEEL = 0.8;
 /** Each part of a leg: from one bone to the next, and how thick it is at either end (of a figure of his height). */
 const LEGS: [string, string, number, number][] = [
   ['upperlegl', 'lowerlegl', 0.125, 0.1],
@@ -498,7 +503,7 @@ export class Tails {
           let y = p[i + 1] - limbs[L + 1];
           let z = p[i + 2] - limbs[L + 2];
           const t = (x * limbs[L + 3] + y * limbs[L + 4] + z * limbs[L + 5]) / long;
-          if (t < -0.15 || t > 1.15) continue;
+          if (t < (legs[l].foot ? -HEEL : -0.15) || t > 1.15) continue;
           const u = t < 0 ? 0 : t > 1 ? 1 : t;
           let r = limbs[L + 7] + (limbs[L + 8] - limbs[L + 7]) * u;
           if (legs[l].thigh && u < 0.35) r *= HIP + ((1 - HIP) * u) / 0.35;
@@ -526,7 +531,7 @@ export class Tails {
       }
   }
   update(dt: number) {
-    const { hips, p, was, cut, local, lay, hit, net: { strings, down, beside, round, along, lay: laid }, shut } = this;
+    const { hips, p, was, cut, local, lay, hit, net: { strings, out, down, beside, round, along, lay: laid }, shut } = this;
     const R = ROWS + 1;
     hips.updateWorldMatrix(true, false);
     hips.matrixWorld.decompose(at, turn, size);
@@ -688,9 +693,19 @@ export class Tails {
         for (let s = 0; s < strings; s++)
           for (let j = 1; j < R; j++) {
             const i = (s * R + j) * 3;
-            const x = p[i] - p[i - 3];
-            const z = p[i + 2] - p[i - 1];
+            let x = p[i] - p[i - 3];
+            let z = p[i + 2] - p[i - 1];
             let y = p[i + 1] - p[i - 2];
+            // (Nor turned back in over itself.)
+            const ox = (m[0] * out[s * 2] + m[8] * out[s * 2 + 1]) / k;
+            const oy = (m[1] * out[s * 2] + m[9] * out[s * 2 + 1]) / k;
+            const oz = (m[2] * out[s * 2] + m[10] * out[s * 2 + 1]) / k;
+            const back = -TUCKS * down[s * R + j] * k - (x * ox + y * oy + z * oz);
+            if (back > 0) {
+              x += ox * back;
+              y += oy * back;
+              z += oz * back;
+            }
             // (Up over a thigh as far as it's pushed, and no further for having been flung.)
             if (upright && hit[s * R + j] < 2 && y > 0) {
               const most = (hit[s * R + j] ? KICKS : LIFTS) * Math.sqrt(x * x + z * z);
