@@ -44,6 +44,7 @@ import { DUSK_AT, longShadow, tenthStep } from './stairarms';
 import { makeStaff } from './staffs';
 import { Wrists } from './wrists';
 import { acts, Human } from './human';
+import { Locks } from './locks';
 import { mellowCloth, mellowHair } from './mellow';
 import { Cape, Tails } from './tails';
 import { Yoke } from './yoke';
@@ -51,7 +52,9 @@ import { faceOf } from './coats';
 import type { HairId, OutfitId, StaffId, WeaponKind } from '../engine/types';
 import { ModelName, modelNow } from './models';
 import { unpack } from './unpack';
-import { isTrying } from './newlook';
+import { inRanks } from './ranked';
+
+export { inRanks };
 
 export type CharacterKind = 'mage' | 'knight' | 'archer' | 'champion' | 'minion' | 'boneMage' | 'warlord' | 'warMage';
 
@@ -88,13 +91,8 @@ const ROSTERS: Record<string, Partial<Record<CharacterKind, ModelName>>> = {
   crypt: { minion: 'skeletonRogue', boneMage: 'necromancer' },
   nest: { minion: 'skeletonRogue' },
 };
-/** The same soldiers on the new bodies, for when those are being tried (see newlook.ts). Each is made light enough to be drawn as many
-    times over as the one it stands for; anybody who isn't here yet is as he was. */
-const RANKS: Partial<Record<ModelName, ModelName>> = { knight: 'menKnight', blackKnight: 'menBlack', rogueHooded: 'menHooded', barbarian: 'menBarb', rogue: 'menRogue', ranger: 'menRanger', paladin: 'menPaladin', mage: 'menMage' };
-/** Which of the two is to be fetched; and which there is, if it hasn't come. */
-export const inRanks = (n: ModelName): ModelName => (isTrying() && RANKS[n]) || n;
 /** ...and so for anybody made after one of them: an echo, a ghost, somebody's shape in light. (There are often a good few at once.) */
-export const ready = (n: ModelName): ModelName => (modelNow(inRanks(n)) ? inRanks(n) : n);
+export const ready = (n: ModelName, alone = false): ModelName => [inRanks(n, alone), inRanks(n)].find((m) => modelNow(m)) ?? n;
 /** The model `who` (a nation, or a raid's contract) fields for that kind of figure. */
 /** A hunt's haunt is the dead of the place it's like; and the one that's hunted has a figure of its own. */
 export const rosterModel = (who: string | undefined, kind: CharacterKind): ModelName => ready((who ? ROSTERS[who]?.[kind] : undefined) ?? MODEL_OF[kind]);
@@ -105,7 +103,7 @@ export const rosterModels = (...who: (string | undefined)[]): ModelName[] => [..
 const MODEL_SCALE = 0.8;
 /** Some of the collection's characters are built on its larger skeleton (the same bones, near twice the size): brought
     down to stand among the rest. What they hold keeps its own size (see the hand slots, below). */
-const MODEL_FIT: Partial<Record<ModelName, number>> = { blackKnight: 0.56, bearlord: 0.56, snowchief: 0.58, stitched: 0.57, orcBrute: 0.62, boneGolem: 0.6, karrow: 0.6, frostGolem: 0.6, bNurse: 0.6, bStove: 0.6, bTailor: 0.6, bBridge: 0.6, bAdmiral: 0.6, bMoth: 0.6, bToad: 0.6, bBell: 0.6, bBoar: 0.6, bKeeper: 0.6 };
+const MODEL_FIT: Partial<Record<ModelName, number>> = { blackKnight: 0.56, bearlord: 0.56, snowchief: 0.58, stitched: 0.57, menOrc: 1.24, bigOrc: 1.24, orcBrute: 0.62, boneGolem: 0.6, karrow: 0.6, frostGolem: 0.6, bNurse: 0.6, bStove: 0.6, bTailor: 0.6, bBridge: 0.6, bAdmiral: 0.6, bMoth: 0.6, bToad: 0.6, bBell: 0.6, bBoar: 0.6, bKeeper: 0.6 };
 /** Those with fists of their own to fight with, and nothing in them. */
 const BARE = new Set<ModelName>(['bNurse', 'bStove', 'bTailor', 'bBridge', 'bAdmiral', 'bMoth', 'bToad', 'bBell', 'bBoar', 'bKeeper']);
 export const ownBody = (name: ModelName) => BARE.has(name);
@@ -315,12 +313,23 @@ const SKIN_AREAS: Partial<Record<ModelName, [number, number, number, number][]>>
   menBarb: [[0, 0, 0.5, 0.6666]],
   menRogue: [[0, 0, 0.5, 0.6666]],
   menRanger: [[0, 0, 0.5, 0.6666]],
+  menOrc: [[0, 0, 0.5, 0.6666]],
+  bigOrc: [[0, 0, 0.5, 0.6666]],
   menMage: [[0, 0, 0.5, 0.6666]],
 };
 
+/** How far out an arm has to hang for the hand on it to be clear of a skirt, or a coat, or whatever's on his belt, standing and walking
+    (radians: measured, a stride through). The clips were acted in tights, and everybody's hands were in their clothes to the wrist. A man's no further than this: past it he's walking like a penguin. */
+const CLEAR: Partial<Record<ModelName, number>> = {
+  suitRook: 0.1, suitRanger: 0.1, suitDuelist: 0.1, suitLorne: 0.1, suitVale: 0.1,
+  suitTowns: 0.2, suitMaster: 0.2, suitHob: 0.2, suitTuck: 0.2, suitVenn: 0.2, suitWayfarer: 0.2, suitSandblade: 0.2, suitHartKnight: 0.2, suitPaladin: 0.2, suitDruid: 0.2, suitCleric: 0.2,
+  suitSkywarden: 0.2, suitStitched: 0.2, suitDread: 0.2, suitCraft: 0.2, suitSmock: 0.2, suitSelwyn: 0.2, suitRime: 0.2, suitKrane: 0.2,
+  suitKeeper: 0.25, suitKeeperOld: 0.25, suitTeacher: 0.25, suitTeacherOld: 0.25, suitThornling: 0.2, suitBlackIron: 0.2, suitCorsair: 0.2, suitNinja: 0.2, suitLorekeeper: 0.25, suitSeraph: 0.25, suitThicket: 0.25,
+  suitWitch: 0.32, suitLoom: 0.2, suitStormWitch: 0.3, suitMoondancer: 0.3, suitTidecaller: 0.3, suitGalerunner: 0.32, suitRoseKnight: 0.32,
+};
 /** Bodies made as they're to be seen, long legs, hands and all: nothing of theirs is drawn out or leaned down, and the clips are fitted
     to them as to anybody who has been. Where the eyes are, from the joint of the neck. */
-const MADE_WHOLE: Partial<Record<ModelName, { eyes: [number, number, number]; hair: ModelName; comes?: HairId; moves?: ModelName; shut?: boolean; ranks?: boolean; faces?: boolean }>> = {
+const MADE_WHOLE: Partial<Record<ModelName, { eyes: [number, number, number]; hair: ModelName; comes?: HairId; moves?: ModelName; shut?: boolean; ranks?: boolean; faces?: boolean; stocky?: boolean }>> = {
   // (One of an army: all of him's the one piece, hat, cape and all, as the rest of them are. See RANKS.)
   menKnight: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', ranks: true, faces: true },
   menBlack: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', ranks: true },
@@ -329,6 +338,8 @@ const MADE_WHOLE: Partial<Record<ModelName, { eyes: [number, number, number]; ha
   menRogue: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', ranks: true, faces: true },
   menRanger: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', ranks: true, faces: true },
   menPaladin: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', ranks: true },
+  menOrc: { eyes: [0.076, 0.05, 0.29], hair: 'manHair', moves: 'mannequin', ranks: true, stocky: true },
+  bigOrc: { eyes: [0.076, 0.05, 0.29], hair: 'manHair', moves: 'mannequin', ranks: true, stocky: true },
   menMage: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', ranks: true, faces: true },
   mannequin: { eyes: [0.07, 0.1, 0.149], hair: 'manHair' },
   mannequinF: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose' },
@@ -725,6 +736,9 @@ function faced(mat: THREE.Material, seed: number) {
   };
   mat.customProgramCacheKey = () => `${key}-faced`;
 }
+/** What's between one strand and the next, a little darker than they are: with the light as soft as it is, a head of one bright color was
+    flat from behind. (Darker, and next to no lighter: it's none the shinier for it.) */
+const STRANDS = ' + clamp(dot(texture2D( map, vMapUv ).rgb - texture2D( map, vMapUv, 5.0 ).rgb, vec3(0.299, 0.587, 0.114)) * 30.0, -0.32, 0.04)';
 /** Their clothes' picture a size down, so a line on it's as broad as the lines on everything round them; and their face as it is. */
 const blurred = (by: string) =>
   THREE.ShaderChunk.map_fragment.replace('texture2D( map, vMapUv )', `texture2D( map, vMapUv, ${by} )`).replace('diffuseColor *= sampledDiffuseColor;', `if (${by} > 1.0) sampledDiffuseColor = mix(sampledDiffuseColor, texture2D( map, vMapUv, 2.2 ), 0.22 * SF_MELLOW);
@@ -752,7 +766,7 @@ function plasticFrom(src: THREE.Material, dye?: string, areas?: [number, number,
   plastic(mat, true);
   const lit = who === 'suitPaleKing';
   if (made) {
-    mat.defines = { ...mat.defines, SF_MADE: '', ...(/^mannequin/.test(who) ? { SF_JUMPER: '' } : lit ? { SF_LIT: '' } : {}) };
+    mat.defines = { ...mat.defines, SF_MADE: '', ...(/^mannequin/.test(who) ? { SF_JUMPER: '' } : lit ? { SF_LIT: '' } : /Orc$/.test(who) ? { SF_OWN: '' } : {}) };
     (mat.userData.seat as Seat).soft.value = seatOf(who).soft.value;
   }
   const cloth = !!(dye && areas?.length && s.map);
@@ -795,7 +809,7 @@ float within(vec4 r, vec2 p) { return step(r.x, p.x) * step(p.x, r.z) * step(r.y
     float inDye = 0.0;
     for (int i = 0; i < 4; i++) inDye = max(inDye, within(uRects[i], vMapUv));
     float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-    ${tone ? 'float inSkin = max(within(uBare[0], vMapUv), within(uBare[1], vMapUv));\n    diffuseColor.rgb = mix(diffuseColor.rgb, uSkin * clamp(lum / 0.587, 0.6, 1.3), inSkin);\n    diffuseColor.rgb = mix(diffuseColor.rgb, ' + (made ? 'uHair * clamp(lum * 9.0 + 0.45, 0.0, 1.5)' : 'uHair * (1.16 - 2.0 * vMapUv.y)') + ', within(uLocks, vMapUv));' : ''}
+    ${tone ? 'float inSkin = max(within(uBare[0], vMapUv), within(uBare[1], vMapUv));\n    diffuseColor.rgb = mix(diffuseColor.rgb, uSkin * clamp(lum / 0.587, 0.6, 1.3), inSkin);\n    diffuseColor.rgb = mix(diffuseColor.rgb, ' + (made ? `uHair * (clamp(lum * 9.0 + 0.45, 0.0, 1.5)${locks === ALL_HAIR ? STRANDS : ''})` : 'uHair * (1.16 - 2.0 * vMapUv.y)') + ', within(uLocks, vMapUv));' : ''}
     ${made ? `#ifdef SF_LIT
     if (vMapUv.x > 0.5 && vMapUv.x < 0.75 && vMapUv.y > 0.5 && vMapUv.y < 0.5834) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.85, 1.0), smoothstep(0.02, 0.2, lum));
     #endif
@@ -1390,6 +1404,27 @@ const unasked = () => {};
 /** A bone's turn as three angles, as it is now: to be changed, and the bone's changed with it. */
 export const angled = (bone: THREE.Object3D) => bone.rotation.setFromQuaternion(bone.quaternion, undefined, false);
 
+/** A crown, drawn in to the hair it's on, to all sides of it: as big as the one and the same would do for everybody, it stood off anyone
+    with less than most. */
+function crowned(ring: THREE.Object3D, hair: THREE.BufferGeometry, to: THREE.Matrix4) {
+  const P = hair.attributes.position;
+  const v = new THREE.Vector3();
+  const [x, z]: number[][] = [[], []];
+  for (let i = 0; i < P.count; i++) {
+    v.fromBufferAttribute(P, i).applyMatrix4(to);
+    if (Math.abs(v.y - ring.position.y) > 0.035) continue;
+    x.push(Math.abs(v.x));
+    z.push(v.z);
+  }
+  if (x.length < 20) return;
+  for (const l of [x, z]) l.sort((a, b) => a - b);
+  const [wide, back, front] = [x[Math.floor(x.length * 0.97)], z[Math.floor(z.length * 0.03)], z[Math.floor(z.length * 0.97)]];
+  // (Its band's 0.455 out, as it's made.)
+  const fit = (r: number) => Math.min(0.53, Math.max(0.36, (r + 0.008) / 0.455));
+  ring.scale.set(fit(wide), ring.scale.y, fit((front - back) / 2));
+  ring.position.z = (front + back) / 2;
+}
+
 /** A hat to wear in place of an outfit's own: off another figure's head (`from`), or made here. A hat with cloth marked
     out for dye takes the hat's dye or else the robe's; any other is itself unless the hat is given a dye of its own. */
 function headwear(from: ModelName | MadeHat, hatDye: string | undefined, dye: string | undefined, whole = false): THREE.Mesh | null {
@@ -1574,27 +1609,10 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const style = opts.hair ?? whole?.comes;
   const brimmed = whole && opts.hat !== false && isFitted(opts.headwear) ? opts.headwear : undefined;
   if (brimmed && skull && top >= 0) for (const m of meshes) if (/_Hair$/.test(m.name)) m.geometry = underHat(m.geometry, skull.skeleton.boneInverses[top], brimmed);
-  if (whole && skull && top >= 0 && style) {
-    const kindOf = modelNow(whole.hair)?.scene.getObjectByName(`Hair_${style}`) as THREE.Mesh | undefined;
-    if (kindOf) {
-      for (const m of meshes) if (/_Hair$/.test(m.name)) m.visible = false;
-      const paint = plasticFrom(kindOf.material as THREE.Material, undefined, undefined, undefined, [[0, 0, 0, 0]], opts.hairColor ?? HAIR_COMES, true, ALL_HAIR);
-      paint.side = THREE.DoubleSide;
-      paint.defines = { ...paint.defines, SF_LOCKS: '' };
-      const locks = new THREE.Mesh(brimmed ? underHat(mellowHair(kindOf.geometry), skull.skeleton.boneInverses[top], brimmed) : mellowHair(kindOf.geometry), paint);
-      locks.name = 'Made_Locks';
-      locks.applyMatrix4(skull.skeleton.boneInverses[top]);
-      locks.castShadow = true;
-      locks.frustumCulled = false;
-      skull.skeleton.bones[top].add(locks);
-      flash.push(paint);
-      casters.push(locks);
-    }
-  }
-
   // A hat from another wardrobe: the outfit's own comes off, and the other is set on the same head (every figure stands
   // on the same skeleton, so it sits there as it did on its own; the larger ones' heads are that much bigger).
   const head = body.getObjectByName('head');
+  let atop: THREE.Mesh | null = null;
   if (opts.headwear && opts.hat !== false && head) {
     const worn = headwear(opts.headwear, opts.hatDye, opts.dye, !!whole);
     if (worn) {
@@ -1609,8 +1627,42 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         worn.scale.set(0.49, 0.49, 0.53);
       }
       head.add(worn);
+      if (!brimmed && opts.headwear !== 'crown') atop = worn;
       casters.push(worn);
       flash.push(worn.material as THREE.MeshPhongMaterial);
+    }
+  }
+
+  // (Hung: what's long enough of it swings, and lies over his collar or in under his helm. See locks.ts.)
+  let locks: Locks | null = null;
+  if (whole && skull && top >= 0 && style) {
+    const on = meshes.filter((m) => m.visible && !HEADGEAR.test(m.name) && !/_(Hair|Tucked|Mask|Quiver)$/.test(m.name));
+    const worn = meshes.filter((m) => m.visible && (HEADGEAR.test(m.name) || /_Mask$/.test(m.name)));
+    if (atop) worn.push(atop);
+    body.updateMatrixWorld(true);
+    const sort = `${name} ${on.length} ${worn.map((m) => m.name).join()} ${atop ? opts.headwear : ''}`;
+    const kindOf = (cut: string) => modelNow(whole.hair)?.scene.getObjectByName(`Hair_${cut}`) as THREE.Mesh | undefined;
+    const from = kindOf(style);
+    if (from) {
+      const paint = plasticFrom(from.material as THREE.Material, undefined, undefined, undefined, [[0, 0, 0, 0]], opts.hairColor ?? HAIR_COMES, true, ALL_HAIR);
+      paint.side = THREE.DoubleSide;
+      paint.defines = { ...paint.defines, SF_LOCKS: '' };
+      const shape = (cut: string) => {
+        const g = mellowHair((kindOf(cut) ?? from).geometry);
+        return brimmed ? underHat(g, skull.skeleton.boneInverses[top], brimmed) : g;
+      };
+      const { mesh, hung } = Locks.of(sort, style, shape, paint, body, skull, top, on, worn);
+      for (const m of meshes) if (/_Hair$/.test(m.name)) m.visible = false;
+      if (opts.headwear === 'crown' && opts.hat !== false) {
+        const ring = head?.getObjectByName('Made_Hat');
+        if (ring) crowned(ring, mesh.geometry, skull.skeleton.boneInverses[top]);
+      }
+      mesh.name = 'Made_Locks';
+      mesh.castShadow = true;
+      mesh.frustumCulled = false;
+      locks = hung;
+      flash.push(paint);
+      casters.push(mesh);
     }
   }
 
@@ -1785,7 +1837,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const wrists = new Wrists(body);
   const yoke = MADE_WHOLE[name] ? new Yoke(body) : null;
   const young = opts.child && whole ? (['spine', 'upperarml', 'upperarmr'] as const).flatMap((n) => { const o = body.getObjectByName(n); return o ? [[o, n === 'spine' ? 1.12 : 0.88] as const] : []; }) : [];
-  const human = MADE_WHOLE[name] && !(globalThis as { __STIFF?: boolean }).__STIFF ? new Human(body, modelNow(MADE_WHOLE[name]?.moves ?? name)?.animations ?? [], MADE_WHOLE[name]?.hair === 'herHair', !!MADE_WHOLE[name]?.ranks) : null;
+  const human = MADE_WHOLE[name] && !(globalThis as { __STIFF?: boolean }).__STIFF ? new Human(body, modelNow(MADE_WHOLE[name]?.moves ?? name)?.animations ?? [], MADE_WHOLE[name]?.hair === 'herHair', !!MADE_WHOLE[name]?.ranks, MADE_WHOLE[name]?.ranks ? 0 : CLEAR[name] ?? 0.15, !!MADE_WHOLE[name]?.stocky) : null;
   const tails = MADE_WHOLE[name] ? Tails.of(name, body, MADE_WHOLE[name]?.shut) : null;
   const drape = MADE_WHOLE[name] ? Cape.of(name, body) : null;
   // (A sword swings at the end of an arm as it would of anybody's; the rest are held as they have to be.)
@@ -1802,7 +1854,9 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const afloat = floats(manner);
   const kept: Kept | null = !opts.weapon || opts.weapon === 'none' ? null : opts.weapon === 'staff' && opts.staff === 'wand' ? 'wand' : opts.weapon;
   const way = manner?.carry && kept && opts.staff !== 'tenthstep' ? CARRIES[manner.carry][kept] : undefined;
-  const hold = kind === 'mage' && opts.weapon ? (way?.hold ?? HOLDS[opts.staff ?? ''] ?? HOLDS[opts.weapon]) : undefined;
+  // (Whoever's been given no weapon to speak of has a staff all the same, and on a body of the new make it's stood on the ground like anybody's:
+  // left to the clips, its foot was in her skirts, and it went from one side of her wrist to the other like a flag.)
+  const hold = kind === 'mage' && opts.weapon ? (way?.hold ?? HOLDS[opts.staff ?? ''] ?? HOLDS[opts.weapon]) : kind === 'mage' && made && held.right && !opts.weapon ? HOLDS.archstaff : undefined;
   const rest = hold ? holder(root, body, hold, held.right?.parent ?? undefined) : null;
   let going = false;
   /** Getting anywhere (which going up and down on the spot isn't). */
@@ -2491,6 +2545,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         poser ??= new Poser(root, body);
         poser.raised = ch.raised;
         poser.limber = made;
+        poser.broad = !!MADE_WHOLE[name]?.stocky;
         poser.scripted = !!ch.stance;
         poser.apply(under ?? JOG, ch.stance || cutting ? undefined : loose.flung, feet);
       }
@@ -2524,7 +2579,8 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       if (!ch.far) {
         tails?.update(dt);
         drape?.update(dt);
-      }
+        locks?.update(dt, drape);
+      } else locks?.still();
       if (cloak) {
         owed += dt;
         if (!ch.far || ++idleFrames % 3 === 0 || !owed) {
@@ -2588,6 +2644,8 @@ const WHITE: Partial<Record<ModelName, [number, number]>> = {
   menRogue: [0.9375, 0.9479],
   menRanger: [0.9375, 0.9479],
   menPaladin: [0.9375, 0.9479],
+  menOrc: [0.9375, 0.9479],
+  bigOrc: [0.9375, 0.9479],
 };
 
 /** Whether the texture really is pale there (if its picture can be read). */

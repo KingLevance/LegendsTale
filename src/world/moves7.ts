@@ -2,6 +2,7 @@
    what the Demon Sword's moves share. (Its Blood Eclipse is in eclipse.ts.) See moves.ts for how a move reads. */
 import { act, apart, march,
   AX, AZ, beats, blaze, bolt, camAt, card, chip, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, key, lerp, light, lines, midY, on, prop, propTo, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, streak, stand, tumble, up, vx, vz, X, Z } from './cutaway';
+import { isTrying } from './newlook';
 import { defineMove, gather, hitFx, setBlast, setDuel, shock, wham } from './moves';
 
 const TAU = Math.PI * 2;
@@ -97,7 +98,7 @@ function harvest() {
   else if (t < H6 + 0.2) {
     const k = easeOut(seg(H6, H6 + 0.2));
     stand(lerp(aX, bX, k), lerp(aZ, bZ, k), c.yaw);
-  } else if (t < H12) stand(bX, bZ, t < H6 + 0.3 ? c.yaw : c.yaw + Math.PI);
+  } else if (t < H12) stand(bX, bZ, c.yaw + Math.PI * (isTrying() ? sm(seg(H6 + 0.16, H6 + 0.34)) : t < H6 + 0.3 ? 0 : 1)); // (The new ones turn round to do it.)
   else if (t < H14) {
     const k = easeOut(seg(H12, H12 + 0.55));
     stand(lerp(bX, fx + sx * 1.3 * L, k), lerp(bZ, fz + cz * 1.3 * L, k), c.yaw + Math.PI, Math.max(0, fly - 2.1 + M) * k);

@@ -5,6 +5,7 @@
    than it stretches, and is hardly told at all how it was cut, but by the belt. And it's always on the outside of whatever leg's
    there: not pushed off it whichever way's shortest, which is how a knee comes through a coat, but out the way that string faces. */
 import * as THREE from 'three';
+import { Tassets } from './tassets';
 
 const DOWN = 3;
 const ROWS = 6;
@@ -37,6 +38,11 @@ const LAGS = 0.035;
 const LIFTS = -0.1;
 /** And by a shin or a foot: kicked out, and not turned up over it. */
 const KICKS = 0;
+/** How far any length of it ever goes back in towards him (of how long it is). A leg gone out from under it, or a landing, had its hem
+ * turned over on itself, lining out, and there it stayed. */
+const TUCKS = 0.1;
+/** And how far behind an ankle there's still heel. */
+const HEEL = 0.8;
 /** Each part of a leg: from one bone to the next, and how thick it is at either end (of a figure of his height). */
 const LEGS: [string, string, number, number][] = [
   ['upperlegl', 'lowerlegl', 0.125, 0.1],
@@ -308,6 +314,8 @@ export class Tails {
   private ways: Float64Array;
   private net: Net;
   private bones: THREE.Bone[] = [];
+  /** What armour's hung over it (most have none). */
+  private plates: Tassets | null;
   private p: Float64Array;
   private was: Float64Array;
   private cut: Float64Array;
@@ -370,6 +378,7 @@ export class Tails {
     g.userData = as.userData;
     coat.geometry = g;
     coat.bind(new THREE.Skeleton(bones, inverses), coat.bindMatrix);
+    this.plates = Tassets.of(this.hips, coat, this.bones);
     for (let i = 0; ; i++) {
       const o = body.getObjectByName(`tail${i}0`);
       if (!o) break;
@@ -494,7 +503,7 @@ export class Tails {
           let y = p[i + 1] - limbs[L + 1];
           let z = p[i + 2] - limbs[L + 2];
           const t = (x * limbs[L + 3] + y * limbs[L + 4] + z * limbs[L + 5]) / long;
-          if (t < -0.15 || t > 1.15) continue;
+          if (t < (legs[l].foot ? -HEEL : -0.15) || t > 1.15) continue;
           const u = t < 0 ? 0 : t > 1 ? 1 : t;
           let r = limbs[L + 7] + (limbs[L + 8] - limbs[L + 7]) * u;
           if (legs[l].thigh && u < 0.35) r *= HIP + ((1 - HIP) * u) / 0.35;
@@ -522,7 +531,7 @@ export class Tails {
       }
   }
   update(dt: number) {
-    const { hips, p, was, cut, local, lay, hit, net: { strings, down, beside, round, along, lay: laid }, shut } = this;
+    const { hips, p, was, cut, local, lay, hit, net: { strings, out, down, beside, round, along, lay: laid }, shut } = this;
     const R = ROWS + 1;
     hips.updateWorldMatrix(true, false);
     hips.matrixWorld.decompose(at, turn, size);
@@ -684,9 +693,19 @@ export class Tails {
         for (let s = 0; s < strings; s++)
           for (let j = 1; j < R; j++) {
             const i = (s * R + j) * 3;
-            const x = p[i] - p[i - 3];
-            const z = p[i + 2] - p[i - 1];
+            let x = p[i] - p[i - 3];
+            let z = p[i + 2] - p[i - 1];
             let y = p[i + 1] - p[i - 2];
+            // (Nor turned back in over itself.)
+            const ox = (m[0] * out[s * 2] + m[8] * out[s * 2 + 1]) / k;
+            const oy = (m[1] * out[s * 2] + m[9] * out[s * 2 + 1]) / k;
+            const oz = (m[2] * out[s * 2] + m[10] * out[s * 2 + 1]) / k;
+            const back = -TUCKS * down[s * R + j] * k - (x * ox + y * oy + z * oz);
+            if (back > 0) {
+              x += ox * back;
+              y += oy * back;
+              z += oz * back;
+            }
             // (Up over a thigh as far as it's pushed, and no further for having been flung.)
             if (upright && hit[s * R + j] < 2 && y > 0) {
               const most = (hit[s * R + j] ? KICKS : LIFTS) * Math.sqrt(x * x + z * z);
@@ -735,6 +754,7 @@ export class Tails {
         e[14] = local[i + 2];
         this.bones[o].matrixWorldNeedsUpdate = true;
       }
+    this.plates?.update(dt);
   }
 }
 const turnBy = new THREE.Quaternion();
@@ -946,6 +966,7 @@ export class Cape {
     o1.addScaledVector(o2.set(0, -1, 0).applyQuaternion(turn), Math.max(0, o1.y) * 1.5).setY(0);
     if (o1.lengthSq() < 0.05) o1.set(0, 1, 0).applyQuaternion(turn).setY(0).multiplyScalar(-1);
     o1.normalize();
+    this.back.copy(o1);
     this.left = Math.min(this.left + dt, STEP * MOST);
     while (this.left >= STEP) {
       this.left -= STEP;
@@ -986,6 +1007,32 @@ export class Cape {
     }
   }
   private gust = 0;
+  /** Straight back from him, as it was last. */
+  readonly back = new THREE.Vector3(0, 0, -1);
+  /** How far back a place is from the outside of it (under nought, it's the wrong side of it); or null, where there's none of it. For what
+      hangs down over it: see locks.ts. */
+  off(p: THREE.Vector3): number | null {
+    const { x, z } = this.back;
+    const at = p.x * z - p.z * x;
+    let [side0, deep0] = [0, 0];
+    for (let i = 0; i < WIDE; i++) {
+      // (Where each string is at that height.)
+      const { knots } = this.strings[i];
+      if (p.y > knots[0].p.y) return null;
+      let j = 1;
+      while (j <= LONG && knots[j].p.y > p.y) j++;
+      const [up, low] = [knots[j - 1].p, knots[Math.min(j, LONG)].p];
+      const t = j > LONG ? 0 : (up.y - p.y) / Math.max(1e-4, up.y - low.y);
+      const [cx, cz] = [up.x + (low.x - up.x) * t, up.z + (low.z - up.z) * t];
+      const [side, deep] = [cx * z - cz * x, cx * x + cz * z];
+      if (i && (side0 - at) * (side - at) <= 0) {
+        const u = Math.abs(side - side0) < 1e-5 ? 0 : (at - side0) / (side - side0);
+        return p.x * x + p.z * z - (deep0 + (deep - deep0) * u);
+      }
+      [side0, deep0] = [side, deep];
+    }
+    return null;
+  }
   private settle(k: number, floor: number) {
     for (const s of this.strings) s.knots[0].p.copy(s.knots[0].rest).applyMatrix4(this.chest.matrixWorld);
     for (let i = 0; i + 1 < WIDE; i++)

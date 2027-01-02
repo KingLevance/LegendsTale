@@ -4,8 +4,9 @@
 import type { CharacterOpts } from './characters';
 import type { ModelName } from './models';
 import { isTrying } from './newlook';
+import { inRanks } from './ranked';
 
-type Dress = Pick<CharacterOpts, 'outfit' | 'dye' | 'capeDye' | 'hatDye' | 'shawlDye' | 'hair' | 'hairColor' | 'skin' | 'glare'>;
+type Dress = Pick<CharacterOpts, 'outfit' | 'dye' | 'capeDye' | 'hatDye' | 'shawlDye' | 'hair' | 'hairColor' | 'skin' | 'glasses' | 'glare'>;
 /** By the figure each had before: what he has on, and the color of it if he's none of his own (`always`: whatever he's given, as it never showed
     on the figure he had). */
 const DRESSED: Partial<Record<ModelName, Dress & { outfit: ModelName; always?: boolean }>> = {
@@ -15,12 +16,22 @@ const DRESSED: Partial<Record<ModelName, Dress & { outfit: ModelName; always?: b
   barbarian: { outfit: 'suitWildheart', dye: '#3f6fa8', hairColor: '#7a4c2c' },
   rogueHooded: { outfit: 'suitRanger' },
 };
+/** ...and those who'd all the one figure between them: a crown of little skulls, and a stare. They're scholars, most of them, and very old. */
+const OLD = { outfit: 'suitVale', dye: '#4b3a6b', hair: 'mane', hairColor: '#eeece6', skin: '#e9e0d2' } as const;
+const NAMED: Record<string, Dress & { outfit: ModelName }> = {
+  'The Bone Scholar': { ...OLD, hair: 'beard', glasses: true },
+  'The Bone Professor': { ...OLD, hair: 'beard', glasses: true },
+  'Professor Mould': { ...OLD, hair: 'goatee', hairColor: '#cfd2c8', glasses: true },
+  'The Old Temper': { ...OLD, hairColor: '#c3cbe6' },
+  'Auntie Gloam': { outfit: 'suitTeacherOld', dye: '#6a4a8a', hair: 'loose', hairColor: '#eeeaf4', skin: '#e9dcd4' },
+};
+const dressOf = (model: ModelName, who = ''): (Dress & { outfit: ModelName; always?: boolean }) | undefined => (isTrying() ? (model === 'necromancer' ? (NAMED[who] ?? OLD) : DRESSED[model]) : undefined);
 /** The model he's drawn with: the one he's always had, or what he has on now. */
-export const huntedIn = (model: ModelName): ModelName => (isTrying() && DRESSED[model]?.outfit) || model;
-/** What he's made with, all told (nothing more than the figure he had, if they aren't being tried). */
-export function huntedAs(model: ModelName, dye?: string): Dress {
-  const d = isTrying() ? DRESSED[model] : undefined;
-  if (!d) return { outfit: model, dye };
+export const huntedIn = (model: ModelName, who?: string): ModelName => dressOf(model, who)?.outfit ?? inRanks(model, true);
+/** What he's made with, all told (nothing more than a figure, if there's none of that for him: `plainly`). */
+export function huntedAs(model: ModelName, dye?: string, plainly = model, who?: string): Dress {
+  const d = dressOf(model, who);
+  if (!d) return { outfit: plainly, dye };
   const { always, ...on } = d;
   return { ...on, dye: always ? on.dye : (dye ?? on.dye) };
 }
