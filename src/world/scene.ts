@@ -772,6 +772,8 @@ const QUALITY = [
 ];
 /** How thick the mist is (a share of its banks) at full detail; less as the detail steps down. */
 const MIST = 0.7;
+/** How near a health bar stops growing. */
+const BAR_NEAR = 8;
 /** Health bars drawn at once, at most. */
 const BARS_MAX = 48;
 const SEEN_RANGE = 56;
@@ -4910,9 +4912,10 @@ export class WorldScene {
     // (Whoever you're on has theirs with their name: see plate.ts.)
     if (dist <= (besideYou(u) ? 40 : 26) && !this.marked.some((m) => m.u === u) && (u.hp < u.maxHp || besideYou(u)) && (!u.rook || besideYou(u)) && !cutting && this.bars.n < BARS_MAX) {
       const b = this.bars;
-      const size = u.def.kind === 'boss' ? 3 : u.rook ? 1.7 : 1.1;
       const f = Math.max(0.02, u.hp / u.maxHp);
       const at = this.barP.set(u.x, u.y - (u.sunk ?? 0) + tallness(u) + 0.3, u.z);
+      // (No bigger on the screen than it is from BAR_NEAR: with the camera close in, one over somebody passing in front of it was a plank.)
+      const size = (u.def.kind === 'boss' ? 3 : u.rook ? 1.7 : 1.1) * Math.min(1, at.distanceTo(cam.position) / BAR_NEAR);
       b.back.setMatrixAt(b.n++, this.barM.compose(at, cam.quaternion, this.barS.set(size, size, size)));
       // (The fill: a touch nearer the eye than its back, and shrunk towards its left end.)
       this.tmp2.set((-(1 - f) / 2) * size, 0, 0.01 * size).applyQuaternion(cam.quaternion).add(at);
