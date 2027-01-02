@@ -42,10 +42,6 @@ const DYED: Partial<Record<string, Dye[]>> = {
   suitThornling: [[[0.748, 2 / 3, 0.86, 0.7214], [0.42, 0.58, 0.34]]],
   // (The cowl over its shoulders, in slate.)
   suitSkywarden: [[[0.621, 0.7669, 0.7422, 0.8217], [0.42, 0.6, 1]]],
-  // (His shirt, where the jerkin's open on it, in navy.)
-  suitMagpie: [[[0, 0.8066, 0.1504, 0.8893], [0.3, 0.37, 0.54]]],
-  // (...and his under the furs, in moss.)
-  suitFirstfire: [[[0, 0.8066, 0.2003, 0.9271], [0.4, 0.5, 0.36]]],
 };
 
 /** Stitches on a brow that her fringe comes down over: nothing that's worn on the face is hers from this high up. */
