@@ -1,7 +1,7 @@
 // The echo in the Tenth Step: whoever holds it, in light, doing what they'd do with it. See cutaway.ts for what its numbers mean.
 
 import * as THREE from 'three';
-import { makeCharacter } from './characters';
+import { makeCharacter, ready } from './characters';
 import type { PropKind } from './cutaway';
 import type { Look } from './props2';
 import { likeness, veilMat } from './props3';
@@ -27,7 +27,7 @@ function echo(): Look {
   const uA = { value: 1 };
   const veil = veilMat();
   const likes = new Map<THREE.Material, THREE.Material>();
-  const ch = makeCharacter('mage', { weapon: 'spear', staff: 'tenthstep', blade: '#a9d2ff', trim: '#e6b84a' });
+  const ch = makeCharacter('mage', { outfit: ready('mage'), weapon: 'spear', staff: 'tenthstep', blade: '#a9d2ff', trim: '#e6b84a' });
   if (ch) {
     if (ch.steps) litSteps(ch.steps, STEPS);
     const meshes: THREE.Mesh[] = [];

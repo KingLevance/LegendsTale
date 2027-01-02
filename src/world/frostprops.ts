@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { AXE_GRIP, AXE_LONG } from './axeblows';
-import { makeCharacter } from './characters';
+import { type Character, makeCharacter, ready } from './characters';
 import { freeze, lighten } from './crowd';
 import { ground, type PropKind } from './cutaway';
 import { axeWhole } from './frostaxe';
@@ -30,7 +30,19 @@ export const CLAN: Stance[] = (
 ).map((s) => ({ ...REST, ...s }));
 export const NODDED = 0.55;
 
-const make = () => makeCharacter('mage', { outfit: 'barbarian', weapon: 'axe', staff: 'winterkeep', blade: '#c4f2ff', trim: '#7e94b8', hair: 'beard' });
+const make = () => {
+  const outfit = ready('barbarian');
+  // (On the new body he's a beard of his own.)
+  return makeCharacter('mage', { outfit, weapon: 'axe', staff: 'winterkeep', blade: '#c4f2ff', trim: '#7e94b8', hair: outfit === 'barbarian' ? 'beard' : undefined });
+};
+/** Where the eyes are in one of them stood as he is (across, up and ahead), if he's on the new body: they're made for that one's face. */
+function eyesOf(ch: Character): [number, number, number] | null {
+  const e = ready('barbarian') === 'barbarian' ? null : ch.root.getObjectByName('eyel');
+  if (!e) return null;
+  ch.root.updateMatrixWorld(true);
+  const p = ch.root.worldToLocal(e.getWorldPosition(new THREE.Vector3()));
+  return [p.x, p.y, p.z];
+}
 
 function clansman(): Look {
   const g = new THREE.Group();
@@ -59,9 +71,11 @@ function clansman(): Look {
       m.parent?.add(under);
     }
     const head = ch.root.getObjectByName('head');
+    const small = eyesOf(ch) !== null;
     for (const s of [-1, 1]) {
-      const e = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 6).scale(1, 1.25, 0.6), eyeMat);
-      e.position.set(0.128 * s, 0.4, 0.44);
+      const e = new THREE.Mesh(new THREE.SphereGeometry(small ? 0.021 : 0.052, 8, 6).scale(1, small ? 0.8 : 1.25, 0.6), eyeMat);
+      if (small) e.position.copy(ch.root.getObjectByName(s < 0 ? 'eyer' : 'eyel')!.position);
+      else e.position.set(0.128 * s, 0.4, 0.44);
       e.renderOrder = 6;
       e.frustumCulled = false;
       head?.add(e);
@@ -103,11 +117,16 @@ const WAYS: Way[] = [[0, null, 0], [0, 'Walking_A', 0.25], [0, 'Walking_A', 1.05
 /** Metres to a half of each. */
 const HALF = { walk: 0.8, run: 1.3 };
 let baked: THREE.BufferGeometry[] | null = null;
+/** ...and which figure they were made from, and where that has its eyes in each. */
+let from = '';
+let sees: ([number, number, number] | null)[] = [];
 /** One of them in each of those ways, worked out once. */
 function ranks(): THREE.BufferGeometry[] {
-  if (baked) return baked;
+  if (baked && from === ready('barbarian')) return baked;
+  from = ready('barbarian');
   const ch = make();
   if (!ch) return [];
+  sees = [];
   const plain = new THREE.MeshBasicMaterial();
   const parts = new Map();
   const all = WAYS.map(([i, clip, metres]) => {
@@ -115,6 +134,7 @@ function ranks(): THREE.BufferGeometry[] {
     ch.gait = clip ? { clip, metres } : null;
     ch.locomote(0, false);
     for (let n = 0; n < 12; n++) ch.update(0.05);
+    sees.push(eyesOf(ch));
     return freeze(ch, plain, parts).map(([g]) => g);
   });
   const light = all[0].map((_, k) => lighten(all.map((p) => p[k]), 4, 0.075));
@@ -229,8 +249,10 @@ void main() {
         at.updateMatrix();
         (m.geometry.attributes.aSee as THREE.InstancedBufferAttribute).setX(m.count, see);
         m.setMatrixAt(m.count++, at.matrix);
+        const look = sees[w];
         for (const q of [-1, 1]) {
-          const [ex, ez, up] = [0.13 * q * s, (pr.m === 3 ? 0.68 : 0.46) * s, (pr.m === 3 ? 1.6 : 1.72) * s];
+          const [ex, ez, up] = look ? [look[0] * s + (q < 0 ? -0.112 * s : 0), look[2] * s, look[1] * s] : [0.13 * q * s, (pr.m === 3 ? 0.68 : 0.46) * s, (pr.m === 3 ? 1.6 : 1.72) * s];
+          eye.scale.setScalar(look ? 0.45 : 1);
           eye.position.set(x + cz * ex + sx * ez, ground(x, z) + bob + up, z - sx * ex + cz * ez);
           eye.updateMatrix();
           eyes.setMatrixAt(e++, eye.matrix);

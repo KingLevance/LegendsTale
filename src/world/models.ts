@@ -28,6 +28,7 @@ export const MODEL_FILES = {
   menRogue: require('../../assets/models/s_rogue.glb'),
   menRanger: require('../../assets/models/s_ranger.glb'),
   menPaladin: require('../../assets/models/s_paladin.glb'),
+  menMage: require('../../assets/models/s_mage.glb'),
   suitRook: require('../../assets/models/o_rook.glb'),
   suitKing: require('../../assets/models/o_king.glb'),
   suitLorne: require('../../assets/models/o_lorne.glb'),
