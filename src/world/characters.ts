@@ -317,6 +317,15 @@ const SKIN_AREAS: Partial<Record<ModelName, [number, number, number, number][]>>
 
 /** Bodies made as they're to be seen, long legs, hands and all: nothing of theirs is drawn out or leaned down, and the clips are fitted
     to them as to anybody who has been. Where the eyes are, from the joint of the neck. */
+/** How far out an arm has to hang for the hand on it to be clear of a skirt, or a coat, or whatever's on his belt, standing and walking
+    (radians: measured, a stride through). The clips were acted in tights, and everybody's hands were in their clothes to the wrist. */
+const CLEAR: Partial<Record<ModelName, number>> = {
+  suitRook: 0.1, suitRanger: 0.1, suitDuelist: 0.1, suitLorne: 0.1, suitVale: 0.1,
+  suitTowns: 0.2, suitMaster: 0.2, suitHob: 0.2, suitTuck: 0.2, suitVenn: 0.2, suitWayfarer: 0.2, suitSandblade: 0.2, suitHartKnight: 0.2, suitPaladin: 0.2, suitDruid: 0.2, suitCleric: 0.2,
+  suitSkywarden: 0.2, suitStitched: 0.2, suitDread: 0.2, suitCraft: 0.2, suitSmock: 0.2, suitSelwyn: 0.2, suitRime: 0.2, suitKrane: 0.2,
+  suitKeeper: 0.25, suitKeeperOld: 0.25, suitTeacher: 0.25, suitTeacherOld: 0.25, suitThornling: 0.25, suitBlackIron: 0.25, suitCorsair: 0.25, suitNinja: 0.25, suitLorekeeper: 0.25, suitSeraph: 0.25, suitThicket: 0.25,
+  suitWitch: 0.32, suitLoom: 0.3, suitStormWitch: 0.3, suitMoondancer: 0.3, suitTidecaller: 0.3, suitGalerunner: 0.32, suitRoseKnight: 0.32,
+};
 const MADE_WHOLE: Partial<Record<ModelName, { eyes: [number, number, number]; hair: ModelName; comes?: HairId; moves?: ModelName; shut?: boolean; ranks?: boolean; faces?: boolean }>> = {
   // (One of an army: all of him's the one piece, hat, cape and all, as the rest of them are. See RANKS.)
   menKnight: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', ranks: true, faces: true },
@@ -1744,7 +1753,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const wrists = new Wrists(body);
   const yoke = MADE_WHOLE[name] ? new Yoke(body) : null;
   const young = opts.child && whole ? (['spine', 'upperarml', 'upperarmr'] as const).flatMap((n) => { const o = body.getObjectByName(n); return o ? [[o, n === 'spine' ? 1.12 : 0.88] as const] : []; }) : [];
-  const human = MADE_WHOLE[name] && !(globalThis as { __STIFF?: boolean }).__STIFF ? new Human(body, modelNow(MADE_WHOLE[name]?.moves ?? name)?.animations ?? [], MADE_WHOLE[name]?.hair === 'herHair', !!MADE_WHOLE[name]?.ranks) : null;
+  const human = MADE_WHOLE[name] && !(globalThis as { __STIFF?: boolean }).__STIFF ? new Human(body, modelNow(MADE_WHOLE[name]?.moves ?? name)?.animations ?? [], MADE_WHOLE[name]?.hair === 'herHair', !!MADE_WHOLE[name]?.ranks, MADE_WHOLE[name]?.ranks ? 0 : CLEAR[name] ?? 0.15) : null;
   const tails = MADE_WHOLE[name] ? Tails.of(name, body, MADE_WHOLE[name]?.shut) : null;
   const drape = MADE_WHOLE[name] ? Cape.of(name, body) : null;
   // (A sword swings at the end of an arm as it would of anybody's; the rest are held as they have to be.)
@@ -1761,7 +1770,9 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const afloat = floats(manner);
   const kept: Kept | null = !opts.weapon || opts.weapon === 'none' ? null : opts.weapon === 'staff' && opts.staff === 'wand' ? 'wand' : opts.weapon;
   const way = manner?.carry && kept && opts.staff !== 'tenthstep' ? CARRIES[manner.carry][kept] : undefined;
-  const hold = kind === 'mage' && opts.weapon ? (way?.hold ?? HOLDS[opts.staff ?? ''] ?? HOLDS[opts.weapon]) : undefined;
+  // (Whoever's been given no weapon to speak of has a staff all the same, and on a body of the new make it's stood on the ground like anybody's:
+  // left to the clips, its foot was in her skirts, and it went from one side of her wrist to the other like a flag.)
+  const hold = kind === 'mage' && opts.weapon ? (way?.hold ?? HOLDS[opts.staff ?? ''] ?? HOLDS[opts.weapon]) : kind === 'mage' && made && held.right && !opts.weapon ? HOLDS.archstaff : undefined;
   const rest = hold ? holder(root, body, hold, held.right?.parent ?? undefined) : null;
   let going = false;
   /** Getting anywhere (which going up and down on the spot isn't). */

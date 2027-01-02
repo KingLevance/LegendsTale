@@ -244,7 +244,8 @@ export class Human {
   private speed = 0;
   /** `her`: she stands and walks as she does, and not as he does. `many`: there are a good few of him about, and only his hips and his legs
    *  are worked out again for where his feet go, and not all of him twice over (it's the same to look at, and a third of the work). */
-  constructor(body: THREE.Object3D, clips: THREE.AnimationClip[], private her = false, private many = false) {
+  /** ...`wide`: how much further out his arms hang than the clips have them (radians), for what he's wearing (see CLEAR in characters.ts). */
+  constructor(body: THREE.Object3D, clips: THREE.AnimationClip[], private her = false, private many = false, private wide = 0) {
     for (const c of clips) {
       const of = new Map<string, (t: number) => ArrayLike<number>>();
       for (const t of c.tracks) {
@@ -476,6 +477,12 @@ export class Human {
       this.mix([['Armed', this.clock % 1.667, 0.55], ['Idle', this.clock % 2.5, 0.45]]);
     } else this.mix([['Idle', this.clock % 2.5, 1]]);
     if (this.her && !blow && !act && !d.air && key !== 'sit') this.poise(key);
+    if (this.wide && !blow && !act && !d.air && key !== 'sit') {
+      // (At a run they're up in front of him, and clear of it.)
+      const out_ = this.wide * (key === 'go' ? 1 - this.jogs : 1);
+      this.bend('upperarml', 0, 0, out_);
+      this.bend('upperarmr', 0, 0, -out_);
+    }
     this.key = key;
     this.on = true;
     this.hipsWas.copy(this.hips.position);

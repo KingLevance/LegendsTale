@@ -2945,11 +2945,13 @@ export class WorldScene {
     const side = (hushed(sim.battle?.stalk) || sim.battle?.night?.kind === 'records' ? Math.min(2.5, d * 0.27) : Math.min(1.4, d * 0.14)) * (1 - this.dropView) * (1 - up);
     const cx = f.x + sy * Math.cos(pitch) * d + cy * side;
     const cz = f.z + cy * Math.cos(pitch) * d - sy * side;
-    const camY = Math.max(f.y + 1.7 + Math.sin(pitch) * d, sim.arena.heightAt(cx, cz) + 0.8 + 0.5 * floodAt(sim.flood, sim.arena, cx, cz));
+    // (Brought right in, it comes down to his middle: looking over his head from there, he was off the bottom of the picture from the waist down.)
+    const eye = 1.7 - 0.55 * smooth01((4.3 - d) / 1.9) * (1 - up) * (1 - sv);
+    const camY = Math.max(f.y + eye + Math.sin(pitch) * d, sim.arena.heightAt(cx, cz) + 0.8 + 0.5 * floodAt(sim.flood, sim.arena, cx, cz));
     cam.position.set(cx, camY, cz);
     this.behind.copy(cam.position);
     const ahead = 6 * (1 - up) * (1 - sv);
-    cam.lookAt(f.x + cy * side - sy * ahead, f.y + 1.7 + (1 + 5 * this.upLook) * up - 0.5 * sv, f.z - sy * side - cy * ahead);
+    cam.lookAt(f.x + cy * side - sy * ahead, f.y + eye + (1 + 5 * this.upLook) * up - 0.5 * sv, f.z - sy * side - cy * ahead);
     // During a special move the script places the camera (and it glides back after).
     if (sim.council) {
       // (They're talking, up in the tower: whoever it is has the picture, closing in on them slowly.)

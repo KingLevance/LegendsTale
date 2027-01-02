@@ -138,4 +138,32 @@ describe('feet with weight on them', () => {
       expect(steps).toBe(0);
     }
   });
+
+  it('are never left dragging behind somebody who goes on at the one pace, having been put down there', () => {
+    const it0 = new Footing();
+    const WALKS: Mood = { going: true, quick: false, off: false };
+    // (As a walk has them: down and going back under her, then up and forward; the one half a stride from the other.)
+    const walk = (z: number, t: number): Want[] =>
+      [0, 0.5].map((half, i) => {
+        const u = (((t + half) % 1) + 1) % 1;
+        const down = u < 0.6;
+        return { x: i ? 0.08 : -0.08, z: z + (down ? 0.3 - u : -0.3 + ((u - 0.6) / 0.4) * 0.6), yaw: 0, down, high: down ? 0 : 0.2 };
+      });
+    let z = 0;
+    let t = 0;
+    const on = () => {
+      z += 1.4 * DT;
+      t += 1.4 * DT;
+      const w = walk(z, t);
+      it0.update(DT, 0, z, LEG, w, WALKS);
+      return w;
+    };
+    for (let i = 0; i < 90; i++) on();
+    z += 30;
+    for (let i = 0; i < 60; i++) on();
+    for (let i = 0; i < 180; i++) {
+      const w = on();
+      for (const k of [0, 1]) expect(at(it0, w, k)[1] - z).toBeGreaterThan(-0.42);
+    }
+  });
 });

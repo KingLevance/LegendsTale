@@ -278,6 +278,8 @@ export class Footing {
   /** How fast he was going, the last time he was looked at; and whether he's been seen to be stopping. */
   private fast = 0;
   private braced = false;
+  /** ...and for how long since he's gone on at the one speed. */
+  private steady = 0;
   /** Which way he was facing, and how far round he's been lately. */
   private faced = 0;
   private spun = 0;
@@ -303,11 +305,15 @@ export class Footing {
     const off = swept || jumped || (m.going && dt > 0 && went < 0.12 * dt);
     // (Pulled up: nobody who's been told to stop hangs in the air till he has. He gets a foot down to do it with: whichever's on the
     // ground, or else the one that's furthest on.)
-    const fast = dt > 0 ? went / dt : this.fast;
+    // (Put down somewhere else, that's not how fast he was going: he'd have been pulling up from it the frame after.)
+    const fast = dt > 0 && !jumped ? went / dt : this.fast;
     const brakes = m.going && !jumped && fast < this.fast * (1 - 8 * dt);
     const dx = x - this.x;
     const dz = z - this.z;
-    if (fast > this.fast * (1 + dt)) this.braced = false;
+    // (Slowed, and not stopped: he's walking on, and wants that foot back. It was only to be had by going faster, and whoever strolled about the
+    // town at the one pace was left dragging it behind her for good.)
+    this.steady = fast > this.fast * (1 - 2 * dt) ? this.steady + dt : 0;
+    if (fast > this.fast * (1 + dt) || this.steady > 0.09) this.braced = false;
     this.fast = fast;
     this.x = x;
     this.z = z;
