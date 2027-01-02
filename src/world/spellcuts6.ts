@@ -1,7 +1,8 @@
 /* The great spells, second telling (see spellcuts.ts): Skyfall Spiral and Genesis, each a scene
    of this game's own making with the caster in it throughout. */
-import { act, apart, beside, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, lerp, light, lines, on, prop, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, stand, up, X, Z } from './cutaway';
+import { act, apart, bareHands, beside, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, ground, hold, lerp, light, lines, on, prop, ribbon, rnd, seg, shake, slow, sm, sound, sparks, st, stand, up, X, Z } from './cutaway';
 import { defineMove, setBlast, gy, hitFx, wham } from './moves';
+import { isTrying } from './newlook';
 import { floor } from './spells';
 
 const TAU = Math.PI * 2;
@@ -159,6 +160,8 @@ function skyspiral() {
     each((v) => chip(v, 0.06));
     sound('hit_heavy', fx0, fz0, 90, 1);
   }
+  // (From here on it's fists, and the thing in the hand: the new ones put their staff away for it, in the white of that.)
+  if (isTrying() && t > W3) bareHands();
   // 3.5: a punch drives a drill of wind into them; it carries them off in a white wake, the caster sprinting after.
   if (on(W4)) {
     act('Unarmed_Melee_Attack_Punch_B', 0.8, true);
