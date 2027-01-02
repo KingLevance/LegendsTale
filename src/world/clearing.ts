@@ -56,6 +56,8 @@ export function clearingLight<M extends THREE.MeshBasicMaterial>(m: M): M {
     shader.fragmentShader = 'varying vec3 vViewPosition;\n' + shader.fragmentShader;
     clearing(shader, own);
   };
+  // (A name of its own, for when it's softened as well: see post.ts. All that's softened goes by the one.)
+  m.customProgramCacheKey = () => 'ls-clearing-light';
   return m;
 }
 
