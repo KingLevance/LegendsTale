@@ -567,6 +567,8 @@ export class Tails {
     const m = hips.matrixWorld.elements;
     const k = size.x;
     const upright = m[5] > 0.5 * k;
+    // (Thrown over on his back, or face down, in towards him's down: it lies on him, and there's nothing to keep it off.)
+    const stands = Math.min(1, Math.max(0, (m[5] / k - 0.5) / 0.3));
     for (const l of this.legs) {
       l.from.updateWorldMatrix(true, false);
       l.to.updateWorldMatrix(true, false);
@@ -729,7 +731,7 @@ export class Tails {
             const ox = (m[0] * out[s * 2] + m[8] * out[s * 2 + 1]) / k;
             const oy = (m[1] * out[s * 2] + m[9] * out[s * 2 + 1]) / k;
             const oz = (m[2] * out[s * 2] + m[10] * out[s * 2 + 1]) / k;
-            const back = -TUCKS * down[s * R + j] * k - (x * ox + y * oy + z * oz);
+            const back = (-TUCKS * down[s * R + j] * k - (x * ox + y * oy + z * oz)) * stands;
             if (back > 0) {
               x += ox * back;
               y += oy * back;
