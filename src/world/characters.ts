@@ -678,7 +678,7 @@ const MADE_DYE = `vec3 dyed = uDye * clamp(lum * 9.0 + 0.55, 0.0, 1.25);
     diffuseColor.rgb = mix(mix(was, mix(vec3(0.855, 0.434, 0.058), dyed, some), trim), dyed, inDye);`;
 /** Their clothes' picture a size down, so a line on it's as broad as the lines on everything round them; and their face as it is. */
 const blurred = (by: string) =>
-  THREE.ShaderChunk.map_fragment.replace('texture2D( map, vMapUv )', `texture2D( map, vMapUv, ${by} )`).replace('diffuseColor *= sampledDiffuseColor;', `if (${by} > 1.0) sampledDiffuseColor = mix(sampledDiffuseColor, texture2D( map, vMapUv, 2.2 ), 0.22 * uMellow);
+  THREE.ShaderChunk.map_fragment.replace('texture2D( map, vMapUv )', `texture2D( map, vMapUv, ${by} )`).replace('diffuseColor *= sampledDiffuseColor;', `if (${by} > 1.0) sampledDiffuseColor = mix(sampledDiffuseColor, texture2D( map, vMapUv, 2.2 ), 0.22 * SF_MELLOW);
 	diffuseColor *= sampledDiffuseColor;`);
 function plasticFrom(src: THREE.Material, dye?: string, areas?: [number, number, number, number][], skin?: string, bare?: [number, number, number, number][], hair?: string, made = false, locks: readonly [number, number, number, number] = made ? MADE_HAIR : HAIR_AREA, who = ''): THREE.MeshPhongMaterial {
   const s = src as THREE.MeshStandardMaterial;
@@ -1614,6 +1614,11 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     gale!.dispose();
     gale = null;
     wings = worn ?? crystal;
+    // (Yours, and nobody else's: they don't open up to show you behind them. See clearing.ts.)
+    wings?.group.traverse((o) => {
+      const opens = ((o as THREE.Mesh).material as THREE.Material | undefined)?.userData?.opens as { value: number } | undefined;
+      if (opens) opens.value = 0;
+    });
     if (worn) {
       worn.group.visible = true;
       wide = hang(worn, mine.size * (made ? 0.84 : 1));

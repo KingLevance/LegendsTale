@@ -1,0 +1,46 @@
+/* Seeing yourself through whoever's in front of you. Anybody or anything stood between the lens and you opens in a round
+   gap, by way of dots, just where you'd be behind it; and whoever's all but against the lens goes the same way, all of them.
+   Worked out for each dot of the picture from how far off it is, so it's the same for one of ten soldiers as for the hundredth,
+   and for a lamp post as for either, and there's nothing to be kept for any of them. */
+import * as THREE from 'three';
+
+/** Where you are as the lens has it (your feet, and the top of your head), and how far the gap's open (0..1). */
+export const CLEARING = { uFeet: { value: new THREE.Vector3() }, uCrown: { value: new THREE.Vector3() }, uGap: { value: 0 } };
+
+/** Four by four dots, each gone at its own share. */
+export const DOTS = /* glsl */ `
+float lsDots( vec2 p ) {
+  vec2 q = floor( mod( p, 4.0 ) );
+  return fract( dot( q, vec2( 0.25, 0.5 ) ) + floor( q.y * 0.5 ) * 0.125 + mod( q.x + q.y, 2.0 ) * 0.3125 ) * 0.94 + 0.03;
+}`;
+
+/** How much is left of whoever's against the lens: enough to know there's somebody there. (Nothing is, just over you: the
+    edge of the gap tells you as much, and what was left spotted your clothes.) */
+const LEFT = 0.14;
+
+type Shader = { uniforms: Record<string, { value: unknown }>; fragmentShader: string };
+/** Open it up where you're behind it. `own`: 0 for what you're wearing yourself. `dots`: it has the dots already. `house`: what
+    isn't to go for being near to the lens. */
+export function clearing(shader: Shader, own: { value: number }, dots = false, house = false) {
+  Object.assign(shader.uniforms, CLEARING, { uOwn: own });
+  const near = `gone = max( gone, ${(1 - LEFT).toFixed(2)} * ( 1.0 - smoothstep( 1.1, 2.1, off ) ) * smoothstep( 1.0, 2.0, deep - off ) );`;
+  shader.fragmentShader = `uniform vec3 uFeet, uCrown;\nuniform float uGap, uOwn;\n${dots ? '' : DOTS}\n` + shader.fragmentShader.replace(
+    '#include <clipping_planes_fragment>',
+    `#include <clipping_planes_fragment>
+if ( uGap * uOwn > 0.01 ) {
+  vec3 at = - vViewPosition;
+  float off = max( 0.05, - at.z );
+  vec3 you = uCrown - uFeet;
+  float up = clamp( dot( at - uFeet, you ) / dot( you, you ), 0.0, 1.0 );
+  // (Near enough to you to be something in your hand, or somebody you're up against: it stays.)
+  float apart = smoothstep( 1.15, 1.7, length( at - uFeet - you * up ) );
+  // (Where it is over you in the picture, and how far outside of you, in metres where you are.)
+  vec2 a = uFeet.xy / max( 0.05, - uFeet.z ), b = uCrown.xy / max( 0.05, - uCrown.z ), q = at.xy / off;
+  float t = clamp( dot( q - a, b - a ) / max( 0.00001, dot( b - a, b - a ) ), 0.0, 1.0 );
+  float deep = - mix( uFeet.z, uCrown.z, t );
+  float gone = ( 1.0 - smoothstep( 0.42, 0.95, distance( q, mix( a, b, t ) ) * deep ) ) * smoothstep( 0.3, 0.9, deep - off ) * apart;
+  ${house ? '' : near}
+  if ( gone * uGap * uOwn > lsDots( gl_FragCoord.xy ) ) discard;
+}`,
+  );
+}

@@ -72,6 +72,7 @@ import { stepAt } from '../engine/climb';
 import { CROWNING, RISE, stairModels } from './climb';
 import { READING, SAID, speaking } from './speak';
 import { SpearLight } from './spearlight';
+import { CLEARING } from './clearing';
 import { coatOf, fadeOf, sideOf } from './coats';
 import { Crowd, stockOf } from './crowd';
 import { DOES, FALLS, type Habits, HOP, HOPS, tumbling } from './drill';
@@ -1301,6 +1302,9 @@ export class WorldScene {
   private clock = 0;
   /** (0: it's not been stood anywhere yet.) */
   private camDistance = 0;
+  /** Where the camera you play by is, whoever has it now; and how far those in front of you have opened up (see clearing.ts). */
+  private behind = new THREE.Vector3();
+  private gap = 0;
   private lanternAt = 0;
   private size: [number, number] = [1, 1];
   private shift = 0;
@@ -1589,6 +1593,7 @@ export class WorldScene {
     this.newBody = !!suit;
     this.heroMade = suit ? { ...this.heroDress, ...(plain && { dye: plain }), ...(born && { skin: born.always ? born.skin : (app?.skin ?? born.skin), hairColor: app?.hairColor ?? born.hairColor }), outfit: suit, headwear: king ? 'crown' : this.heroDress.headwear === 'straw' || this.heroDress.headwear === 'crown' ? this.heroDress.headwear : undefined, shawlDye: app?.capeColor ?? undefined } : this.heroDress;
     this.hero = this.makeBody('mage', this.heroMade, () => wizardRig(this.geo, look.robe ?? '#5b6fd8', look.orb, app?.skin ?? undefined));
+    for (const m of this.hero.flash) if (m.userData.fade) (m.userData.opens as { value: number }).value = 0;
     this.dashes.dress(own ?? 'wizard', this.hero.ch);
     if (this.aura?.form === own) this.aura?.moved();
     else {
@@ -2941,6 +2946,7 @@ export class WorldScene {
     const cz = f.z + cy * Math.cos(pitch) * d - sy * side;
     const camY = Math.max(f.y + 1.7 + Math.sin(pitch) * d, sim.arena.heightAt(cx, cz) + 0.8 + 0.5 * floodAt(sim.flood, sim.arena, cx, cz));
     cam.position.set(cx, camY, cz);
+    this.behind.copy(cam.position);
     const ahead = 6 * (1 - up) * (1 - sv);
     cam.lookAt(f.x + cy * side - sy * ahead, f.y + 1.7 + (1 + 5 * this.upLook) * up - 0.5 * sv, f.z - sy * side - cy * ahead);
     // During a special move the script places the camera (and it glides back after).
@@ -3075,6 +3081,9 @@ export class WorldScene {
       this.fov = fov;
       this.particles.setScale(this.size[1], fov);
     }
+    // (Whoever's in front of you opens up, for as long as this is the camera you play by: in anybody else's picture they're meant to be there.)
+    const yours = !cut && !sim.cut && this.introWeight === 0 && !p.travel && p.down === 0 && this.hero.root.visible && cam.position.distanceToSquared(this.behind) < 0.3;
+    this.gap += ((yours ? 1 - Math.max(this.dropView, this.upView, this.spinView) : 0) - this.gap) * (1 - Math.exp(-(yours ? 6 : 30) * dt));
     if (this.shake > 0.002) {
       const k = this.shake * (1 - 0.8 * (sim.cut?.still ? 1 : held));
       cam.position.x += (Math.random() * 2 - 1) * k;
@@ -5354,6 +5363,10 @@ export class WorldScene {
     if (this.frameNo % QUALITY[this.quality].shadows === 0) renderer.shadowMap.needsUpdate = true;
     this.frameNo++;
     const away = all ? [] : this.lookAway();
+    const { x, y, z } = this.hero.root.position;
+    CLEARING.uFeet.value.set(x, y, z).applyMatrix4(this.camera.matrixWorldInverse);
+    CLEARING.uCrown.value.set(x, y + 1.8 * this.hero.root.scale.y, z).applyMatrix4(this.camera.matrixWorldInverse);
+    CLEARING.uGap.value = this.gap;
     GLOWING.length = 0;
     nextFrame();
     sweep(this.scene, false);

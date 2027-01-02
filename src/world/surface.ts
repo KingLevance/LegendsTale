@@ -239,12 +239,12 @@ void sfDirect( const in IncidentLight directLight, const in vec3 geometryPositio
 	float about = 0.18 + 0.2 * sfSkin - 0.1 * sfMetal;
 	#ifdef SF_MADE
 	// (Theirs comes further round: there's more of them to fold than there is of anybody else, and every fold was an edge.)
-	about += 0.16 * ( 1.0 - sfMetal ) + 0.6 * uMellow * ( 1.0 - 0.6 * sfMetal );
+	about += 0.16 * ( 1.0 - sfMetal ) + 0.6 * SF_MELLOW * ( 1.0 - 0.6 * sfMetal );
 	#endif
 	float d = clamp( ( nl + about ) / ( 1.0 + about ), 0.0, 1.0 );
 	float soft = smoothstep( 0.02, 0.62, d );
 	#ifdef SF_MADE
-	soft = mix( soft, smoothstep( -0.25, 1.05, d ), uMellow );
+	soft = mix( soft, smoothstep( -0.25, 1.05, d ), SF_MELLOW );
 	#endif
 	reflectedLight.directDiffuse += directLight.color * mix( d, soft, 0.6 ) * mix( 0.55, 1.0, sfOpen ) * RECIPROCAL_PI * material.diffuseColor * mix( vec3( 1.0 ), sfBrink, 4.0 * soft * ( 1.0 - soft ) );
 	vec3 h = normalize( directLight.direction + geometryViewDir );
@@ -359,7 +359,7 @@ float sfEdge = 1.0 - clamp( dot( sfN, sfV ), 0.0, 1.0 );
 #endif
 sfOpen = mix( 0.6, 1.0, smoothstep( -0.05, 0.95, vShut.x ) ) * vShut.y;
 #ifdef SF_MADE
-sfOpen = mix( sfOpen, 1.0, 0.4 * uMellow );
+sfOpen = mix( sfOpen, 1.0, 0.4 * SF_MELLOW );
 #endif
 if ( sfHair > 0.5 ) sfGrain = normalize( sfUp - sfN * dot( sfUp, sfN ) + 0.0001 );
 if ( ! sfEye ) {
@@ -369,7 +369,7 @@ if ( ! sfEye ) {
 	// shoulder and up at the head, deeper round the other side and at the feet.)
 	float form = 0.5 + 0.5 * dot( sfN, vec3( -0.5, 0.62, 0.6 ) );
 	#ifdef SF_MADE
-	form = mix( form, 0.68, 0.75 * uMellow );
+	form = mix( form, 0.68, 0.75 * SF_MELLOW );
 	#endif
 	c *= mix( 1.0, mix( 0.62, 1.16, form ) * mix( 0.8, 1.08, smoothstep( 0.0, 1.5, vShut.x ) ), mix( 0.55, 1.0, sfFar ) * ( 1.0 - 0.6 * sfSkin ) );
 	float nigh = uFine * ( 1.0 - sfRamp( 7.0, 11.0, vViewPosition.z ) );
@@ -391,16 +391,16 @@ totalEmissiveRadiance += emissive * ( mix( mix( 0.5, 2.6, sfEdge * sfEdge ) * ( 
 	material.specularShininess = 9.0 + 5.0 * sfSkin + 14.0 * sfHide + 46.0 * sfMetal;
 	material.diffuseColor = c * ( 1.0 - mix( 0.58, 0.7, sfArm ) * sfMetal );
 	#ifdef SF_MADE
-	material.specularColor *= 1.0 - uMellow * mix( 0.75, 0.6, sfMetal );
-	material.specularShininess *= 1.0 - 0.55 * uMellow;
+	material.specularColor *= 1.0 - SF_MELLOW * mix( 0.75, 0.6, sfMetal );
+	material.specularShininess *= 1.0 - 0.55 * SF_MELLOW;
 	// (So much more light gets round them that they'd be paler for it: and the color of their skin and hair was chosen.)
-	material.diffuseColor = mix( material.diffuseColor, 0.8 * c, 0.7 * uMellow * sfMetal ) * ( 1.0 - uMellow * ( 0.12 + 0.2 * sfSkin + 0.16 * sfHair ) );
+	material.diffuseColor = mix( material.diffuseColor, 0.8 * c, 0.7 * SF_MELLOW * sfMetal ) * ( 1.0 - SF_MELLOW * ( 0.12 + 0.2 * sfSkin + 0.16 * sfHair ) );
 	#endif
 }`;
 
 /** What's mirrored in it, and the light round its edges. */
 const FINISH = /* glsl */ `#ifdef SF_MADE
-float sfDulled = 1.0 - 0.5 * uMellow;
+float sfDulled = 1.0 - 0.5 * SF_MELLOW;
 #else
 const float sfDulled = 1.0;
 #endif
@@ -423,7 +423,7 @@ if ( ! sfEye ) {
 	// (Round the very edge of them, a little of the air they're stood in: so they're in it, and not cut out and laid on it. Through the color of the
 	// cloth, mostly: on a dark red cape it was a lilac hem.)
 	float sfPaleness = dot( c, vec3( 0.3, 0.5, 0.2 ) );
-	outgoingLight = mix( outgoingLight, mix( 0.95, 0.5, sfPaleness ) * outgoingLight + 0.16 * sfSky * mix( c, vec3( 1.0 ), 0.12 + 0.6 * sfPaleness * sfPaleness ), uMellow * 0.9 * smoothstep( 0.45, 1.0, sfEdge ) * ( 1.0 - 0.5 * sfMetal - 0.75 * sfSkin - 0.5 * sfHair ) );
+	outgoingLight = mix( outgoingLight, mix( 0.95, 0.5, sfPaleness ) * outgoingLight + 0.16 * sfSky * mix( c, vec3( 1.0 ), 0.12 + 0.6 * sfPaleness * sfPaleness ), SF_MELLOW * 0.9 * smoothstep( 0.45, 1.0, sfEdge ) * ( 1.0 - 0.5 * sfMetal - 0.75 * sfSkin - 0.5 * sfHair ) );
 	#endif
 }
 #include <opaque_fragment>`;
@@ -439,10 +439,10 @@ export function surface(shader: Shader, seat: Seat) {
   shader.uniforms.uSoft = seat.soft;
   shader.uniforms.uFine = FINE;
   shader.vertexShader = 'uniform vec3 uStand;\nvarying vec3 vRest;\nvarying vec2 vShut;\n' + shader.vertexShader.replace('#include <project_vertex>', WHERE);
-  shader.fragmentShader = (`const float uMellow = ${MELLOW};\n` + shader.fragmentShader)
+  shader.fragmentShader = (`const float SF_MELLOW = ${MELLOW};\n` + shader.fragmentShader)
     .replace('void main() {', TOOLS)
     .replace('#include <lights_phong_pars_fragment>', LIT)
     .replace('#include <lights_phong_fragment>', STUFF)
-    .replace('#include <lights_fragment_end>', 'irradiance *= ( 0.7 + 0.3 * sfOpen ) * mix( vec3( 1.0 ), vec3( 1.5, 1.16, 0.92 ), sfSkin );\n#ifdef SF_MADE\nirradiance *= 1.0 + 0.3 * uMellow;\n#endif\n#include <lights_fragment_end>')
+    .replace('#include <lights_fragment_end>', 'irradiance *= ( 0.7 + 0.3 * sfOpen ) * mix( vec3( 1.0 ), vec3( 1.5, 1.16, 0.92 ), sfSkin );\n#ifdef SF_MADE\nirradiance *= 1.0 + 0.3 * SF_MELLOW;\n#endif\n#include <lights_fragment_end>')
     .replace('#include <opaque_fragment>', FINISH);
 }
