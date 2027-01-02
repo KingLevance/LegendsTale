@@ -17,10 +17,11 @@ const DRESSED: Partial<Record<ModelName, Dress & { outfit: ModelName; always?: b
   rogueHooded: { outfit: 'suitRanger' },
 };
 /** ...and those who'd all the one figure between them: a crown of little skulls, and a stare. They're scholars, most of them, and very old.
-    (And the chief, who's a woman, and had the beard that came with the bear.) */
+    (And two who're women, in theirs as it's cut for one: see twin.ts.) */
 const OLD = { outfit: 'suitVale', dye: '#4b3a6b', hair: 'mane', hairColor: '#eeece6', skin: '#e9e0d2' } as const;
 const NAMED: Record<string, Dress & { outfit: ModelName }> = {
-  'Chief Hild': { outfit: 'suitWildheart', dye: '#3f6fa8', hairColor: '#7a4c2c', shaven: true },
+  'Chief Hild': { outfit: 'suitWildheartHers', dye: '#3f6fa8', hairColor: '#7a4c2c' },
+  'Captain Fennick': { outfit: 'suitRangerHers' },
   'The Bone Scholar': { ...OLD, hair: 'beard', glasses: true },
   'The Bone Professor': { ...OLD, hair: 'beard', glasses: true },
   'Professor Mould': { ...OLD, hair: 'goatee', hairColor: '#cfd2c8', glasses: true },
