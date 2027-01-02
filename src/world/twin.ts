@@ -33,8 +33,18 @@ export const cutFrom = <N extends string>(name: N): N => (isTwin(name) ? (TWINS[
 /** What they've got over their mouths isn't a mask, in these: it's a beard, and it's his. */
 const BEARDED = new Set<string>(['suitForgehand', 'suitStormSkald', 'suitBearLord', 'suitCinderhelm', 'suitWildheart']);
 
-/** Wound cloth the colour of a skin, that's plainly cloth on him and mightn't be on her: where it is in the picture, and what it's dyed with. */
-const DYED: Partial<Record<string, [[number, number, number, number], [number, number, number]]>> = { suitSandblade: [[0.793, 2 / 3, 0.8555, 0.767], [0.52, 0.31, 0.22]] };
+/** Cloth the colour of a skin, that's plainly cloth on him and mightn't be on her (or the other way): where it is in the picture, and what it's dyed with. */
+type Dye = [area: [number, number, number, number], dye: [number, number, number]];
+const DYED: Partial<Record<string, Dye[]>> = {
+  // (A shirt and its tails in a green no skin is, and brown wound round it.)
+  suitSandblade: [[[0.55, 2 / 3, 0.793, 0.767], [0.2, 0.46, 0.5]], [[0.793, 2 / 3, 0.8555, 0.767], [0.52, 0.31, 0.22]]],
+  // (The bark round its middle, in moss.)
+  suitThornling: [[[0.748, 2 / 3, 0.86, 0.7214], [0.42, 0.58, 0.34]]],
+  // (The cowl over its shoulders, in slate.)
+  suitSkywarden: [[[0.621, 0.7669, 0.7422, 0.8217], [0.42, 0.6, 1]]],
+  // (His shirt, where the jerkin's open on it, in navy.)
+  suitMagpie: [[[0, 0.8066, 0.1504, 0.8893], [0.3, 0.37, 0.54]]],
+};
 
 /** Stitches on a brow that her fringe comes down over: nothing that's worn on the face is hers from this high up. */
 const FRINGED: Partial<Record<string, number>> = { suitStitched: 2.3 };
@@ -212,7 +222,7 @@ function straighten(m: THREE.SkinnedMesh, long: number, slim: number) {
 }
 
 /** The picture of his clothes, with her own skin and face in it. */
-function repaint(from: THREE.Texture, body: THREE.Texture, dyed?: (typeof DYED)[string]): THREE.Texture {
+function repaint(from: THREE.Texture, body: THREE.Texture, dyed: Dye[] = []): THREE.Texture {
   const a = from.image as { data: Uint8Array; width: number; height: number };
   const b = body.image as { data: Uint8Array; width: number; height: number };
   // (As they come off the page: one that isn't the same size, or is the browser's own, is left as it is.)
@@ -223,8 +233,7 @@ function repaint(from: THREE.Texture, body: THREE.Texture, dyed?: (typeof DYED)[
       const row = y * a.width;
       data.set(b.data.subarray((row + Math.round(u0 * a.width)) * 4, (row + Math.round(u1 * a.width)) * 4), (row + Math.round(u0 * a.width)) * 4);
     }
-  if (dyed) {
-    const [[u0, v0, u1, v1], dye] = dyed;
+  for (const [[u0, v0, u1, v1], dye] of dyed) {
     for (let y = Math.round(v0 * a.height); y < Math.round(v1 * a.height); y++)
       for (let x = Math.round(u0 * a.width); x < Math.round(u1 * a.width); x++) for (let e = 0; e < 3; e++) data[(y * a.width + x) * 4 + e] *= dye[e];
   }
@@ -313,7 +322,7 @@ export function* cutOver(name: TwinName, suit: GLTF, to: GLTF, ways: GLTF): Gene
   const round = neckOf(own.geometry, rest.get('head')!.matrixWorld.elements[13] + 0.06);
   yield;
   const map = (body.material as THREE.MeshStandardMaterial).map!;
-  const paint = repaint(map, (own.material as THREE.MeshStandardMaterial).map!, hers ? DYED[of] : undefined);
+  const paint = repaint(map, (own.material as THREE.MeshStandardMaterial).map!, DYED[of]);
   const seen = new Set<THREE.BufferGeometry>();
   for (const m of pieces) {
     m.skeleton.boneInverses = m.skeleton.bones.map((b) => lie[bones.indexOf(b)]);

@@ -51,7 +51,7 @@ import { Yoke } from './yoke';
 import { faceOf } from './coats';
 import type { HairId, OutfitId, StaffId, WeaponKind } from '../engine/types';
 import { ModelName, modelNow } from './models';
-import { cutFrom, type TwinName, TWINS } from './twin';
+import { cutFrom, isTwin, type TwinName, TWINS } from './twin';
 import { unpack } from './unpack';
 import { inRanks } from './ranked';
 
@@ -1629,7 +1629,9 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const whole = MADE_WHOLE[name];
   const skull = whole ? (meshes.find((m) => (m as THREE.SkinnedMesh).isSkinnedMesh && !OWN_PIECE.test(m.name)) as THREE.SkinnedMesh | undefined) : undefined;
   const top = skull?.skeleton?.bones.findIndex((o) => o.name === 'head') ?? -1;
-  const style = whole?.bald ? undefined : (opts.hair ?? whole?.comes);
+  const kindOf = (cut: string) => (whole && modelNow(whole.hair)?.scene.getObjectByName(`Hair_${cut}`)) as THREE.Mesh | undefined;
+  // (One that's cut over has no hair of its own under this: where there's none of a kind for her, or for him, they have what they come with.)
+  const style = whole?.bald ? undefined : opts.hair && (!isTwin(name) || kindOf(opts.hair)) ? opts.hair : whole?.comes;
   const brimmed = whole && opts.hat !== false && isFitted(opts.headwear) ? opts.headwear : undefined;
   if (brimmed && skull && top >= 0) for (const m of meshes) if (/_Hair$/.test(m.name)) m.geometry = underHat(m.geometry, skull.skeleton.boneInverses[top], brimmed);
   // A hat from another wardrobe: the outfit's own comes off, and the other is set on the same head (every figure stands
@@ -1664,7 +1666,6 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     if (atop) worn.push(atop);
     body.updateMatrixWorld(true);
     const sort = `${name} ${on.length} ${worn.map((m) => m.name).join()} ${atop ? opts.headwear : ''}`;
-    const kindOf = (cut: string) => modelNow(whole.hair)?.scene.getObjectByName(`Hair_${cut}`) as THREE.Mesh | undefined;
     const from = kindOf(style);
     if (from) {
       const paint = plasticFrom(from.material as THREE.Material, undefined, undefined, undefined, [[0, 0, 0, 0]], opts.hairColor ?? HAIR_COMES, true, ALL_HAIR);
