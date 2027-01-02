@@ -23,6 +23,7 @@ export const MODEL_FILES = {
   // (...and an army's, which are lighter again, with hardly a joint more than they need: see RANKS in characters.ts.)
   menKnight: require('../../assets/models/s_knight.glb'),
   menBlack: require('../../assets/models/s_black.glb'),
+  menHooded: require('../../assets/models/s_hooded.glb'),
   suitRook: require('../../assets/models/o_rook.glb'),
   suitKing: require('../../assets/models/o_king.glb'),
   suitLorne: require('../../assets/models/o_lorne.glb'),

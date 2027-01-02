@@ -89,7 +89,7 @@ const ROSTERS: Record<string, Partial<Record<CharacterKind, ModelName>>> = {
 };
 /** The same soldiers on the new bodies, for when those are being tried (see newlook.ts). Each is made light enough to be drawn as many
     times over as the one it stands for; anybody who isn't here yet is as he was. */
-const RANKS: Partial<Record<ModelName, ModelName>> = { knight: 'menKnight', blackKnight: 'menBlack' };
+const RANKS: Partial<Record<ModelName, ModelName>> = { knight: 'menKnight', blackKnight: 'menBlack', rogueHooded: 'menHooded' };
 /** Which of the two is to be fetched; and which there is, if it hasn't come. */
 export const inRanks = (n: ModelName): ModelName => (isTrying() && RANKS[n]) || n;
 const ready = (n: ModelName): ModelName => (modelNow(inRanks(n)) ? inRanks(n) : n);
@@ -301,6 +301,7 @@ const SKIN_AREAS: Partial<Record<ModelName, [number, number, number, number][]>>
   suitTeacher: [[0, 0, 0.5, 0.6666]],
   suitTeacherOld: [[0, 0, 0.5, 0.6666]],
   menKnight: [[0, 0, 0.5, 0.6666]],
+  menHooded: [[0, 0, 0.5, 0.6666]],
 };
 
 /** Bodies made as they're to be seen, long legs, hands and all: nothing of theirs is drawn out or leaned down, and the clips are fitted
@@ -309,6 +310,7 @@ const MADE_WHOLE: Partial<Record<ModelName, { eyes: [number, number, number]; ha
   // (One of an army: all of him's the one piece, hat, cape and all, as the rest of them are. See RANKS.)
   menKnight: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', ranks: true, faces: true },
   menBlack: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', ranks: true },
+  menHooded: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', ranks: true, faces: true },
   mannequin: { eyes: [0.07, 0.1, 0.149], hair: 'manHair' },
   mannequinF: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose' },
   mannequinLite: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin' },
@@ -2428,6 +2430,7 @@ const WHITE: Partial<Record<ModelName, [number, number]>> = {
   necromancer: [0.0078, 0.0078],
   menKnight: [0.9375, 0.9479],
   menBlack: [0.9375, 0.9479],
+  menHooded: [0.9375, 0.9479],
 };
 
 /** Whether the texture really is pale there (if its picture can be read). */
