@@ -424,6 +424,8 @@ const MADE_WHOLE: Partial<Record<ModelName, { eyes: [number, number, number]; ha
 /** Hers that wear a helmet or a pack, which long loose hair would come out round in tatters: it's cut short, or tied up. */
 const KEPT: Partial<Record<TwinName, HairId>> = {
   suitPaladinHers: 'short', suitThunderguardHers: 'short', suitHartKnightHers: 'short', suitSkywardenHers: 'short', suitDreadHers: 'short', suitBearLordHers: 'short', suitWildheartHers: 'short', suitBlackIronHers: 'short', suitForgehandHers: 'buns',
+  // (The plate on his shoulder's up by her cheek, and what hangs at her side would be lifted across her face by it.)
+  suitKnightHers: 'tied',
 };
 for (const [name, { of, hers }] of Object.entries(TWINS) as [TwinName, (typeof TWINS)[TwinName]][]) {
   const to = MADE_WHOLE[hers ? 'mannequinF' : 'mannequin']!;
