@@ -6,7 +6,7 @@ import { Animated, Easing, Image, Platform, StyleSheet, Text, View } from 'react
 import type { Rarity } from '../engine/rarity';
 import type { Element } from '../engine/types';
 import { Glow } from '../ui/Glow';
-import { Icon, pictureOf } from '../ui/Icon';
+import { Icon, usePicture } from '../ui/Icon';
 import { ELEMENT_ICON } from '../ui/icons';
 import { fonts, grad, INK } from '../ui/theme';
 
@@ -82,7 +82,7 @@ export function Card({ art, size, element, rarity, badge, marked = !badge, on, p
   const inside = size - 2 * (rim + 1.5);
   const mark = Math.round(size * 0.34);
   const strip = (stars || age) && size >= 44 ? Math.round(size * 0.19) : 0;
-  const source = pictureOf(art);
+  const source = usePicture(art);
   // (Whoever it is stands with their head just over the top of the frame.)
   const tall = badge ? inside * 1.43 : size - rim - strip * 0.55;
   return (

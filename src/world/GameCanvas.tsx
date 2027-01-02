@@ -21,6 +21,7 @@ import { perfOn, type WorldRuntime } from './runtime';
 import { isTrying } from './newlook';
 import { heroModels, Look, REED_LOOK, suitsFor, WorldScene } from './scene';
 import { specialFor } from './sim';
+import { Sitting } from './sitting';
 
 hurry();
 
@@ -161,6 +162,7 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
         }
       }
       let first = true;
+      const sitting = new Sitting();
       // How the phone is keeping up: what each part of a frame costs, and (in battle) less drawn if it can't.
       const clock = (): number => (globalThis as { performance?: { now?: () => number } }).performance?.now?.() ?? Date.now();
       const governed = !backdrop && (!hook.__LEGENDSTALE_TEST__ || !!(hook as { __GOVERN?: boolean }).__GOVERN);
@@ -303,6 +305,7 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
           wait?.();
           const t3 = clock();
           ws.render(renderer);
+          sitting.step(ws, renderer, runtime.sim, dt);
           // On a 120-a-second screen the picture is handed over on the tick in between, not the moment it's drawn. The
           // screen takes whatever is finished at each of its ticks; a picture that finishes right about on one (as a
           // light scene's does: the town) lands just before it one time and just after the next, and is shown a tick
