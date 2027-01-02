@@ -39,6 +39,8 @@ const PLACES = [
 /** ...and everybody hunted, by the contract. */
 const cards = read('questcards');
 const heads = [.../HEADS = new Set\(\[([^\]]+)\]/.exec(cards)[1].matchAll(/'(\w+)'/g)].map((m) => m[1]);
+/** (Their shoulders are as high as their chins.) */
+const STOOPS = ['pit', 'coldcinder'];
 const hunted = heads.filter((h) => !PLACES.some(([, who]) => h in who));
 
 /** A card's: nothing behind it, a little stronger, and a dark line round it. */
@@ -120,18 +122,19 @@ async function open(b, look, mode, save) {
     r.frame = s.update = () => {};
     globalThis.go = (k) => { for (; k > 0; k--) { r.sim.player.hp = 9e5; frame(1 / 30); up(r.sim, r.input, r.aim, 1 / 30, null); } };
     /** Somebody's picture, stood still with their chin up (nothing, if they're not on a new body). */
-    globalThis.shoot = (body, round) => {
+    globalThis.shoot = (body, round, above) => {
       if (!body?.ch) return 'not there';
-      let made = false;
-      // (Their eyes are closer together, on those: see aura.ts.)
-      body.root.traverse((o) => (made ||= o.name === 'eyel' && o.position.x < 0.15));
-      if (!made) return 'no new body yet';
+      if (!body.ch.acted) return 'no new body yet';
       body.ch.release?.();
-      for (let k = 0; k < 45; k++) { body.ch.locomote(0, false); body.ch.update(1 / 30); }
+      // (Long hair goes back to how it was cut first, as it does on somebody too far off to see: it may have been blown about. See locks.ts.)
+      // (...and with their chin up: people look at their feet now and then. Whoever's always bowed is taken so, in the end.)
+      const head = body.root.getObjectByName('head');
+      const down = () => { body.root.updateMatrixWorld(true); const m = head.matrixWorld.elements; return -m[9] / Math.hypot(m[8], m[9], m[10]); };
+      for (let k = 0; k < 60 || (k < 500 && down() > 0.06 + k * 0.0006); k++) { body.ch.far = !k; body.ch.locomote(0, false); body.ch.update(1 / 30); }
       const shown = body.root.visible;
       body.root.visible = true;
       draw(__renderer);
-      const it = s.sit(__renderer, { size: n, round }, body);
+      const it = s.sit(__renderer, { size: n, round, above }, body);
       let at;
       do at = it.next(); while (!at.done);
       body.root.visible = shown;
@@ -169,7 +172,7 @@ async function took(kind, name, got) {
         const r = __runtime, look = { ...r.look, robe, weapon: 'wand', enchant: undefined, flies: undefined, appearance: { ...r.look.appearance, outfit, headwear, weapon: false, hat: true, cape: true } };
         __scene.hero.old = true;
         r.setLook(look);
-      }, [id, color(id), hat(id)]).then(() => p.waitForFunction(() => !__scene.hero.old && __scene.hero.ch, null, { timeout: 40000 })).catch(() => null);
+      }, [id, color(id), hat(id)]).then(() => p.waitForFunction(() => !__scene.hero.old && __scene.hero.ch, null, { timeout: 120000 })).catch(() => null);
       if (!wore) { console.log('-- cut', id, 'never came'); continue; }
       await took('cut', look === 'him' ? id : `${id}_her`, await p.evaluate(() => { go(50); return shoot(__scene.hero); }));
     }
@@ -189,18 +192,18 @@ async function took(kind, name, got) {
   for (const id of hunted.filter(asked)) {
     try {
       const p = await open(b, 'him', { kind: 'battle', contract: id, seed: 3 }, save);
-      await took('head', id, await p.evaluate(() => {
+      await took('head', id, await p.evaluate((above) => {
         // (Straight to wherever they are, with everybody else sent home.)
         for (let n = 0; n < 60; n++) {
           const { sim } = __runtime, { hunt } = sim.battle, me = sim.player, it = hunt.who && __scene.units.get(hunt.who.uid);
-          if (it) return shoot(it.body, true);
+          if (it) return shoot(it.body, true, above);
           me.travel = null;
           sim.units = sim.units.filter((u) => u.team === 0);
           Object.assign(me, { x: hunt.lair.x + 9, z: hunt.lair.z + 9 });
           go(12);
         }
         return 'never came';
-      }));
+      }, STOOPS.includes(id) ? 0.17 : undefined));
       await p.context().close();
     } catch (e) {
       console.log('-- head', id, e.message.slice(0, 160));

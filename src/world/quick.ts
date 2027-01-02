@@ -112,6 +112,7 @@ export const OWN = {
   normalizeNormals: G.normalizeNormals,
   toNonIndexed: G.toNonIndexed,
   skinnedSphere: S.computeBoundingSphere,
+  evenWeights: S.normalizeSkinWeights,
   applyQuaternion: V.applyQuaternion,
   normalize: V.normalize,
   distanceTo: V.distanceTo,
@@ -313,6 +314,29 @@ export const QUICK = {
       ball.expandByPoint(v3.applyMatrix4(this.bindMatrixInverse));
     }
   },
+  /** Every corner's shares in the bones made to come to one, as each body's read. (Kept as so many of 255, or of 65535, they mostly do.) */
+  evenWeights(this: THREE.SkinnedMesh) {
+    const a = this.geometry.attributes.skinWeight as Attr | THREE.InterleavedBufferAttribute;
+    const woven = (a as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute ? (a as THREE.InterleavedBufferAttribute) : null;
+    const s = (woven ? woven.data.array : a.array) as Float32Array;
+    const small = ((s as unknown) instanceof Uint8Array || (s as unknown) instanceof Uint16Array) && a.normalized;
+    if (a.itemSize !== 4 || (!small && (!(s instanceof Float32Array) || a.normalized))) return OWN.evenWeights.call(this);
+    const step = woven ? woven.data.stride : 4;
+    const whole = small ? 2 ** (8 * s.BYTES_PER_ELEMENT) - 1 : 1;
+    for (let i = 0, o = woven ? woven.offset : 0; i < a.count; i++, o += step) {
+      const x = s[o];
+      const y = s[o + 1];
+      const z = s[o + 2];
+      const w = s[o + 3];
+      if (small && x + y + z + w === whole) continue;
+      const by = 1 / (Math.abs(x / whole) + Math.abs(y / whole) + Math.abs(z / whole) + Math.abs(w / whole));
+      const none = by === Infinity;
+      s[o] = none ? whole : small ? Math.round((x / whole) * by * whole) : x * by;
+      s[o + 1] = none ? 0 : small ? Math.round((y / whole) * by * whole) : y * by;
+      s[o + 2] = none ? 0 : small ? Math.round((z / whole) * by * whole) : z * by;
+      s[o + 3] = none ? 0 : small ? Math.round((w / whole) * by * whole) : w * by;
+    }
+  },
   // (And what every figure's bones are turned by, some hundreds of times a frame.)
   applyQuaternion(this: THREE.Vector3, q: THREE.Quaternion): THREE.Vector3 {
     const { x, y, z } = this;
@@ -369,6 +393,7 @@ export function hurry() {
   G.normalizeNormals = QUICK.normalizeNormals;
   G.toNonIndexed = QUICK.toNonIndexed as typeof G.toNonIndexed;
   S.computeBoundingSphere = QUICK.skinnedSphere;
+  S.normalizeSkinWeights = QUICK.evenWeights;
   V.applyQuaternion = QUICK.applyQuaternion as typeof V.applyQuaternion;
   V.normalize = QUICK.normalize as typeof V.normalize;
   V.distanceTo = QUICK.distanceTo;

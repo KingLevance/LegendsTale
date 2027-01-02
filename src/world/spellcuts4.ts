@@ -7,12 +7,16 @@ import { drakeway, END, OFF, PACE, RING, THICK } from './drakeway';
 import { boom, defineMove, gy, hitFx, setBlast, shock, wham } from './moves';
 import { heave } from './moves2';
 import { THROWN, WARY } from './moves8';
+import { isTrying } from './newlook';
 import { SHOCK_TIME } from './shocked';
 import type { Unit } from './sim';
 import { fires, floor, jolt } from './spells';
 import { type Beat, flow } from './stance';
 
 const TAU = Math.PI * 2;
+/** The arm up, whatever's in it with it, and brought down on them. */
+const AHIGH: Beat[1] = { drop: 0.04, lean: -0.12, r: [-0.22, 0.86, 0.3], rt: [0, 0.95, -0.15], l: [0.4, -0.72, 0.15], rf: [-0.34, 0, -0.12], lf: [0.34, 0, 0.14], nod: -0.25 };
+const DOWN_ON: Beat[1] = { drop: 0.24, lean: 0.24, twist: 0.25, r: [-0.16, -0.02, 0.88], rt: [0.05, 0.3, 0.95], l: [0.5, -0.66, -0.1], rf: [-0.4, 0, -0.35], lf: [0.4, 0, 0.4], nod: -0.05 };
 const dw = new THREE.Vector3();
 const V = (i: number): CutVictim | undefined => st.c.victims[i % Math.max(1, st.c.victims.length)];
 
@@ -854,8 +858,10 @@ function stormdrake() {
   if (on(S8)) sound('thunder', bX, bZ, 78, 1);
   if (on(S9)) sound('cast_lightning', bX, bZ, 78, 1);
   // 13.0: the arm comes down, lightning running along it; 13.67: the drakes dive.
+  // (The new ones lift it while the drakes are being looked at. A blow made for two hands had the staff in at their hip.)
+  if (isTrying() && t > S11 - 0.6 && t < S13) pose(flow(t, [[S11 - 0.6, AHIGH], [S11 + 0.08, AHIGH], [S11 + 0.24, DOWN_ON], [S13, DOWN_ON]]));
   if (on(S11)) {
-    act('2H_Melee_Attack_Chop', 0.9, true);
+    act(isTrying() ? 'Idle' : '2H_Melee_Attack_Chop', isTrying() ? 4 : 0.9, true);
     sound('cast_whoosh', px, pz, 28, 1);
   }
   if (t > S11 && t < S12) {

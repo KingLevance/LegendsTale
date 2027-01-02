@@ -9,6 +9,7 @@ import {
 import { see, shot } from './clearshot';
 import { AXE_GRIP, AXE_LONG } from './axeblows';
 import { defineMove, setBlast, shock } from './moves';
+import { isTrying } from './newlook';
 import { freshSnow } from './snowfield';
 import { shatter } from './spells';
 import { type Beat, flow, glide, type Stance } from './stance';
@@ -102,7 +103,15 @@ function winterkeeps() {
   else showAll();
   stand(c.px, c.pz, c.yaw);
   if (on(0)) act('Idle', WK.end, true);
-  pose(flow(t, BODY));
+  const body = flow(t, BODY);
+  // (The new ones have the arms to keep both hands on it; and have it lie out past their shoulder after, and not through that.)
+  if (isTrying()) {
+    body.both = glide(t, [[0, 0], [WK.lift, 1], [WK.chief - 0.15, 1], [WK.look + 0.25, 0], [WK.haul - 0.1, 0], [WK.haul + 0.2, 1], [WK.land + 0.75, 1], [WK.bow - 0.1, 0]])[0];
+    body.grip = -0.32;
+    const k = seg(WK.land + 0.75, WK.bow - 0.1);
+    body.rt = [lerp(body.rt[0], 0.5, k), body.rt[1], body.rt[2]];
+  }
+  pose(body);
   const p = st.p;
 
   // --- The snow.

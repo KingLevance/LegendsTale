@@ -10,14 +10,14 @@ const MOST = 1;
 const WINGS = 0.66;
 
 /** Where the picture's to be, from the tiny one: its middle and half its width, in their own size from the neck. */
-export function framed(tiny: Uint8Array, n: number, reach: number, round: boolean, span = WINGS): { x: number; y: number; r: number } {
+export function framed(tiny: Uint8Array, n: number, reach: number, round: boolean, span = WINGS, above = 0.05): { x: number; y: number; r: number } {
   const at = (i: number) => ((i + 0.5) / n) * 2 * reach - reach;
   // (Only the two ends of each row are wanted.)
   const dots: [number, number][] = [];
   let [left, right] = [0, 0];
   for (let j = 0; j < n; j++) {
     const y = at(j) + MIDDLE;
-    if (y < 0.05) continue;
+    if (y < above) continue;
     let [a, b] = [Infinity, -Infinity];
     for (let i = 0; i < n; i++) {
       const x = at(i);

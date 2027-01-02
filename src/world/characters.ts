@@ -44,7 +44,7 @@ import { DUSK_AT, longShadow, tenthStep } from './stairarms';
 import { makeStaff } from './staffs';
 import { Wrists } from './wrists';
 import { acts, Human } from './human';
-import { Locks } from './locks';
+import { banded, Locks } from './locks';
 import { mellowCloth, mellowHair } from './mellow';
 import { Cape, Tails } from './tails';
 import { Yoke } from './yoke';
@@ -103,7 +103,7 @@ export const rosterModels = (...who: (string | undefined)[]): ModelName[] => [..
 const MODEL_SCALE = 0.8;
 /** Some of the collection's characters are built on its larger skeleton (the same bones, near twice the size): brought
     down to stand among the rest. What they hold keeps its own size (see the hand slots, below). */
-const MODEL_FIT: Partial<Record<ModelName, number>> = { blackKnight: 0.56, bearlord: 0.56, snowchief: 0.58, stitched: 0.57, menOrc: 1.24, bigOrc: 1.24, orcBrute: 0.62, boneGolem: 0.6, karrow: 0.6, frostGolem: 0.6, bNurse: 0.6, bStove: 0.6, bTailor: 0.6, bBridge: 0.6, bAdmiral: 0.6, bMoth: 0.6, bToad: 0.6, bBell: 0.6, bBoar: 0.6, bKeeper: 0.6 };
+const MODEL_FIT: Partial<Record<ModelName, number>> = { blackKnight: 0.56, bearlord: 0.56, snowchief: 0.58, stitched: 0.57, menOrc: 1.24, bigOrc: 1.24, bigWarchief: 1.24, bigSnowchief: 1.24, bigKarrow: 1.24, orcBrute: 0.62, boneGolem: 0.6, karrow: 0.6, frostGolem: 0.6, bNurse: 0.6, bStove: 0.6, bTailor: 0.6, bBridge: 0.6, bAdmiral: 0.6, bMoth: 0.6, bToad: 0.6, bBell: 0.6, bBoar: 0.6, bKeeper: 0.6 };
 /** Those with fists of their own to fight with, and nothing in them. */
 const BARE = new Set<ModelName>(['bNurse', 'bStove', 'bTailor', 'bBridge', 'bAdmiral', 'bMoth', 'bToad', 'bBell', 'bBoar', 'bKeeper']);
 export const ownBody = (name: ModelName) => BARE.has(name);
@@ -315,6 +315,9 @@ const SKIN_AREAS: Partial<Record<ModelName, [number, number, number, number][]>>
   menRanger: [[0, 0, 0.5, 0.6666]],
   menOrc: [[0, 0, 0.5, 0.6666]],
   bigOrc: [[0, 0, 0.5, 0.6666]],
+  bigWarchief: [[0, 0, 0.5, 0.6666]],
+  bigSnowchief: [[0, 0, 0.5, 0.6666]],
+  bigKarrow: [[0, 0, 0.5, 0.6666]],
   menMage: [[0, 0, 0.5, 0.6666]],
 };
 
@@ -329,7 +332,7 @@ const CLEAR: Partial<Record<ModelName, number>> = {
 };
 /** Bodies made as they're to be seen, long legs, hands and all: nothing of theirs is drawn out or leaned down, and the clips are fitted
     to them as to anybody who has been. Where the eyes are, from the joint of the neck. */
-const MADE_WHOLE: Partial<Record<ModelName, { eyes: [number, number, number]; hair: ModelName; comes?: HairId; moves?: ModelName; shut?: boolean; ranks?: boolean; faces?: boolean; stocky?: boolean }>> = {
+const MADE_WHOLE: Partial<Record<ModelName, { eyes: [number, number, number]; hair: ModelName; comes?: HairId; moves?: ModelName; shut?: boolean; ranks?: boolean; faces?: boolean; stocky?: boolean; bald?: boolean }>> = {
   // (One of an army: all of him's the one piece, hat, cape and all, as the rest of them are. See RANKS.)
   menKnight: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', ranks: true, faces: true },
   menBlack: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', ranks: true },
@@ -340,6 +343,10 @@ const MADE_WHOLE: Partial<Record<ModelName, { eyes: [number, number, number]; ha
   menPaladin: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', ranks: true },
   menOrc: { eyes: [0.076, 0.05, 0.29], hair: 'manHair', moves: 'mannequin', ranks: true, stocky: true },
   bigOrc: { eyes: [0.076, 0.05, 0.29], hair: 'manHair', moves: 'mannequin', ranks: true, stocky: true },
+  // (And those of that build you can be: their heads are their own, and no hair of anybody's goes on them.)
+  bigWarchief: { eyes: [0.076, 0.05, 0.29], hair: 'manHair', moves: 'mannequin', bald: true, stocky: true },
+  bigSnowchief: { eyes: [0.076, 0.05, 0.29], hair: 'manHair', moves: 'mannequin', bald: true, stocky: true },
+  bigKarrow: { eyes: [0.076, 0.05, 0.29], hair: 'manHair', moves: 'mannequin', bald: true, stocky: true },
   menMage: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', ranks: true, faces: true },
   mannequin: { eyes: [0.07, 0.1, 0.149], hair: 'manHair' },
   mannequinF: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose' },
@@ -455,6 +462,8 @@ class Clips {
 /** By build (how far apart every joint is, and which there are): what's been made ready for it. */
 const fitted = new Map<string, Omit<Prepared, 'scene'>>();
 const WHOLE: [number, number, number, number][] = [[0, 0, 1, 1]];
+/** Whose headgear's a circlet or a wreath: it's fitted to whatever hair it's on. */
+const BANDED = new Set<ModelName>(['suitSeraph', 'suitDruid', 'suitMorningstar', 'suitStarhorn', 'suitPaleKing', 'suitRegalia']);
 // (Not the paladin's helm: there's no head under it, it is the head.)
 const HEADGEAR = /^(?!Paladin_).*_(Hat|Helmet|Hood|Crown)$/;
 const CAPE = /_(Cape|Cloak)$/;
@@ -766,7 +775,7 @@ function plasticFrom(src: THREE.Material, dye?: string, areas?: [number, number,
   plastic(mat, true);
   const lit = who === 'suitPaleKing';
   if (made) {
-    mat.defines = { ...mat.defines, SF_MADE: '', ...(/^mannequin/.test(who) ? { SF_JUMPER: '' } : lit ? { SF_LIT: '' } : /Orc$/.test(who) ? { SF_OWN: '' } : {}) };
+    mat.defines = { ...mat.defines, SF_MADE: '', ...(/^mannequin/.test(who) ? { SF_JUMPER: '' } : lit ? { SF_LIT: '' } : /Orc$|^big/.test(who) ? { SF_OWN: '' } : {}) };
     (mat.userData.seat as Seat).soft.value = seatOf(who).soft.value;
   }
   const cloth = !!(dye && areas?.length && s.map);
@@ -1608,7 +1617,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const whole = MADE_WHOLE[name];
   const skull = whole ? (meshes.find((m) => (m as THREE.SkinnedMesh).isSkinnedMesh && !OWN_PIECE.test(m.name)) as THREE.SkinnedMesh | undefined) : undefined;
   const top = skull?.skeleton?.bones.findIndex((o) => o.name === 'head') ?? -1;
-  const style = opts.hair ?? whole?.comes;
+  const style = whole?.bald ? undefined : (opts.hair ?? whole?.comes);
   const brimmed = whole && opts.hat !== false && isFitted(opts.headwear) ? opts.headwear : undefined;
   if (brimmed && skull && top >= 0) for (const m of meshes) if (/_Hair$/.test(m.name)) m.geometry = underHat(m.geometry, skull.skeleton.boneInverses[top], brimmed);
   // A hat from another wardrobe: the outfit's own comes off, and the other is set on the same head (every figure stands
@@ -1658,6 +1667,10 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       if (opts.headwear === 'crown' && opts.hat !== false) {
         const ring = head?.getObjectByName('Made_Hat');
         if (ring) crowned(ring, mesh.geometry, skull.skeleton.boneInverses[top]);
+      }
+      if (BANDED.has(name)) {
+        const to = skull.skeleton.boneInverses[top];
+        for (const m of worn) if (HEADGEAR.test(m.name) && (m as THREE.SkinnedMesh).isSkinnedMesh) m.geometry = banded(m.geometry, to.clone().multiply((m as THREE.SkinnedMesh).bindMatrix), mesh.geometry, to);
       }
       mesh.name = 'Made_Locks';
       mesh.castShadow = true;
@@ -2649,6 +2662,9 @@ const WHITE: Partial<Record<ModelName, [number, number]>> = {
   menPaladin: [0.9375, 0.9479],
   menOrc: [0.9375, 0.9479],
   bigOrc: [0.9375, 0.9479],
+  bigWarchief: [0.9375, 0.9479],
+  bigSnowchief: [0.9375, 0.9479],
+  bigKarrow: [0.9375, 0.9479],
 };
 
 /** Whether the texture really is pale there (if its picture can be read). */

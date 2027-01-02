@@ -9,6 +9,7 @@ import {
 import { see, shot } from './clearshot';
 import { ballAt, EMBER, IRON_MOST } from './flailblows';
 import { defineMove, setBlast, shock } from './moves';
+import { isTrying } from './newlook';
 import { type Beat, flow, type Stance } from './stance';
 
 const TAU = Math.PI * 2;
@@ -104,6 +105,12 @@ function ironremembers() {
   body.twist += 0.3 * turns * Math.sin(ang);
   body.tip += 0.12 * turns * Math.cos(ang);
   body.r = [body.r[0] + 0.14 * turns * Math.sin(ang), body.r[1], body.r[2] + 0.14 * turns * Math.cos(ang)];
+  // (Over the shoulder, and not over the neck: the new ones have one of each.)
+  if (isTrying() && t >= IR.turn) {
+    const k = 1 - sm(seg(IR.rain + 0.1, IR.rain + 0.8));
+    body.r = [body.r[0] - 0.1 * k, body.r[1], body.r[2]];
+    body.rt = [body.rt[0] - 0.42 * k, body.rt[1], body.rt[2]];
+  }
   pose(body);
   const p = st.p;
   const h = c.hand;
