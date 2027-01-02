@@ -1,7 +1,8 @@
 /* Everybody on the King's Stair, carved: the figures The Long Way Down puts on its steps (see tower.ts), one mesh each with
    its weapon in its hand, a third of the corners, and no picture: how light or dark each part was painted is in the corners.
    They're taken from the game itself, as it builds them, so they're the ones you've fought. Build the web version, serve it,
-   and run `node scripts/pack-echoes.mjs http://localhost:8766` (it writes assets/models/m_echoes.glb). */
+   and run `node scripts/pack-echoes.mjs http://localhost:8766` (it writes assets/models/m_echoes.glb). With `new` after that
+   it's the two of them who are people, as they are in the new look (assets/models/m_echoes_new.glb). */
 /* global globalThis, document, localStorage, sessionStorage, __scene */
 import { Document, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
@@ -11,9 +12,11 @@ import { createRequire } from 'node:module';
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import * as THREE from 'three';
 
-const WHO = [['champion', 'orcBrute', 'champion'], ['captain', 'blackKnight', 'warlord'], ['bramble', 'plantWarrior', 'warlord'], ['warden', 'frostGolem', 'warlord'], ['scholar', 'necromancer', 'boneMage'], ['maw', 'boneGolem', 'warlord']];
+const ALL = [['champion', 'orcBrute', 'champion'], ['captain', 'menBlack', 'warlord'], ['bramble', 'plantWarrior', 'warlord'], ['warden', 'frostGolem', 'warlord'], ['scholar', 'necromancer', 'boneMage'], ['maw', 'boneGolem', 'warlord']];
 const TRIS = 2100;
-const [url, kept] = process.argv.slice(2);
+const MADE_OVER = process.argv[3] === 'new';
+const WHO = MADE_OVER ? ALL.filter(([n]) => n === 'captain' || n === 'bramble') : ALL;
+const [url, kept] = process.argv.slice(2).filter((a) => a !== 'new');
 
 /** Each figure's corners and bones, out of the running game. */
 async function taken() {
@@ -23,8 +26,9 @@ async function taken() {
   const p = await (await b.newContext({ viewport: { width: 420, height: 300 } })).newPage();
   p.setDefaultTimeout(60000);
   await p.addInitScript(() => Object.assign(globalThis, { __LEGENDSTALE_TEST__: true, __MODE: { kind: 'battle', contract: 'stair', seed: 7, from: 1 } }));
+  if (MADE_OVER) await p.addInitScript(() => localStorage.setItem('legendstale.newlook', 'him'));
   await p.goto(url);
-  await p.waitForSelector('text=LEGENDSTALE');
+  await p.waitForSelector('input');
   await p.fill('input', 'Aria');
   await p.click('text=School of Embers');
   await p.click('text=Begin');
@@ -68,7 +72,9 @@ async function taken() {
         if (o.isSkinnedMesh) [sk, r.bind] = [o.skeleton, o.bindMatrix.elements.slice()];
         else {
           let q = o.parent;
-          while (!q.isBone) q = q.parent;
+          while (q && !q.isBone) q = q.parent;
+          // (What isn't on him at all: a light on the ground, or a cloth that's hung fresh every frame.)
+          if (!q) return;
           Object.assign(r, { on: q.name, local: q.matrixWorld.clone().invert().multiply(o.matrixWorld).elements.slice() });
         }
         e.meshes.push(r);
@@ -180,6 +186,6 @@ for (const [name] of WHO) {
   console.log(name, idx.length / 3, '->', less.length / 3, 'triangles,', count, 'corners, off by', error.toFixed(4));
 }
 await doc.transform(quantize({ quantizePosition: 14, quantizeNormal: 8, quantizeWeight: 8 }));
-const dst = new URL('../assets/models/m_echoes.glb', import.meta.url).pathname;
+const dst = new URL(MADE_OVER ? '../assets/models/m_echoes_new.glb' : '../assets/models/m_echoes.glb', import.meta.url).pathname;
 await new NodeIO().registerExtensions(ALL_EXTENSIONS).write(dst, doc);
 console.log(Math.round(statSync(dst).size / 1024), 'KB');

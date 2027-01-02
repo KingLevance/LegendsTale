@@ -5,20 +5,22 @@ import type { CharacterOpts } from './characters';
 import type { ModelName } from './models';
 import { isTrying } from './newlook';
 
-type Dress = Pick<CharacterOpts, 'outfit' | 'dye' | 'capeDye' | 'hatDye' | 'shawlDye' | 'hair' | 'hairColor' | 'skin' | 'cape'>;
-/** By the figure each had before: what he has on, and the color of it if he's none of his own. */
-const DRESSED: Partial<Record<ModelName, Dress & { outfit: ModelName }>> = {
-  blackKnight: { outfit: 'suitBlackIron', dye: '#5a55a0' },
-  vampire: { outfit: 'suitVampire', dye: '#8f2138', hair: 'mane', hairColor: '#c8b08e', skin: '#f8d8c4' },
-  plantWarrior: { outfit: 'suitThornling', dye: '#3f9a50', hairColor: '#3c5a34' },
+type Dress = Pick<CharacterOpts, 'outfit' | 'dye' | 'capeDye' | 'hatDye' | 'shawlDye' | 'hair' | 'hairColor' | 'skin' | 'glare'>;
+/** By the figure each had before: what he has on, and the color of it if he's none of his own (`always`: whatever he's given, as it never showed
+    on the figure he had). */
+const DRESSED: Partial<Record<ModelName, Dress & { outfit: ModelName; always?: boolean }>> = {
+  blackKnight: { outfit: 'menBlack' },
+  vampire: { outfit: 'suitVampire', dye: '#8f2138', hair: 'mane', hairColor: '#a89a84', skin: '#f8d8c4' },
+  plantWarrior: { outfit: 'suitThornling', dye: '#3f9a50', hairColor: '#2c3a20', skin: '#3a1d16', glare: '#ffe9b0', always: true },
   barbarian: { outfit: 'suitWildheart', dye: '#3f6fa8', hairColor: '#7a4c2c' },
   rogueHooded: { outfit: 'suitRanger' },
-  necromancer: { outfit: 'suitPaleKing', dye: '#4b3a6b', hairColor: '#f1f0f4' },
 };
 /** The model he's drawn with: the one he's always had, or what he has on now. */
 export const huntedIn = (model: ModelName): ModelName => (isTrying() && DRESSED[model]?.outfit) || model;
 /** What he's made with, all told (nothing more than the figure he had, if they aren't being tried). */
 export function huntedAs(model: ModelName, dye?: string): Dress {
   const d = isTrying() ? DRESSED[model] : undefined;
-  return d ? { ...d, dye: dye ?? d.dye } : { outfit: model, dye };
+  if (!d) return { outfit: model, dye };
+  const { always, ...on } = d;
+  return { ...on, dye: always ? on.dye : (dye ?? on.dye) };
 }
