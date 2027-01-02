@@ -385,6 +385,8 @@ if ( ! sfEye ) {
 	// (Skin and hides of a color of their own: even half washed red they were all one brown. What he has on of his side's tells which he is, and
 	// a little of it round his edges.)
 	totalEmissiveRadiance -= emissive * ( 1.0 - smoothstep( 0.13, 0.2, max( emissive.r, max( emissive.g, emissive.b ) ) ) ) * ( mix( 0.5, 2.6, sfEdge * sfEdge ) * ( 1.0 - 0.3 * sfSkin ) - 0.8 * sfEdge * sfEdge );
+	// (And his back's not black, when it's that that's in the shade.)
+	totalEmissiveRadiance += diffuseColor.rgb * 0.13;
 #endif
 totalEmissiveRadiance += emissive * ( mix( mix( 0.5, 2.6, sfEdge * sfEdge ) * ( 1.0 - 0.3 * sfSkin ), 1.0, smoothstep( 0.13, 0.2, max( emissive.r, max( emissive.g, emissive.b ) ) ) ) - 1.0 );
 #include <lights_phong_fragment>
