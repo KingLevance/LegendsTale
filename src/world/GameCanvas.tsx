@@ -10,7 +10,7 @@ import { warmFxQuietly } from './fxkit';
 import { makePet, petModel } from './petlook';
 import { loadNewLook } from '../ui/newlook';
 import { loadZoom } from '../ui/zoom';
-import { CAST_SUITS, CHARACTER_MODELS, rosterModels, TOWN_MODELS, YARD_MODELS } from './characters';
+import { CAST_SUITS, CHARACTER_MODELS, inRanks, rosterModels, TOWN_MODELS, YARD_MODELS } from './characters';
 import { stairModels } from './climb';
 import { duetsIn } from './duets';
 import { type ModelName, modelNow, preloadModels, SUMMONED } from './models';
@@ -33,7 +33,7 @@ let lastQuality = 0;
 /** Who comes when these spells are cast, and when this weapon's special move is used. */
 const summonsOf = (l: Loadout): ModelName[] => [...l.spells, specialFor(l), ...duetsIn(l.spells, l.staff)].flatMap((id) => (id && SUMMONED[id]) || []);
 /** Everybody in a fight. */
-const musterOf = (c: ContractDef, l: Loadout): ModelName[] => [...CHARACTER_MODELS, ...rosterModels(c.employer, c.enemy, c.like ?? c.id), ...(c.hunt ? [c.hunt.model] : []), ...summonsOf(l)];
+const musterOf = (c: ContractDef, l: Loadout): ModelName[] => [...[...CHARACTER_MODELS, ...rosterModels(c.employer, c.enemy, c.like ?? c.id)].map(inRanks), ...(c.hunt ? [c.hunt.model] : []), ...summonsOf(l)];
 /** You're off to a fight: whoever's in it and isn't here yet is begun on now, while the portal's taking you. */
 export const setOut = (c: ContractDef, l: Loadout) => void preloadModels(musterOf(c, l), undefined, true);
 
@@ -108,7 +108,7 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
     const summons = summonsOf(runtime.loadout);
     // (On the King's Stair, whoever's on the next few steps; the rest come in while you're fighting those.)
     const climb = runtime.sim.battle?.climb;
-    const wanted = c ? [...musterOf(c, runtime.loadout), ...(climb ? stairModels(climb.at, 3) : []), ...(runtime.firstSight() ? (['mEchoes'] as const) : [])] : [...TOWN_MODELS, ...(!backdrop && runtime.sim.units.length ? YARD_MODELS : [])];
+    const wanted = c ? [...musterOf(c, runtime.loadout), ...(climb ? stairModels(climb.at, 3) : []), ...(runtime.firstSight() ? (['mEchoes'] as const) : [])] : [...TOWN_MODELS, ...(!backdrop && runtime.sim.units.length ? YARD_MODELS.map(inRanks) : [])];
     // (And in the Pet Room, whoever's in there, and who looks after them.)
     if (runtime.sim.arena.dock) wanted.push(REED_LOOK.outfit);
     if (runtime.sim.den) wanted.push('vampire', ...runtime.sim.den.guests.map((g) => petModel(g.m.kind, g.m.age)));

@@ -184,10 +184,17 @@ const settle = (x: THREE.Vector3, v: THREE.Vector3, soon: number, dt: number) =>
 
 const [rA, rB, rC, rD, rP] = Array.from({ length: 5 }, () => new THREE.Vector3());
 const [rQ, rR] = Array.from({ length: 2 }, () => new THREE.Quaternion());
+/** Which way a thing's turned in the world, when where it is has only just been worked out. (Asked of three.js, it works out everything above it
+    again first, and that came to more than all the rest of this together.) */
+const facingOf = (o: THREE.Object3D, q: THREE.Quaternion) => {
+  o.matrixWorld.decompose(rP2, q, rS);
+  return q;
+};
+const [rP2, rS] = [new THREE.Vector3(), new THREE.Vector3()];
 /** One bone swung so what was at `from` is at `to`, from where it's hung. */
 const swing = (o: THREE.Object3D, at: THREE.Vector3, from: THREE.Vector3, to: THREE.Vector3) => {
   rQ.setFromUnitVectors(rC.copy(from).sub(at).normalize(), rD.copy(to).sub(at).normalize());
-  o.parent!.getWorldQuaternion(rR);
+  facingOf(o.parent!, rR);
   o.quaternion.premultiply(rR).premultiply(rQ).premultiply(rR.invert());
   o.updateWorldMatrix(false, true);
 };
@@ -200,7 +207,7 @@ const reachTo = (l: Limb, root: THREE.Object3D) => {
   rB.copy(l.knee).sub(l.hip);
   rB.addScaledVector(rA, -rB.dot(rA));
   // (All but straight, there's hardly a way it's facing: the way he is, then.)
-  root.getWorldDirection(rP);
+  rP.setFromMatrixColumn(root.matrixWorld, 2).normalize();
   rP.addScaledVector(rA, -rP.dot(rA)).normalize();
   rB.addScaledVector(rP, one * 0.06).normalize();
   const along = (one * one - two * two + far * far) / (2 * far);
@@ -211,7 +218,7 @@ const reachTo = (l: Limb, root: THREE.Object3D) => {
   l.heel.setFromMatrixPosition(l.foot.matrixWorld);
   const heel = rP.copy(l.hip).addScaledVector(rA, far);
   swing(l.lower, l.knee, l.heel, heel);
-  l.lower.getWorldQuaternion(rR);
+  facingOf(l.lower, rR);
   l.foot.quaternion.copy(rR.invert().multiply(l.lie));
 };
 
@@ -235,8 +242,9 @@ export class Human {
   private landed = 9;
   private wasUp = false;
   private speed = 0;
-  /** `her`: she stands and walks as she does, and not as he does. */
-  constructor(body: THREE.Object3D, clips: THREE.AnimationClip[], private her = false) {
+  /** `her`: she stands and walks as she does, and not as he does. `many`: there are a good few of him about, and only his hips and his legs
+   *  are worked out again for where his feet go, and not all of him twice over (it's the same to look at, and a third of the work). */
+  constructor(body: THREE.Object3D, clips: THREE.AnimationClip[], private her = false, private many = false) {
     for (const c of clips) {
       const of = new Map<string, (t: number) => ArrayLike<number>>();
       for (const t of c.tracks) {
@@ -592,14 +600,14 @@ export class Human {
       return;
     }
     // Over the way he's being carried, and down; and his back goes with it.
-    const facing = root.getWorldQuaternion(c);
+    const facing = facingOf(root, c);
     const tilt = b3.copy(this.carry).applyQuaternion(a.copy(facing).invert());
     this.spine?.quaternion.multiply(b.setFromEuler(e.set(tilt.z * 0.9 * w + this.sink * 0.7 * w, 0, -tilt.x * 0.9 * w)));
     this.chest?.quaternion.multiply(b.setFromEuler(e.set(tilt.z * 0.5 * w + this.sink * 0.5 * w, 0, -tilt.x * 0.4 * w)));
     this.hips.position.addScaledVector(tilt, w / scale);
     this.hips.position.y -= (this.sink * w) / scale;
     // His feet, where he had them before any of that moved him.
-    root.updateWorldMatrix(false, true);
+    this.placed();
     let long = 1;
     const shift = b3.copy(this.carry).multiplyScalar(w);
     shift.y = -this.sink * w;
@@ -608,7 +616,7 @@ export class Human {
       l.knee.setFromMatrixPosition(l.lower.matrixWorld);
       l.heel.setFromMatrixPosition(l.foot.matrixWorld);
       l.ball.setFromMatrixPosition(l.toes.matrixWorld);
-      l.foot.getWorldQuaternion(l.lie);
+      facingOf(l.foot, l.lie);
       long = l.hip.distanceTo(l.knee) + l.knee.distanceTo(l.heel);
       const f = this.wants[i];
       f.x = l.ball.x - shift.x;
@@ -660,7 +668,7 @@ export class Human {
     }
     const by = this.drop * w;
     this.hips.position.y -= by / scale;
-    root.updateWorldMatrix(false, true);
+    this.placed();
     for (const l of legs) {
       l.hip.setFromMatrixPosition(l.upper.matrixWorld);
       l.knee.setFromMatrixPosition(l.lower.matrixWorld);
@@ -668,6 +676,19 @@ export class Human {
       reachTo(l, this.root);
     }
   }
+  /** Where his legs have got to, and all that's above them. */
+  private placed() {
+    if (!this.many) return this.root.updateWorldMatrix(false, true);
+    if (!this.chain.length) {
+      for (let o: THREE.Object3D | null = this.hips; o && o !== this.root; o = o.parent) this.chain.unshift(o);
+      for (const l of this.limbs()) this.chain.push(l.upper, l.lower, l.foot, l.toes);
+    }
+    for (const o of this.chain) {
+      o.updateMatrix();
+      o.matrixWorld.multiplyMatrices(o.parent!.matrixWorld, o.matrix);
+    }
+  }
+  private chain: THREE.Object3D[] = [];
   private owns = 0;
   private still = 0;
   private tall = 0;
@@ -694,7 +715,7 @@ export class Human {
     if (!this.head || !this.root) return;
     // (Level, and the way he's facing.)
     this.head.parent!.updateWorldMatrix(true, false);
-    this.head.parent!.getWorldQuaternion(a).invert().multiply(this.root.getWorldQuaternion(c));
+    facingOf(this.head.parent!, a).invert().multiply(facingOf(this.root, c));
     const far = 2 * Math.acos(Math.min(1, Math.abs(a.w)));
     if (far > NECK) a.slerp(c.identity(), 1 - (NECK / far) * (1 - smooth((far - AWAY[0]) / (AWAY[1] - AWAY[0]))));
     this.head.quaternion.slerp(a, this.eyes * w);
