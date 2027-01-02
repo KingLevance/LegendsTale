@@ -37,6 +37,7 @@ import { NightView } from './nightview';
 import { Lodge } from './lodge';
 import type { View } from '../engine/tower';
 import { Hall } from './halls';
+import { huntedAs } from './hunted';
 import { atHour, HALLS, PLAZA } from './places';
 import type { Arena, Crater, Obstacle } from './arena';
 import { warmFx } from './fxkit';
@@ -67,7 +68,7 @@ import { WING_LIGHT, WINGS_OF } from './formwings';
 import { Aura, AURA_SIZE, dreaded, enchantBurst, type Enchantment, enchantPaint, hasAura, Shade, shedGlow, starlit, STARS_TIME } from './aura';
 import { floats, MANNERS } from './manners';
 import { gild, GOLD_TIME, leaveTrail } from './finery';
-import { angled, Character, CharacterKind, makeCharacter, ownBody, PACKED_GLOW, ready, rosterModel, twistOf } from './characters';
+import { angled, Character, CharacterKind, inRanks, makeCharacter, ownBody, PACKED_GLOW, ready, rosterModel, twistOf } from './characters';
 import { stepAt } from '../engine/climb';
 import { CROWNING, RISE, stairModels } from './climb';
 import { READING, SAID, speaking } from './speak';
@@ -394,6 +395,7 @@ export function suitsFor(sim: Sim): ModelName[] {
   if (lodge?.perrin) on.push('suitRook');
   // (And whoever's been asked round.)
   if (sim.units.some((u) => u.look === 'friend')) on.push('suitTowns', 'suitKeeper', 'suitHob');
+  if (sim.units.some((u) => u.def.kind === 'mage' && !u.look)) on.push(inRanks('mage'));
   if (!school && !tower && !cells && !cellar && !lodge) on.push('suitTowns', 'suitKeeper', 'suitTeacher', 'suitLoom', 'suitCraft', 'suitSmock');
   if (lodge?.place === 'hall') on.push('suitCraft', 'suitSmock');
   return [...new Set(on.filter((n) => !!n))] as ModelName[];
@@ -1593,7 +1595,7 @@ export class WorldScene {
     const plain = suit && (!look.robe || look.robe === OUTFITS[own ?? 'wizard']?.color) ? PAINTED[suit] : undefined;
     const born = suit && BORN[suit];
     this.newBody = !!suit;
-    this.heroMade = suit ? { ...this.heroDress, ...(plain && { dye: plain }), ...(born && { skin: born.always ? born.skin : (app?.skin ?? born.skin), hairColor: app?.hairColor ?? born.hairColor }), outfit: suit, headwear: king ? 'crown' : this.heroDress.headwear === 'straw' || this.heroDress.headwear === 'crown' ? this.heroDress.headwear : undefined, shawlDye: app?.capeColor ?? undefined } : this.heroDress;
+    this.heroMade = suit ? { ...this.heroDress, ...(plain && { dye: plain }), ...(born && { skin: born.always ? born.skin : (app?.skin ?? born.skin), hairColor: app?.hairColor ?? born.hairColor }), outfit: suit, headwear: king ? 'crown' : this.heroDress.headwear, shawlDye: app?.capeColor ?? undefined } : this.heroDress;
     this.hero = this.makeBody('mage', this.heroMade, () => wizardRig(this.geo, look.robe ?? '#5b6fd8', look.orb, app?.skin ?? undefined));
     solid(this.hero.root);
     this.dashes.dress(own ?? 'wizard', this.hero.ch);
@@ -2423,7 +2425,7 @@ export class WorldScene {
   private buildView(kind: UnitKind, side: Team, scale: number, seed: number, sworn = false, rook?: RookLook, warden = false, figure: Unit['figure'] = kind === 'boss' ? this.contract?.hunt : undefined): UnitView {
     const monster = kind === 'fiend' || kind === 'spitter' || kind === 'boss';
     const team = '#' + this.teamColors[side].getHexString();
-    const body = rook ? this.makeBody('mage', 'child' in rook || 'starlit' in rook || (rook === RIME_LOOK && kind === 'boss') ? ({ ...rook, scale } as Parameters<typeof makeCharacter>[1]) : rook, () => soldierRig(this.geo, kind, rook.dye, seed)) : this.makeBody(figure?.as ?? CHARACTER_OF[kind], { dye: sworn ? '#f2c14e' : warden ? '#f1e8d6' : (figure?.dye ?? (monster ? undefined : team)), staff: figure?.holds, floats: figure?.floats, scale, seed: seed * 0.618, outfit: (sworn || (warden && kind !== 'mage')) && modelNow('paladin') ? 'paladin' : (figure ? ready(figure.model, true) : this.modelOf(kind, side)) }, () =>
+    const body = rook ? this.makeBody('mage', 'child' in rook || 'starlit' in rook || (rook === RIME_LOOK && kind === 'boss') ? ({ ...rook, scale } as Parameters<typeof makeCharacter>[1]) : rook, () => soldierRig(this.geo, kind, rook.dye, seed)) : this.makeBody(figure?.as ?? CHARACTER_OF[kind], { staff: figure?.holds, floats: figure?.floats, scale, seed: seed * 0.618, ...(figure && !sworn && !warden ? huntedAs(figure.model, figure.dye ?? (monster ? undefined : team), ready(figure.model, true)) : { dye: sworn ? '#f2c14e' : warden ? '#f1e8d6' : (figure?.dye ?? (monster ? undefined : team)), outfit: (sworn || (warden && kind !== 'mage')) && modelNow(inRanks('paladin')) ? inRanks('paladin') : (figure?.model ?? this.modelOf(kind, side)) }) }, () =>
       monster ? monsterRig(this.geo, kind) : soldierRig(this.geo, kind, team, seed),
     );
     if (body.rig) body.root.scale.setScalar(scale);

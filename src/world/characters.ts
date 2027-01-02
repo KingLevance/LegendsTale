@@ -51,7 +51,10 @@ import { Yoke } from './yoke';
 import { faceOf } from './coats';
 import type { HairId, OutfitId, StaffId, WeaponKind } from '../engine/types';
 import { ModelName, modelNow } from './models';
-import { isTrying } from './newlook';
+import { unpack } from './unpack';
+import { inRanks } from './ranked';
+
+export { inRanks };
 
 export type CharacterKind = 'mage' | 'knight' | 'archer' | 'champion' | 'minion' | 'boneMage' | 'warlord' | 'warMage';
 
@@ -88,13 +91,7 @@ const ROSTERS: Record<string, Partial<Record<CharacterKind, ModelName>>> = {
   crypt: { minion: 'skeletonRogue', boneMage: 'necromancer' },
   nest: { minion: 'skeletonRogue' },
 };
-/** The same soldiers on the new bodies, for when those are being tried (see newlook.ts). Each is made light enough to be drawn as many
-    times over as the one it stands for; anybody who isn't here yet is as he was. */
-const RANKS: Partial<Record<ModelName, ModelName>> = { knight: 'menKnight', blackKnight: 'menBlack', rogueHooded: 'menHooded', barbarian: 'menBarb', rogue: 'menRogue', ranger: 'menRanger', paladin: 'menPaladin', orcBrute: 'menOrc' };
-/** ...and the same one with all there is of him, for when there's only the one and he's the one you've come for. */
-const ALONE: Partial<Record<ModelName, ModelName>> = { orcBrute: 'bigOrc' };
-/** Which of them is to be fetched; and which there is, if it hasn't come. */
-export const inRanks = (n: ModelName, alone = false): ModelName => (isTrying() && ((alone && ALONE[n]) || RANKS[n])) || n;
+/** ...and so for anybody made after one of them: an echo, a ghost, somebody's shape in light. (There are often a good few at once.) */
 export const ready = (n: ModelName, alone = false): ModelName => [inRanks(n, alone), inRanks(n)].find((m) => modelNow(m)) ?? n;
 /** The model `who` (a nation, or a raid's contract) fields for that kind of figure. */
 /** A hunt's haunt is the dead of the place it's like; and the one that's hunted has a figure of its own. */
@@ -318,6 +315,7 @@ const SKIN_AREAS: Partial<Record<ModelName, [number, number, number, number][]>>
   menRanger: [[0, 0, 0.5, 0.6666]],
   menOrc: [[0, 0, 0.5, 0.6666]],
   bigOrc: [[0, 0, 0.5, 0.6666]],
+  menMage: [[0, 0, 0.5, 0.6666]],
 };
 
 /** How far out an arm has to hang for the hand on it to be clear of a skirt, or a coat, or whatever's on his belt, standing and walking
@@ -342,6 +340,7 @@ const MADE_WHOLE: Partial<Record<ModelName, { eyes: [number, number, number]; ha
   menPaladin: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', ranks: true },
   menOrc: { eyes: [0.076, 0.05, 0.29], hair: 'manHair', moves: 'mannequin', ranks: true, stocky: true },
   bigOrc: { eyes: [0.076, 0.05, 0.29], hair: 'manHair', moves: 'mannequin', ranks: true, stocky: true },
+  menMage: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', ranks: true, faces: true },
   mannequin: { eyes: [0.07, 0.1, 0.149], hair: 'manHair' },
   mannequinF: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose' },
   mannequinLite: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin' },
@@ -1343,14 +1342,23 @@ function sunhatGeometry(): THREE.BufferGeometry {
 type MadeHat = 'crown' | 'straw' | 'floppy';
 /** How those two sit on a head made whole: where, how big, how far back; and the room there is for hair inside (from so high up it, so
     far out, and so far up). */
-const ON_WHOLE: Record<'straw' | 'floppy', { at: Three; size: Three; tilt: number; room: Three }> = {
+type Fitted = 'straw' | 'floppy' | 'mage' | 'knight' | 'barbarian' | 'skeletonRogue' | 'skeletonMage' | 'skeletonWarrior';
+const ON_WHOLE: Record<Fitted, { at: Three; size: Three; tilt: number; room: Three }> = {
   straw: { at: [0, 0.218, -0.016], size: [1, 1, 1], tilt: -0.21, room: [0, 0.2, 0.222] },
   floppy: { at: [0, 0.165, -0.012], size: [0.345, 0.46, 0.345], tilt: -0.16, room: [0.06, 0.212, 0.212] },
+  // (And those off the older figures' heads, which are more than twice as big.)
+  mage: { at: [0, 0.02, 0.012], size: [0.47, 0.47, 0.47], tilt: 0, room: [0.24, 0.2, 0.2] },
+  knight: { at: [0, 0.0, 0.0], size: [0.47, 0.47, 0.5], tilt: 0, room: [0.2, 0.2, 0.19] },
+  barbarian: { at: [0, 0.0, 0.0], size: [0.47, 0.47, 0.5], tilt: 0, room: [0.2, 0.2, 0.19] },
+  skeletonRogue: { at: [0, 0.0, 0.0], size: [0.47, 0.47, 0.5], tilt: 0, room: [0.18, 0.2, 0.2] },
+  skeletonMage: { at: [0, 0.02, 0.0], size: [0.47, 0.47, 0.5], tilt: 0, room: [0.24, 0.2, 0.19] },
+  skeletonWarrior: { at: [0, 0.0, 0.0], size: [0.47, 0.47, 0.5], tilt: 0, room: [0.2, 0.2, 0.19] },
 };
+const isFitted = (hat: ModelName | MadeHat | undefined): hat is Fitted => !!hat && hat in ON_WHOLE;
 const pressed = new Map<string, THREE.BufferGeometry>();
 /** Hair with one of those hats on it: what'd be out through the crown of it or its brim goes up inside. (`to`: from how it's kept into the
     head it's on.) */
-function underHat(g: THREE.BufferGeometry, to: THREE.Matrix4, hat: 'straw' | 'floppy'): THREE.BufferGeometry {
+function underHat(g: THREE.BufferGeometry, to: THREE.Matrix4, hat: Fitted): THREE.BufferGeometry {
   const key = `${hat} ${g.uuid}`;
   const had = pressed.get(key);
   if (had) return had;
@@ -1453,6 +1461,16 @@ function headwear(from: ModelName | MadeHat, hatDye: string | undefined, dye: st
   hat.material = areas ? plasticFrom(src.material as THREE.Material, hatDye ?? dye, areas) : plasticFrom(src.material as THREE.Material, hatDye, WHOLE);
   hat.castShadow = true;
   hat.frustumCulled = false;
+  if (whole && isFitted(from)) {
+    src.updateMatrix();
+    const geo = madeHats.get(from) ?? unpack(src.geometry.clone()).applyMatrix4(src.matrix);
+    madeHats.set(from, geo);
+    const { at, size, tilt } = ON_WHOLE[from];
+    hat.geometry = geo;
+    hat.position.set(...at);
+    hat.scale.set(...size);
+    hat.rotation.set(tilt, 0, 0);
+  }
   return hat;
 }
 
@@ -1578,7 +1596,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const skull = whole ? (meshes.find((m) => (m as THREE.SkinnedMesh).isSkinnedMesh && !OWN_PIECE.test(m.name)) as THREE.SkinnedMesh | undefined) : undefined;
   const top = skull?.skeleton?.bones.findIndex((o) => o.name === 'head') ?? -1;
   const style = opts.hair ?? whole?.comes;
-  const brimmed = whole && opts.hat !== false && (opts.headwear === 'straw' || opts.headwear === 'floppy') ? opts.headwear : undefined;
+  const brimmed = whole && opts.hat !== false && isFitted(opts.headwear) ? opts.headwear : undefined;
   if (brimmed && skull && top >= 0) for (const m of meshes) if (/_Hair$/.test(m.name)) m.geometry = underHat(m.geometry, skull.skeleton.boneInverses[top], brimmed);
   // A hat from another wardrobe: the outfit's own comes off, and the other is set on the same head (every figure stands
   // on the same skeleton, so it sits there as it did on its own; the larger ones' heads are that much bigger).
@@ -2604,6 +2622,7 @@ const WHITE: Partial<Record<ModelName, [number, number]>> = {
   menBlack: [0.9375, 0.9479],
   menHooded: [0.9375, 0.9479],
   menBarb: [0.9375, 0.9479],
+  menMage: [0.9375, 0.9479],
   menRogue: [0.9375, 0.9479],
   menRanger: [0.9375, 0.9479],
   menPaladin: [0.9375, 0.9479],

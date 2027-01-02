@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { makeCharacter } from './characters';
+import { makeCharacter, ready } from './characters';
 import type { PropKind } from './cutaway';
 import { CardSprite } from './fxkit';
 import { kingSword } from './gear';
@@ -157,7 +157,7 @@ function echo(king = false): Look {
   const uA = { value: 1 };
   const veil = veilMat();
   const likes = new Map<THREE.Material, THREE.Material>();
-  const ch = makeCharacter('mage', king ? { weapon: 'sword', staff: 'ninecrown', headwear: 'crown' } : { weapon: 'none' });
+  const ch = makeCharacter('mage', { outfit: ready('mage'), ...(king ? { weapon: 'sword' as const, staff: 'ninecrown' as const, headwear: 'crown' as const } : { weapon: 'none' as const }) });
   if (ch) {
     const meshes: THREE.Mesh[] = [];
     ch.root.traverse((o) => {

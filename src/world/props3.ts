@@ -3,7 +3,7 @@
    of many tails standing on the horizon. Each is posed afresh every frame from its CutProp. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { makeCharacter } from './characters';
+import { makeCharacter, ready } from './characters';
 import type { CutProp, PropKind } from './cutaway';
 import { CardSprite } from './fxkit';
 import { leafGeometry, sweptGeometry, Tube } from './organic';
@@ -96,7 +96,7 @@ const GIANT_TALL = 2.3;
 function giant(): Look {
   const g = new THREE.Group();
   const { mat, uCol, uA } = ghostMat();
-  const ch = makeCharacter('mage', { weapon: 'bow', outfit: 'knight' });
+  const ch = makeCharacter('mage', { weapon: 'bow', outfit: ready('knight') });
   // (A depth pass first, drawing nothing: then the light shell shows only its outer skin, not every part inside it
   // and the back of it through the front, which read as a jumble.)
   const depthOnly = veilMat();
