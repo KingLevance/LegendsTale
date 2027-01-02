@@ -122,12 +122,13 @@ async function open(b, look, mode, save) {
     /** Somebody's picture, stood still with their chin up (nothing, if they're not on a new body). */
     globalThis.shoot = (body, round) => {
       if (!body?.ch) return 'not there';
-      let made = false;
-      // (Their eyes are closer together, on those: see aura.ts.)
-      body.root.traverse((o) => (made ||= o.name === 'eyel' && o.position.x < 0.15));
-      if (!made) return 'no new body yet';
+      if (!body.ch.acted) return 'no new body yet';
       body.ch.release?.();
-      for (let k = 0; k < 45; k++) { body.ch.locomote(0, false); body.ch.update(1 / 30); }
+      // (Long hair goes back to how it was cut first, as it does on somebody too far off to see: it may have been blown about. See locks.ts.)
+      // (...and with their chin up: people look at their feet now and then. Whoever's always bowed is taken so, in the end.)
+      const head = body.root.getObjectByName('head');
+      const down = () => { body.root.updateMatrixWorld(true); const m = head.matrixWorld.elements; return -m[9] / Math.hypot(m[8], m[9], m[10]); };
+      for (let k = 0; k < 60 || (k < 500 && down() > 0.06 + k * 0.0006); k++) { body.ch.far = !k; body.ch.locomote(0, false); body.ch.update(1 / 30); }
       const shown = body.root.visible;
       body.root.visible = true;
       draw(__renderer);
@@ -169,7 +170,7 @@ async function took(kind, name, got) {
         const r = __runtime, look = { ...r.look, robe, weapon: 'wand', enchant: undefined, flies: undefined, appearance: { ...r.look.appearance, outfit, headwear, weapon: false, hat: true, cape: true } };
         __scene.hero.old = true;
         r.setLook(look);
-      }, [id, color(id), hat(id)]).then(() => p.waitForFunction(() => !__scene.hero.old && __scene.hero.ch, null, { timeout: 40000 })).catch(() => null);
+      }, [id, color(id), hat(id)]).then(() => p.waitForFunction(() => !__scene.hero.old && __scene.hero.ch, null, { timeout: 120000 })).catch(() => null);
       if (!wore) { console.log('-- cut', id, 'never came'); continue; }
       await took('cut', look === 'him' ? id : `${id}_her`, await p.evaluate(() => { go(50); return shoot(__scene.hero); }));
     }

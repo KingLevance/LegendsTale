@@ -73,7 +73,7 @@ import { CROWNING, RISE, stairModels } from './climb';
 import { READING, SAID, speaking } from './speak';
 import { SpearLight } from './spearlight';
 import { CLEARING, solid } from './clearing';
-import { away as putAway, portrait, type PortraitOpts } from './portrait';
+import { away as putAway, bowed, portrait, type PortraitOpts } from './portrait';
 import { coatOf, fadeOf, sideOf } from './coats';
 import { Crowd, stockOf } from './crowd';
 import { DOES, FALLS, type Habits, HOP, HOPS, tumbling } from './drill';
@@ -1725,7 +1725,8 @@ export class WorldScene {
   atRest({ player: p, aloft, council }: Sim): 0 | 1 | 2 {
     const ch = this.hero.ch;
     if (!ch || ch.busy() || this.morph >= 0 || this.inCut || !this.hero.root.visible || aloft || council || p.travel || p.bed || p.down > 0 || p.wings || !p.onGround || p.flash > 0) return 0;
-    return Math.hypot(p.vx, p.vz) < 0.3 ? 2 : 1;
+    // (With their chin up: people look at their feet now and then. See `bowed`.)
+    return Math.hypot(p.vx, p.vz) < 0.3 && bowed(this.hero.root) < 0.16 ? 2 : 1;
   }
   /** Your picture, a step to a frame (see portrait.ts): to be asked for right after the world's been drawn. */
   sit(renderer: THREE.WebGLRenderer, opts: PortraitOpts, who: Body = this.hero) {
