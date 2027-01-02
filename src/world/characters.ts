@@ -661,7 +661,9 @@ const MADE_DYE = `vec3 dyed = uDye * clamp(lum * 9.0 + 0.55, 0.0, 1.25);
     #endif
     diffuseColor.rgb = mix(mix(was, mix(vec3(0.855, 0.434, 0.058), dyed, some), trim), dyed, inDye);`;
 /** Their clothes' picture a size down, so a line on it's as broad as the lines on everything round them; and their face as it is. */
-const blurred = (by: string) => THREE.ShaderChunk.map_fragment.replace('texture2D( map, vMapUv )', `texture2D( map, vMapUv, ${by} )`);
+const blurred = (by: string) =>
+  THREE.ShaderChunk.map_fragment.replace('texture2D( map, vMapUv )', `texture2D( map, vMapUv, ${by} )`).replace('diffuseColor *= sampledDiffuseColor;', `if (${by} > 1.0) sampledDiffuseColor = mix(sampledDiffuseColor, texture2D( map, vMapUv, 2.2 ), 0.22 * uMellow);
+	diffuseColor *= sampledDiffuseColor;`);
 function plasticFrom(src: THREE.Material, dye?: string, areas?: [number, number, number, number][], skin?: string, bare?: [number, number, number, number][], hair?: string, made = false, locks: readonly [number, number, number, number] = made ? MADE_HAIR : HAIR_AREA, who = ''): THREE.MeshPhongMaterial {
   const s = src as THREE.MeshStandardMaterial;
   const glowing = /glow/i.test(s.name);
@@ -723,7 +725,7 @@ ${tone ? 'uniform vec3 uSkin;\nuniform vec4 uBare[2];\nuniform vec3 uHair;\nunif
 float within(vec4 r, vec2 p) { return step(r.x, p.x) * step(p.x, r.z) * step(r.y, p.y) * step(p.y, r.w); }
 ` + shader.fragmentShader.replace(
         '#include <map_fragment>',
-        `${made ? blurred(locks === ALL_HAIR ? '1.25' : 'vMapUv.x < 0.5 && vMapUv.y < 0.6666 ? 0.25 : 1.25') : '#include <map_fragment>'}
+        `${made ? blurred(locks === ALL_HAIR ? '1.25' : '(vMapUv.x < 0.5 && vMapUv.y < 0.6666 ? 0.25 : 1.25)') : '#include <map_fragment>'}
   {
     float inDye = 0.0;
     for (int i = 0; i < 4; i++) inDye = max(inDye, within(uRects[i], vMapUv));

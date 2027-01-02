@@ -9,6 +9,9 @@ import * as THREE from 'three';
 
 /** How much of what's only seen close to is worked out: 1, or 0 on a phone that's struggling (set by the scene). */
 export const FINE = { value: 1 };
+/** How far the new bodies are softened, past what's done to their shapes (see mellow.ts): in the light on them, the shine, and the lines in their paint. */
+export const MELLOW = { value: 0 };
+(globalThis as { __MELLOW?: unknown }).__MELLOW = MELLOW;
 
 type Rect = readonly [number, number, number, number];
 type Shader = { uniforms: Record<string, { value: unknown }>; vertexShader: string; fragmentShader: string };
@@ -236,10 +239,13 @@ void sfDirect( const in IncidentLight directLight, const in vec3 geometryPositio
 	float about = 0.18 + 0.2 * sfSkin - 0.1 * sfMetal;
 	#ifdef SF_MADE
 	// (Theirs comes further round: there's more of them to fold than there is of anybody else, and every fold was an edge.)
-	about += 0.16 * ( 1.0 - sfMetal );
+	about += 0.16 * ( 1.0 - sfMetal ) + 0.6 * uMellow * ( 1.0 - 0.6 * sfMetal );
 	#endif
 	float d = clamp( ( nl + about ) / ( 1.0 + about ), 0.0, 1.0 );
 	float soft = smoothstep( 0.02, 0.62, d );
+	#ifdef SF_MADE
+	soft = mix( soft, smoothstep( -0.25, 1.05, d ), uMellow );
+	#endif
 	reflectedLight.directDiffuse += directLight.color * mix( d, soft, 0.6 ) * mix( 0.55, 1.0, sfOpen ) * RECIPROCAL_PI * material.diffuseColor * mix( vec3( 1.0 ), sfBrink, 4.0 * soft * ( 1.0 - soft ) );
 	vec3 h = normalize( directLight.direction + geometryViewDir );
 	float nh = clamp( dot( geometryNormal, h ), 0.0, 1.0 );
@@ -352,6 +358,9 @@ float sfEdge = 1.0 - abs( dot( sfN, sfV ) );
 float sfEdge = 1.0 - clamp( dot( sfN, sfV ), 0.0, 1.0 );
 #endif
 sfOpen = mix( 0.6, 1.0, smoothstep( -0.05, 0.95, vShut.x ) ) * vShut.y;
+#ifdef SF_MADE
+sfOpen = mix( sfOpen, 1.0, 0.4 * uMellow );
+#endif
 if ( sfHair > 0.5 ) sfGrain = normalize( sfUp - sfN * dot( sfUp, sfN ) + 0.0001 );
 if ( ! sfEye ) {
 	vec3 c = diffuseColor.rgb;
@@ -359,6 +368,9 @@ if ( ! sfEye ) {
 	// (Its shape, for when the light's flat, or behind it, or it's too far off for anything finer: brighter towards the light over your left
 	// shoulder and up at the head, deeper round the other side and at the feet.)
 	float form = 0.5 + 0.5 * dot( sfN, vec3( -0.5, 0.62, 0.6 ) );
+	#ifdef SF_MADE
+	form = mix( form, 0.68, 0.75 * uMellow );
+	#endif
 	c *= mix( 1.0, mix( 0.62, 1.16, form ) * mix( 0.8, 1.08, smoothstep( 0.0, 1.5, vShut.x ) ), mix( 0.55, 1.0, sfFar ) * ( 1.0 - 0.6 * sfSkin ) );
 	float nigh = uFine * ( 1.0 - sfRamp( 7.0, 11.0, vViewPosition.z ) );
 	if ( nigh > 0.01 ) c *= mix( vec3( 1.0 ), mix( vec3( 0.72, 0.72, 0.93 ), vec3( 1.18, 1.13, 1.0 ), sfBlotch( vRest ) ), nigh * ( 1.0 - 0.75 * sfSkin - 0.7 * sfMetal - 0.6 * sfHair ) * ( 1.0 - 0.7 * sfPale ) );
@@ -378,14 +390,25 @@ totalEmissiveRadiance += emissive * ( mix( mix( 0.5, 2.6, sfEdge * sfEdge ) * ( 
 	material.specularColor = vec3( 0.012 ) * sfCloth + vec3( 0.07, 0.058, 0.05 ) * sfSkin + ( 0.05 + 0.22 * c ) * sfHide + ( 0.05 + 0.9 * c ) * sfHair + mix( vec3( 0.9 - 0.72 * sfDark ), vec3( 1.0, 0.78, 0.42 ), sfGold ) * sfMetal;
 	material.specularShininess = 9.0 + 5.0 * sfSkin + 14.0 * sfHide + 46.0 * sfMetal;
 	material.diffuseColor = c * ( 1.0 - mix( 0.58, 0.7, sfArm ) * sfMetal );
+	#ifdef SF_MADE
+	material.specularColor *= 1.0 - uMellow * mix( 0.75, 0.6, sfMetal );
+	material.specularShininess *= 1.0 - 0.55 * uMellow;
+	// (So much more light gets round them that they'd be paler for it: and the color of their skin and hair was chosen.)
+	material.diffuseColor = mix( material.diffuseColor, 0.8 * c, 0.7 * uMellow * sfMetal ) * ( 1.0 - uMellow * ( 0.12 + 0.2 * sfSkin + 0.16 * sfHair ) );
+	#endif
 }`;
 
 /** What's mirrored in it, and the light round its edges. */
-const FINISH = /* glsl */ `if ( ! sfEye ) {
+const FINISH = /* glsl */ `#ifdef SF_MADE
+float sfDulled = 1.0 - 0.5 * uMellow;
+#else
+const float sfDulled = 1.0;
+#endif
+if ( ! sfEye ) {
 	vec3 c = diffuseColor.rgb;
 	float up = dot( sfN, sfUp );
 	if ( sfMetal > 0.01 ) {
-		outgoingLight += sfMirror( c * ( 1.0 - 0.1 * sfArm ), sfArm > 0.5 ? sfHammered( reflect( - sfV, sfN ), vViewPosition ) : reflect( - sfV, sfN ), sfEdge, sfGold, sfDark ) * sfMetal * sfOpen;
+		outgoingLight += sfMirror( c * ( 1.0 - 0.1 * sfArm ), sfArm > 0.5 ? sfHammered( reflect( - sfV, sfN ), vViewPosition ) : reflect( - sfV, sfN ), sfEdge, sfGold, sfDark ) * sfMetal * sfOpen * sfDulled;
 	}
 	if ( sfEdge > 0.4 ) {
 	outgoingLight += sfCloth * sfEdge * sfEdge * ( sfEdge - 0.4 ) * 1.4 * ( 0.675 + 0.325 * up ) * ( 0.08 + 0.92 * sfOwn ) * dot( sfSky, vec3( 0.0333 ) );
@@ -396,6 +419,10 @@ const FINISH = /* glsl */ `if ( ! sfEye ) {
 	#endif
 	outgoingLight += rim * ( sfSky * 0.16 + sfSun * 0.045 + uRim ) * mix( vec3( 1.0 ), ( 0.12 + 0.88 * sfOwn ) * mix( 0.55, 0.9, sfFar ), min( sfCloth + sfHair, 1.0 ) );
 	}
+	#ifdef SF_MADE
+	// (Round the very edge of them, a little of the air they're stood in: so they're in it, and not cut out and laid on it.)
+	outgoingLight = mix( outgoingLight, 0.5 * outgoingLight + 0.16 * sfSky, uMellow * 0.9 * smoothstep( 0.45, 1.0, sfEdge ) * ( 1.0 - 0.5 * sfMetal - 0.75 * sfSkin - 0.5 * sfHair ) );
+	#endif
 }
 #include <opaque_fragment>`;
 
@@ -409,11 +436,12 @@ export function surface(shader: Shader, seat: Seat) {
   shader.uniforms.uFlesh = seat.flesh;
   shader.uniforms.uSoft = seat.soft;
   shader.uniforms.uFine = FINE;
+  shader.uniforms.uMellow = MELLOW;
   shader.vertexShader = 'uniform vec3 uStand;\nvarying vec3 vRest;\nvarying vec2 vShut;\n' + shader.vertexShader.replace('#include <project_vertex>', WHERE);
-  shader.fragmentShader = shader.fragmentShader
+  shader.fragmentShader = ('uniform float uMellow;\n' + shader.fragmentShader)
     .replace('void main() {', TOOLS)
     .replace('#include <lights_phong_pars_fragment>', LIT)
     .replace('#include <lights_phong_fragment>', STUFF)
-    .replace('#include <lights_fragment_end>', 'irradiance *= ( 0.7 + 0.3 * sfOpen ) * mix( vec3( 1.0 ), vec3( 1.5, 1.16, 0.92 ), sfSkin );\n#include <lights_fragment_end>')
+    .replace('#include <lights_fragment_end>', 'irradiance *= ( 0.7 + 0.3 * sfOpen ) * mix( vec3( 1.0 ), vec3( 1.5, 1.16, 0.92 ), sfSkin );\n#ifdef SF_MADE\nirradiance *= 1.0 + 0.3 * uMellow;\n#endif\n#include <lights_fragment_end>')
     .replace('#include <opaque_fragment>', FINISH);
 }
