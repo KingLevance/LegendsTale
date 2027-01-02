@@ -74,7 +74,7 @@ import { CROWNING, RISE, stairModels } from './climb';
 import { READING, SAID, speaking } from './speak';
 import { SpearLight } from './spearlight';
 import { CLEARING, solid } from './clearing';
-import { away as putAway, portrait, type PortraitOpts } from './portrait';
+import { away as putAway, bowed, portrait, type PortraitOpts } from './portrait';
 import { coatOf, fadeOf, sideOf } from './coats';
 import { Crowd, stockOf } from './crowd';
 import { DOES, FALLS, type Habits, HOP, HOPS, tumbling } from './drill';
@@ -117,9 +117,9 @@ const MORPH = [0.42, 1.15] as const;
 /** Which figure each outfit puts on the hero. */
 const OUTFIT_MODEL: Record<OutfitId, ModelName> = { wizard: 'mage', knight: 'knight', ranger: 'rogueHooded', wildheart: 'barbarian', lich: 'skeletonMage', dread: 'skeletonWarrior', duelist: 'rogue', wayfarer: 'ranger', paladin: 'paladin', blackiron: 'blackKnight', gravecrown: 'necromancer', warchief: 'orcBrute', regalia: 'mage', witch: 'witch', ninja: 'ninja', cleric: 'cleric', toysoldier: 'toySoldier', druid: 'druid', vampire: 'vampire', thornling: 'plantWarrior', skywarden: 'avian', hellkin: 'tiefling', forgehand: 'forgehand', lorekeeper: 'lorekeeper', stitched: 'stitched', firstfire: 'firstfire', thicket: 'thicket', magpie: 'magpie', morningstar: 'morningstar', thunderguard: 'thunderguard', galerunner: 'galerunner', bearlord: 'bearlord', frostwolf: 'frostwolf', seraph: 'seraph', pixie: 'pixie', hartknight: 'hartknight', cinderhelm: 'cinderhelm', tidecaller: 'tidecaller', stormwitch: 'stormwitch', sandblade: 'sandblade', whitebishop: 'whitebishop', corsair: 'corsair', moondancer: 'moondancer', roseknight: 'roseknight', paleking: 'paleking', highwayman: 'highwayman', starhorn: 'starhorn', stormskald: 'stormskald', snowchief: 'snowchief', coldwarden: 'frostGolem', karrow: 'karrow', oldking: 'mage', starself: 'mage', kingsfear: 'mage' };
 /** ...and on the new bodies (those that are done). */
-const MADE_OF: Partial<Record<OutfitId, ModelName>> = { ranger: 'suitRanger', knight: 'suitKnight', duelist: 'suitDuelist', witch: 'suitWitch', wayfarer: 'suitWayfarer', ninja: 'suitNinja', corsair: 'suitCorsair', highwayman: 'suitHighwayman', sandblade: 'suitSandblade', stormwitch: 'suitStormWitch', cleric: 'suitCleric', magpie: 'suitMagpie', tidecaller: 'suitTidecaller', moondancer: 'suitMoondancer', thicket: 'suitThicket', lorekeeper: 'suitLorekeeper', roseknight: 'suitRoseKnight', druid: 'suitDruid', galerunner: 'suitGalerunner', seraph: 'suitSeraph', paladin: 'suitPaladin', vampire: 'suitVampire', blackiron: 'suitBlackIron', regalia: 'suitRegalia', hartknight: 'suitHartKnight', forgehand: 'suitForgehand', pixie: 'suitPixie', morningstar: 'suitMorningstar', firstfire: 'suitFirstfire', starhorn: 'suitStarhorn', hellkin: 'suitHellkin', toysoldier: 'suitToySoldier', stormskald: 'suitStormSkald', thunderguard: 'suitThunderguard', bearlord: 'suitBearLord', cinderhelm: 'suitCinderhelm', paleking: 'suitPaleKing', wildheart: 'suitWildheart', thornling: 'suitThornling', skywarden: 'suitSkywarden', stitched: 'suitStitched', dread: 'suitDread', oldking: 'suitKing' };
+const MADE_OF: Partial<Record<OutfitId, ModelName>> = { warchief: 'bigWarchief', snowchief: 'bigSnowchief', karrow: 'bigKarrow', ranger: 'suitRanger', knight: 'suitKnight', duelist: 'suitDuelist', witch: 'suitWitch', wayfarer: 'suitWayfarer', ninja: 'suitNinja', corsair: 'suitCorsair', highwayman: 'suitHighwayman', sandblade: 'suitSandblade', stormwitch: 'suitStormWitch', cleric: 'suitCleric', magpie: 'suitMagpie', tidecaller: 'suitTidecaller', moondancer: 'suitMoondancer', thicket: 'suitThicket', lorekeeper: 'suitLorekeeper', roseknight: 'suitRoseKnight', druid: 'suitDruid', galerunner: 'suitGalerunner', seraph: 'suitSeraph', paladin: 'suitPaladin', vampire: 'suitVampire', blackiron: 'suitBlackIron', regalia: 'suitRegalia', hartknight: 'suitHartKnight', forgehand: 'suitForgehand', pixie: 'suitPixie', morningstar: 'suitMorningstar', firstfire: 'suitFirstfire', starhorn: 'suitStarhorn', hellkin: 'suitHellkin', toysoldier: 'suitToySoldier', stormskald: 'suitStormSkald', thunderguard: 'suitThunderguard', bearlord: 'suitBearLord', cinderhelm: 'suitCinderhelm', paleking: 'suitPaleKing', wildheart: 'suitWildheart', thornling: 'suitThornling', skywarden: 'suitSkywarden', stitched: 'suitStitched', dread: 'suitDread', oldking: 'suitKing' };
 /** ...and the dye some of those look best in, where it's not the one the outfit's always had. */
-const PAINTED: Partial<Record<ModelName, string>> = { suitSandblade: '#d8693a', suitNinja: '#3c3f4c', suitDruid: '#6b8f3a', suitPaladin: '#3f7fd0', suitVampire: '#8f2138', suitBlackIron: '#5a55a0', suitToySoldier: '#c8272f', suitWildheart: '#3f6fa8', suitThornling: '#3f9a50', suitSkywarden: '#2f8a4a', suitDread: '#93304a' };
+const PAINTED: Partial<Record<ModelName, string>> = { suitSandblade: '#d8693a', suitNinja: '#3c3f4c', suitDruid: '#6b8f3a', suitPaladin: '#3f7fd0', suitVampire: '#8f2138', suitBlackIron: '#5a55a0', suitToySoldier: '#c8272f', suitWildheart: '#3f6fa8', suitThornling: '#3f9a50', suitSkywarden: '#2f8a4a', suitDread: '#93304a', bigWarchief: '#a03a24', bigSnowchief: '#4a68a0', bigKarrow: '#5a3592' };
 /** And the skin and hair some of them are known for, if none's been chosen. (Starhorn is blue whatever's chosen, as it always was.) */
 const BORN: Partial<Record<ModelName, { skin?: string; hairColor: string; always?: boolean }>> = {
   suitPixie: { hairColor: '#6fd0a0' },
@@ -1727,7 +1727,8 @@ export class WorldScene {
   atRest({ player: p, aloft, council }: Sim): 0 | 1 | 2 {
     const ch = this.hero.ch;
     if (!ch || ch.busy() || this.morph >= 0 || this.inCut || !this.hero.root.visible || aloft || council || p.travel || p.bed || p.down > 0 || p.wings || !p.onGround || p.flash > 0) return 0;
-    return Math.hypot(p.vx, p.vz) < 0.3 ? 2 : 1;
+    // (With their chin up: people look at their feet now and then. See `bowed`.)
+    return Math.hypot(p.vx, p.vz) < 0.3 && bowed(this.hero.root) < 0.16 ? 2 : 1;
   }
   /** Your picture, a step to a frame (see portrait.ts): to be asked for right after the world's been drawn. */
   sit(renderer: THREE.WebGLRenderer, opts: PortraitOpts, who: Body = this.hero) {
@@ -2425,7 +2426,7 @@ export class WorldScene {
   private buildView(kind: UnitKind, side: Team, scale: number, seed: number, sworn = false, rook?: RookLook, warden = false, figure: Unit['figure'] = kind === 'boss' ? this.contract?.hunt : undefined): UnitView {
     const monster = kind === 'fiend' || kind === 'spitter' || kind === 'boss';
     const team = '#' + this.teamColors[side].getHexString();
-    const body = rook ? this.makeBody('mage', 'child' in rook || 'starlit' in rook || (rook === RIME_LOOK && kind === 'boss') ? ({ ...rook, scale } as Parameters<typeof makeCharacter>[1]) : rook, () => soldierRig(this.geo, kind, rook.dye, seed)) : this.makeBody(figure?.as ?? CHARACTER_OF[kind], { staff: figure?.holds, floats: figure?.floats, scale, seed: seed * 0.618, ...(figure && !sworn && !warden ? huntedAs(figure.model, figure.dye ?? (monster ? undefined : team), ready(figure.model, true)) : { dye: sworn ? '#f2c14e' : warden ? '#f1e8d6' : (figure?.dye ?? (monster ? undefined : team)), outfit: (sworn || (warden && kind !== 'mage')) && modelNow(inRanks('paladin')) ? inRanks('paladin') : (figure?.model ?? this.modelOf(kind, side)) }) }, () =>
+    const body = rook ? this.makeBody('mage', 'child' in rook || 'starlit' in rook || (rook === RIME_LOOK && kind === 'boss') ? ({ ...rook, scale } as Parameters<typeof makeCharacter>[1]) : rook, () => soldierRig(this.geo, kind, rook.dye, seed)) : this.makeBody(figure?.as ?? CHARACTER_OF[kind], { staff: figure?.holds, floats: figure?.floats, scale, seed: seed * 0.618, ...(figure && !sworn && !warden ? huntedAs(figure.model, figure.dye ?? (monster ? undefined : team), ready(figure.model, true), figure.name) : { dye: sworn ? '#f2c14e' : warden ? '#f1e8d6' : (figure?.dye ?? (monster ? undefined : team)), outfit: (sworn || (warden && kind !== 'mage')) && modelNow(inRanks('paladin')) ? inRanks('paladin') : (figure?.model ?? this.modelOf(kind, side)) }) }, () =>
       monster ? monsterRig(this.geo, kind) : soldierRig(this.geo, kind, team, seed),
     );
     if (body.rig) body.root.scale.setScalar(scale);
@@ -4936,7 +4937,7 @@ export class WorldScene {
       else if (u.strung) m.emissive.set('#ff5d8f');
       else if (u.rook) m.emissive.set(u.rook.king === 'lorne' ? '#fff0c8' : u.rook.arb || u.rook.king ? '#ffb84a' : '#7a4cff');
       // (One with a body of its own is seen in its own colours: there's nobody it could be taken for.)
-      else if (figure && ownBody(figure)) {
+      else if (figure && (ownBody(figure) || (figure === 'karrow' && isTrying()))) {
         m.emissive.set('#241d2c');
         m.color.setScalar(1.45);
       } else if (figure === 'karrow') {

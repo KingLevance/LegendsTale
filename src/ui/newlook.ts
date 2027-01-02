@@ -4,6 +4,8 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { type NewLook, trying } from '../world/newlook';
 
 const KEY = 'legendstale.newlook';
+/** What it is till you've said. */
+export const USUAL: NewLook = 'off';
 const listeners = new Set<() => void>();
 let asked: Promise<void> | null = null;
 
@@ -11,8 +13,9 @@ let asked: Promise<void> | null = null;
 export function loadNewLook(): Promise<void> {
   asked ??= AsyncStorage.getItem(KEY)
     .then((raw) => {
-      if (raw !== 'him' && raw !== 'her') return;
-      trying.look = raw;
+      const look = raw === 'him' || raw === 'her' || raw === 'off' ? raw : USUAL;
+      if (look === trying.look) return;
+      trying.look = look;
       listeners.forEach((l) => l());
     })
     .catch(() => {});

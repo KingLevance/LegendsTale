@@ -236,7 +236,7 @@ export interface ClimbView {
 export const climbView = (c: Climb): ClimbView | null => (c.stage === 'choose' && !c.picked ? { at: c.at, won: c.at - c.from + (c.owed ? 0 : 1), offer: c.offer, have: c.boons, owed: c.owed, dealt: c.boons.length, swaps: c.swaps, next: stepAt(c.at + (c.owed ? 0 : 1)).name } : null);
 
 /** The figures there are on it, from step `n` for so many. */
-export const stairModels = (n: number, many: number) => [...new Set(Array.from({ length: many }, (_, i) => stepAt(n + i)).flatMap((s) => [...(s.you || s.person ? [] : [huntedIn(s.model)]), ...(s.with ?? []).map((w) => huntedIn(w.model))]))];
+export const stairModels = (n: number, many: number) => [...new Set(Array.from({ length: many }, (_, i) => stepAt(n + i)).flatMap((s) => [...(s.you || s.person ? [] : [huntedIn(s.model, s.name)]), ...(s.with ?? []).map((w) => huntedIn(w.model, w.name))]))];
 
 // ---- What it looks like ------------------------------------------------------------------------------------------------
 

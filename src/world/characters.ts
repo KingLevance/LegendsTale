@@ -103,7 +103,7 @@ export const rosterModels = (...who: (string | undefined)[]): ModelName[] => [..
 const MODEL_SCALE = 0.8;
 /** Some of the collection's characters are built on its larger skeleton (the same bones, near twice the size): brought
     down to stand among the rest. What they hold keeps its own size (see the hand slots, below). */
-const MODEL_FIT: Partial<Record<ModelName, number>> = { blackKnight: 0.56, bearlord: 0.56, snowchief: 0.58, stitched: 0.57, menOrc: 1.24, bigOrc: 1.24, orcBrute: 0.62, boneGolem: 0.6, karrow: 0.6, frostGolem: 0.6, bNurse: 0.6, bStove: 0.6, bTailor: 0.6, bBridge: 0.6, bAdmiral: 0.6, bMoth: 0.6, bToad: 0.6, bBell: 0.6, bBoar: 0.6, bKeeper: 0.6 };
+const MODEL_FIT: Partial<Record<ModelName, number>> = { blackKnight: 0.56, bearlord: 0.56, snowchief: 0.58, stitched: 0.57, menOrc: 1.24, bigOrc: 1.24, bigWarchief: 1.24, bigSnowchief: 1.24, bigKarrow: 1.24, orcBrute: 0.62, boneGolem: 0.6, karrow: 0.6, frostGolem: 0.6, bNurse: 0.6, bStove: 0.6, bTailor: 0.6, bBridge: 0.6, bAdmiral: 0.6, bMoth: 0.6, bToad: 0.6, bBell: 0.6, bBoar: 0.6, bKeeper: 0.6 };
 /** Those with fists of their own to fight with, and nothing in them. */
 const BARE = new Set<ModelName>(['bNurse', 'bStove', 'bTailor', 'bBridge', 'bAdmiral', 'bMoth', 'bToad', 'bBell', 'bBoar', 'bKeeper']);
 export const ownBody = (name: ModelName) => BARE.has(name);
@@ -315,6 +315,9 @@ const SKIN_AREAS: Partial<Record<ModelName, [number, number, number, number][]>>
   menRanger: [[0, 0, 0.5, 0.6666]],
   menOrc: [[0, 0, 0.5, 0.6666]],
   bigOrc: [[0, 0, 0.5, 0.6666]],
+  bigWarchief: [[0, 0, 0.5, 0.6666]],
+  bigSnowchief: [[0, 0, 0.5, 0.6666]],
+  bigKarrow: [[0, 0, 0.5, 0.6666]],
   menMage: [[0, 0, 0.5, 0.6666]],
 };
 
@@ -329,7 +332,7 @@ const CLEAR: Partial<Record<ModelName, number>> = {
 };
 /** Bodies made as they're to be seen, long legs, hands and all: nothing of theirs is drawn out or leaned down, and the clips are fitted
     to them as to anybody who has been. Where the eyes are, from the joint of the neck. */
-const MADE_WHOLE: Partial<Record<ModelName, { eyes: [number, number, number]; hair: ModelName; comes?: HairId; moves?: ModelName; shut?: boolean; ranks?: boolean; faces?: boolean; stocky?: boolean }>> = {
+const MADE_WHOLE: Partial<Record<ModelName, { eyes: [number, number, number]; hair: ModelName; comes?: HairId; moves?: ModelName; shut?: boolean; ranks?: boolean; faces?: boolean; stocky?: boolean; bald?: boolean }>> = {
   // (One of an army: all of him's the one piece, hat, cape and all, as the rest of them are. See RANKS.)
   menKnight: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', ranks: true, faces: true },
   menBlack: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', ranks: true },
@@ -340,6 +343,10 @@ const MADE_WHOLE: Partial<Record<ModelName, { eyes: [number, number, number]; ha
   menPaladin: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', ranks: true },
   menOrc: { eyes: [0.076, 0.05, 0.29], hair: 'manHair', moves: 'mannequin', ranks: true, stocky: true },
   bigOrc: { eyes: [0.076, 0.05, 0.29], hair: 'manHair', moves: 'mannequin', ranks: true, stocky: true },
+  // (And those of that build you can be: their heads are their own, and no hair of anybody's goes on them.)
+  bigWarchief: { eyes: [0.076, 0.05, 0.29], hair: 'manHair', moves: 'mannequin', bald: true, stocky: true },
+  bigSnowchief: { eyes: [0.076, 0.05, 0.29], hair: 'manHair', moves: 'mannequin', bald: true, stocky: true },
+  bigKarrow: { eyes: [0.076, 0.05, 0.29], hair: 'manHair', moves: 'mannequin', bald: true, stocky: true },
   menMage: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', ranks: true, faces: true },
   mannequin: { eyes: [0.07, 0.1, 0.149], hair: 'manHair' },
   mannequinF: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose' },
@@ -550,6 +557,9 @@ function prepare(name: ModelName, hero = false, worn: Worn | null = null): Prepa
     // (A copy: the two ways of preparing a model mustn't share one.)
     const scene = cloneSkinned(gltf.scene) as THREE.Group;
     scene.updateMatrixWorld(true);
+    // (And each with a list of its own of where its bones lie. A copy has the one it was copied from's, and a cape's bone or a skirt's
+    // is put on the end of that below: got ready a second time, he'd more of them than bones, and came apart.)
+    if (MADE_WHOLE[name]) scene.traverse((o) => (o as THREE.SkinnedMesh).isSkinnedMesh && ((o as THREE.SkinnedMesh).skeleton.boneInverses = [...(o as THREE.SkinnedMesh).skeleton.boneInverses]));
     // (The clips are made for the collection's smaller skeleton: on its larger one (the orc, the black knight) the hips
     // they set would stand them knee-deep in the ground, so where the hips go is scaled up to its own legs.)
     const ownHips = scene.getObjectByName('hips')?.position.y ?? 0;
@@ -765,7 +775,7 @@ function plasticFrom(src: THREE.Material, dye?: string, areas?: [number, number,
   plastic(mat, true);
   const lit = who === 'suitPaleKing';
   if (made) {
-    mat.defines = { ...mat.defines, SF_MADE: '', ...(/^mannequin/.test(who) ? { SF_JUMPER: '' } : lit ? { SF_LIT: '' } : /Orc$/.test(who) ? { SF_OWN: '' } : {}) };
+    mat.defines = { ...mat.defines, SF_MADE: '', ...(/^mannequin/.test(who) ? { SF_JUMPER: '' } : lit ? { SF_LIT: '' } : /Orc$|^big/.test(who) ? { SF_OWN: '' } : {}) };
     (mat.userData.seat as Seat).soft.value = seatOf(who).soft.value;
   }
   const cloth = !!(dye && areas?.length && s.map);
@@ -1122,6 +1132,8 @@ export interface CharacterOpts {
   hair?: HairId;
   hairColor?: string;
   glasses?: boolean;
+  /** Eyes that burn this color in a dark face (on one made whole). */
+  glare?: string;
   /** One of theirs that never sets a foot down (see `floats` in manners.ts). */
   floats?: boolean;
   /** The hero only: wear another figure altogether (a knight's plate, a skeleton's bones) in place of the mage's. */
@@ -1348,13 +1360,13 @@ type Fitted = 'straw' | 'floppy' | 'mage' | 'knight' | 'barbarian' | 'skeletonRo
 const ON_WHOLE: Record<Fitted, { at: Three; size: Three; tilt: number; room: Three }> = {
   straw: { at: [0, 0.218, -0.016], size: [1, 1, 1], tilt: -0.21, room: [0, 0.2, 0.222] },
   floppy: { at: [0, 0.165, -0.012], size: [0.345, 0.46, 0.345], tilt: -0.16, room: [0.06, 0.212, 0.212] },
-  // (And those off the older figures' heads, which are more than twice as big.)
-  mage: { at: [0, 0.02, 0.012], size: [0.47, 0.47, 0.47], tilt: 0, room: [0.24, 0.2, 0.2] },
-  knight: { at: [0, 0.0, 0.0], size: [0.47, 0.47, 0.5], tilt: 0, room: [0.2, 0.2, 0.19] },
-  barbarian: { at: [0, 0.0, 0.0], size: [0.47, 0.47, 0.5], tilt: 0, room: [0.2, 0.2, 0.19] },
-  skeletonRogue: { at: [0, 0.0, 0.0], size: [0.47, 0.47, 0.5], tilt: 0, room: [0.18, 0.2, 0.2] },
-  skeletonMage: { at: [0, 0.02, 0.0], size: [0.47, 0.47, 0.5], tilt: 0, room: [0.24, 0.2, 0.19] },
-  skeletonWarrior: { at: [0, 0.0, 0.0], size: [0.47, 0.47, 0.5], tilt: 0, room: [0.2, 0.2, 0.19] },
+  // (And those off the older figures' heads, which are a good deal bigger.)
+  mage: { at: [0, -0.01, 0.0], size: [0.74, 0.84, 0.76], tilt: 0.06, room: [0.2, 0.195, 0.2] },
+  knight: { at: [0, -0.055, 0], size: [0.84, 0.79, 0.9], tilt: 0, room: [0.2, 0.21, 0.2] },
+  barbarian: { at: [0, 0.0, 0.0], size: [0.83, 0.83, 0.88], tilt: 0, room: [0.2, 0.2, 0.2] },
+  skeletonRogue: { at: [0, 0.0, 0.0], size: [0.83, 0.84, 0.88], tilt: 0, room: [0.15, 0.2, 0.22] },
+  skeletonMage: { at: [0, -0.01, 0.0], size: [0.76, 0.84, 0.78], tilt: 0.06, room: [0.2, 0.195, 0.2] },
+  skeletonWarrior: { at: [0, 0.01, 0.0], size: [0.82, 0.82, 0.86], tilt: 0, room: [0.2, 0.2, 0.2] },
 };
 const isFitted = (hat: ModelName | MadeHat | undefined): hat is Fitted => !!hat && hat in ON_WHOLE;
 const pressed = new Map<string, THREE.BufferGeometry>();
@@ -1494,6 +1506,12 @@ function spectacles([x, y, z]: [number, number, number]): THREE.BufferGeometry {
   return made;
 }
 
+/** Two eyes with nothing in them but light, over the ones that are painted. */
+function glaring([x, y, z]: [number, number, number]): THREE.BufferGeometry {
+  const one = (s: number) => new THREE.SphereGeometry(1, 10, 8).scale(0.031, 0.036, 0.012).rotateY(s * 0.38).translate(x * s, y, z - 0.004);
+  return mergeGeometries([one(-1), one(1)])!;
+}
+
 /** Fingers closed round what's in a hand, or hanging a little curled with nothing in it (radians, from the knuckle on). */
 const CLOSED = { finger: [1.15, 1.45, 0.9], thumb: [0.2, 0.6, 0.6] };
 const LOOSELY = { finger: [0.28, 0.34, 0.22], thumb: [0.05, 0.12, 0.1] };
@@ -1597,7 +1615,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const whole = MADE_WHOLE[name];
   const skull = whole ? (meshes.find((m) => (m as THREE.SkinnedMesh).isSkinnedMesh && !OWN_PIECE.test(m.name)) as THREE.SkinnedMesh | undefined) : undefined;
   const top = skull?.skeleton?.bones.findIndex((o) => o.name === 'head') ?? -1;
-  const style = opts.hair ?? whole?.comes;
+  const style = whole?.bald ? undefined : (opts.hair ?? whole?.comes);
   const brimmed = whole && opts.hat !== false && isFitted(opts.headwear) ? opts.headwear : undefined;
   if (brimmed && skull && top >= 0) for (const m of meshes) if (/_Hair$/.test(m.name)) m.geometry = underHat(m.geometry, skull.skeleton.boneInverses[top], brimmed);
   // A hat from another wardrobe: the outfit's own comes off, and the other is set on the same head (every figure stands
@@ -1667,6 +1685,13 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     specs.frustumCulled = false;
     head.add(specs);
     flash.push(specs.material as THREE.MeshPhongMaterial);
+  }
+
+  if (whole && opts.glare && head) {
+    const lit = new THREE.Mesh(glaring(whole.eyes), new THREE.MeshBasicMaterial({ color: opts.glare }));
+    lit.name = 'Made_Glare';
+    lit.frustumCulled = false;
+    head.add(lit);
   }
 
   if (opts.starlit) for (const m of flash) opts.starlit(m);
@@ -2634,6 +2659,9 @@ const WHITE: Partial<Record<ModelName, [number, number]>> = {
   menPaladin: [0.9375, 0.9479],
   menOrc: [0.9375, 0.9479],
   bigOrc: [0.9375, 0.9479],
+  bigWarchief: [0.9375, 0.9479],
+  bigSnowchief: [0.9375, 0.9479],
+  bigKarrow: [0.9375, 0.9479],
 };
 
 /** Whether the texture really is pale there (if its picture can be read). */
