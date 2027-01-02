@@ -67,7 +67,7 @@ import { WING_LIGHT, WINGS_OF } from './formwings';
 import { Aura, AURA_SIZE, dreaded, enchantBurst, type Enchantment, enchantPaint, hasAura, Shade, shedGlow, starlit, STARS_TIME } from './aura';
 import { floats, MANNERS } from './manners';
 import { gild, GOLD_TIME, leaveTrail } from './finery';
-import { angled, Character, CharacterKind, makeCharacter, ownBody, PACKED_GLOW, rosterModel, twistOf } from './characters';
+import { angled, Character, CharacterKind, makeCharacter, ownBody, PACKED_GLOW, ready, rosterModel, twistOf } from './characters';
 import { stepAt } from '../engine/climb';
 import { CROWNING, RISE, stairModels } from './climb';
 import { READING, SAID, speaking } from './speak';
@@ -2416,14 +2416,14 @@ export class WorldScene {
   private modelOf(kind: UnitKind, side: Team) {
     const c = this.contract;
     const monster = kind === 'fiend' || kind === 'spitter' || kind === 'boss';
-    if (kind === 'boss' && c?.hunt) return c.hunt.model;
+    if (kind === 'boss' && c?.hunt) return ready(c.hunt.model, true);
     return rosterModel(monster ? (c?.like ?? c?.id) : side === 0 ? c?.employer : c?.enemy, CHARACTER_OF[kind]);
   }
 
   private buildView(kind: UnitKind, side: Team, scale: number, seed: number, sworn = false, rook?: RookLook, warden = false, figure: Unit['figure'] = kind === 'boss' ? this.contract?.hunt : undefined): UnitView {
     const monster = kind === 'fiend' || kind === 'spitter' || kind === 'boss';
     const team = '#' + this.teamColors[side].getHexString();
-    const body = rook ? this.makeBody('mage', 'child' in rook || 'starlit' in rook || (rook === RIME_LOOK && kind === 'boss') ? ({ ...rook, scale } as Parameters<typeof makeCharacter>[1]) : rook, () => soldierRig(this.geo, kind, rook.dye, seed)) : this.makeBody(figure?.as ?? CHARACTER_OF[kind], { dye: sworn ? '#f2c14e' : warden ? '#f1e8d6' : (figure?.dye ?? (monster ? undefined : team)), staff: figure?.holds, floats: figure?.floats, scale, seed: seed * 0.618, outfit: (sworn || (warden && kind !== 'mage')) && modelNow('paladin') ? 'paladin' : (figure?.model ?? this.modelOf(kind, side)) }, () =>
+    const body = rook ? this.makeBody('mage', 'child' in rook || 'starlit' in rook || (rook === RIME_LOOK && kind === 'boss') ? ({ ...rook, scale } as Parameters<typeof makeCharacter>[1]) : rook, () => soldierRig(this.geo, kind, rook.dye, seed)) : this.makeBody(figure?.as ?? CHARACTER_OF[kind], { dye: sworn ? '#f2c14e' : warden ? '#f1e8d6' : (figure?.dye ?? (monster ? undefined : team)), staff: figure?.holds, floats: figure?.floats, scale, seed: seed * 0.618, outfit: (sworn || (warden && kind !== 'mage')) && modelNow('paladin') ? 'paladin' : (figure ? ready(figure.model, true) : this.modelOf(kind, side)) }, () =>
       monster ? monsterRig(this.geo, kind) : soldierRig(this.geo, kind, team, seed),
     );
     if (body.rig) body.root.scale.setScalar(scale);
@@ -2960,11 +2960,13 @@ export class WorldScene {
     const side = (hushed(sim.battle?.stalk) || sim.battle?.night?.kind === 'records' ? Math.min(2.5, d * 0.27) : Math.min(1.4, d * 0.14)) * (1 - this.dropView) * (1 - up);
     const cx = f.x + sy * Math.cos(pitch) * d + cy * side;
     const cz = f.z + cy * Math.cos(pitch) * d - sy * side;
-    const camY = Math.max(f.y + 1.7 + Math.sin(pitch) * d, sim.arena.heightAt(cx, cz) + 0.8 + 0.5 * floodAt(sim.flood, sim.arena, cx, cz));
+    // (Brought right in, it comes down to his middle: looking over his head from there, he was off the bottom of the picture from the waist down.)
+    const eye = 1.7 - 0.55 * smooth01((4.3 - d) / 1.9) * (1 - up) * (1 - sv);
+    const camY = Math.max(f.y + eye + Math.sin(pitch) * d, sim.arena.heightAt(cx, cz) + 0.8 + 0.5 * floodAt(sim.flood, sim.arena, cx, cz));
     cam.position.set(cx, camY, cz);
     this.behind.copy(cam.position);
     const ahead = 6 * (1 - up) * (1 - sv);
-    cam.lookAt(f.x + cy * side - sy * ahead, f.y + 1.7 + (1 + 5 * this.upLook) * up - 0.5 * sv, f.z - sy * side - cy * ahead);
+    cam.lookAt(f.x + cy * side - sy * ahead, f.y + eye + (1 + 5 * this.upLook) * up - 0.5 * sv, f.z - sy * side - cy * ahead);
     // During a special move the script places the camera (and it glides back after).
     if (sim.council) {
       // (They're talking, up in the tower: whoever it is has the picture, closing in on them slowly.)

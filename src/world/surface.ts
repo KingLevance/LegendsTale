@@ -47,7 +47,7 @@ export const seatOf = (name: string): Seat => ({
 const NONE: Rect = [-1, -1, -1, -1];
 /** Bodies whose skin's all in one place in the picture. (By its colour alone, an old face was too grey for skin, and was lit as cloth.) */
 const FLESH: Record<string, Rect> = { mannequin: [0, 0, 0.5, 0.6666] };
-const PLATE: Record<string, Rect> = { BlackKnight: [0, 0, 0.125, 0.25], witch: [0.295, 0.215, 0.305, 0.225] };
+const PLATE: Record<string, Rect> = { BlackKnight: [0, 0, 0.125, 0.25], witch: [0.295, 0.215, 0.305, 0.225], orc: [0.5, 0.042, 1, 0.3334] };
 /** Glass that came with no paint of its own, only a stripe of everybody else's: where in the picture it's put instead (and it's `PLATE`). */
 const GLASS: Record<string, readonly [number, number]> = { witch: [0.3, 0.22] };
 /** And what's in a steel's grey or a gold's yellow that's neither: hems, cuffs and mantles, pelts, a ninja's blacks, work gloves, a beak. */
@@ -381,6 +381,11 @@ if ( ! sfEye ) {
 }
 // The wash of its side's colour, which is how they're told apart, is round its edges and not laid flat over all of it. (Struck, or
 // frozen, or burning, it's all of it.)
+#ifdef SF_OWN
+	// (Skin and hides of a color of their own: even half washed red they were all one brown. What he has on of his side's tells which he is, and
+	// a little of it round his edges.)
+	totalEmissiveRadiance -= emissive * ( 1.0 - smoothstep( 0.13, 0.2, max( emissive.r, max( emissive.g, emissive.b ) ) ) ) * ( mix( 0.5, 2.6, sfEdge * sfEdge ) * ( 1.0 - 0.3 * sfSkin ) - 0.8 * sfEdge * sfEdge );
+#endif
 totalEmissiveRadiance += emissive * ( mix( mix( 0.5, 2.6, sfEdge * sfEdge ) * ( 1.0 - 0.3 * sfSkin ), 1.0, smoothstep( 0.13, 0.2, max( emissive.r, max( emissive.g, emissive.b ) ) ) ) - 1.0 );
 #include <lights_phong_fragment>
 {

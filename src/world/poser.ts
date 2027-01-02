@@ -346,6 +346,11 @@ const SLOPE: [number, number] = [0, 0];
 const GATHERS = 1000;
 /** ...and as quick as it goes, flat out (radians a second). */
 const FASTEST = 46;
+/** How far out an ordinary man's shoulder is, in arm's lengths; and, for each bit further than that a broad one's is, how much further in
+    he holds what he has in both hands, and how much further in front of him. */
+const MIDDLING = 0.314;
+const IN = 1.3;
+const ON = 0.6;
 /** How near its shoulder's full reach a second hand will go along what it's holding before it slides down it instead. */
 const REACH = 0.96;
 /** Half as thick as a leg is, and what's held with it (arm's lengths). */
@@ -904,6 +909,12 @@ export class Poser {
       const tucked = Math.min(1, s.back) * (1 - swing) * (l.side > 0 ? 1 : Math.min(1, Math.max(0, -w[2] * 4 - 0.6)) * Math.min(1, Math.max(0, w[0] * 4 + 1)));
       const arm = at(l.top, a).distanceTo(at(l.mid, b)) + b.distanceTo(at(l.end, c));
       this.from(a, w, arm, g);
+      // (Told from his shoulders, his hands would be as far from each other as those are; and what's in both of them's in front of him.)
+      if (this.broad && s.both > 0.01 && l.side < 0) {
+        const across = d.subVectors(at(this.arms[1].top, b), a);
+        const wide = across.length() / 2 - MIDDLING * arm;
+        if (wide > 0) g.addScaledVector(across.normalize(), wide * IN * s.both).addScaledVector(F, wide * ON * s.both * Math.min(1, Math.max(0, d.subVectors(g, a).dot(F) * 5)));
+      }
       if (flung) g.add(this.from(d.set(0, 0, 0), flung[l.side < 0 ? 0 : 1], arm * (1 - tucked), e));
       // (Behind the back: set against the back itself, that it goes wherever that does. By the way the feet are, the
       // run turned his back away from under it, and he'd his arm in it to the elbow.)
@@ -1109,6 +1120,8 @@ export class Poser {
   /** To be clear of himself with it: his elbow lifted out to the side (radians), and his hand that much nearer the other (arm's lengths). */
   private lift = 0;
   private slid = 0;
+  /** One a good deal broader than the man his blows were made for. */
+  broad = false;
   /** One made whole, who can: with arms as short as the others have, lifting it only takes it through the cape. */
   limber = false;
   /** The other hand on what the first is holding, `far` along it (or as near to that as it can reach: it slides, as a hand
