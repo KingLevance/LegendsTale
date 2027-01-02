@@ -18,8 +18,9 @@ import { useGame } from '../store/GameProvider';
 import { keyOf } from '../ui/faces';
 import { Icon } from '../ui/Icon';
 import { SPELL_ICON } from '../ui/icons';
+import { setNewLook, useNewLook } from '../ui/newlook';
 import { LoadingScreen } from '../ui/LoadingScreen';
-import { Art, Book, Button, page } from '../ui/kit';
+import { Art, Book, Button, Choice, page } from '../ui/kit';
 import { colors, deep, deeper, fonts, grad, INK, onPaper, paper, shade, type } from '../ui/theme';
 import { goesBy, isForged } from '../engine/stairgifts';
 import { GameCanvas } from '../world/GameCanvas';
@@ -124,12 +125,14 @@ function Title({ held, onLoad, onOpen }: { held: boolean; onLoad: (k: number, no
   const slide = { opacity: enter, transform: [{ translateX: enter.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }) }] };
   const drop = { opacity: enter, transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [-16, 0] }) }] };
   const hero = state?.hero;
+  const newLook = useNewLook();
+  const [picked, setPicked] = useState(0); // (Whoever's behind the page is made again when you say which you are.)
   const kept = saves.some((s) => s);
   const wins = hero ? Object.values(hero.completed).reduce((n, k) => n + k, 0) : 0;
 
   return (
     <View style={styles.fill}>
-      {focused && <GameCanvas key={`${look.robe}-${look.orb}-${look.weapon}-${JSON.stringify(look.appearance)}`} runtime={runtime} look={look} backdrop shift={0.16} onLoad={onLoad} onReady={ready} />}
+      {focused && <GameCanvas key={`${picked}-${look.robe}-${look.orb}-${look.weapon}-${JSON.stringify(look.appearance)}`} runtime={runtime} look={look} backdrop shift={0.16} onLoad={onLoad} onReady={ready} />}
       <Animated.View pointerEvents="none" style={[styles.curtain, { opacity: curtain }]} />
 
       {/* The name, top left, over the sky. */}
@@ -198,17 +201,24 @@ function Title({ held, onLoad, onOpen }: { held: boolean; onLoad: (k: number, no
             </>
           ) : (
             <>
-              <TextInput
-                value={name}
-                onChangeText={setName}
-                placeholder="Your mage’s name"
-                placeholderTextColor="rgba(109,76,42,0.65)"
-                selectionColor={paper.head}
-                style={styles.input}
-                maxLength={20}
-                returnKeyType="done"
-                onSubmitEditing={begin}
-              />
+              <View style={styles.who}>
+                <TextInput
+                  value={name}
+                  onChangeText={setName}
+                  placeholder="Your mage’s name"
+                  placeholderTextColor="rgba(109,76,42,0.65)"
+                  selectionColor={paper.head}
+                  style={[styles.input, { flex: 1 }]}
+                  maxLength={20}
+                  returnKeyType="done"
+                  onSubmitEditing={begin}
+                />
+                {newLook !== 'off' && ([['him', 'Man'], ['her', 'Woman']] as const).map(([v, label]) => <Choice key={v} label={label} says={`Your mage: ${label}`} on={newLook === v} onPress={() => {
+                  if (v === newLook) return;
+                  setNewLook(v);
+                  setPicked((n) => n + 1);
+                }} />)}
+              </View>
               <Text style={page.over}>CHOOSE YOUR SCHOOL</Text>
               <View style={styles.schools}>
                 {(Object.keys(SCHOOLS) as School[]).map((id) => {
@@ -329,6 +339,7 @@ const styles = StyleSheet.create({
   mageName: { fontFamily: fonts.title, color: colors.text, fontSize: 14, lineHeight: 17 },
   mageLevel: { ...type.small, fontFamily: fonts.heavy, color: colors.muted, fontSize: 11, lineHeight: 13 },
   input: { backgroundColor: paper.card, borderColor: INK, borderWidth: 2, color: paper.text, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 8, minHeight: 44, fontFamily: fonts.title, fontSize: 18 },
+  who: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   schools: { flexDirection: 'row', gap: 7 },
   school: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 5, paddingHorizontal: 5, borderWidth: 2.5 },
   schoolOn: { borderColor: INK },
