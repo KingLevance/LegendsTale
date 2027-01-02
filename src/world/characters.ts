@@ -44,7 +44,7 @@ import { DUSK_AT, longShadow, tenthStep } from './stairarms';
 import { makeStaff } from './staffs';
 import { Wrists } from './wrists';
 import { acts, Human } from './human';
-import { Locks } from './locks';
+import { banded, Locks } from './locks';
 import { mellowCloth, mellowHair } from './mellow';
 import { Cape, Tails } from './tails';
 import { Yoke } from './yoke';
@@ -455,6 +455,8 @@ class Clips {
 /** By build (how far apart every joint is, and which there are): what's been made ready for it. */
 const fitted = new Map<string, Omit<Prepared, 'scene'>>();
 const WHOLE: [number, number, number, number][] = [[0, 0, 1, 1]];
+/** Whose headgear's a circlet or a wreath: it's fitted to whatever hair it's on. */
+const BANDED = new Set<ModelName>(['suitSeraph', 'suitDruid', 'suitMorningstar', 'suitStarhorn', 'suitPaleKing', 'suitRegalia']);
 // (Not the paladin's helm: there's no head under it, it is the head.)
 const HEADGEAR = /^(?!Paladin_).*_(Hat|Helmet|Hood|Crown)$/;
 const CAPE = /_(Cape|Cloak)$/;
@@ -1645,6 +1647,10 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       if (opts.headwear === 'crown' && opts.hat !== false) {
         const ring = head?.getObjectByName('Made_Hat');
         if (ring) crowned(ring, mesh.geometry, skull.skeleton.boneInverses[top]);
+      }
+      if (BANDED.has(name)) {
+        const to = skull.skeleton.boneInverses[top];
+        for (const m of worn) if (HEADGEAR.test(m.name) && (m as THREE.SkinnedMesh).isSkinnedMesh) m.geometry = banded(m.geometry, to.clone().multiply((m as THREE.SkinnedMesh).bindMatrix), mesh.geometry, to);
       }
       mesh.name = 'Made_Locks';
       mesh.castShadow = true;
