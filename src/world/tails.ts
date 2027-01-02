@@ -377,6 +377,37 @@ export class Tails {
     coat.geometry = g;
     coat.bind(new THREE.Skeleton(bones, inverses), coat.bindMatrix);
     this.plates = Tassets.of(this.hips, coat, this.bones);
+    // (Whatever else hung on the lines it was made on, like the ends of a stole, goes with the cloth that's nearest. Those lines are about to
+    // be taken out of him, and it would stay behind with them, all the way back to wherever he was made.)
+    const near = new Map<THREE.Object3D, number>();
+    for (let i = 0; body.getObjectByName(`tail${i}0`); i++) {
+      a.set(0, 0, 0);
+      for (let k = 0; k <= DOWN; k++) {
+        const o = body.getObjectByName(`tail${i}${k}`)!;
+        a.add(o.position);
+        let [best, far] = [0, Infinity];
+        for (let s = 0; s < net.strings; s++)
+          for (let j = 1; j <= ROWS; j++) {
+            const q = (s * (ROWS + 1) + j) * 3;
+            const d = (net.rest[q] - a.x) ** 2 + (net.rest[q + 1] - a.y) ** 2 + (net.rest[q + 2] - a.z) ** 2;
+            if (d < far) [best, far] = [s * ROWS + j - 1, d];
+          }
+        near.set(o, best);
+      }
+    }
+    body.traverse((o) => {
+      const m = o as THREE.SkinnedMesh;
+      if (!m.isSkinnedMesh || m === coat || !m.skeleton.bones.some((x) => near.has(x))) return;
+      const { bones: had, boneInverses } = m.skeleton;
+      const hip = boneInverses[had.findIndex((x) => x.name === 'hips')];
+      if (!hip) return;
+      const to = had.map((x) => this.bones[near.get(x) ?? -1]);
+      m.bind(new THREE.Skeleton(had.map((x, i) => to[i] ?? x), boneInverses.map((x, i) => {
+        if (!to[i]) return x;
+        const q = ((n) => (Math.floor(n / ROWS) * (ROWS + 1) + (n % ROWS) + 1) * 3)(near.get(had[i])!);
+        return new THREE.Matrix4().makeTranslation(-net.rest[q], -net.rest[q + 1], -net.rest[q + 2]).multiply(hip);
+      })), m.bindMatrix);
+    });
     for (let i = 0; ; i++) {
       const o = body.getObjectByName(`tail${i}0`);
       if (!o) break;

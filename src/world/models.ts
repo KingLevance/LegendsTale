@@ -101,6 +101,8 @@ export const MODEL_FILES = {
   suitRime: require('../../assets/models/o_rime.glb'),
   suitKrane: require('../../assets/models/o_krane.glb'),
   suitKeeper: require('../../assets/models/o_keeper.glb'),
+  // (The same clothes on a big woman: see HER in scripts/big-man.py.)
+  suitKeeperBig: require('../../assets/models/o_keeper_big.glb'),
   suitTeacher: require('../../assets/models/o_teacher.glb'),
   knight: require('../../assets/models/a_knight.glb'),
   barbarian: require('../../assets/models/a_barbarian.glb'),
@@ -194,6 +196,7 @@ export const MODEL_FILES = {
   mKrampus: require('../../assets/models/m_krampus.glb'),
   mMammoth: require('../../assets/models/m_mammoth.glb'),
   mEchoes: require('../../assets/models/m_echoes.glb'),
+  mEchoesNew: require('../../assets/models/m_echoes_new.glb'),
   // Everything that's only there to be looked at, from horses to frogs (see animals.ts): the first in behind the game.
   mAnimals: require('../../assets/models/m_animals.glb'),
   // The magical pets, by age (see petlook.ts): only the one you've got with you is ever loaded.

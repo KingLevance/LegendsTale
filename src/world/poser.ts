@@ -349,7 +349,7 @@ const FASTEST = 46;
 /** How far out an ordinary man's shoulder is, in arm's lengths; and, for each bit further than that a broad one's is, how much further in
     he holds what he has in both hands, and how much further in front of him. */
 const MIDDLING = 0.314;
-const IN = 1.3;
+const IN = 1.8;
 const ON = 0.6;
 /** How near its shoulder's full reach a second hand will go along what it's holding before it slides down it instead. */
 const REACH = 0.96;
@@ -1146,7 +1146,9 @@ export class Poser {
       return by.addScaledVector(line, -by.dot(line)).normalize().applyAxisAngle(line, lift * l.side);
     };
     const was = at(l.end, G5);
-    for (let i = 0; i < 2; i++) {
+    // (A fist half as big again is that much further from its wrist, and swings that much wider as the arm's brought: done over till it's there.)
+    const goes = this.broad ? 5 : 2;
+    for (let i = 0; i < goes; i++) {
       // (The hand first turned to it, then the arm brought so that the grip of it, and not the wrist, is where it's to be.)
       e.set(0, 1, 0).applyQuaternion(l.slot.lies);
       turn(l.end, q.setFromUnitVectors(e, way).slerp(NONE, 1 - k));

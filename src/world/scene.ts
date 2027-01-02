@@ -397,7 +397,7 @@ export function suitsFor(sim: Sim): ModelName[] {
   // (And whoever's been asked round.)
   if (sim.units.some((u) => u.look === 'friend')) on.push('suitTowns', 'suitKeeper', 'suitHob');
   if (sim.units.some((u) => u.def.kind === 'mage' && !u.look)) on.push(inRanks('mage'));
-  if (!school && !tower && !cells && !cellar && !lodge) on.push('suitTowns', 'suitKeeper', 'suitTeacher', 'suitLoom', 'suitCraft', 'suitSmock');
+  if (!school && !tower && !cells && !cellar && !lodge) on.push('suitTowns', 'suitKeeper', 'suitKeeperBig', 'suitTeacher', 'suitLoom', 'suitCraft', 'suitSmock');
   if (lodge?.place === 'hall') on.push('suitCraft', 'suitSmock');
   return [...new Set(on.filter((n) => !!n))] as ModelName[];
 }
@@ -415,7 +415,7 @@ const TOWNSFOLK: (Person & { dye?: string })[] = [
   { suit: 'suitTowns', hair: 'waves', hairColor: '#6e4128', skin: SKIN_TONES[1].color, dye: '#7d8a4a' },
   { woman: true, hair: 'curls', hairColor: '#ec7fa6', skin: SKIN_TONES[4].color },
   { hair: 'mane', hairColor: '#6e4128', skin: SKIN_TONES[0].color },
-  { woman: true, suit: 'suitKeeper', hair: 'tied', hairColor: '#b98443', skin: SKIN_TONES[5].color, dye: '#4a6fae' },
+  { woman: true, suit: 'suitKeeperBig', hair: 'tied', hairColor: '#b98443', skin: SKIN_TONES[5].color, dye: '#4a6fae' },
 ];
 const seatHigh = () => (isTrying() ? 0.2 : 0.14);
 const reedUp = () => (isTrying() ? -0.06 : 0.1);

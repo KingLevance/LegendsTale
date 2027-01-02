@@ -110,7 +110,7 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
     const summons = summonsOf(runtime.loadout);
     // (On the King's Stair, whoever's on the next few steps; the rest come in while you're fighting those.)
     const climb = runtime.sim.battle?.climb;
-    const wanted = c ? [...musterOf(c, runtime.loadout), ...(climb ? stairModels(climb.at, 3).map((m) => inRanks(m, true)) : []), ...(runtime.firstSight() ? (['mEchoes'] as const) : [])] : [...TOWN_MODELS, ...(!backdrop && runtime.sim.units.length ? YARD_MODELS.map((m) => inRanks(m)) : [])];
+    const wanted = c ? [...musterOf(c, runtime.loadout), ...(climb ? stairModels(climb.at, 3).map((m) => inRanks(m, true)) : []), ...(runtime.firstSight() ? (isTrying() ? (['mEchoes', 'mEchoesNew'] as const) : (['mEchoes'] as const)) : [])] : [...TOWN_MODELS, ...(!backdrop && runtime.sim.units.length ? YARD_MODELS.map((m) => inRanks(m)) : [])];
     // (And in the Pet Room, whoever's in there, and who looks after them.)
     if (runtime.sim.arena.dock) wanted.push(REED_LOOK.outfit);
     if (runtime.sim.den) wanted.push('vampire', ...runtime.sim.den.guests.map((g) => petModel(g.m.kind, g.m.age)));
@@ -118,8 +118,9 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
     const suits = suitsFor(runtime.sim);
     const models = preloadModels(['places', ...wanted, ...(backdrop ? suits.filter((n) => !CAST_SUITS.includes(n)) : suits), ...heroModels(runtime.look ?? look)], (n, of) => alive.current && onLoad?.(0.05 + (0.5 * n) / of, quiet));
     await Promise.race([models, new Promise((r) => setTimeout(r, 20000))]);
-    // (The rest come in behind the game: what's about in the town first, then what's likeliest to be wanted next.)
-    void models.then(warmFxQuietly).then(() => preloadModels([...(backdrop ? suits : []), ...(climb ? stairModels(climb.at + 3, 2) : []), 'mAnimals', ...YARD_MODELS.map((m) => inRanks(m)), ...summons, ...CHARACTER_MODELS.map((m) => inRanks(m)), ...(isTrying() ? CAST_SUITS : []), inRanks('paladin'), ...Object.values(SUMMONED).flat()], undefined, true));
+    // (The rest come in behind the game: what's about in the town first, then what's likeliest to be wanted next. Not the clothes of
+    // people who aren't in this fight: there's a hundred megabytes of them, and the town waits for its own.)
+    void models.then(warmFxQuietly).then(() => preloadModels([...(backdrop ? suits : []), ...(climb ? stairModels(climb.at + 3, 2) : []), 'mAnimals', ...YARD_MODELS.map((m) => inRanks(m)), ...summons, ...CHARACTER_MODELS.map((m) => inRanks(m)), ...(isTrying() && !c ? CAST_SUITS : []), inRanks('paladin'), ...Object.values(SUMMONED).flat()], undefined, true));
     if (!alive.current) return;
     await step(0.72, c ? 'Raising the battlefield…' : runtime.sim.den ? 'Making eight beds…' : runtime.sim.arena.school || runtime.sim.arena.tower || runtime.sim.arena.cellar || runtime.sim.arena.cells ? 'Lighting the candles…' : 'Raising Magacia…');
     if (!alive.current) return;
