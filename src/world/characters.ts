@@ -44,6 +44,7 @@ import { DUSK_AT, longShadow, tenthStep } from './stairarms';
 import { makeStaff } from './staffs';
 import { Wrists } from './wrists';
 import { acts, Human } from './human';
+import { Locks } from './locks';
 import { mellowCloth, mellowHair } from './mellow';
 import { Cape, Tails } from './tails';
 import { Yoke } from './yoke';
@@ -733,6 +734,9 @@ function faced(mat: THREE.Material, seed: number) {
   };
   mat.customProgramCacheKey = () => `${key}-faced`;
 }
+/** What's between one strand and the next, a little darker than they are: with the light as soft as it is, a head of one bright color was
+    flat from behind. (Darker, and next to no lighter: it's none the shinier for it.) */
+const STRANDS = ' + clamp(dot(texture2D( map, vMapUv ).rgb - texture2D( map, vMapUv, 5.0 ).rgb, vec3(0.299, 0.587, 0.114)) * 30.0, -0.32, 0.04)';
 /** Their clothes' picture a size down, so a line on it's as broad as the lines on everything round them; and their face as it is. */
 const blurred = (by: string) =>
   THREE.ShaderChunk.map_fragment.replace('texture2D( map, vMapUv )', `texture2D( map, vMapUv, ${by} )`).replace('diffuseColor *= sampledDiffuseColor;', `if (${by} > 1.0) sampledDiffuseColor = mix(sampledDiffuseColor, texture2D( map, vMapUv, 2.2 ), 0.22 * SF_MELLOW);
@@ -803,7 +807,7 @@ float within(vec4 r, vec2 p) { return step(r.x, p.x) * step(p.x, r.z) * step(r.y
     float inDye = 0.0;
     for (int i = 0; i < 4; i++) inDye = max(inDye, within(uRects[i], vMapUv));
     float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-    ${tone ? 'float inSkin = max(within(uBare[0], vMapUv), within(uBare[1], vMapUv));\n    diffuseColor.rgb = mix(diffuseColor.rgb, uSkin * clamp(lum / 0.587, 0.6, 1.3), inSkin);\n    diffuseColor.rgb = mix(diffuseColor.rgb, ' + (made ? 'uHair * clamp(lum * 9.0 + 0.45, 0.0, 1.5)' : 'uHair * (1.16 - 2.0 * vMapUv.y)') + ', within(uLocks, vMapUv));' : ''}
+    ${tone ? 'float inSkin = max(within(uBare[0], vMapUv), within(uBare[1], vMapUv));\n    diffuseColor.rgb = mix(diffuseColor.rgb, uSkin * clamp(lum / 0.587, 0.6, 1.3), inSkin);\n    diffuseColor.rgb = mix(diffuseColor.rgb, ' + (made ? `uHair * (clamp(lum * 9.0 + 0.45, 0.0, 1.5)${locks === ALL_HAIR ? STRANDS : ''})` : 'uHair * (1.16 - 2.0 * vMapUv.y)') + ', within(uLocks, vMapUv));' : ''}
     ${made ? `#ifdef SF_LIT
     if (vMapUv.x > 0.5 && vMapUv.x < 0.75 && vMapUv.y > 0.5 && vMapUv.y < 0.5834) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.85, 1.0), smoothstep(0.02, 0.2, lum));
     #endif
@@ -1387,6 +1391,27 @@ const unasked = () => {};
 /** A bone's turn as three angles, as it is now: to be changed, and the bone's changed with it. */
 export const angled = (bone: THREE.Object3D) => bone.rotation.setFromQuaternion(bone.quaternion, undefined, false);
 
+/** A crown, drawn in to the hair it's on, to all sides of it: as big as the one and the same would do for everybody, it stood off anyone
+    with less than most. */
+function crowned(ring: THREE.Object3D, hair: THREE.BufferGeometry, to: THREE.Matrix4) {
+  const P = hair.attributes.position;
+  const v = new THREE.Vector3();
+  const [x, z]: number[][] = [[], []];
+  for (let i = 0; i < P.count; i++) {
+    v.fromBufferAttribute(P, i).applyMatrix4(to);
+    if (Math.abs(v.y - ring.position.y) > 0.035) continue;
+    x.push(Math.abs(v.x));
+    z.push(v.z);
+  }
+  if (x.length < 20) return;
+  for (const l of [x, z]) l.sort((a, b) => a - b);
+  const [wide, back, front] = [x[Math.floor(x.length * 0.97)], z[Math.floor(z.length * 0.03)], z[Math.floor(z.length * 0.97)]];
+  // (Its band's 0.455 out, as it's made.)
+  const fit = (r: number) => Math.min(0.53, Math.max(0.36, (r + 0.008) / 0.455));
+  ring.scale.set(fit(wide), ring.scale.y, fit((front - back) / 2));
+  ring.position.z = (front + back) / 2;
+}
+
 /** A hat to wear in place of an outfit's own: off another figure's head (`from`), or made here. A hat with cloth marked
     out for dye takes the hat's dye or else the robe's; any other is itself unless the hat is given a dye of its own. */
 function headwear(from: ModelName | MadeHat, hatDye: string | undefined, dye: string | undefined, whole = false): THREE.Mesh | null {
@@ -1555,27 +1580,10 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   const style = opts.hair ?? whole?.comes;
   const brimmed = whole && opts.hat !== false && (opts.headwear === 'straw' || opts.headwear === 'floppy') ? opts.headwear : undefined;
   if (brimmed && skull && top >= 0) for (const m of meshes) if (/_Hair$/.test(m.name)) m.geometry = underHat(m.geometry, skull.skeleton.boneInverses[top], brimmed);
-  if (whole && skull && top >= 0 && style) {
-    const kindOf = modelNow(whole.hair)?.scene.getObjectByName(`Hair_${style}`) as THREE.Mesh | undefined;
-    if (kindOf) {
-      for (const m of meshes) if (/_Hair$/.test(m.name)) m.visible = false;
-      const paint = plasticFrom(kindOf.material as THREE.Material, undefined, undefined, undefined, [[0, 0, 0, 0]], opts.hairColor ?? HAIR_COMES, true, ALL_HAIR);
-      paint.side = THREE.DoubleSide;
-      paint.defines = { ...paint.defines, SF_LOCKS: '' };
-      const locks = new THREE.Mesh(brimmed ? underHat(mellowHair(kindOf.geometry), skull.skeleton.boneInverses[top], brimmed) : mellowHair(kindOf.geometry), paint);
-      locks.name = 'Made_Locks';
-      locks.applyMatrix4(skull.skeleton.boneInverses[top]);
-      locks.castShadow = true;
-      locks.frustumCulled = false;
-      skull.skeleton.bones[top].add(locks);
-      flash.push(paint);
-      casters.push(locks);
-    }
-  }
-
   // A hat from another wardrobe: the outfit's own comes off, and the other is set on the same head (every figure stands
   // on the same skeleton, so it sits there as it did on its own; the larger ones' heads are that much bigger).
   const head = body.getObjectByName('head');
+  let atop: THREE.Mesh | null = null;
   if (opts.headwear && opts.hat !== false && head) {
     const worn = headwear(opts.headwear, opts.hatDye, opts.dye, !!whole);
     if (worn) {
@@ -1590,8 +1598,42 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         worn.scale.set(0.49, 0.49, 0.53);
       }
       head.add(worn);
+      if (!brimmed && opts.headwear !== 'crown') atop = worn;
       casters.push(worn);
       flash.push(worn.material as THREE.MeshPhongMaterial);
+    }
+  }
+
+  // (Hung: what's long enough of it swings, and lies over his collar or in under his helm. See locks.ts.)
+  let locks: Locks | null = null;
+  if (whole && skull && top >= 0 && style) {
+    const on = meshes.filter((m) => m.visible && !HEADGEAR.test(m.name) && !/_(Hair|Tucked|Mask|Quiver)$/.test(m.name));
+    const worn = meshes.filter((m) => m.visible && (HEADGEAR.test(m.name) || /_Mask$/.test(m.name)));
+    if (atop) worn.push(atop);
+    body.updateMatrixWorld(true);
+    const sort = `${name} ${on.length} ${worn.map((m) => m.name).join()} ${atop ? opts.headwear : ''}`;
+    const kindOf = (cut: string) => modelNow(whole.hair)?.scene.getObjectByName(`Hair_${cut}`) as THREE.Mesh | undefined;
+    const from = kindOf(style);
+    if (from) {
+      const paint = plasticFrom(from.material as THREE.Material, undefined, undefined, undefined, [[0, 0, 0, 0]], opts.hairColor ?? HAIR_COMES, true, ALL_HAIR);
+      paint.side = THREE.DoubleSide;
+      paint.defines = { ...paint.defines, SF_LOCKS: '' };
+      const shape = (cut: string) => {
+        const g = mellowHair((kindOf(cut) ?? from).geometry);
+        return brimmed ? underHat(g, skull.skeleton.boneInverses[top], brimmed) : g;
+      };
+      const { mesh, hung } = Locks.of(sort, style, shape, paint, body, skull, top, on, worn);
+      for (const m of meshes) if (/_Hair$/.test(m.name)) m.visible = false;
+      if (opts.headwear === 'crown' && opts.hat !== false) {
+        const ring = head?.getObjectByName('Made_Hat');
+        if (ring) crowned(ring, mesh.geometry, skull.skeleton.boneInverses[top]);
+      }
+      mesh.name = 'Made_Locks';
+      mesh.castShadow = true;
+      mesh.frustumCulled = false;
+      locks = hung;
+      flash.push(paint);
+      casters.push(mesh);
     }
   }
 
@@ -2501,7 +2543,8 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       if (!ch.far) {
         tails?.update(dt);
         drape?.update(dt);
-      }
+        locks?.update(dt, drape);
+      } else locks?.still();
       if (cloak) {
         owed += dt;
         if (!ch.far || ++idleFrames % 3 === 0 || !owed) {
