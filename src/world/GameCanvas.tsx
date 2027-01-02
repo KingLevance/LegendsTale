@@ -110,7 +110,11 @@ function GameCanvasInner({ runtime, look, backdrop = false, shift = 0, onLoad, o
     const summons = summonsOf(runtime.loadout);
     // (On the King's Stair, whoever's on the next few steps; the rest come in while you're fighting those.)
     const climb = runtime.sim.battle?.climb;
+<<<<<<< ours
     const wanted = c ? [...musterOf(c, runtime.loadout), ...(climb ? stairModels(climb.at, 3).map((m) => inRanks(m, true)) : []), ...(runtime.firstSight() ? (['mEchoes'] as const) : [])] : [...TOWN_MODELS, ...(!backdrop && runtime.sim.units.length ? YARD_MODELS.map((m) => inRanks(m)) : [])];
+=======
+    const wanted = c ? [...musterOf(c, runtime.loadout), ...(climb ? stairModels(climb.at, 3) : []), ...(runtime.firstSight() ? (isTrying() ? (['mEchoes', 'mEchoesNew'] as const) : (['mEchoes'] as const)) : [])] : [...TOWN_MODELS, ...(!backdrop && runtime.sim.units.length ? YARD_MODELS.map(inRanks) : [])];
+>>>>>>> theirs
     // (And in the Pet Room, whoever's in there, and who looks after them.)
     if (runtime.sim.arena.dock) wanted.push(REED_LOOK.outfit);
     if (runtime.sim.den) wanted.push('vampire', ...runtime.sim.den.guests.map((g) => petModel(g.m.kind, g.m.age)));
