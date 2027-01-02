@@ -75,7 +75,7 @@ export const CHARACTER_MODELS: ModelName[] = ['anims', 'weapons', 'heads', ...ne
 /** What Magacia and its rooms are drawn from: everybody there's a mage, but for Perrin, in a hood. (Anybody new who lives
     there in something else goes here, or they'll be stood in for by a plain shape.) And the training yard's dummies. */
 export const TOWN_MODELS: ModelName[] = ['anims', 'weapons', 'heads', 'mage', 'rogueHooded'];
-export const YARD_MODELS: ModelName[] = ['knight', 'barbarian'];
+export const YARD_MODELS: ModelName[] = ['knight', 'barbarian', 'rogueHooded'];
 
 /** Each nation fields soldiers of its own, and each haunt its own dead: the model for a kind of figure there, where it
     isn't the usual one. By nation for an army (see NATIONS in content.ts), by contract for a raid's monsters. */
