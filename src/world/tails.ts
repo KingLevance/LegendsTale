@@ -5,6 +5,7 @@
    than it stretches, and is hardly told at all how it was cut, but by the belt. And it's always on the outside of whatever leg's
    there: not pushed off it whichever way's shortest, which is how a knee comes through a coat, but out the way that string faces. */
 import * as THREE from 'three';
+import { Tassets } from './tassets';
 
 const DOWN = 3;
 const ROWS = 6;
@@ -308,6 +309,8 @@ export class Tails {
   private ways: Float64Array;
   private net: Net;
   private bones: THREE.Bone[] = [];
+  /** What armour's hung over it (most have none). */
+  private plates: Tassets | null;
   private p: Float64Array;
   private was: Float64Array;
   private cut: Float64Array;
@@ -370,6 +373,7 @@ export class Tails {
     g.userData = as.userData;
     coat.geometry = g;
     coat.bind(new THREE.Skeleton(bones, inverses), coat.bindMatrix);
+    this.plates = Tassets.of(this.hips, coat, this.bones);
     for (let i = 0; ; i++) {
       const o = body.getObjectByName(`tail${i}0`);
       if (!o) break;
@@ -735,6 +739,7 @@ export class Tails {
         e[14] = local[i + 2];
         this.bones[o].matrixWorldNeedsUpdate = true;
       }
+    this.plates?.update(dt);
   }
 }
 const turnBy = new THREE.Quaternion();
