@@ -327,7 +327,9 @@ function lay(at: Float32Array, room: Room, beard: Uint8Array, long: Uint8Array) 
       } else if (long[i] && v.y < 0.3) {
         const f = row - y;
         const need = needs[turn * ROWS + y] * (1 - f) + needs[turn * ROWS + Math.min(ROWS - 1, y + 1)] * f;
-        const want = need + 0.012 + 0.16 * Math.max(0, r - 0.12);
+        // (And what's at his shoulders hangs before them or behind them, and isn't held off them.)
+        const behind = 1 - THREE.MathUtils.smoothstep(Math.abs(around(v.x, v.z)), 1.1, 1.75);
+        const want = r + (need + 0.03 + 0.12 * Math.max(0, r - 0.12) - r) * behind;
         // (Only what's out at the back of him, and not the hair that's on his neck.)
         if (need > 0.16 && r < want) {
           v.x *= want / r;
