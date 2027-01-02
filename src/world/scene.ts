@@ -351,7 +351,7 @@ const PEOPLE: Record<string, Person> = {
   wind: { suit: 'suitMaster', hair: 'curls', hairColor: '#b98443', skin: '#dda36c' },
   shadow: { suit: 'suitMaster', hair: 'mane', hairColor: '#1d1a20', skin: '#f8d8c4' },
   light: { woman: true, suit: 'suitTeacher', hat: false, hair: 'curls', hairColor: '#3f2a20', skin: '#5f3722' },
-  arcane: { suit: 'suitMaster', hair: 'beard', hairColor: '#8a5be0', skin: '#c2855a', glasses: true },
+  arcane: { suit: 'suitScribe', hair: 'beard', hairColor: '#8a5be0', skin: '#c2855a', glasses: true },
   hob: { suit: 'suitHob', headwear: 'straw', hair: 'beard', hairColor: '#f3f4f8', skin: '#dda36c' },
 };
 const HAIR_KINDS = ['curls', 'tied', 'loose', 'short', 'waves', 'high', 'goatee', 'buns', 'beard'] as const;
@@ -361,7 +361,16 @@ const WOMENS = new Set<(typeof HAIR_KINDS)[number]>(['loose', 'waves', 'high', '
     there's nothing made for them yet, and there are a great many of them.) */
 const PLAINLY = new Set<string | undefined>([undefined, 'mage', 'rogueHooded', 'vampire', 'ranger']);
 const madeOver = (o: Parameters<typeof makeCharacter>[1], fight: boolean): Parameters<typeof makeCharacter>[1] =>
-  isTrying() && !(fight && !o?.suit) && !(o && 'form' in o) && PLAINLY.has(o?.outfit) ? { ...o, outfit: (o?.suit && modelNow(o.suit) ? o.suit : undefined) ?? (o?.woman ? 'mannequinFLite' : 'mannequinLite'), gown: undefined, headwear: o?.headwear === 'crown' ? 'crown' : undefined } : o;
+  isTrying() && !(fight && !o?.suit) && !(o && 'form' in o) && PLAINLY.has(o?.outfit) ? { ...o, outfit: (o?.suit && modelNow(o.suit) ? o.suit : undefined) ?? (o?.woman ? 'mannequinFLite' : 'mannequinLite'), gown: undefined, headwear: o?.headwear === 'crown' || o?.headwear === 'straw' || o?.headwear === 'floppy' ? o.headwear : undefined } : o;
+/** Who's come to watch the exam, in the new look (they'd all the one robe, and their hoods up). */
+const WATCHERS = [
+  { suit: 'suitMaster', hair: 'tied', hairColor: '#1d1a20', skin: SKIN_TONES[4].color },
+  { woman: true, suit: 'suitTeacher', hair: 'high', hairColor: '#8f3b22', skin: SKIN_TONES[0].color },
+  { suit: 'suitTowns', hair: 'goatee', hairColor: '#b98443', skin: SKIN_TONES[2].color },
+  { woman: true, suit: 'suitTeacher', hair: 'curls', hairColor: '#3f2a20', skin: SKIN_TONES[5].color },
+  { suit: 'suitMaster', hair: 'waves', hairColor: '#ecc46a', skin: SKIN_TONES[1].color },
+  { suit: 'suitTowns', hair: 'short', hairColor: '#3f2a20', skin: SKIN_TONES[3].color },
+] as const;
 /** The clothes of whoever's here, that have to be here with them. (Anybody else who turns up is in a plain robe, if theirs haven't come in yet.) */
 export function suitsFor(sim: Sim): ModelName[] {
   if (!isTrying()) return [];
@@ -370,7 +379,10 @@ export function suitsFor(sim: Sim): ModelName[] {
   if (b) {
     on.push('suitRook');
     if (b.rival || b.climb || b.hunt) on.push('suitRook', 'suitSelwyn', 'suitKing', 'suitLorne', 'suitRime', 'suitTowns', 'suitKeeper', 'suitVenn');
-    return on as ModelName[];
+    // (His people and their children, for what he remembers; and whoever's come to watch the exam.)
+    if (b.king) on.push('suitHob', 'suitCraft', 'suitSmock');
+    if (b.exam) on.push('suitVenn', ...WATCHERS.map((w) => w.suit));
+    return [...new Set(on)] as ModelName[];
   }
   const { stations, tower, cells, lodge, school, cellar } = sim.arena;
   for (const s of stations) if (!s.away) on.push(s.id === 'rook' ? 'suitRook' : s.id === 'arbiter' ? 'suitSelwyn' : s.id === 'tuck' ? 'suitTuck' : s.id === 'reed' ? 'suitReed' : PEOPLE[s.school ?? (s.id === 'venn' ? 'contracts' : s.id)]?.suit);
@@ -477,9 +489,9 @@ const FRIENDS = [
 ];
 const KID_LOOK = { tip: '#ffe3a0', weapon: 'none' as const, staff: undefined, blade: '#ffe3a0', trim: '#8a6a44', hat: false, cape: false, child: true };
 const KIDS = [
-  { ...KID_LOOK, dye: '#c98a4a', capeDye: '#c98a4a', hair: 'short' as const, hairColor: '#ecc46a', skin: '#f8d8c4', seed: 0.2 },
-  { ...KID_LOOK, dye: '#6f8a9a', capeDye: '#6f8a9a', hair: 'buns' as const, hairColor: '#3f2a20', skin: '#a2683f', seed: 0.5 },
-  { ...KID_LOOK, dye: '#93a05c', capeDye: '#93a05c', hair: 'curls' as const, hairColor: '#d0672a', skin: '#f4b993', seed: 0.75 },
+  { ...KID_LOOK, dye: '#c98a4a', capeDye: '#c98a4a', hair: 'short' as const, hairColor: '#ecc46a', skin: '#f8d8c4', seed: 0.2, suit: 'suitTowns' as const },
+  { ...KID_LOOK, dye: '#6f8a9a', capeDye: '#6f8a9a', hair: 'buns' as const, hairColor: '#3f2a20', skin: '#a2683f', seed: 0.5, woman: true, suit: 'suitSmock' as const },
+  { ...KID_LOOK, dye: '#93a05c', capeDye: '#93a05c', hair: 'curls' as const, hairColor: '#d0672a', skin: '#f4b993', seed: 0.75, suit: 'suitCraft' as const },
 ];
 const MANY = { friend: FRIENDS, kid: KIDS };
 const lookOf = (u: Unit) => (u.look === 'friend' || u.look === 'kid' ? MANY[u.look][u.who! % MANY[u.look].length] : LOOKS[u.look as Exclude<Unit['look'], 'kid' | 'you' | undefined>]);
@@ -1558,7 +1570,7 @@ export class WorldScene {
     const plain = suit && (!look.robe || look.robe === OUTFITS[own ?? 'wizard']?.color) ? PAINTED[suit] : undefined;
     const born = suit && BORN[suit];
     this.newBody = !!suit;
-    this.heroMade = suit ? { ...this.heroDress, ...(plain && { dye: plain }), ...(born && { skin: born.always ? born.skin : (app?.skin ?? born.skin), hairColor: app?.hairColor ?? born.hairColor }), outfit: suit, headwear: king ? 'crown' : undefined, shawlDye: app?.capeColor ?? undefined } : this.heroDress;
+    this.heroMade = suit ? { ...this.heroDress, ...(plain && { dye: plain }), ...(born && { skin: born.always ? born.skin : (app?.skin ?? born.skin), hairColor: app?.hairColor ?? born.hairColor }), outfit: suit, headwear: king ? 'crown' : this.heroDress.headwear === 'straw' || this.heroDress.headwear === 'crown' ? this.heroDress.headwear : undefined, shawlDye: app?.capeColor ?? undefined } : this.heroDress;
     this.hero = this.makeBody('mage', this.heroMade, () => wizardRig(this.geo, look.robe ?? '#5b6fd8', look.orb, app?.skin ?? undefined));
     this.dashes.dress(own ?? 'wizard', this.hero.ch);
     if (this.aura?.form === own) this.aura?.moved();
@@ -1902,8 +1914,8 @@ export class WorldScene {
   /** The exam's examiner, and the few mages who've come to watch from between the columns. */
   private seatExam(sim: Sim) {
     const { arena } = sim;
-    const add = (color: string, x: number, z: number, seed: number, examiner = false) => {
-      const body = this.makeBody('mage', { dye: color, tip: '#ffe27a', seed }, () => wizardRig(this.geo, color, '#ffe27a'));
+    const add = (color: string, x: number, z: number, seed: number, examiner = false, who?: (typeof WATCHERS)[number]) => {
+      const body = this.makeBody('mage', { dye: color, tip: '#ffe27a', seed, ...(isTrying() && (examiner ? PEOPLE.contracts : who)) }, () => wizardRig(this.geo, color, '#ffe27a'));
       body.root.position.set(x, arena.heightAt(x, z), z);
       body.root.rotation.y = Math.atan2(-x, -z);
       this.keepers.push({ body, station: 'exam', cheer: 0, examiner });
@@ -1913,7 +1925,7 @@ export class WorldScene {
     add('#e9c46a', v.x, v.z, 0, true);
     ['#7b4fd0', '#d8433a', '#3fae5a', '#3f7fe0', '#c96aa8', '#5cc8c0'].forEach((color, i) => {
       const a = [0.4, 0.45, 0.55, 0.6, 0.3, 0.7][i] * Math.PI * 2;
-      add(color, Math.sin(a) * 30.6, Math.cos(a) * 30.6, 0.21 + i * 0.17);
+      add(color, Math.sin(a) * 30.6, Math.cos(a) * 30.6, 0.21 + i * 0.17, false, WATCHERS[i]);
     });
   }
 

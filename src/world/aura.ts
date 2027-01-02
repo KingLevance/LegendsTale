@@ -184,8 +184,9 @@ export class Aura {
     if (this.eyes && !this.eyes.parent && hb) {
       // (On one of the new bodies, whose head's a good deal smaller for its bone: where its own were.)
       const own = hb.getObjectByName('eyel')?.position;
-      if (isTrying() && own && own.x < 0.15) this.eyes.position.set(0, own.y, own.z), this.eyes.scale.setScalar(own.x / 0.2);
-      else this.eyes.position.set(0, 0.3, 0.43), this.eyes.scale.setScalar(1);
+      const small = isTrying() && own && own.x < 0.15;
+      this.eyes.position.set(0, small ? own.y : 0.3, small ? own.z : 0.43);
+      this.eyes.scale.setScalar(small ? own.x / 0.2 : 1);
       hb.add(this.eyes);
     }
     if (this.mesh) {
