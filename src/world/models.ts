@@ -5,9 +5,10 @@ import { Asset } from 'expo-asset';
 import { Directory, File, FileMode, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 import * as THREE from 'three';
-import { GLTF, GLTFLoader, GLTFParser } from 'three/addons/loaders/GLTFLoader.js';
+import { GLTF, GLTFLoader, GLTFLoaderPlugin, GLTFParser } from 'three/addons/loaders/GLTFLoader.js';
 import { unpack, type Picture } from './jpeg';
 import { nameOf, PART, Pictures, type Shelf } from './shelf';
+import { widen } from './widen';
 
 /* eslint-disable @typescript-eslint/no-require-imports */
 export const MODEL_FILES = {
@@ -349,6 +350,8 @@ function jpegTextures(parser: GLTFParser) {
 
 const loader = new GLTFLoader();
 loader.register(jpegTextures);
+// (The newer ones come with their numbers packed small: put back in full before anything else sees them.)
+loader.register(() => ({ name: 'LEGENDSTALE_widen', afterRoot: (gltf: GLTF) => (widen(gltf), null) }) as unknown as GLTFLoaderPlugin);
 
 async function readBytes(source: number): Promise<ArrayBuffer> {
   const asset = Asset.fromModule(source);

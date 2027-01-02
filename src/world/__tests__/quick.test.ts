@@ -102,6 +102,26 @@ describe('the quick sums', () => {
     expect(mesh.boundingSphere).toEqual(own);
   });
 
+  it('evens out what each corner owes its bones as three does', () => {
+    const some = Array.from({ length: 400 }, (_, i) => (i % 16 < 4 ? 0 : (i * 7919) % 97));
+    const whole = (x: number, i: number) => (i % 4 === 3 ? 255 - some.slice(i - 3, i).reduce((a, b) => a + (b % 80), 0) : x % 80);
+    const kept = [
+      () => new THREE.BufferAttribute(Float32Array.from(some, (x) => x / 130), 4),
+      () => new THREE.BufferAttribute(Uint8Array.from(some), 4, true),
+      () => new THREE.BufferAttribute(Uint8Array.from(some, whole), 4, true),
+      () => new THREE.BufferAttribute(Uint16Array.from(some, (x) => x * 300), 4, true),
+      () => new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(Uint8Array.from(some), 8), 4, 4, true),
+    ];
+    for (const make of kept) {
+      const [own, quick] = [OWN.evenWeights, QUICK.evenWeights].map((even) => {
+        const mesh = new THREE.SkinnedMesh(new THREE.BufferGeometry().setAttribute('skinWeight', make()));
+        even.call(mesh);
+        return Array.from((mesh.geometry.attributes.skinWeight as THREE.BufferAttribute).array);
+      });
+      expect(quick).toEqual(own);
+    }
+  });
+
   it('turns a place, and one turn by another, as three does', () => {
     const turn = (n: number) => new THREE.Quaternion().setFromEuler(new THREE.Euler(n * 1.7, 0.3 - n, n * n));
     for (let n = 0; n < 40; n++) {
