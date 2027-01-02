@@ -69,7 +69,13 @@ describe('A suit cut over for the other body', () => {
 
   // His shoulder, his waist and his shin, on both sides, and the end of a cape.
   const at = [0.25, 1.95, 0.05, -0.25, 1.95, 0.05, 0.16, 1.5, 0.05, 0.09, 0.4, 0.06, -0.09, 0.4, 0.06, 0.5, 0.2, -0.5];
-  const cut = () => cutOver('suitKnightHers', body(1.341, 2.13, at, [0.2, 1.3, 0]), body(1.22, 1.919, at), ways());
+  const all = (work: ReturnType<typeof cutOver>) => {
+    for (;;) {
+      const r = work.next();
+      if (r.done) return r.value;
+    }
+  };
+  const cut = () => all(cutOver('suitKnightHers', body(1.341, 2.13, at, [0.2, 1.3, 0]), body(1.22, 1.919, at), ways()));
 
   it('has her joints in it, her head and not his hair, and its own skirt’s joints where the skirt is', () => {
     const { scene } = cut();

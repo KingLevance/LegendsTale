@@ -68,7 +68,7 @@ function axis(at: number[]): Axis {
 }
 
 const changes = new WeakMap<THREE.Object3D, Change>();
-function changeOf(way: THREE.Object3D): Change {
+function* changeOf(way: THREE.Object3D): Generator<void, Change> {
   let c = changes.get(way);
   if (c) return c;
   const told = way.userData as { x: number[]; y: number[]; z: number[]; by: number };
@@ -77,8 +77,10 @@ function changeOf(way: THREE.Object3D): Change {
   const [nx, ny, nz] = [told.x.length, told.y.length, told.z.length];
   const by = new Float32Array(nx * ny * nz * 12);
   for (let i = 0, o = 0; o < by.length; i += 3, o += 12) for (let e = 0; e < 3; e++) by[o + e] = raw[i + e] * k;
+  yield;
   const sides = [[told.x, ny * nz * 12, nx], [told.y, nz * 12, ny], [told.z, 12, nz]] as const;
-  for (let x = 0, o = 0; x < nx; x++)
+  for (let x = 0, o = 0; x < nx; x++) {
+    if (x % 2) yield;
     for (let y = 0; y < ny; y++)
       for (let z = 0; z < nz; z++, o += 12)
         for (let s = 0; s < 3; s++) {
@@ -89,6 +91,7 @@ function changeOf(way: THREE.Object3D): Change {
           const long = 1 / (at[i + b] - at[i - a]);
           for (let e = 0; e < 3; e++) by[o + 3 + s * 3 + e] = (by[o + b * far + e] - by[o - a * far + e]) * long;
         }
+  }
   c = { x: axis(told.x), y: axis(told.y), z: axis(told.z), by };
   changes.set(way, c);
   return c;
@@ -129,11 +132,14 @@ function changeAt(c: Change, x: number, y: number, z: number) {
   for (let q = o, n = 0; n < 12; q++, n++) near[n] = by[q] * a + by[q + 12] * b + by[q + nz] * d + by[q + nz + 12] * e + by[q + ny] * f + by[q + ny + 12] * g + by[q + ny + nz] * h + by[q + ny + nz + 12] * l;
 }
 
+/** So many corners are cut before whoever's waiting is let have a look in. */
+const AT_ONCE = 600;
 /** All of a piece of it through the change: where its corners are, and which way they face. */
-function recut(g: THREE.BufferGeometry, c: Change) {
+function* recut(g: THREE.BufferGeometry, c: Change) {
   const p = g.attributes.position.array as Float32Array;
   const n = g.attributes.normal.array as Float32Array;
   for (let i = 0; i < p.length; i += 3) {
+    if (i % (AT_ONCE * 3) === 0) yield;
     const s = p[i] < 0 ? -1 : 1;
     changeAt(c, p[i] * s, p[i + 1], p[i + 2]);
     p[i] += near[0] * s;
@@ -162,7 +168,8 @@ function straighten(m: THREE.SkinnedMesh, long: number, slim: number) {
   const spot = new THREE.Vector3();
   // (By joint: which string it's on, and how far down that.)
   const at = m.skeleton.bones.map((b) => (/^tail\d+$/.test(b.name) ? [b.name.slice(4, -1), +b.name.slice(-1), spot.setFromMatrixPosition(b.matrixWorld).y] as const : null));
-  const find = (string: string, k: number) => at.findIndex((a) => a && a[0] === string && a[1] === k);
+  const which = new Map(at.map((a, i) => [a ? `${a[0]}${a[1]}` : i, i]));
+  const find = (string: string, k: number) => which.get(`${string}${k}`)!;
   for (let i = 0, o = 0; i < p.length; i += 3, o += 4) {
     let share = 0;
     let most = -1;
@@ -221,35 +228,43 @@ function repaint(from: THREE.Texture, body: THREE.Texture): THREE.Texture {
   return to;
 }
 
-/** Every corner on the edge of a piece: on a side that only one of its faces has. */
-function edgeOf(g: THREE.BufferGeometry): Set<number> {
+/** Every corner round the edge of a neck, where a head's cut off it: on a side that only one of its faces has. */
+const necks = new WeakMap<THREE.BufferGeometry, number[]>();
+function neckOf(g: THREE.BufferGeometry, under: number): number[] {
+  const had = necks.get(g);
+  if (had) return had;
   const p = g.attributes.position.array;
   const ids = new Map<string, number>();
-  const id = new Int32Array(p.length / 3);
-  for (let i = 0; i < id.length; i++) {
+  const idOf = (i: number) => {
     const k = `${Math.round(p[i * 3] * 5000)},${Math.round(p[i * 3 + 1] * 5000)},${Math.round(p[i * 3 + 2] * 5000)}`;
-    let n = ids.get(k);
-    if (n === undefined) ids.set(k, (n = i));
-    id[i] = n;
-  }
+    const n = ids.get(k);
+    if (n === undefined) ids.set(k, i);
+    return n ?? i;
+  };
   const sides = new Map<number, number>();
   const ix = g.index!.array;
-  for (let t = 0; t < ix.length; t += 3)
+  for (let t = 0; t < ix.length; t += 3) {
+    if (Math.min(p[ix[t] * 3 + 1], p[ix[t + 1] * 3 + 1], p[ix[t + 2] * 3 + 1]) > under) continue;
+    const of = [idOf(ix[t]), idOf(ix[t + 1]), idOf(ix[t + 2])];
     for (let e = 0; e < 3; e++) {
-      const a = id[ix[t + e]];
-      const b = id[ix[t + ((e + 1) % 3)]];
+      const a = of[e];
+      const b = of[(e + 1) % 3];
       const k = a < b ? a * 65536 + b : b * 65536 + a;
       sides.set(k, (sides.get(k) ?? 0) + 1);
     }
+  }
   const on = new Set<number>();
   for (const [k, n] of sides) if (n === 1) on.add(Math.floor(k / 65536)).add(k % 65536);
-  return on;
+  const all = [...on].filter((i) => p[i * 3 + 1] < under);
+  necks.set(g, all);
+  return all;
 }
 
-/** A suit, cut over for the other body. (What's given's used up: nobody else should have it. `to` is that body, as it comes, and `ways` what's in twins.glb.) */
-export function cutOver(name: TwinName, suit: GLTF, to: GLTF, ways: GLTF): GLTF {
+/** A suit, cut over for the other body. (What's given's used up: nobody else should have it. `to` is that body, as it comes, and `ways` what's in twins.glb.
+    It's done a bit at a time, so that it can be behind the game: see `aside` in models.ts.) */
+export function* cutOver(name: TwinName, suit: GLTF, to: GLTF, ways: GLTF): Generator<void, GLTF> {
   const { of, hers } = TWINS[name];
-  const change = changeOf(ways.scene.getObjectByName(hers ? 'hers' : 'his')!);
+  const change = yield* changeOf(ways.scene.getObjectByName(hers ? 'hers' : 'his')!);
   const pieces: THREE.SkinnedMesh[] = [];
   suit.scene.updateMatrixWorld(true);
   to.scene.updateMatrixWorld(true);
@@ -283,7 +298,9 @@ export function cutOver(name: TwinName, suit: GLTF, to: GLTF, ways: GLTF): GLTF 
 
   const own = to.scene.getObjectByName('Mannequin_Head') as THREE.SkinnedMesh;
   const neck = own.geometry.attributes.position.array;
-  const round = [...edgeOf(own.geometry)].filter((i) => neck[i * 3 + 1] < rest.get('head')!.matrixWorld.elements[13] + 0.06);
+  yield;
+  const round = neckOf(own.geometry, rest.get('head')!.matrixWorld.elements[13] + 0.06);
+  yield;
   const map = (body.material as THREE.MeshStandardMaterial).map!;
   const paint = repaint(map, (own.material as THREE.MeshStandardMaterial).map!);
   const seen = new Set<THREE.BufferGeometry>();
@@ -305,7 +322,8 @@ export function cutOver(name: TwinName, suit: GLTF, to: GLTF, ways: GLTF): GLTF 
     }
     if (seen.has(m.geometry)) continue;
     seen.add(m.geometry);
-    recut(m.geometry, change);
+    yield* recut(m.geometry, change);
+    yield;
     const straight = hers ? undefined : STRAIGHTENED[of];
     if (straight) straighten(m, ...straight);
     // (Her neck meets her head all the way round, to a hair.)

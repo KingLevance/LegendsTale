@@ -258,11 +258,10 @@ const awaited = new Map<string, number>();
     however many are wanted it's one sliver a frame between them. */
 const behind: string[] = [];
 
-/** Unpack a model's picture without holding up the screen: a slice of it at a time, and behind the game only a sliver,
-    once a frame (until a loading screen comes up that's waiting for that very one). */
-async function unpacked(jpeg: Uint8Array, name: string): Promise<Picture> {
+/** Do something for a model (unpack its picture, say) without holding up the screen: a slice of it at a time, and behind the
+    game only a sliver, once a frame (until a loading screen comes up that's waiting for that very one). */
+async function aside<T>(work: Iterator<unknown, T>, name: string): Promise<T> {
   const now = () => (globalThis as { performance?: { now?: () => number } }).performance?.now?.() ?? Date.now();
-  const work = unpack(jpeg);
   let since = now();
   behind.push(name);
   try {
@@ -278,6 +277,8 @@ async function unpacked(jpeg: Uint8Array, name: string): Promise<Picture> {
     behind.splice(behind.lastIndexOf(name), 1);
   }
 }
+
+const unpacked = (jpeg: Uint8Array, name: string): Promise<Picture> => aside(unpack(jpeg), name);
 
 /** Where unpacked pictures are kept (see shelf.ts): with what the phone may clear away when it's short of room, never with
     your save. (The number goes up if they ever come to be unpacked differently.) */
@@ -373,7 +374,7 @@ const read = async (name: FileName): Promise<GLTF> => loader.parseAsync(await re
 async function cut(name: TwinName): Promise<GLTF> {
   const { of, hers } = TWINS[name];
   const [suit, to, ways] = await Promise.all([read(of), loadModel(hers ? 'mannequinF' : 'mannequin'), loadModel('twins')]);
-  return cutOver(name, suit, to, ways);
+  return aside(cutOver(name, suit, to, ways), name);
 }
 
 export function loadModel(name: ModelName): Promise<GLTF> {
@@ -423,7 +424,8 @@ export async function preloadModels(names: ModelName[], onProgress?: (done: numb
     return next();
   };
   if (quietly) return next();
-  const mine = [...list];
+  // (Whoever's waiting for one that's cut over is waiting for what it's cut from.)
+  const mine = list.flatMap((n) => (isTwin(n) ? [n, TWINS[n].of] : [n]));
   for (const n of mine) awaited.set(n, (awaited.get(n) ?? 0) + 1);
   await Promise.all([next(), next(), next()]);
   for (const n of mine) if (awaited.get(n) === 1) awaited.delete(n);
