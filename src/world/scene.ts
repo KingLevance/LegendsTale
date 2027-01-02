@@ -109,6 +109,7 @@ import { floodAt } from './floodwater';
 import { LatticeView } from './latticeview';
 import { upTo } from './clearshot';
 import { isTrying, trying } from './newlook';
+import { cutFor, cutFrom } from './twin';
 
 /** What the scene needs to know that the sim doesn't: colours. */
 /** Changing shape: when the light opens, and when it's over, in seconds. */
@@ -132,8 +133,8 @@ const BORN: Partial<Record<ModelName, { skin?: string; hairColor: string; always
   suitThornling: { hairColor: '#3c5a34' },
   suitStitched: { skin: '#93c9b4', hairColor: '#26242c', always: true },
 };
-/** What the hero's drawn as in one of them, if that's being tried; nothing for any not made yet, who's as he always was. */
-const madeFor = (own: OutfitId): ModelName | undefined => (!isTrying() ? undefined : own === 'wizard' || own === 'starself' || own === 'kingsfear' ? (trying.look === 'her' ? 'mannequinF' : 'mannequin') : MADE_OF[own]);
+/** What the hero's drawn as in one of them (hers, if she's a woman: see twin.ts), if that's being tried; nothing for any not made yet, who's as he always was. */
+const madeFor = (own: OutfitId): ModelName | undefined => (!isTrying() ? undefined : own === 'wizard' || own === 'starself' || own === 'kingsfear' ? (trying.look === 'her' ? 'mannequinF' : 'mannequin') : MADE_OF[own] && cutFor(MADE_OF[own], trying.look === 'her'));
 /** What everybody on those bodies has their moves and their hair from. */
 const BARE: ModelName[] = ['mannequin', 'mannequinF', 'manHair', 'herHair'];
 /** Whose head each hat comes off (or which is made in characters.ts); none for the outfit's own. */
@@ -1592,8 +1593,8 @@ export class WorldScene {
     WEARER.hat = pointed(this.heroDress);
     // (On one of the new bodies, if they're being tried and there's one in that: dyed as it was painted to be, if he's not chosen.)
     const suit = madeFor(own ?? 'wizard');
-    const plain = suit && (!look.robe || look.robe === OUTFITS[own ?? 'wizard']?.color) ? PAINTED[suit] : undefined;
-    const born = suit && BORN[suit];
+    const plain = suit && (!look.robe || look.robe === OUTFITS[own ?? 'wizard']?.color) ? PAINTED[cutFrom(suit)] : undefined;
+    const born = suit && BORN[cutFrom(suit)];
     this.newBody = !!suit;
     this.heroMade = suit ? { ...this.heroDress, ...(plain && { dye: plain }), ...(born && { skin: born.always ? born.skin : (app?.skin ?? born.skin), hairColor: app?.hairColor ?? born.hairColor }), outfit: suit, headwear: king ? 'crown' : this.heroDress.headwear, shawlDye: app?.capeColor ?? undefined } : this.heroDress;
     this.hero = this.makeBody('mage', this.heroMade, () => wizardRig(this.geo, look.robe ?? '#5b6fd8', look.orb, app?.skin ?? undefined));

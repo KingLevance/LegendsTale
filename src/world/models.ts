@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { GLTF, GLTFLoader, GLTFLoaderPlugin, GLTFParser } from 'three/addons/loaders/GLTFLoader.js';
 import { unpack, type Picture } from './jpeg';
 import { nameOf, PART, Pictures, type Shelf } from './shelf';
+import { cutOver, isTwin, TWINS, type TwinName } from './twin';
 import { widen } from './widen';
 
 /* eslint-disable @typescript-eslint/no-require-imports */
@@ -17,6 +18,8 @@ export const MODEL_FILES = {
   mannequin: require('../../assets/models/a_mannequin.glb'),
   // (...and a woman's, which is hers all through: her own build, face and hands, and clothes cut to them.)
   mannequinF: require('../../assets/models/a_mannequin_f.glb'),
+  // (...and how to cut his clothes for her, and hers for him: see twin.ts.)
+  twins: require('../../assets/models/twins.glb'),
   // (...and both again with half as much to draw, for whoever's about: they've no performances in them, and use those of the others.)
   mannequinLite: require('../../assets/models/a_mannequin_lite.glb'),
   mannequinFLite: require('../../assets/models/a_mannequin_f_lite.glb'),
@@ -221,7 +224,9 @@ export const MODEL_FILES = {
 } as const;
 /* eslint-enable @typescript-eslint/no-require-imports */
 
-export type ModelName = keyof typeof MODEL_FILES;
+type FileName = keyof typeof MODEL_FILES;
+/** (Those cut over for the other body have no file of their own.) */
+export type ModelName = FileName | TwinName;
 /** What a great spell calls up: loaded before a battle for whoever carries it, and for the rest once it's begun. */
 export const SUMMONED: Record<string, ModelName | ModelName[]> = { colossus: 'mColossus', stormdrake: 'mStormdrake', heavenpiercer: 'mSpiritarcher', pyrebeast: 'mPhoenix', tidewyrm: 'mWaterwyrm', scalesoftruth: 'mJudge', quietharvest: 'mReaper', longwaydown: 'mEchoes', whiteout: ['mSnowman', 'mSnowwolf', 'mYeti', 'mMammoth', 'mKrampus'] };
 
@@ -311,7 +316,7 @@ function kept(): Pictures | null {
 }
 /** A model's picture: off the shelf if it's been unpacked before, and put there if it hasn't. */
 async function picture(jpeg: Uint8Array, model: string, which: number): Promise<Picture> {
-  const hash = model in MODEL_FILES ? Asset.fromModule(MODEL_FILES[model as ModelName]).hash : null;
+  const hash = model in MODEL_FILES ? Asset.fromModule(MODEL_FILES[model as FileName]).hash : null;
   const shelf = hash ? kept() : null;
   if (!hash || !shelf) return unpacked(jpeg, model);
   const key = nameOf(model, hash, which);
@@ -363,11 +368,18 @@ async function readBytes(source: number): Promise<ArrayBuffer> {
 const loading = new Map<ModelName, Promise<GLTF>>();
 const ready = new Map<ModelName, GLTF>();
 
+const read = async (name: FileName): Promise<GLTF> => loader.parseAsync(await readBytes(MODEL_FILES[name]), name);
+/** A suit cut over for the other body: read for itself alone, as it's what's cut. */
+async function cut(name: TwinName): Promise<GLTF> {
+  const { of, hers } = TWINS[name];
+  const [suit, to, ways] = await Promise.all([read(of), loadModel(hers ? 'mannequinF' : 'mannequin'), loadModel('twins')]);
+  return cutOver(name, suit, to, ways);
+}
+
 export function loadModel(name: ModelName): Promise<GLTF> {
   let p = loading.get(name);
   if (!p) {
-    p = readBytes(MODEL_FILES[name])
-      .then((bytes) => loader.parseAsync(bytes, name))
+    p = (isTwin(name) ? cut(name) : read(name))
       .then((gltf) => {
         ready.set(name, gltf);
         return gltf;

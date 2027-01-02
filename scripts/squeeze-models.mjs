@@ -110,7 +110,7 @@ export function squeeze(bytes) {
   if ((json.extensionsUsed ?? []).includes(QUANT)) return leave('packed already');
   const parts = (json.meshes ?? []).flatMap((m) => m.primitives);
   const spots = new Set(parts.map((p) => p.attributes.POSITION));
-  if ([...spots].some((i) => json.accessors[i].componentType !== FLOAT)) return leave('not all of it in full numbers');
+  if ([...spots].some((i) => json.accessors[i]?.componentType !== FLOAT)) return leave('not all of it in full numbers');
   const made = new Map();
   const put = (i, kind, type, all) => made.set(i, { ...json.accessors[i], componentType: kind, type, all, normalized: true });
   for (const p of parts) {
