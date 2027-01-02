@@ -2,6 +2,7 @@
    for the one striking and the one struck. */
 import { act, actOn, apart, bareHands, beats, bolt, camAt, card, chip, crater, CutVictim, dark, each, easeIn, easeOut, finish, flash, fling, frame, grip, ground, hold, key, lerp, light, lines, on, pose, prop, propTo, punch, rnd, seg, shake, slow, sm, solo, sound, sparks, st, stand, streak, tap, tumble, up, vanish, vein } from './cutaway';
 import { defineMove, hitFx, setBlast, shock } from './moves';
+import { isTrying } from './newlook';
 import { type Beat, flow, glide, type Stance } from './stance';
 
 const TAU = Math.PI * 2;
@@ -242,6 +243,8 @@ function thunderfang() {
       if (t >= I1) {
         // (On his side in the bottom of it.)
         v.y = ground(ox, oz) - 0.6 * v.u.def.scale + (t > K0 ? 0.35 : 0);
+        // (Yours has longer legs, in the new look, and is thinner: with its middle as high as that, it'd be lying on nothing.)
+        if (v.u.team === 0 && isTrying()) v.y = ground(ox, oz) - 0.9 * v.u.def.scale;
         v.roll = 1.5;
         v.u.yaw += 0.9;
       }

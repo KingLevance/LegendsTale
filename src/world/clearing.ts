@@ -46,6 +46,19 @@ if ( uGap * uOwn > 0.01 && vViewPosition.z < 0.3 - min( uFeet.z, uCrown.z ) ) {
   );
 }
 
+/** ...and what's made of nothing but light, which isn't painted like the rest of them: a staff's crystal. (The Arbiter, stood up against
+    the lens, was gone but for hers.) */
+export function clearingLight<M extends THREE.MeshBasicMaterial>(m: M): M {
+  const own = { value: 1 };
+  m.userData.opens = own;
+  m.onBeforeCompile = (shader) => {
+    shader.vertexShader = 'varying vec3 vViewPosition;\n' + shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vViewPosition = - mvPosition.xyz;');
+    shader.fragmentShader = 'varying vec3 vViewPosition;\n' + shader.fragmentShader;
+    clearing(shader, own);
+  };
+  return m;
+}
+
 /** You, and all you're wearing and holding: none of it opens up. (A hammer's handle did, at the top of a swing, and the ends of
     a pair of wings.) */
 export function solid(o: THREE.Object3D) {

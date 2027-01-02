@@ -6,6 +6,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { StaffId } from '../engine/types';
 import { paint } from './art';
+import { clearingLight } from './clearing';
+import { isTrying } from './newlook';
 
 export interface MadeStaff {
   g: THREE.Group;
@@ -97,6 +99,7 @@ function light(color: string, y: number, r: number, crystal = false) {
   tip.position.y = y;
   const halo = new THREE.Mesh(join(`halo${r}`, () => [new THREE.SphereGeometry(r * 1.5, 18, 12)]), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false }));
   halo.position.y = y;
+  if (isTrying()) for (const m of [tip, halo]) clearingLight(m.material);
   return { tip, halo };
 }
 
