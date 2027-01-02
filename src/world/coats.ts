@@ -12,3 +12,6 @@ export const sideOf = (u: Unit): Team => (u.strung ? 1 : (u.side ?? u.team));
     middle of both of them there'd be no telling who to hit: red for whoever's fighting you, blue for whoever's fighting
     beside you, and grey for those only looking on. (An army standing where it's been put, or on its way off, is in its own.) */
 export const coatOf = (u: Unit): 0 | 1 | 2 => (u.watching ? 2 : u.strung || u.team === 1 ? 1 : u.post || u.going ? sideOf(u) : 0);
+
+/** Which of the four faces his kind has is his (see `faced` in characters.ts). */
+export const faceOf = (uid: number) => Math.floor((((uid * 0.618) % 1) + 1) % 1 * 4);

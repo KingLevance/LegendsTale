@@ -47,6 +47,7 @@ import { acts, Human } from './human';
 import { mellowCloth, mellowHair } from './mellow';
 import { Cape, Tails } from './tails';
 import { Yoke } from './yoke';
+import { faceOf } from './coats';
 import type { HairId, OutfitId, StaffId, WeaponKind } from '../engine/types';
 import { ModelName, modelNow } from './models';
 import { isTrying } from './newlook';
@@ -304,9 +305,9 @@ const SKIN_AREAS: Partial<Record<ModelName, [number, number, number, number][]>>
 
 /** Bodies made as they're to be seen, long legs, hands and all: nothing of theirs is drawn out or leaned down, and the clips are fitted
     to them as to anybody who has been. Where the eyes are, from the joint of the neck. */
-const MADE_WHOLE: Partial<Record<ModelName, { eyes: [number, number, number]; hair: ModelName; comes?: HairId; moves?: ModelName; shut?: boolean; ranks?: boolean }>> = {
+const MADE_WHOLE: Partial<Record<ModelName, { eyes: [number, number, number]; hair: ModelName; comes?: HairId; moves?: ModelName; shut?: boolean; ranks?: boolean; faces?: boolean }>> = {
   // (One of an army: all of him's the one piece, hat, cape and all, as the rest of them are. See RANKS.)
-  menKnight: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', ranks: true },
+  menKnight: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', ranks: true, faces: true },
   mannequin: { eyes: [0.07, 0.1, 0.149], hair: 'manHair' },
   mannequinF: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose' },
   mannequinLite: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin' },
@@ -670,6 +671,27 @@ const MADE_DYE = `vec3 dyed = uDye * clamp(lum * 9.0 + 0.55, 0.0, 1.25);
       inDye = max(1.0 - smoothstep(-0.03, 0.0, vRest.z), smoothstep(0.082, 0.09, abs(vRest.x)));
     #endif
     diffuseColor.rgb = mix(mix(was, mix(vec3(0.855, 0.434, 0.058), dyed, some), trim), dyed, inDye);`;
+/** Each of an army has one of four faces (see `faceOf`): there are four in the picture, and the first's shifted over to his (and his hair to
+    its own color of the four that are side by side). Nothing more's drawn for it; and far off it's told from a number each of them has anyway. */
+const HAIRS = 'vMapUv.x > 0.5 && vMapUv.x < 0.625 && vMapUv.y < 0.0417';
+function faced(mat: THREE.Material, seed: number) {
+  const own = mat.onBeforeCompile;
+  const key = mat.customProgramCacheKey();
+  const uFace = { value: faceOf(seed) };
+  mat.userData.face = uFace;
+  mat.onBeforeCompile = (shader, renderer) => {
+    own.call(mat, shader, renderer);
+    shader.uniforms.uFace = uFace;
+    shader.vertexShader = `uniform float uFace;\n${shader.vertexShader.replace(
+      '#include <uv_vertex>',
+      `#include <uv_vertex>
+	float face = uFace;
+	if ( vMapUv.x < 0.25 && vMapUv.y < 0.3333 ) vMapUv += vec2( 0.25 * mod( face, 2.0 ), 0.33333 * floor( face * 0.5 ) );
+	else if ( ${HAIRS} ) vMapUv.x += 0.125 * face;`,
+    )}`;
+  };
+  mat.customProgramCacheKey = () => `${key}-faced`;
+}
 /** Their clothes' picture a size down, so a line on it's as broad as the lines on everything round them; and their face as it is. */
 const blurred = (by: string) => THREE.ShaderChunk.map_fragment.replace('texture2D( map, vMapUv )', `texture2D( map, vMapUv, ${by} )`);
 function plasticFrom(src: THREE.Material, dye?: string, areas?: [number, number, number, number][], skin?: string, bare?: [number, number, number, number][], hair?: string, made = false, locks: readonly [number, number, number, number] = made ? MADE_HAIR : HAIR_AREA, who = ''): THREE.MeshPhongMaterial {
@@ -971,6 +993,8 @@ export interface Character {
   /** How fast it goes over the ground in a way of going, played as made; and how long its legs are, to most people's. */
   covers(gait: GaitName): number;
   readonly reach: number;
+  /** One of an army: which of them he is, and so which face he has. */
+  named?(uid: number): void;
   /** Stands and goes as somebody acted it (see human.ts), which is another man altogether from the clips: he's to be learnt so, too. */
   readonly acted?: boolean;
   /** Nothing to do but stand there (not in a cinematic, nor falling out of the sky): what's held may be carried at rest. */
@@ -1156,6 +1180,8 @@ function onFrom(s: Stance, speed: Stance, by: number) {
 }
 /** As fast as a foot's put anywhere in a blow (leg's lengths a second). */
 const LUNGES = 12;
+/** ...and how high off the ground, on its way (the same). */
+const PICKED_UP = 0.13;
 /** A foot on from where it was (`was`, written over) to where it's to be (`to`, and that too), by no more than `most`. */
 function stepped(was: Three, to: Three, most: number) {
   const far = Math.hypot(to[0] - was[0], to[1] - was[1], to[2] - was[2]);
@@ -1370,6 +1396,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
       flash.push(mat);
     } else if (!mat) {
       mat = plasticFrom(src, opts.dye, areas, opts.skin, SKIN_AREAS[name], comes || made ? opts.hairColor : undefined, made, undefined, name);
+      if (MADE_WHOLE[name]?.faces) faced(mat, opts.seed ?? 0);
       mats.set(src, mat);
       if (!/glow/i.test(src.name)) flash.push(mat);
     }
@@ -1714,6 +1741,8 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
   let broken = 0;
   /** Where his feet have got to in it, if they've been put anywhere. */
   const strode: [Three, Three] = [[0, 0, 0], [0, 0, 0]];
+  /** Where each foot last was in it, and how far he's got it up. */
+  const trod = [[0, 0, 0], [0, 0, 0]];
   let lunged = false;
   // (Written over, and each made the first time it's wanted: most of a crowd never strike a blow by hand.)
   let lastCut: Stance = REST;
@@ -2004,6 +2033,9 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     covers,
     reach,
     acted: !!human,
+    named(uid) {
+      for (const m of mats.values()) if (m.userData.face) m.userData.face.value = faceOf(uid);
+    },
     update(dt) {
       if (prep.soon.length) prep.upper.get(prep.soon.pop()!);
       yoke?.undo();
@@ -2247,6 +2279,15 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
         if (lastCut.walk < 0.5 && lastCut.hang < 0.5) {
           stepped(strode[0], lastCut.rf, lunged ? LUNGES * dt : Infinity);
           stepped(strode[1], lastCut.lf, lunged ? LUNGES * dt : Infinity);
+          // (One of an army picks up whichever foot he's to put somewhere else: they went there along the ground.)
+          if (whole?.ranks)
+            [lastCut.rf, lastCut.lf].forEach((f, i) => {
+              const at = trod[i];
+              const off = lunged && dt > 0 ? Math.min(1, Math.hypot(f[0] - at[0], f[2] - at[1]) / dt / 3) : 0;
+              [at[0], at[1]] = [f[0], f[2]];
+              at[2] += (off - at[2]) * (1 - Math.exp(-28 * dt));
+              f[1] += PICKED_UP * at[2];
+            });
           lunged = true;
         } else lunged = false;
         under = lastCut;
