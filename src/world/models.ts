@@ -20,6 +20,8 @@ export const MODEL_FILES = {
   mannequinLite: require('../../assets/models/a_mannequin_lite.glb'),
   mannequinFLite: require('../../assets/models/a_mannequin_f_lite.glb'),
   // (...and in clothes of their own: who each is for is in scene.ts.)
+  // (...and an army's, which are lighter again, with hardly a joint more than they need: see RANKS in characters.ts.)
+  menKnight: require('../../assets/models/s_knight.glb'),
   suitRook: require('../../assets/models/o_rook.glb'),
   suitKing: require('../../assets/models/o_king.glb'),
   suitLorne: require('../../assets/models/o_lorne.glb'),

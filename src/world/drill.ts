@@ -481,7 +481,7 @@ export function learn(ch: Character, body: Body, way: Habits): Drill {
     ch.stance = ch.dash = null;
     // (Only going anywhere are his feet kept where they're put, and his toes bent, as close to: it's twice the work, and standing there it
     // can't be told.)
-    ch.far = !speed;
+    ch.far = !speed && !ch.acted;
     set();
     ch.take(clip, 0);
     for (let i = 0; i < n; i++) {
