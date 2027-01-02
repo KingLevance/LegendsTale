@@ -557,6 +557,9 @@ function prepare(name: ModelName, hero = false, worn: Worn | null = null): Prepa
     // (A copy: the two ways of preparing a model mustn't share one.)
     const scene = cloneSkinned(gltf.scene) as THREE.Group;
     scene.updateMatrixWorld(true);
+    // (And each with a list of its own of where its bones lie. A copy has the one it was copied from's, and a cape's bone or a skirt's
+    // is put on the end of that below: got ready a second time, he'd more of them than bones, and came apart.)
+    if (MADE_WHOLE[name]) scene.traverse((o) => (o as THREE.SkinnedMesh).isSkinnedMesh && ((o as THREE.SkinnedMesh).skeleton.boneInverses = [...(o as THREE.SkinnedMesh).skeleton.boneInverses]));
     // (The clips are made for the collection's smaller skeleton: on its larger one (the orc, the black knight) the hips
     // they set would stand them knee-deep in the ground, so where the hips go is scaled up to its own legs.)
     const ownHips = scene.getObjectByName('hips')?.position.y ?? 0;
@@ -1129,6 +1132,8 @@ export interface CharacterOpts {
   hair?: HairId;
   hairColor?: string;
   glasses?: boolean;
+  /** Eyes that burn this color in a dark face (on one made whole). */
+  glare?: string;
   /** One of theirs that never sets a foot down (see `floats` in manners.ts). */
   floats?: boolean;
   /** The hero only: wear another figure altogether (a knight's plate, a skeleton's bones) in place of the mage's. */
@@ -1355,13 +1360,13 @@ type Fitted = 'straw' | 'floppy' | 'mage' | 'knight' | 'barbarian' | 'skeletonRo
 const ON_WHOLE: Record<Fitted, { at: Three; size: Three; tilt: number; room: Three }> = {
   straw: { at: [0, 0.218, -0.016], size: [1, 1, 1], tilt: -0.21, room: [0, 0.2, 0.222] },
   floppy: { at: [0, 0.165, -0.012], size: [0.345, 0.46, 0.345], tilt: -0.16, room: [0.06, 0.212, 0.212] },
-  // (And those off the older figures' heads, which are more than twice as big.)
-  mage: { at: [0, 0.02, 0.012], size: [0.47, 0.47, 0.47], tilt: 0, room: [0.24, 0.2, 0.2] },
-  knight: { at: [0, 0.0, 0.0], size: [0.47, 0.47, 0.5], tilt: 0, room: [0.2, 0.2, 0.19] },
-  barbarian: { at: [0, 0.0, 0.0], size: [0.47, 0.47, 0.5], tilt: 0, room: [0.2, 0.2, 0.19] },
-  skeletonRogue: { at: [0, 0.0, 0.0], size: [0.47, 0.47, 0.5], tilt: 0, room: [0.18, 0.2, 0.2] },
-  skeletonMage: { at: [0, 0.02, 0.0], size: [0.47, 0.47, 0.5], tilt: 0, room: [0.24, 0.2, 0.19] },
-  skeletonWarrior: { at: [0, 0.0, 0.0], size: [0.47, 0.47, 0.5], tilt: 0, room: [0.2, 0.2, 0.19] },
+  // (And those off the older figures' heads, which are a good deal bigger.)
+  mage: { at: [0, -0.01, 0.0], size: [0.74, 0.84, 0.76], tilt: 0.06, room: [0.2, 0.195, 0.2] },
+  knight: { at: [0, -0.055, 0], size: [0.84, 0.79, 0.9], tilt: 0, room: [0.2, 0.21, 0.2] },
+  barbarian: { at: [0, 0.0, 0.0], size: [0.83, 0.83, 0.88], tilt: 0, room: [0.2, 0.2, 0.2] },
+  skeletonRogue: { at: [0, 0.0, 0.0], size: [0.83, 0.84, 0.88], tilt: 0, room: [0.15, 0.2, 0.22] },
+  skeletonMage: { at: [0, -0.01, 0.0], size: [0.76, 0.84, 0.78], tilt: 0.06, room: [0.2, 0.195, 0.2] },
+  skeletonWarrior: { at: [0, 0.01, 0.0], size: [0.82, 0.82, 0.86], tilt: 0, room: [0.2, 0.2, 0.2] },
 };
 const isFitted = (hat: ModelName | MadeHat | undefined): hat is Fitted => !!hat && hat in ON_WHOLE;
 const pressed = new Map<string, THREE.BufferGeometry>();
@@ -1499,6 +1504,12 @@ function spectacles([x, y, z]: [number, number, number]): THREE.BufferGeometry {
   const made = mergeGeometries(parts);
   pairs.set(key, made);
   return made;
+}
+
+/** Two eyes with nothing in them but light, over the ones that are painted. */
+function glaring([x, y, z]: [number, number, number]): THREE.BufferGeometry {
+  const one = (s: number) => new THREE.SphereGeometry(1, 10, 8).scale(0.031, 0.036, 0.012).rotateY(s * 0.38).translate(x * s, y, z - 0.004);
+  return mergeGeometries([one(-1), one(1)])!;
 }
 
 /** Fingers closed round what's in a hand, or hanging a little curled with nothing in it (radians, from the knuckle on). */
@@ -1674,6 +1685,13 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     specs.frustumCulled = false;
     head.add(specs);
     flash.push(specs.material as THREE.MeshPhongMaterial);
+  }
+
+  if (whole && opts.glare && head) {
+    const lit = new THREE.Mesh(glaring(whole.eyes), new THREE.MeshBasicMaterial({ color: opts.glare }));
+    lit.name = 'Made_Glare';
+    lit.frustumCulled = false;
+    head.add(lit);
   }
 
   if (opts.starlit) for (const m of flash) opts.starlit(m);

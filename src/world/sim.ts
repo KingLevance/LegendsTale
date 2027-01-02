@@ -568,7 +568,7 @@ export interface Unit {
   /** ...at the top of the King's Stair, the way he saw you. */
   dread?: boolean;
   /** A figure that isn't what its kind usually has (on the King's Stair, where there's somebody new on every step). */
-  figure?: Pick<HuntDef, 'model' | 'as' | 'dye' | 'holds' | 'floats'>;
+  figure?: Pick<HuntDef, 'model' | 'as' | 'dye' | 'holds' | 'floats'> & { name?: string };
   /** Only a statue, so far (see tombs.ts); and made of stone, up and about or not. */
   statue?: boolean;
   stone?: boolean;
@@ -1490,7 +1490,7 @@ function arriveStep(sim: Sim, b: Battle, n: number, x: number, z: number) {
     u.hp = u.maxHp = Math.round(hard.hp * share);
     if (you) Object.assign(u, { look: 'you', dread: n === SUMMIT });
     else if (person) u.look = person;
-    else u.figure = { model: o.model, as: o.as, floats: o.floats };
+    else u.figure = { model: o.model, as: o.as, floats: o.floats, name: o.name };
     startAct(sim, 'hunt.arrive', def.element, { x: u.x, y: u.y, z: u.z, pow: 0 });
     return u;
   };
