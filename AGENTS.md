@@ -512,5 +512,9 @@ that it no longer fits, update the script; don't just delete it.
   by what it's of, not by how much it glows. Gold in the menus that isn't magic (coins, keys, titles) is `gold` in make-icons.cjs.
 - After changing the figures' build (`PROPORTIONS`) or an element's colour, take the pictures of them again: scripts/portraits.cjs,
   scripts/cutouts.cjs and scripts/heads.cjs.
+- People's pictures in the new look: everybody's card and head is in `assets/icons/new`, taken by `node scripts/faces.cjs <address> [names]`
+  (it also writes `src/ui/newfaces.ts`, which `Icon` and `Card` look in first while the new look's on; whoever isn't in there shows
+  their old one). Run it with a name once they've a new body, or a change of clothes. Your own isn't a file: `world/sitting.ts` has
+  it taken of you in the running game (`world/portrait.ts`) whenever you look like somebody new, and `ui/faces.ts` keeps it.
 - The pets' pictures in the menus are taken by `scripts/pet-portraits.cjs`: glow and smoke fade out before the edge, and
   nothing goes in front of a face. They're kept in full colour.

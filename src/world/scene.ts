@@ -73,6 +73,7 @@ import { CROWNING, RISE, stairModels } from './climb';
 import { READING, SAID, speaking } from './speak';
 import { SpearLight } from './spearlight';
 import { CLEARING, solid } from './clearing';
+import { away as putAway, portrait, type PortraitOpts } from './portrait';
 import { coatOf, fadeOf, sideOf } from './coats';
 import { Crowd, stockOf } from './crowd';
 import { DOES, FALLS, type Habits, HOP, HOPS, tumbling } from './drill';
@@ -1559,6 +1560,7 @@ export class WorldScene {
   /** The hero, dressed and armed as the look says: their robe and hat dyes, hat and cape on or off, and their weapon
       (in hand, floating at their side, or put away till it's wanted: see drawArms). */
   private buildHero(look: Look) {
+    this.wears = look;
     const app = look.appearance;
     if (this.morph < 0) this.shape = app?.outfit ?? 'wizard';
     this.tipColor.set(look.orb);
@@ -1715,6 +1717,19 @@ export class WorldScene {
     this.heroState.lit = false;
     this.heroState.blade = 0;
     this.buildHero(look);
+  }
+
+  /** How the hero's dressed. */
+  wears!: Look;
+  /** Whether you're only standing about (2), or going about on your feet with nothing much on (1), or neither (0). */
+  atRest({ player: p, aloft, council }: Sim): 0 | 1 | 2 {
+    const ch = this.hero.ch;
+    if (!ch || ch.busy() || this.morph >= 0 || this.inCut || !this.hero.root.visible || aloft || council || p.travel || p.bed || p.down > 0 || p.wings || !p.onGround || p.flash > 0) return 0;
+    return Math.hypot(p.vx, p.vz) < 0.3 ? 2 : 1;
+  }
+  /** Your picture, a step to a frame (see portrait.ts): to be asked for right after the world's been drawn. */
+  sit(renderer: THREE.WebGLRenderer, opts: PortraitOpts, who: Body = this.hero) {
+    return portrait(renderer, this.scene, { root: who.root, without: [...(who.ch?.arms ?? []), this.ward] }, { span: who === this.hero && this.heroDress?.form === 'pixie' ? 0.3 : undefined, ...opts });
   }
 
   /** Changing shape: they're gone into a turning column of light, and out of it steps somebody else. */
@@ -5505,6 +5520,7 @@ export class WorldScene {
     this.dashes.dispose();
     this.endDread();
     this.post?.dispose();
+    putAway();
     this.crowd.dispose();
     this.stage.dispose();
     this.light.dispose();

@@ -2,6 +2,9 @@
    of them is shown as text, so an emoji still works where there's no badge for it yet. */
 import React from 'react';
 import { Image, ImageSourcePropType, StyleProp, StyleSheet, Text, TextStyle, View } from 'react-native';
+import type { NewLook } from '../world/newlook';
+import { NEW_FACES } from './newfaces';
+import { useNewLook } from './newlook';
 
 const ICONS: Record<string, ImageSourcePropType> = {
   head_venn: require('../../assets/icons/head_venn.png'),
@@ -384,11 +387,16 @@ const ICONS: Record<string, ImageSourcePropType> = {
   key: require('../../assets/icons/key.png'),
 };
 
-/** The picture itself, for whatever isn't shown as a round badge. */
-export const pictureOf = (name: string): ImageSourcePropType | undefined => ICONS[name];
+/** The picture itself: of somebody on their new body, if that's being tried and there's one (see scripts/faces.cjs). */
+const pictureOf = (name: string, look: NewLook): ImageSourcePropType | undefined => (look === 'off' ? undefined : ((look === 'her' ? NEW_FACES[`${name}_her`] : undefined) ?? NEW_FACES[name])) ?? ICONS[name];
+/** ...for whatever isn't shown as a round badge. */
+export const usePicture = (name: string) => pictureOf(name, useNewLook());
+/** Somebody who's got two: one for each look. */
+const Person = ({ name, size }: { name: string; size: number }) => <Image source={usePicture(name)} style={{ width: size, height: size }} />;
 
 export function Icon({ name, size }: { name?: string | null; size: number }) {
   if (!name) return null;
+  if (name in NEW_FACES) return <Person name={name} size={size} />;
   const source = ICONS[name];
   if (!source) return <Text style={{ fontSize: size * 0.72, width: size, textAlign: 'center', color: '#fff' }}>{name}</Text>;
   return <Image source={source} style={{ width: size, height: size }} />;

@@ -11,12 +11,13 @@ import { PadLayer, Press as Pressable, Scroll as ScrollView } from '../ui/Press'
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ELEMENT_COLOR, MAX_LEVEL, OUTFITS, RANKS, SCHOOLS, SPELLS, STAFFS } from '../engine/content';
 import { glowOf } from '../engine/enchant';
-import { outfitSeen, seenAs, newGame, rankOf, resonanceOf, robeColorOf } from '../engine/game';
+import { seenAs, newGame, rankOf, resonanceOf, robeColorOf } from '../engine/game';
 import { testing } from '../engine/testing';
 import type { GameState, School } from '../engine/types';
 import { useGame } from '../store/GameProvider';
+import { keyOf } from '../ui/faces';
 import { Icon } from '../ui/Icon';
-import { OUTFIT_ICON, SPELL_ICON } from '../ui/icons';
+import { SPELL_ICON } from '../ui/icons';
 import { LoadingScreen } from '../ui/LoadingScreen';
 import { Art, Book, Button, page } from '../ui/kit';
 import { colors, deep, deeper, fonts, grad, INK, onPaper, paper, shade, type } from '../ui/theme';
@@ -24,6 +25,7 @@ import { goesBy, isForged } from '../engine/stairgifts';
 import { GameCanvas } from '../world/GameCanvas';
 import type { Look } from '../world/scene';
 import { ShowcaseRuntime } from '../world/showcase';
+import { Likeness } from '../components/Face';
 import { Credits } from '../components/Credits';
 import { pill, SoundSwitches } from '../components/SoundSwitches';
 
@@ -158,7 +160,7 @@ function Title({ held, onLoad, onOpen }: { held: boolean; onLoad: (k: number, no
           ) : hero ? (
             <>
               <View style={styles.welcome}>
-                <Icon name={OUTFIT_ICON(outfitSeen(hero).id)} size={64} />
+                <Likeness hero={hero} size={64} as={keyOf(look)} />
                 <View style={{ flex: 1 }}>
                   <Text style={page.over}>WELCOME BACK</Text>
                   <Text style={styles.heroName} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
