@@ -1125,6 +1125,8 @@ export interface CharacterOpts {
   glasses?: boolean;
   /** Eyes that burn this color in a dark face (on one made whole). */
   glare?: string;
+  /** Without the beard an outfit comes with (on one made whole). */
+  shaven?: boolean;
   /** One of theirs that never sets a foot down (see `floats` in manners.ts). */
   floats?: boolean;
   /** The hero only: wear another figure altogether (a knight's plate, a skeleton's bones) in place of the mage's. */
@@ -1674,6 +1676,7 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     flash.push(specs.material as THREE.MeshPhongMaterial);
   }
 
+  if (whole && opts.shaven) for (const m of meshes) if (/_Mask$/.test(m.name)) m.visible = false;
   if (whole && opts.glare && head) {
     const lit = new THREE.Mesh(glaring(whole.eyes), new THREE.MeshBasicMaterial({ color: opts.glare }));
     lit.name = 'Made_Glare';

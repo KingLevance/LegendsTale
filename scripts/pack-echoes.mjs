@@ -42,6 +42,8 @@ async function taken() {
   await p.goto(url);
   await p.click('text=Continue');
   await p.waitForFunction(() => globalThis.__runtime && globalThis.__scene && !document.body.innerText.includes('TIP'), null, { timeout: 90000 });
+  // (Some come in after the doors are open.)
+  await p.waitForFunction((who) => who.every(([, model, as]) => __scene.buildView('boss', 1, 1, 7, false, undefined, false, { model, as, scale: 1 }).body.ch), WHO, { polling: 2000, timeout: 90000 });
   const out = await p.evaluate((who) => {
     const all = {};
     for (const [n, model, as] of who) {

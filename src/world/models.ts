@@ -187,6 +187,7 @@ export const MODEL_FILES = {
   mKrampus: require('../../assets/models/m_krampus.glb'),
   mMammoth: require('../../assets/models/m_mammoth.glb'),
   mEchoes: require('../../assets/models/m_echoes.glb'),
+  mEchoesNew: require('../../assets/models/m_echoes_new.glb'),
   // Everything that's only there to be looked at, from horses to frogs (see animals.ts): the first in behind the game.
   mAnimals: require('../../assets/models/m_animals.glb'),
   // The magical pets, by age (see petlook.ts): only the one you've got with you is ever loaded.

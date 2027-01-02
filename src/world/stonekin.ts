@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { modelNow } from './models';
+import { isTrying } from './newlook';
 import { NOISE } from './noise';
 import { Poser } from './poser';
 import type { Look } from './props2';
@@ -88,7 +89,9 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
   mat.customProgramCacheKey = () => 'legendstale-stonekin';
   const made: Partial<Record<Waiting, Kin | null>> = {};
   const make = (who: Waiting): Kin | null => {
-    const from = modelNow('mEchoes')?.scene.getObjectByName(who);
+    // (The two of them who are people are as they are now, if the new bodies are being tried.)
+    const lately = isTrying() ? modelNow('mEchoesNew')?.scene.getObjectByName(who) : undefined;
+    const from = lately ?? modelNow('mEchoes')?.scene.getObjectByName(who);
     if (!from) return null;
     const body = cloneSkinned(from);
     // (Six of them in the one file, all with bones of the same names: whatever was put after to tell them apart comes off.)
@@ -105,7 +108,7 @@ ${NOISE.replace(/\bnoise\b/g, 'kNoise').replace(/\bhash\b/g, 'kHash')}
     root.updateMatrixWorld(true);
     // (As tall as from its heels to the top of its head.)
     const head = body.getObjectByName('head');
-    const high = head ? new THREE.Vector3().setFromMatrixPosition(head.matrixWorld).y * 1.42 : box.setFromObject(root).max.y;
+    const high = head ? new THREE.Vector3().setFromMatrixPosition(head.matrixWorld).y * (lately ? 1.2 : 1.42) : box.setFromObject(root).max.y;
     body.scale.setScalar(1 / Math.max(0.1, high));
     obj.add(root);
     return { obj: root, poser: new Poser(root, body) };
