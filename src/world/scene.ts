@@ -114,9 +114,9 @@ const MORPH = [0.42, 1.15] as const;
 /** Which figure each outfit puts on the hero. */
 const OUTFIT_MODEL: Record<OutfitId, ModelName> = { wizard: 'mage', knight: 'knight', ranger: 'rogueHooded', wildheart: 'barbarian', lich: 'skeletonMage', dread: 'skeletonWarrior', duelist: 'rogue', wayfarer: 'ranger', paladin: 'paladin', blackiron: 'blackKnight', gravecrown: 'necromancer', warchief: 'orcBrute', regalia: 'mage', witch: 'witch', ninja: 'ninja', cleric: 'cleric', toysoldier: 'toySoldier', druid: 'druid', vampire: 'vampire', thornling: 'plantWarrior', skywarden: 'avian', hellkin: 'tiefling', forgehand: 'forgehand', lorekeeper: 'lorekeeper', stitched: 'stitched', firstfire: 'firstfire', thicket: 'thicket', magpie: 'magpie', morningstar: 'morningstar', thunderguard: 'thunderguard', galerunner: 'galerunner', bearlord: 'bearlord', frostwolf: 'frostwolf', seraph: 'seraph', pixie: 'pixie', hartknight: 'hartknight', cinderhelm: 'cinderhelm', tidecaller: 'tidecaller', stormwitch: 'stormwitch', sandblade: 'sandblade', whitebishop: 'whitebishop', corsair: 'corsair', moondancer: 'moondancer', roseknight: 'roseknight', paleking: 'paleking', highwayman: 'highwayman', starhorn: 'starhorn', stormskald: 'stormskald', snowchief: 'snowchief', coldwarden: 'frostGolem', karrow: 'karrow', oldking: 'mage', starself: 'mage', kingsfear: 'mage' };
 /** ...and on the new bodies (those that are done). */
-const MADE_OF: Partial<Record<OutfitId, ModelName>> = { ranger: 'suitRanger', knight: 'suitKnight', duelist: 'suitDuelist', witch: 'suitWitch', wayfarer: 'suitWayfarer', ninja: 'suitNinja', corsair: 'suitCorsair', highwayman: 'suitHighwayman', sandblade: 'suitSandblade', stormwitch: 'suitStormWitch', cleric: 'suitCleric', magpie: 'suitMagpie', tidecaller: 'suitTidecaller', moondancer: 'suitMoondancer', thicket: 'suitThicket', lorekeeper: 'suitLorekeeper', roseknight: 'suitRoseKnight', druid: 'suitDruid', galerunner: 'suitGalerunner', seraph: 'suitSeraph', paladin: 'suitPaladin', vampire: 'suitVampire', blackiron: 'suitBlackIron', regalia: 'suitRegalia', hartknight: 'suitHartKnight', forgehand: 'suitForgehand', pixie: 'suitPixie', morningstar: 'suitMorningstar', firstfire: 'suitFirstfire', starhorn: 'suitStarhorn', hellkin: 'suitHellkin', toysoldier: 'suitToySoldier', stormskald: 'suitStormSkald', thunderguard: 'suitThunderguard', bearlord: 'suitBearLord', cinderhelm: 'suitCinderhelm', paleking: 'suitPaleKing' };
+const MADE_OF: Partial<Record<OutfitId, ModelName>> = { ranger: 'suitRanger', knight: 'suitKnight', duelist: 'suitDuelist', witch: 'suitWitch', wayfarer: 'suitWayfarer', ninja: 'suitNinja', corsair: 'suitCorsair', highwayman: 'suitHighwayman', sandblade: 'suitSandblade', stormwitch: 'suitStormWitch', cleric: 'suitCleric', magpie: 'suitMagpie', tidecaller: 'suitTidecaller', moondancer: 'suitMoondancer', thicket: 'suitThicket', lorekeeper: 'suitLorekeeper', roseknight: 'suitRoseKnight', druid: 'suitDruid', galerunner: 'suitGalerunner', seraph: 'suitSeraph', paladin: 'suitPaladin', vampire: 'suitVampire', blackiron: 'suitBlackIron', regalia: 'suitRegalia', hartknight: 'suitHartKnight', forgehand: 'suitForgehand', pixie: 'suitPixie', morningstar: 'suitMorningstar', firstfire: 'suitFirstfire', starhorn: 'suitStarhorn', hellkin: 'suitHellkin', toysoldier: 'suitToySoldier', stormskald: 'suitStormSkald', thunderguard: 'suitThunderguard', bearlord: 'suitBearLord', cinderhelm: 'suitCinderhelm', paleking: 'suitPaleKing', wildheart: 'suitWildheart', thornling: 'suitThornling', skywarden: 'suitSkywarden', stitched: 'suitStitched', dread: 'suitDread', oldking: 'suitKing' };
 /** ...and the dye some of those look best in, where it's not the one the outfit's always had. */
-const PAINTED: Partial<Record<ModelName, string>> = { suitSandblade: '#d8693a', suitNinja: '#3c3f4c', suitDruid: '#6b8f3a', suitPaladin: '#3f7fd0', suitVampire: '#8f2138', suitBlackIron: '#5a55a0', suitToySoldier: '#c8272f' };
+const PAINTED: Partial<Record<ModelName, string>> = { suitSandblade: '#d8693a', suitNinja: '#3c3f4c', suitDruid: '#6b8f3a', suitPaladin: '#3f7fd0', suitVampire: '#8f2138', suitBlackIron: '#5a55a0', suitToySoldier: '#c8272f', suitWildheart: '#3f6fa8', suitThornling: '#3f9a50', suitSkywarden: '#2f8a4a', suitDread: '#93304a' };
 /** And the skin and hair some of them are known for, if none's been chosen. (Starhorn is blue whatever's chosen, as it always was.) */
 const BORN: Partial<Record<ModelName, { skin?: string; hairColor: string; always?: boolean }>> = {
   suitPixie: { hairColor: '#6fd0a0' },
@@ -125,9 +125,12 @@ const BORN: Partial<Record<ModelName, { skin?: string; hairColor: string; always
   suitStarhorn: { skin: '#626ae3', hairColor: '#2a2c58', always: true },
   suitHellkin: { skin: '#d9655a', hairColor: '#2d6b66' },
   suitPaleKing: { hairColor: '#f1f0f4' },
+  suitWildheart: { hairColor: '#9b999a' },
+  suitThornling: { hairColor: '#3c5a34' },
+  suitStitched: { skin: '#93c9b4', hairColor: '#26242c', always: true },
 };
 /** What the hero's drawn as in one of them, if that's being tried; nothing for any not made yet, who's as he always was. */
-const madeFor = (own: OutfitId): ModelName | undefined => (!isTrying() ? undefined : own === 'wizard' ? (trying.look === 'her' ? 'mannequinF' : 'mannequin') : MADE_OF[own]);
+const madeFor = (own: OutfitId): ModelName | undefined => (!isTrying() ? undefined : own === 'wizard' || own === 'starself' || own === 'kingsfear' ? (trying.look === 'her' ? 'mannequinF' : 'mannequin') : MADE_OF[own]);
 /** What everybody on those bodies has their moves and their hair from. */
 const BARE: ModelName[] = ['mannequin', 'mannequinF', 'manHair', 'herHair'];
 /** Whose head each hat comes off (or which is made in characters.ts); none for the outfit's own. */
@@ -1555,7 +1558,8 @@ export class WorldScene {
     const plain = suit && (!look.robe || look.robe === OUTFITS[own ?? 'wizard']?.color) ? PAINTED[suit] : undefined;
     const born = suit && BORN[suit];
     this.newBody = !!suit;
-    this.hero = this.makeBody('mage', suit ? { ...this.heroDress, ...(plain && { dye: plain }), ...(born && { skin: born.always ? born.skin : (app?.skin ?? born.skin), hairColor: app?.hairColor ?? born.hairColor }), outfit: suit, headwear: undefined } : this.heroDress, () => wizardRig(this.geo, look.robe ?? '#5b6fd8', look.orb, app?.skin ?? undefined));
+    this.heroMade = suit ? { ...this.heroDress, ...(plain && { dye: plain }), ...(born && { skin: born.always ? born.skin : (app?.skin ?? born.skin), hairColor: app?.hairColor ?? born.hairColor }), outfit: suit, headwear: king ? 'crown' : undefined, shawlDye: app?.capeColor ?? undefined } : this.heroDress;
+    this.hero = this.makeBody('mage', this.heroMade, () => wizardRig(this.geo, look.robe ?? '#5b6fd8', look.orb, app?.skin ?? undefined));
     this.dashes.dress(own ?? 'wizard', this.hero.ch);
     if (this.aura?.form === own) this.aura?.moved();
     else {
@@ -2292,6 +2296,8 @@ export class WorldScene {
   private dusk = new THREE.Color();
   /** What you're wearing, as your figure's made from it. */
   private heroDress!: Parameters<typeof makeCharacter>[1];
+  /** ...and as they're drawn: the same, or what that comes to on one of the new bodies. */
+  private heroMade!: Parameters<typeof makeCharacter>[1];
 
   /** He's not to be a whole figure any more: one of those further off from here, and just as that had him. */
   private fallBack(u: Unit, v: UnitView) {
@@ -2333,7 +2339,7 @@ export class WorldScene {
       return v;
     }
     this.built++;
-    v = this.buildView(kind, sideOf(u), u.def.scale, u.uid, u.sworn, u.look === 'you' ? ((u.dread ? { ...this.heroDress, form: 'kingsfear', outfit: 'mage', starlit: dreaded, size: undefined, headwear: undefined, hat: true, cape: true, dye: undefined, hatDye: undefined, capeDye: undefined } : this.heroDress) as RookLook) : u.look ? lookOf(u) : u.rook ? (u.rook.king ? (u.rook.king === 'lorne' ? LORNE_LOOK : KING_LOOK) : u.rook.arb ? ARBITER_LOOK : u.rook.coat ? ROOK_COAT : ROOK_LOOK) : undefined, u.warden, u.figure);
+    v = this.buildView(kind, sideOf(u), u.def.scale, u.uid, u.sworn, u.look === 'you' ? ((u.dread ? { ...this.heroMade, form: 'kingsfear', outfit: madeFor('kingsfear') ?? 'mage', shawlDye: undefined, starlit: dreaded, size: undefined, headwear: undefined, hat: true, cape: true, dye: undefined, hatDye: undefined, capeDye: undefined } : this.heroMade) as RookLook) : u.look ? lookOf(u) : u.rook ? (u.rook.king ? (u.rook.king === 'lorne' ? LORNE_LOOK : KING_LOOK) : u.rook.arb ? ARBITER_LOOK : u.rook.coat ? ROOK_COAT : ROOK_LOOK) : undefined, u.warden, u.figure);
     this.scene.add(v.body.root);
     this.units.set(u.uid, v);
     this.handOver(u, v);

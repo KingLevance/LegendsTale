@@ -8,6 +8,7 @@ import type { OutfitId } from '../engine/types';
 import { paint } from './art';
 import { crownGeometry } from './characters';
 import type { Particles } from './vfx';
+import { isTrying } from './newlook';
 
 export type AuraForm = 'coldwarden' | 'karrow' | 'oldking' | 'starself' | 'kingsfear';
 export const hasAura = (id: OutfitId | null | undefined): id is AuraForm => id === 'coldwarden' || id === 'karrow' || id === 'oldking' || id === 'starself' || id === 'kingsfear';
@@ -181,7 +182,10 @@ export class Aura {
     if (hb) hb.getWorldPosition(head);
     else head.set(x, y + 1.6, z);
     if (this.eyes && !this.eyes.parent && hb) {
-      this.eyes.position.set(0, 0.3, 0.43);
+      // (On one of the new bodies, whose head's a good deal smaller for its bone: where its own were.)
+      const own = hb.getObjectByName('eyel')?.position;
+      if (isTrying() && own && own.x < 0.15) this.eyes.position.set(0, own.y, own.z), this.eyes.scale.setScalar(own.x / 0.2);
+      else this.eyes.position.set(0, 0.3, 0.43), this.eyes.scale.setScalar(1);
       hb.add(this.eyes);
     }
     if (this.mesh) {

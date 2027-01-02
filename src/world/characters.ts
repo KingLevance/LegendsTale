@@ -65,7 +65,7 @@ const MODEL_OF: Record<CharacterKind, ModelName> = {
 
 /** Clothes of their own, for those on the bodies made whole. */
 /** What one or another of them has on, and nobody else. (Only fetched for where they are: see `suitsFor` in scene.ts.) */
-export const SUITS: ModelName[] = ['suitRook', 'suitKing', 'suitLorne', 'suitVale', 'suitLoom', 'suitTowns', 'suitSelwyn', 'suitRime', 'suitKrane', 'suitKeeper', 'suitTeacher', 'suitVenn', 'suitTuck', 'suitReed', 'suitHob', 'suitKeeperOld', 'suitTeacherOld', 'suitMaster', 'suitRanger', 'suitKnight', 'suitDuelist', 'suitWitch', 'suitWayfarer', 'suitNinja', 'suitCorsair', 'suitHighwayman', 'suitSandblade', 'suitStormWitch', 'suitCleric', 'suitMagpie', 'suitTidecaller', 'suitMoondancer', 'suitThicket', 'suitLorekeeper', 'suitRoseKnight', 'suitDruid', 'suitGalerunner', 'suitSeraph', 'suitPaladin', 'suitVampire', 'suitBlackIron', 'suitRegalia', 'suitHartKnight', 'suitForgehand', 'suitPixie', 'suitMorningstar', 'suitFirstfire', 'suitStarhorn', 'suitHellkin', 'suitToySoldier', 'suitStormSkald', 'suitThunderguard', 'suitBearLord', 'suitCinderhelm', 'suitPaleKing'];
+export const SUITS: ModelName[] = ['suitRook', 'suitKing', 'suitLorne', 'suitVale', 'suitLoom', 'suitTowns', 'suitSelwyn', 'suitRime', 'suitKrane', 'suitKeeper', 'suitTeacher', 'suitVenn', 'suitTuck', 'suitReed', 'suitHob', 'suitKeeperOld', 'suitTeacherOld', 'suitMaster', 'suitRanger', 'suitKnight', 'suitDuelist', 'suitWitch', 'suitWayfarer', 'suitNinja', 'suitCorsair', 'suitHighwayman', 'suitSandblade', 'suitStormWitch', 'suitCleric', 'suitMagpie', 'suitTidecaller', 'suitMoondancer', 'suitThicket', 'suitLorekeeper', 'suitRoseKnight', 'suitDruid', 'suitGalerunner', 'suitSeraph', 'suitPaladin', 'suitVampire', 'suitBlackIron', 'suitRegalia', 'suitHartKnight', 'suitForgehand', 'suitPixie', 'suitMorningstar', 'suitFirstfire', 'suitStarhorn', 'suitHellkin', 'suitToySoldier', 'suitStormSkald', 'suitThunderguard', 'suitBearLord', 'suitCinderhelm', 'suitPaleKing', 'suitWildheart', 'suitThornling', 'suitSkywarden', 'suitStitched', 'suitDread'];
 /** ...and those of them that the story can send along at any moment. (The rest are only anybody's who's wearing them.) */
 export const CAST_SUITS = SUITS.slice(0, SUITS.indexOf('suitMaster') + 1);
 /** Everything a battle draws its figures from: the characters, the clips they all share, and the weapons. */
@@ -285,6 +285,11 @@ const SKIN_AREAS: Partial<Record<ModelName, [number, number, number, number][]>>
   suitBearLord: [[0, 0, 0.5, 0.6666]],
   suitCinderhelm: [[0, 0, 0.5, 0.6666]],
   suitPaleKing: [[0, 0, 0.5, 0.6666]],
+  suitWildheart: [[0, 0, 0.5, 0.6666]],
+  suitThornling: [[0, 0, 0.5, 0.6666]],
+  suitSkywarden: [[0, 0, 0.5, 0.6666]],
+  suitStitched: [[0, 0, 0.5, 0.6666]],
+  suitDread: [[0, 0, 0.5, 0.6666]],
   suitSelwyn: [[0, 0, 0.5, 0.6666]],
   suitRime: [[0, 0, 0.5, 0.6666]],
   suitKrane: [[0, 0, 0.5, 0.6666]],
@@ -349,6 +354,11 @@ const MADE_WHOLE: Partial<Record<ModelName, { eyes: [number, number, number]; ha
   suitBearLord: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', shut: true },
   suitCinderhelm: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', shut: true },
   suitPaleKing: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin' },
+  suitWildheart: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', shut: true },
+  suitThornling: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', shut: true },
+  suitSkywarden: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', shut: true },
+  suitStitched: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin' },
+  suitDread: { eyes: [0.07, 0.1, 0.149], hair: 'manHair', moves: 'mannequin', shut: true },
   suitSelwyn: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF', shut: true },
   suitRime: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF', shut: true },
   suitKrane: { eyes: [0.069, 0.099, 0.141], hair: 'herHair', comes: 'loose', moves: 'mannequinF' },
@@ -1030,6 +1040,8 @@ export interface CharacterOpts {
   cape?: boolean;
   hatDye?: string;
   capeDye?: string;
+  /** ...and one chosen for what the new bodies have on their backs (which otherwise comes as it was made). */
+  shawlDye?: string;
   /** The hero's skin (as the figure comes, if not given). */
   skin?: string;
   /** Hair of another kind, and its colour (as the figure comes, if not given); and a pair of glasses. */
@@ -1350,11 +1362,11 @@ export function makeCharacter(kind: CharacterKind, opts: CharacterOpts = {}): Ch
     const cape = CAPE.test(m.name);
     // The hat and cape share the body's material (and so its dye) unless they're given their own.
     // (A figure with no cloth of its own marked out for dye still has its cape in your colour.)
-    const own = hat ? opts.hatDye : cape ? opts.capeDye ?? (areas ? undefined : opts.dye) : undefined;
+    const own = hat ? opts.hatDye : made && /_Shawl$/.test(m.name) ? opts.shawlDye : cape ? opts.capeDye ?? (areas ? undefined : opts.dye) : undefined;
     let mat = mats.get(src);
     if (own) {
       // (A cape is dyed whole, whatever cloth or fur the model gave it; a hat keeps its band and buckle.)
-      mat = plasticFrom(src, own, cape ? WHOLE : areas, undefined, undefined, undefined, made);
+      mat = plasticFrom(src, own, cape || /_Shawl$/.test(m.name) ? WHOLE : areas, undefined, undefined, undefined, made);
       flash.push(mat);
     } else if (!mat) {
       mat = plasticFrom(src, opts.dye, areas, opts.skin, SKIN_AREAS[name], comes || made ? opts.hairColor : undefined, made, undefined, name);
