@@ -187,6 +187,12 @@ function draw(renderer: THREE.WebGLRenderer, scene: THREE.Scene, who: Sitter, ca
   }
 }
 
+/** How far down they're looking: nought's straight ahead, and one's at their feet. */
+export function bowed(root: THREE.Object3D): number {
+  const m = root.getObjectByName('head')?.matrixWorld.elements;
+  return m ? -m[9] / (Math.hypot(m[8], m[9], m[10]) || 1) : 0;
+}
+
 /** Take it: a step each time it's asked for the next, and the picture at the end of it (its rows from the foot up, as the chip has them). */
 export function* portrait(renderer: THREE.WebGLRenderer, scene: THREE.Scene, who: Sitter, { size, ring = false, round = ring, span }: PortraitOpts): Generator<void, Uint8Array | null, void> {
   const head = who.root.getObjectByName('head');
