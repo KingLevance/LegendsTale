@@ -67,7 +67,7 @@ import { WING_LIGHT, WINGS_OF } from './formwings';
 import { Aura, AURA_SIZE, dreaded, enchantBurst, type Enchantment, enchantPaint, hasAura, Shade, shedGlow, starlit, STARS_TIME } from './aura';
 import { floats, MANNERS } from './manners';
 import { gild, GOLD_TIME, leaveTrail } from './finery';
-import { angled, Character, CharacterKind, makeCharacter, ownBody, PACKED_GLOW, rosterModel, twistOf } from './characters';
+import { angled, Character, CharacterKind, makeCharacter, ownBody, PACKED_GLOW, ready, rosterModel, twistOf } from './characters';
 import { stepAt } from '../engine/climb';
 import { CROWNING, RISE, stairModels } from './climb';
 import { READING, SAID, speaking } from './speak';
@@ -2401,14 +2401,14 @@ export class WorldScene {
   private modelOf(kind: UnitKind, side: Team) {
     const c = this.contract;
     const monster = kind === 'fiend' || kind === 'spitter' || kind === 'boss';
-    if (kind === 'boss' && c?.hunt) return c.hunt.model;
+    if (kind === 'boss' && c?.hunt) return ready(c.hunt.model, true);
     return rosterModel(monster ? (c?.like ?? c?.id) : side === 0 ? c?.employer : c?.enemy, CHARACTER_OF[kind]);
   }
 
   private buildView(kind: UnitKind, side: Team, scale: number, seed: number, sworn = false, rook?: RookLook, warden = false, figure: Unit['figure'] = kind === 'boss' ? this.contract?.hunt : undefined): UnitView {
     const monster = kind === 'fiend' || kind === 'spitter' || kind === 'boss';
     const team = '#' + this.teamColors[side].getHexString();
-    const body = rook ? this.makeBody('mage', 'child' in rook || 'starlit' in rook || (rook === RIME_LOOK && kind === 'boss') ? ({ ...rook, scale } as Parameters<typeof makeCharacter>[1]) : rook, () => soldierRig(this.geo, kind, rook.dye, seed)) : this.makeBody(figure?.as ?? CHARACTER_OF[kind], { dye: sworn ? '#f2c14e' : warden ? '#f1e8d6' : (figure?.dye ?? (monster ? undefined : team)), staff: figure?.holds, floats: figure?.floats, scale, seed: seed * 0.618, outfit: (sworn || (warden && kind !== 'mage')) && modelNow('paladin') ? 'paladin' : (figure?.model ?? this.modelOf(kind, side)) }, () =>
+    const body = rook ? this.makeBody('mage', 'child' in rook || 'starlit' in rook || (rook === RIME_LOOK && kind === 'boss') ? ({ ...rook, scale } as Parameters<typeof makeCharacter>[1]) : rook, () => soldierRig(this.geo, kind, rook.dye, seed)) : this.makeBody(figure?.as ?? CHARACTER_OF[kind], { dye: sworn ? '#f2c14e' : warden ? '#f1e8d6' : (figure?.dye ?? (monster ? undefined : team)), staff: figure?.holds, floats: figure?.floats, scale, seed: seed * 0.618, outfit: (sworn || (warden && kind !== 'mage')) && modelNow('paladin') ? 'paladin' : (figure ? ready(figure.model, true) : this.modelOf(kind, side)) }, () =>
       monster ? monsterRig(this.geo, kind) : soldierRig(this.geo, kind, team, seed),
     );
     if (body.rig) body.root.scale.setScalar(scale);
