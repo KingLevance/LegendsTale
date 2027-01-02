@@ -1,4 +1,4 @@
-# python3 scripts/big-man.py in.glb out.glb : clothes made for a man, made for a big one (the same corners, the same joints, all of them moved).
+# python3 scripts/big-man.py in.glb out.glb [MAN|BRUTE|HER] : clothes made for a man (or a woman: HER), made for a big one (the same corners, the same joints, all of them moved).
 # A big man out of a man: every place on him, as he stands with his arms straight out, told where it goes. Joints go by it as well as skin.
 import sys,json,struct
 import numpy as np
@@ -17,8 +17,22 @@ BRUTE=dict(
   tx=[(1.05,1.55),(1.28,1.58),(1.42,1.62),(1.52,1.68),(1.66,1.86),(1.80,2.02),(1.92,2.08),(1.99,1.98),(2.06,1.62),(2.12,1.3)],
   tz=[(1.05,1.55),(1.28,1.58),(1.44,1.78),(1.58,1.80),(1.80,1.78),(1.92,1.78),(2.00,1.70),(2.06,1.50),(2.12,1.3)],
   leg=[(.0,1.55),(.12,1.58),(.25,1.60),(.50,1.86),(.66,1.72),(.77,1.68),(.95,1.90),(1.20,1.86)])
+# ...and a big woman, out of a woman: sturdy, as broad in the hip as in the shoulder, and soft with it. All of these are told by where a
+# man's joints are, so where hers are (`joints`, `reach`: hers, his) she's taken there first, and brought back.
+HER=dict(
+  out=.075, drop=-.004, long=1.01, hand=1.16, legs=.045, foot=1.16, skirt=1.34, head=1.0, headat=(0,-.016,.022), jaw=1.07,
+  arm=[(.12,1.42),(.27,1.55),(.38,1.52),(.52,1.34),(.62,1.40),(.72,1.28),(.84,1.14),(.90,1.14)],
+  tx=[(1.05,1.46),(1.28,1.50),(1.42,1.54),(1.56,1.62),(1.72,1.46),(1.84,1.38),(1.92,1.36),(1.99,1.38),(2.06,1.30),(2.12,1.1)],
+  tz=[(1.05,1.46),(1.28,1.50),(1.44,1.62),(1.58,1.68),(1.72,1.34),(1.84,1.26),(1.92,1.34),(2.00,1.38),(2.06,1.30),(2.12,1.1)],
+  leg=[(.0,1.16),(.12,1.20),(.25,1.30),(.50,1.50),(.66,1.44),(.77,1.46),(.95,1.58),(1.20,1.56)],
+  joints=[(-1.,-1.),(0.,0.),(.149,.176),(.697,.771),(1.162,1.277),(1.22,1.341),(1.613,1.742),(1.747,1.916),(1.808,1.991),(1.919,2.13),(2.25,2.47),(3.25,3.47)],
+  reach=[(0,0),(.06,.06),(.157,.214),(.475,.532),(.785,.892),(.876,.996),(1.876,1.996)])
 def warp(P,k=MAN,head=None):
     """head: whatever's on his head (all of it, or how much of each corner is)."""
+    if 'joints' in k:
+        P=np.asarray(P,float); q=P.reshape(-1,3).copy(); J,R=np.array(k['joints']),np.array(k['reach']);
+        def go(q,i,o,m): y=np.interp(q[:,1],J[:,i],J[:,o]); x=np.sign(q[:,0])*np.interp(np.abs(q[:,0]),R[:,i],R[:,o]); c=_s(m(y),1.50,1.66); return np.column_stack([q[:,0]*(1-c)+x*c,y,q[:,2]])
+        hers={n:v for n,v in k.items() if n not in('joints','reach')}; was=go(q,0,1,lambda y:y); w_=warp(was,hers,head); return go(w_,1,0,lambda y:was[:,1]).reshape(P.shape)
     P=np.asarray(P,float); q=P.reshape(-1,3); s=np.where(q[:,0]<0,-1.,1.); x=np.abs(q[:,0]); y=q[:,1]; z=q[:,2]
     # trunk, and the neck
     T=np.column_stack([x*_i(y,k['tx']),y+k['drop']*_s(y,1.75,1.95),z*_i(y,k['tz'])+.018*_s(y,1.42,1.60)*(1-_s(y,1.80,1.98))])
@@ -62,4 +76,4 @@ def run(f,out,k=MAN):
             if i in done: continue
             done.add(i); A=j['accessors'][i]; assert A['componentType']==5126,A; P=get(i); put(a['NORMAL'],warpN(P,get(a['NORMAL']),k)) ; Q=warp(P,k); put(i,Q); A['min']=Q.astype('<f4').min(0).astype(float).tolist(); A['max']=Q.astype('<f4').max(0).astype(float).tolist()
     s=json.dumps(j,separators=(',',':')).encode(); s+=b' '*(-len(s)%4); open(out,'wb').write(struct.pack('<4sII',b'glTF',2,28+len(s)+len(B))+struct.pack('<I4s',len(s),b'JSON')+s+struct.pack('<I4s',len(B),b'BIN\0')+bytes(B)); print(out,len(d))
-if __name__=='__main__': run(*sys.argv[1:3])
+if __name__=='__main__': run(*sys.argv[1:3],globals()[sys.argv[3] if len(sys.argv)>3 else 'MAN'])
