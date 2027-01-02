@@ -40,8 +40,6 @@ const KICKS = 0;
 /** How far any length of it ever goes back in towards him (of how long it is). A leg gone out from under it, or a landing, had its hem
  * turned over on itself, lining out, and there it stayed. */
 const TUCKS = 0.1;
-/** And how far behind an ankle there's still heel. */
-const HEEL = 0.8;
 /** Each part of a leg: from one bone to the next, and how thick it is at either end (of a figure of his height). */
 const LEGS: [string, string, number, number][] = [
   ['upperlegl', 'lowerlegl', 0.125, 0.1],
@@ -499,7 +497,7 @@ export class Tails {
           let y = p[i + 1] - limbs[L + 1];
           let z = p[i + 2] - limbs[L + 2];
           const t = (x * limbs[L + 3] + y * limbs[L + 4] + z * limbs[L + 5]) / long;
-          if (t < (legs[l].foot ? -HEEL : -0.15) || t > 1.15) continue;
+          if (t < -0.15 || t > 1.15) continue;
           const u = t < 0 ? 0 : t > 1 ? 1 : t;
           let r = limbs[L + 7] + (limbs[L + 8] - limbs[L + 7]) * u;
           if (legs[l].thigh && u < 0.35) r *= HIP + ((1 - HIP) * u) / 0.35;
